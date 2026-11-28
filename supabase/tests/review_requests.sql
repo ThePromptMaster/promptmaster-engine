@@ -73,7 +73,7 @@ begin
   if n <> 1 then raise exception 'one review decline on v3 expected, got %', n; end if;
   select count(*) into n from public.workflow_events where project_id = proj and type = 'review_answered' and payload ->> 'decision' = 'declined';
   if n <> 1 then raise exception 'one review_answered expected, got %', n; end if;
-  select count(*) into n from public.project_facts where project_id = proj and source_ref ->> 'via' = 'decline' and statement like 'Investment committee declined Committee Recommendation v3%';
+  select count(*) into n from public.project_facts where project_id = proj and source_ref ->> 'via' = 'decline' and statement like 'Investment committee declined Committee Recommendation v3 (%) in their review: No headroom for diligence risk. The decision%';
   if n <> 1 then raise exception 'the decline should be a fact'; end if;
   select manual_checks, manual_check_versions into p from public.projects where id = proj;
   if (p.manual_checks ->> 'committee.approved')::boolean or p.manual_check_versions ->> 'committee.approved' <> v1::text then
