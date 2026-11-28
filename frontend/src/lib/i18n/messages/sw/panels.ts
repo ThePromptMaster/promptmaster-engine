@@ -113,6 +113,8 @@ export const sw: Record<keyof typeof en, string> = {
   'sst.openInWorld': 'bado wazi kiutendaji: {what}',
   'sst.andMore_one': '(+{count})',
   'sst.andMore_other': '(+{count})',
+  'sst.sections_one': "{changed} imebadilika tangu hapo, inasubiri idhini; sehemu {count} haijabadilika na bado imeidhinishwa",
+  'sst.sections_other': "{changed} imebadilika tangu hapo, inasubiri idhini; sehemu {count} hazijabadilika na bado zimeidhinishwa",
   'odt.title': 'Imepitwa na wakati: {what} kimerekodiwa baada ya {stage} v{n}, na hakimo ndani yake.',
   'odt.decisions_one': 'uamuzi {count}',
   'odt.decisions_other': 'maamuzi {count}',

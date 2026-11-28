@@ -113,6 +113,8 @@ export const hi: Record<keyof typeof en, string> = {
   'sst.openInWorld': 'वास्तव में अभी बाकी: {what}',
   'sst.andMore_one': '(+{count})',
   'sst.andMore_other': '(+{count})',
+  'sst.sections_one': "{changed} तब से बदला, स्वीकृति बाकी; {count} भाग अपरिवर्तित और स्वीकृत",
+  'sst.sections_other': "{changed} तब से बदला, स्वीकृति बाकी; {count} भाग अपरिवर्तित और स्वीकृत",
   'odt.title': 'पुराना: {what} {stage} v{n} के बाद दर्ज हुआ, और उसमें नहीं है।',
   'odt.decisions_one': '{count} निर्णय',
   'odt.decisions_other': '{count} निर्णय',

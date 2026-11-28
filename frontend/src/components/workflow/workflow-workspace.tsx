@@ -153,6 +153,7 @@ import { OutdatedNote } from './outdated-note';
 import { VersionConflictsNote } from './version-conflicts-note';
 import { versionConflicts } from '@/lib/workflow/version-refs';
 import { outdatedRecord } from '@/lib/workflow/outdated';
+import { sectionsSinceApproval } from '@/lib/agent/approved-sections';
 import { latestChangeGroup, latestUpdate } from '@/lib/workflow/latest-update';
 import { stageStatusSummary } from '@/lib/workflow/stage-status';
 import { currentTasks, openSystemTasks } from '@/lib/workflow/task-reconcile';
@@ -1465,6 +1466,14 @@ export function WorkflowWorkspace({
             stage, versions: stageVersionList,
             checkedVersionIds: new Set(Object.entries(evaluations ?? {}).filter(([, e]) => !isFailedEvaluation(e)).map(([id]) => id)),
             events: events ?? [], manualChecks: project.manual_checks, manualCheckVersions: project.manual_check_versions, actionable: taskView.actionable,
+            // Which sections changed since the approval, and which stand (L-342).
+            sections: (() => {
+              const ids = stage.exit_criteria
+                .filter((c) => c.check === 'manual' && c.authority !== 'delegable' && project.manual_checks?.[c.id])
+                .map((c) => project.manual_check_versions?.[c.id])
+                .filter((id): id is string => typeof id === 'string');
+              return ids.length ? sectionsSinceApproval(stageVersionList, ids) : undefined;
+            })(),
           })
         : null,
     [stage, stageVersionList, evaluations, events, project.manual_checks, project.manual_check_versions, taskView.actionable]

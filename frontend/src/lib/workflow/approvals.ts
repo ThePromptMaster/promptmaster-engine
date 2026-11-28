@@ -13,6 +13,7 @@ import type { StageArtifactBundle } from './digest';
 import { choosesAnOption } from './decision-options';
 import { DECISION_LINE } from './facts';
 import { concernsItem, itemLabels } from './item-labels';
+import { sectionsSinceApproval } from '@/lib/agent/approved-sections';
 import type { WorkflowEvent, WorkflowTemplate } from './types';
 
 export interface GivenApproval {
@@ -30,6 +31,9 @@ export interface GivenApproval {
    * by the user, so the invitation promised drinks and snacks).
    */
   by_policy?: boolean;
+  /** Given on an earlier version: the sections changed since, and those still word for word as approved (L-342). */
+  changed_sections?: string[];
+  unchanged_sections?: string[];
 }
 
 /**
@@ -162,7 +166,12 @@ export function approvalsGiven(
       const on = versions.find((v) => v.id === given[c.id])?.version_number ?? 0;
       const choice = chosen.get(c.id);
       const goGave = Boolean(given[c.id] && byGo.get(c.id)?.has(given[c.id]!));
-      out.push({ stage: stage.label, approval: c.label, version: on, current, ...(choice ? { choice: choice.slice(0, 400) } : {}), ...(goGave ? { by_policy: true } : {}) });
+      const sections = on && on !== current && given[c.id] ? sectionsSinceApproval(versions, [given[c.id]!]) : undefined;
+      out.push({
+        stage: stage.label, approval: c.label, version: on, current,
+        ...(choice ? { choice: choice.slice(0, 400) } : {}), ...(goGave ? { by_policy: true } : {}),
+        ...(sections ? { changed_sections: sections.changed.slice(0, 20), unchanged_sections: sections.unchanged.slice(0, 20) } : {}),
+      });
     }
   }
   return out.slice(0, 60);
@@ -177,6 +186,8 @@ export interface ApprovalOnEarlierVersion {
   current: number;
   /** What changed since it was given, one line per version (8 Nov). */
   since?: string[];
+  /** The sections changed since, and those still as approved, when only some changed (L-342). */
+  sections?: { changed: string[]; unchanged: string[] };
 }
 
 /** How Go writes a version under the routine-decision policy. */
@@ -235,7 +246,11 @@ export function approvalsOnEarlierVersion(
       // the choice, and the finish asked for it again on v5).
       if (chosen.has(c.id) && versions.filter((v) => v.version_number > on.version_number).every((v) => GO_ROUTINE_OPERATIONS.has(v.source_operation))) continue;
       const since = versions.filter((v) => v.version_number > on.version_number).map((v) => (v.change_summary ?? '').split('\n')[0].slice(0, 160)).filter(Boolean);
-      out.push({ stageId: stage.id, label: stage.short_label || stage.label, approval: c.label, version: on.version_number, current: head.version_number, ...(since.length ? { since } : {}) });
+      const sections = sectionsSinceApproval(versions, [on.id]);
+      out.push({
+        stageId: stage.id, label: stage.short_label || stage.label, approval: c.label, version: on.version_number, current: head.version_number,
+        ...(since.length ? { since } : {}), ...(sections ? { sections: { changed: sections.changed, unchanged: sections.unchanged } } : {}),
+      });
     }
   }
   return out;

@@ -113,6 +113,8 @@ export const ar: Record<keyof typeof en, string> = {
   'sst.openInWorld': 'ما زال مفتوحًا فعليًا: {what}',
   'sst.andMore_one': '(+{count})',
   'sst.andMore_other': '(+{count})',
+  'sst.sections_one': "تغيّر {changed} منذ ذلك، بانتظار الاعتماد؛ قسم واحد لم يتغيّر وما زال معتمدًا ({count})",
+  'sst.sections_other': "تغيّر {changed} منذ ذلك، بانتظار الاعتماد؛ {count} أقسام لم تتغيّر وما زالت معتمدة",
   'odt.title': 'قديم: {what} سُجّل بعد {stage} v{n} وليس فيه.',
   'odt.decisions_one': '{count} قرار',
   'odt.decisions_other': '{count} قرارات',

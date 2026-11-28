@@ -48,6 +48,11 @@ type Need =
       /** The check of the version asked about says it does not meet the objective, in its first finding's words. */
       checkFailed?: string;
       /**
+       * The approval was given on an earlier version, and only some sections changed since (L-342): the
+       * card asks for those, and says the rest stand as approved.
+       */
+      sections?: { since: number; changed: string[]; unchanged: string[] };
+      /**
        * The version the stop asks about (L-320; a peer's trace of Sean's 27 Nov Alder run: a refusal
        * written on v3 was shown on v4, which had different findings). A newer version ends the stop,
        * and it is asked again of what the stage holds now.
@@ -1156,6 +1161,7 @@ export function needsUser(input: {
       ...(facts.evaluationFindings?.offObjective ? { checkFailed: facts.evaluationFindings.offObjective.finding || '—' } : {}),
       ...(facts.headVersionId ? { checkedVersionId: facts.headVersionId } : {}),
       ...(input.openElsewhere?.length ? { openRows: input.openElsewhere.slice(0, 12) } : {}),
+      ...(authority === 'reserved' && facts.approvalSections ? { sections: facts.approvalSections } : {}),
     };
   }
 
@@ -1363,6 +1369,11 @@ function items(locale: Locale, noun: string, n: number): string {
  * and the model is told; the card asks for it in the interface's language
  * (client, 21 Oct: "pick your language").
  */
+/** "A, B and C". */
+function listWords(items: readonly string[]): string {
+  return items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
+}
+
 export function describeNeed(
   need: NeedsUser,
   stageLabel: (id: string) => string,
@@ -1393,7 +1404,11 @@ export function describeNeed(
       const on = ctx.versionOf?.[need.stageId];
       // A check of this version that says it misses the objective is said before the approval is given (28 Nov).
       const failed = need.checkFailed ? t('need.approvalCheckFailed', { finding: need.checkFailed }) : '';
-      const message = [t('need.approval', { label: word(need.label) }), on ? t('need.approvalOn', { stage: stageLabel(need.stageId), version: on }) : '', failed, why, need.hint ? word(need.hint) : ''].filter(Boolean).join(' ');
+      // Only some sections changed since the approval (L-342): those are what to approve; the rest stand.
+      const sections = need.sections
+        ? t('need.approvalSections', { since: need.sections.since, changed: listWords(need.sections.changed), unchanged: listWords(need.sections.unchanged) })
+        : '';
+      const message = [t('need.approval', { label: word(need.label) }), on ? t('need.approvalOn', { stage: stageLabel(need.stageId), version: on }) : '', sections, failed, why, need.hint ? word(need.hint) : ''].filter(Boolean).join(' ');
       const open = need.openRows ?? [];
       if (open.length === 0) return { message, action: t('need.approveResume') };
       // A finding still undecided elsewhere is named before the approval, and

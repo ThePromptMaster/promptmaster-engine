@@ -705,15 +705,19 @@ export function progressSummary(
  * count puts it apart from "done". Read from the same outstanding items as the
  * caption, so the two cannot disagree.
  */
-export function reapprovalByStage(items: readonly OutstandingItem[]): Record<string, { approvals: string[]; version: number; current: number }> {
-  const out: Record<string, { approvals: string[]; version: number; current: number }> = {};
+export function reapprovalByStage(
+  items: readonly OutstandingItem[]
+): Record<string, { approvals: string[]; version: number; current: number; sections?: { changed: string[]; unchanged: string[] } }> {
+  const out: Record<string, { approvals: string[]; version: number; current: number; sections?: { changed: string[]; unchanged: string[] } }> = {};
   for (const item of items) {
     if (item.kind !== 'approval_on_earlier_version') continue;
     const at = out[item.stageId];
     if (at) {
       at.approvals.push(item.approval);
       at.version = Math.min(at.version, item.version);
-    } else out[item.stageId] = { approvals: [item.approval], version: item.version, current: item.current };
+      // Two approvals on different versions: what changed is no longer one comparison.
+      if (!item.sections || at.version !== item.version) delete at.sections;
+    } else out[item.stageId] = { approvals: [item.approval], version: item.version, current: item.current, ...(item.sections ? { sections: item.sections } : {}) };
   }
   return out;
 }
@@ -941,7 +945,7 @@ export type OutstandingItem =
   /** The check said not met and the work has changed since: it has to be checked again (5 Nov). */
   | { kind: 'objective_not_rechecked'; label: string }
   /** The user approved an earlier text than the stage holds now (5 Nov). Listed; it holds nothing up. */
-  | { kind: 'approval_on_earlier_version'; stageId: string; label: string; approval: string; version: number; current: number }
+  | { kind: 'approval_on_earlier_version'; stageId: string; label: string; approval: string; version: number; current: number; sections?: { changed: string[]; unchanged: string[] } }
   /**
    * A folder's rule and something said lower down disagree, and the user has
    * not chosen (24 Nov, L-280). It holds the finish, and the stages named in `held`.
