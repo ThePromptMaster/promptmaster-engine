@@ -36,14 +36,13 @@ describe('versions a text names, against the saved stages', () => {
     expect(outreach?.line).toMatch(/^\| Outreach Wording \| LRK-OW-001 v2 \|.*Current wording\. Pending client approval\./);
     // The history rows (v1 "Stale … Preserved as history") are not conflicts.
     expect(found.filter((c) => c.names.stageId === 'outreach_wording')).toHaveLength(1);
-    // Its own heading names it v1; it is saved as v5.
-    expect(found.find((c) => c.kind === 'self')).toMatchObject({ names: { named: 1 }, current: 5 });
+    // Its own title is its record's label ("Interview Scorecard v1 (baseline)"), which a stage's
+    // instructions may set: not read (28 Nov, production pass on the Larkspur rebuild).
+    expect(found.some((c) => c.kind === 'self')).toBe(false);
   });
 
-  it('the Outreach text heads itself v2; it is saved as v3', () => {
-    expect(versionConflicts(template, bundles, project, 'outreach_wording').filter((c) => c.kind === 'self')).toEqual([
-      expect.objectContaining({ names: expect.objectContaining({ named: 2 }), current: 3 }),
-    ]);
+  it('a text\'s own version label is never a conflict', () => {
+    expect(versionConflicts(template, bundles, project, 'outreach_wording').filter((c) => c.kind === 'self')).toEqual([]);
   });
 
   it('each becomes a finding saying the number and approval to write', () => {
