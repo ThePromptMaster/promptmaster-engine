@@ -65,6 +65,8 @@ export interface StageDigestEntry {
    */
   text?: string;
   version?: number;
+  /** Its approval as saved (L-341): "approved on v1; v3 not yet approved". Absent when the stage asks for none. */
+  approval?: string;
   truncated?: boolean;
 }
 
@@ -95,6 +97,8 @@ export interface StageDigest {
    * 12-month plan, two stages later (4 Oct).
    */
   later_stages?: string[];
+  /** The version this stage's text will be saved as (L-341): the number it calls itself by. */
+  this_version?: number;
 }
 
 /** What a prompt is told about one data file. Never the file. */
@@ -303,6 +307,15 @@ function cutDocument(text: string, room: number): string {
   return `${(space > room * 0.8 ? cut.slice(0, space) : cut).trimEnd()}\n[… the rest of this document is not shown …]`;
 }
 
+function withApproval(
+  stage: WorkflowTemplate['stages'][number],
+  versions: readonly { id: string; version_number: number }[],
+  project: Partial<Pick<Project, 'manual_checks' | 'manual_check_versions'>>
+): { approval?: string } {
+  const words = approvalWords(stage, versions, project);
+  return words ? { approval: words } : {};
+}
+
 export interface StageArtifactBundle {
   artifact: Artifact | null;
   versions: ArtifactVersion[];
@@ -317,10 +330,31 @@ export interface StageArtifactBundle {
  * build on something the user has already walked away from. A stage left open
  * is labelled so, since its work was never signed off.
  */
+/**
+ * A stage's approval as saved, in words a writer copies (28 Nov, Sean, Larkspur retest; L-341):
+ * "the saved status table inside Scorecard still said Outreach v2 was current" while Outreach was
+ * v3, approved on v1. Undefined when the stage asks for no approval of the user's.
+ */
+export function approvalWords(
+  stage: WorkflowTemplate['stages'][number],
+  versions: readonly { id: string; version_number: number }[],
+  project: Partial<Pick<Project, 'manual_checks' | 'manual_check_versions'>>
+): string | undefined {
+  const reserved = stage.exit_criteria.filter((c) => c.check === 'manual' && c.authority !== 'delegable');
+  const head = versions.at(-1);
+  if (!reserved.length || !head) return undefined;
+  const given = reserved.filter((c) => project.manual_checks?.[c.id]).map((c) => versions.find((v) => v.id === project.manual_check_versions?.[c.id])?.version_number);
+  if (!given.length) return 'not approved yet';
+  const on = given.filter((n): n is number => typeof n === 'number');
+  if (on.length === given.length && on.every((n) => n === head.version_number) && given.length === reserved.length) return `approved (v${head.version_number})`;
+  const earliest = on.length ? Math.min(...on) : null;
+  return earliest !== null && earliest !== head.version_number ? `approved on v${earliest}; v${head.version_number} not yet approved` : `v${head.version_number} not fully approved yet`;
+}
+
 export function buildStageDigest(
   template: WorkflowTemplate,
   state: WorkflowState,
-  project: Pick<Project, 'objective' | 'audience' | 'data_files'> & Partial<Pick<Project, 'facts'>>,
+  project: Pick<Project, 'objective' | 'audience' | 'data_files'> & Partial<Pick<Project, 'facts' | 'manual_checks' | 'manual_check_versions'>>,
   bundles: Record<string, StageArtifactBundle>,
   upToStageId: string
 ): StageDigest {
@@ -363,6 +397,7 @@ export function buildStageDigest(
             ? `${stage.label} (the user's first draft, written before this workflow began and carried into it — the existing draft to build on)`
             : `${stage.label} (written before this stage was added — its current text, which this stage's work applies to)`,
           summary, ...(headVersion?.version_number ? { version: headVersion.version_number } : {}),
+          ...withApproval(stage, bundle?.versions ?? [], project),
         });
         texts.push(text);
       }
@@ -391,7 +426,7 @@ export function buildStageDigest(
         : pending
           ? `${stage.label} (being revised — latest saved, not yet signed off)`
           : leftOpen ? `${stage.label} (left open)` : stage.label;
-    prior_stages.push({ stage_id: stage.id, label, summary, ...(headVersion?.version_number ? { version: headVersion.version_number } : {}) });
+    prior_stages.push({ stage_id: stage.id, label, summary, ...(headVersion?.version_number ? { version: headVersion.version_number } : {}), ...withApproval(stage, bundle?.versions ?? [], project) });
     texts.push(text);
   });
 
@@ -431,6 +466,7 @@ export function buildStageDigest(
     // quoting it "exactly" carried November 12 into the repairs (8 Oct).
     figures: withoutSuperseded(establishedFigures(template, state, bundles, upToStageId), supersededFactValues(project.facts)),
     later_stages: cutoff >= 0 ? template.stages.slice(cutoff + 1).map((s) => s.label.slice(0, 120)) : [],
+    ...(cutoff >= 0 ? { this_version: (bundles[template.stages[cutoff].id]?.versions.at(-1)?.version_number ?? 0) + 1 } : {}),
     ...reviewedPrompt(template, state, bundles, cutoff),
   };
 }

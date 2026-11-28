@@ -38,6 +38,7 @@ import type { OutlineSection, StageRecommendation } from '@/types';
 import { approverFindings, approverSources } from '@/lib/workflow/approver-support';
 import { figureFindings, figureSources } from '@/lib/workflow/figure-support';
 import { writtenClaimFindings } from '@/lib/workflow/claim-support';
+import { versionConflicts, versionRefFindings } from '@/lib/workflow/version-refs';
 import { rendererHoldsItems } from '@/lib/workflow/stage-artifact';
 import { freshOrPage } from '@/lib/workflow/fresh-manuscript';
 
@@ -158,6 +159,8 @@ export function useStageEvaluation({
         evaluationRecord(response, p.model, 'manual', [
           ...figureFindings(version.content, figureSources(p, b, stage.id)),
           ...approverFindings(version.content, approverSources(p)),
+          // Versions it names that the saved stages contradict (L-341).
+          ...(rendererHoldsItems(stage.renderer) ? [] : versionRefFindings(versionConflicts(t, b, p, stage.id, version.content).map((c) => (c.kind === 'self' ? { ...c, current: version.version_number } : c)))),
           ...(rendererHoldsItems(stage.renderer) ? [] : await writtenClaimFindings(p, stage.label, version.content)),
         ])
       );

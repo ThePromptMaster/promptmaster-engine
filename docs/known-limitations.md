@@ -6745,3 +6745,41 @@ Limits:
   or words. A version that reflects a decision without naming it still shows as outdated.
 - A finished stage that records no series is never called outdated by this note. Only a change that
   reopens it says so.
+
+### L-341 — The version numbers a record names come from the saved stages (2026-11-28)
+
+Sean wrote about two runs (28 Nov):
+- Larkspur retest: "the saved status table inside Scorecard still said Outreach v2 was current. Both places
+  made clear that the replacement wording needed approval, but they pointed the reviewer to different
+  drafts. Can the status table pull the current version and approval status directly from the saved
+  Outreach stage?"
+- Quartz: "Claude updated the rider notice to v6 but left the staff handoff pointing to v5. … show the
+  conflict as soon as someone opens the project."
+
+In Larkspur the Outreach stage was saved as v3, approved on v1, but its own text was headed "Outreach
+Wording v2". The model had counted its revisions of the wording, not the saves; v2 was a save that applied
+three findings and kept the wording. The Scorecard copied that label. Nothing in code wrote or checked a
+version number in text.
+
+Now:
+- **What writers are told.** Each earlier document a writer reads carries its saved version and its
+  approval as saved: "### Outreach Wording — v3 (approved on v1; v3 not yet approved)" (`approvalWords`).
+  The writer is told to use those, never a label inside a document. A stage is told the number it will be
+  saved as (`this_version`).
+- **The check.** `versionConflicts` reads a text's lines. A line that names a stage by its label or short
+  label and gives a version is checked against that stage's saved head:
+  - an older version presented as current or pending;
+  - a version that does not exist;
+  - a title giving its own stage another number;
+  - one item at two versions in the same text, both presented as in use ("rider notice v5" beside "v6").
+- **What happens to a conflict.** Each becomes a check finding (`versionRefFindings`) on the page's stage
+  check and on Go's. The project view shows them under the stage status line, this stage's first, with a
+  link to each stage (`VersionConflictsNote`). Before Go saves a revision, a number it names for another
+  stage is brought up to that stage's saved one in code (`refreshVersionRefs`); its own title is left to
+  the writer.
+
+Limits:
+- A record named only by an id the user made up ("LRK-OW-001 v2", with no stage label on the line) is not
+  read.
+- An approval status written in words ("Approved, current") is not corrected in code, only the number.
+  The finding says what to write.

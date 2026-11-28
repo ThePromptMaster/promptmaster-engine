@@ -11,6 +11,7 @@ import {
   manuscriptCut,
   summariseStageContent,
   type StageArtifactBundle,
+  approvalWords,
 } from './digest';
 import { serializeItems } from './stage-artifact';
 import type { WorkflowEvent } from './types';
@@ -397,3 +398,15 @@ describe('the deliverable is produced from the reviewed prompt (3 Oct, Single Ou
 function initialStateFor() {
   return projectState(BOOK_V1, []);
 }
+
+// 28 Nov (Sean, Larkspur retest; L-341): what each earlier record's approval is, as saved.
+describe('a writer is told each record\'s saved approval and its own next number', () => {
+  const stage = { id: 'o', label: 'Outreach', exit_criteria: [{ id: 'o.ok', label: 'I approve', check: 'manual', authority: 'reserved' }] } as never;
+  const versions = [{ id: 'a', version_number: 1 }, { id: 'b', version_number: 2 }, { id: 'c', version_number: 3 }];
+  it('in words', () => {
+    expect(approvalWords(stage, versions, { manual_checks: { 'o.ok': true }, manual_check_versions: { 'o.ok': 'a' } })).toBe('approved on v1; v3 not yet approved');
+    expect(approvalWords(stage, versions, { manual_checks: { 'o.ok': true }, manual_check_versions: { 'o.ok': 'c' } })).toBe('approved (v3)');
+    expect(approvalWords(stage, versions, {})).toBe('not approved yet');
+    expect(approvalWords({ id: 'x', label: 'X', exit_criteria: [] } as never, versions, {})).toBeUndefined();
+  });
+});

@@ -91,6 +91,7 @@ import { unmetHumanRequirements } from '@/lib/workflow/human-requirements';
 import { approverFindings, approverSources } from '@/lib/workflow/approver-support';
 import { claimsInstruction, claimsStillIn, dependentClaimsFor } from '@/lib/workflow/dependent-claims';
 import { dutiesNobodyGave, writtenClaimFindings } from '@/lib/workflow/claim-support';
+import { refreshVersionRefs, versionConflicts, versionRefFindings } from '@/lib/workflow/version-refs';
 import { isSuperseded, markSuperseded, replacedValues } from '@/lib/workflow/superseded-rows';
 import { refreshStatusWords } from '@/lib/workflow/status-words';
 import { approvedCopiesFor, approvedSources } from '@/lib/workflow/approved-copy';
@@ -1161,7 +1162,7 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
         ? askedOfStage(instruction, ctx.project.facts, ctx.bundles[ctx.stage.id]?.versions.at(-1)?.created_at, ctx.loadEvents ? await ctx.loadEvents() : [])
         : null;
       const checked = asked
-        ? await keptAndSupplied(ctx, head, split.body, asked.asked, supersededFactValues(ctx.project.facts, (ctx.project.inherited?.inForce ?? []).filter((r) => !r.exceptedBy).map((r) => r.fact.statement)), asked.rewrite)
+        ? await keptAndSupplied(ctx, head, split.body, asked.asked, supersededFactValues(ctx.project.facts, (ctx.project.inherited?.inForce ?? []).filter((r) => !r.exceptedBy).map((r) => r.fact.statement)), asked.rewrite, ctx.stage.id)
         : { content: split.body, notes: [] };
       let content = checked.content;
       // The user's own latest version outranks an older fact it changed: a
@@ -1732,7 +1733,7 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
       // the greeting and the sign-off) — never a line stating a replaced value.
       // Not when it was shortening to meet a limit: what went is what was asked.
       const asked = before || measuredFails.length ? null : askedOfStage(why, ctx.project.facts, headVersion?.created_at, ctx.loadEvents ? await ctx.loadEvents() : []);
-      const checked = asked ? await keptAndSupplied(ctx, head, content, asked.asked, superseded, asked.rewrite) : { content, notes: [] as string[] };
+      const checked = asked ? await keptAndSupplied(ctx, head, content, asked.asked, superseded, asked.rewrite, target.id) : { content, notes: [] as string[] };
       content = checked.content;
       if (whole.continued || checked.notes.length) stillUnmet = unmetMeasurementsOf(ctx, target, content);
       // A repair does not undo the user's own latest version either (10 Oct),
@@ -2061,6 +2062,8 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
         evaluationRecord(res, ctx.project.model, 'manual', [
           ...figureFindings(version.content, figureSources(ctx.project, ctx.bundles, ctx.stage.id)),
           ...approverFindings(version.content, approverSources(ctx.project)),
+          // Versions it names that the saved stages contradict (L-341).
+          ...(rendererHoldsItems(ctx.stage.renderer) ? [] : versionRefFindings(versionConflicts(ctx.template, ctx.bundles, ctx.project, ctx.stage.id, version.content).map((c) => (c.kind === 'self' ? { ...c, current: version.version_number } : c)))),
           // 18 Oct (Summit): a conclusion the corrected facts no longer support is a finding, not a pass.
           ...(rendererHoldsItems(ctx.stage.renderer) ? [] : await writtenClaimFindings(ctx.project, ctx.stage.label, version.content, ctx.signal)),
         ])
@@ -2958,7 +2961,9 @@ async function keptAndSupplied(
   asked: string,
   superseded: readonly SupersededValue[],
   /** The work itself changed since `head` (L-327): nothing of it is put back. */
-  rewrite = false
+  rewrite = false,
+  /** The stage being revised: the versions it names for other stages are read against the saved ones. */
+  stageId: string = ctx.stage.id
 ): Promise<{ content: string; notes: string[] }> {
   if (!head.trim() || !content.trim()) return { content, notes: [] };
   const removed = notRemovedByUser(ctx.project.removed_text);
@@ -2979,7 +2984,10 @@ async function keptAndSupplied(
   // facilitators still unengaged.
   const duties = await dutiesNobodyGave(ctx.project, 'the revision', head, kept.text, ctx.signal);
   if (duties.length) notes.push(`It gives people steps the material does not give them: ${describeLines(duties.map((c) => c.quote), 3)}. Check them before anyone acts on this version.`);
-  return { content: kept.text, notes };
+  // The versions it names for other stages, from the saved record (28 Nov, Larkspur; L-341).
+  const refs = refreshVersionRefs(kept.text, versionConflicts(ctx.template, ctx.bundles, ctx.project, stageId, kept.text));
+  if (refs.changed.length) notes.push(`Wrote the saved version numbers: ${refs.changed.join('; ')}.`);
+  return { content: refs.text, notes };
 }
 
 /**

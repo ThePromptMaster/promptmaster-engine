@@ -1,0 +1,198 @@
+/**
+ * The versions a text names, checked against the saved stages (28 Nov, Sean; L-341). Pure.
+ *
+ * Larkspur retest: "the saved status table inside Scorecard still said Outreach v2 was current.
+ * Both places made clear that the replacement wording needed approval, but they pointed the
+ * reviewer to different drafts. Can the status table pull the current version and approval status
+ * directly from the saved Outreach stage?" Quartz: "Claude updated the rider notice to v6 but left
+ * the staff handoff pointing to v5 … show the conflict as soon as someone opens the project."
+ *
+ * A text names a stage by its label ("Outreach Wording", "Outreach") and a version ("v2",
+ * "version 2") on the same line. Where that line presents the version as current, pending or the
+ * latest, and the stage's saved head is another number, the two disagree. A heading that names
+ * the text's own stage with a number other than its own does too.
+ */
+
+import type { AuditFinding } from '@/types';
+import type { Project } from '@/types/project';
+import { approvalWords } from './digest';
+import type { WorkflowTemplate } from './types';
+
+export interface VersionConflict {
+  /** The stage whose text names the version. */
+  stageId: string;
+  /** The line, as written (at most 220 characters). */
+  line: string;
+  /** The stage it names, and the number it gives. */
+  names: { stageId: string; label: string; named: number };
+  /** That stage's saved version, and its approval in words. */
+  current: number;
+  approval?: string;
+  /**
+   * older: an earlier version called current; missing: no such version; self: its own heading;
+   * item: one part of the text calls an item's earlier version current while another names a later one.
+   */
+  kind: 'older' | 'missing' | 'self' | 'item';
+}
+
+type Bundles = Readonly<Record<string, { versions: readonly { id: string; version_number: number; content?: string | null }[] } | undefined>>;
+
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** Words that present a version as the one in use. */
+const AS_CURRENT = /\b(?:current|latest|pending|awaiting|in force|in use|now|this version|live)\b/i;
+/** Words that present it as history. */
+const AS_HISTORY = /\b(?:stale|superseded|history|historical|earlier|previous|former|formerly|retired|replaced|no longer|was|were|baseline record|archived)\b/i;
+const VERSION_AFTER = /\b(?:v|version\s+)(\d{1,3})\b/i;
+
+/** The names a stage goes by, longest first: "Outreach Wording", "Outreach". */
+function namesOf(stage: WorkflowTemplate['stages'][number]): string[] {
+  return [...new Set([stage.label, stage.short_label].filter((x): x is string => Boolean(x && x.trim().length >= 4)).map((x) => x.trim()))].sort((a, b) => b.length - a.length);
+}
+
+/** The first version the line names after `at`, within the same table cell or the next one. */
+function versionAfter(line: string, at: number): number | null {
+  const rest = line.slice(at, at + 90);
+  const m = VERSION_AFTER.exec(rest);
+  if (!m) return null;
+  // Not past a second cell boundary: "| Outreach | LRK-OW-001 v2 |" yes, a version three cells on no.
+  if ((rest.slice(0, m.index).match(/\|/g) ?? []).length > 1) return null;
+  return Number(m[1]);
+}
+
+export function versionConflicts(
+  template: Pick<WorkflowTemplate, 'stages'>,
+  bundles: Bundles,
+  project: Partial<Pick<Project, 'manual_checks' | 'manual_check_versions'>>,
+  stageId: string,
+  /** The text to read; the stage's saved head when absent. */
+  text?: string
+): VersionConflict[] {
+  const content = text ?? bundles[stageId]?.versions.at(-1)?.content ?? '';
+  if (!content.trim()) return [];
+  const own = template.stages.find((s) => s.id === stageId);
+  const ownHead = bundles[stageId]?.versions.at(-1)?.version_number ?? 0;
+  const out: VersionConflict[] = [];
+  // Its own title is its first heading; a later heading naming an earlier version heads history it keeps.
+  const title = content.split('\n').map((l) => l.trim()).find((l) => /^#{1,6}\s/.test(l)) ?? null;
+  for (const raw of content.split('\n')) {
+    const line = raw.trim();
+    if (!line) continue;
+    const heading = line === title;
+    for (const stage of template.stages) {
+      const head = bundles[stage.id]?.versions.at(-1)?.version_number;
+      if (!head) continue;
+      const self = stage.id === stageId;
+      if (self && !heading) continue;
+      let found: { at: number; label: string } | null = null;
+      for (const name of namesOf(stage)) {
+        const m = new RegExp(`(?<![\\p{L}\\p{N}])${escape(name)}(?![\\p{L}\\p{N}])`, 'iu').exec(line);
+        if (m) {
+          found = { at: m.index + m[0].length, label: name };
+          break;
+        }
+      }
+      if (!found) continue;
+      const named = versionAfter(line, found.at);
+      if (named === null) continue;
+      if (self) {
+        // Its own heading: the text is about to be, or is, its stage's saved version.
+        const expected = text === undefined ? ownHead : ownHead + 1;
+        if (named !== expected && named !== ownHead) out.push({ stageId, line: line.slice(0, 220), names: { stageId, label: found.label, named }, current: expected, kind: 'self' });
+        continue;
+      }
+      if (named > head) {
+        out.push({ stageId, line: line.slice(0, 220), names: { stageId: stage.id, label: found.label, named }, current: head, approval: approvalWords(stage as never, bundles[stage.id]?.versions as never, project), kind: 'missing' });
+      } else if (named < head && AS_CURRENT.test(line) && !AS_HISTORY.test(line)) {
+        out.push({ stageId, line: line.slice(0, 220), names: { stageId: stage.id, label: found.label, named }, current: head, approval: approvalWords(stage as never, bundles[stage.id]?.versions as never, project), kind: 'older' });
+      }
+    }
+  }
+  void own;
+  out.push(...itemConflicts(stageId, content));
+  return out;
+}
+
+/** "rider notice v5", "Rider notice wording v6": up to three words before the version. */
+const ITEM_REF = /\b([A-Za-z][\w'-]*(?:\s+[A-Za-z][\w'-]*){0,2})\s+v(\d{1,3})\b/g;
+const NOT_ITEM = /^(?:the|a|an|and|or|of|to|in|on|is|as|at|by|for|from|with|this|that|its|their|our|your|version|draft|text|wording|current|now|see|per|under)$/i;
+
+function itemKey(words: string): string {
+  const kept = words.toLowerCase().split(/\s+/).filter((w) => !NOT_ITEM.test(w) && !/^(?:wording|text|version|draft|copy)$/.test(w));
+  return kept.slice(-2).join(' ');
+}
+
+/**
+ * One item at two versions in the same text, both presented as in use (Quartz, 28 Nov: "the staff
+ * handoff pointing to v5" after the rider notice became v6). The lower is the one out of step.
+ */
+function itemConflicts(stageId: string, content: string): VersionConflict[] {
+  const seen = new Map<string, { n: number; line: string; label: string }[]>();
+  for (const raw of content.split('\n')) {
+    const line = raw.trim();
+    if (!line || !AS_CURRENT.test(line) || AS_HISTORY.test(line)) continue;
+    for (const m of line.matchAll(ITEM_REF)) {
+      const key = itemKey(m[1]);
+      if (!key || key.length < 4) continue;
+      const list = seen.get(key) ?? [];
+      list.push({ n: Number(m[2]), line: line.slice(0, 220), label: m[1].trim() });
+      seen.set(key, list);
+    }
+  }
+  const out: VersionConflict[] = [];
+  for (const list of seen.values()) {
+    const top = Math.max(...list.map((x) => x.n));
+    for (const x of list) {
+      if (x.n < top && !out.some((o) => o.line === x.line)) out.push({ stageId, line: x.line, names: { stageId, label: x.label, named: x.n }, current: top, kind: 'item' });
+    }
+  }
+  return out;
+}
+
+export const VERSION_NAMED = 'Version named';
+
+/** Each disagreement as a check finding, with the number and approval to write. */
+export function versionRefFindings(conflicts: readonly VersionConflict[]): AuditFinding[] {
+  return conflicts.slice(0, 8).map((c, i) => ({
+    id: `version-ref-${i + 1}`,
+    category: VERSION_NAMED,
+    summary:
+      c.kind === 'self'
+        ? `The heading "${c.line}" names this text v${c.names.named}; it is saved as v${c.current}.`
+        : c.kind === 'item'
+          ? `"${c.line}" presents ${c.names.label} v${c.names.named} as in use, while this text also names v${c.current} as in use.`
+        : `"${c.line}" names ${c.names.label} v${c.names.named}${c.kind === 'older' ? ' as current' : ''}; ${c.names.label} is saved as v${c.current}${c.approval ? `, ${c.approval}` : ''}.`,
+    suggested_change:
+      c.kind === 'self'
+        ? `Call this text v${c.current}; earlier versions keep their own numbers.`
+        : c.kind === 'item'
+          ? `Make every part point to the same version of it (v${c.current}, if that is the current one); keep v${c.names.named} only as history.`
+        : `Write ${c.names.label} v${c.current}${c.approval ? ` (${c.approval})` : ''} where this line names the version in use; keep v${c.names.named} only as history.`,
+  }));
+}
+
+/**
+ * The text with each version it names for another stage brought up to that stage's saved number,
+ * in code (L-341: "pull the current version … directly from the saved Outreach stage"). Only the
+ * number right after the stage's name on a line that calls it current; its own heading is left to
+ * the writer, who is told the number it is saved as.
+ */
+export function refreshVersionRefs(text: string, conflicts: readonly VersionConflict[]): { text: string; changed: string[] } {
+  const changed: string[] = [];
+  const lines = text.split('\n');
+  for (const c of conflicts) {
+    if (c.kind !== 'older') continue;
+    const i = lines.findIndex((l) => l.trim().slice(0, 220) === c.line);
+    if (i < 0) continue;
+    const m = new RegExp(`(?<![\\p{L}\\p{N}])${escape(c.names.label)}(?![\\p{L}\\p{N}])`, 'iu').exec(lines[i]);
+    if (!m) continue;
+    const from = m.index + m[0].length;
+    const rest = lines[i].slice(from);
+    const v = VERSION_AFTER.exec(rest.slice(0, 90));
+    if (!v || Number(v[1]) !== c.names.named) continue;
+    const at = from + v.index;
+    const replaced = v[0].replace(String(c.names.named), String(c.current));
+    lines[i] = lines[i].slice(0, at) + replaced + lines[i].slice(at + v[0].length);
+    changed.push(`${c.names.label} v${c.names.named} → v${c.current}`);
+  }
+  return { text: lines.join('\n'), changed };
+}

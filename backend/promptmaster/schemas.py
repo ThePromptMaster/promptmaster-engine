@@ -621,6 +621,8 @@ class StageDigestEntry(BaseModel):
     summary: str = Field(default="", description="A few lines. Used when no text was sent.")
     text: str = Field(default="", max_length=200_000, description="The latest saved version, in full unless truncated.")
     version: int | None = Field(default=None, description="The saved version number the text is.")
+    #: Its approval as saved (28 Nov, L-341): "approved on v1; v3 not yet approved". Empty when the stage has none.
+    approval: str = Field(default="", max_length=200)
     truncated: bool = Field(default=False, description="The text was cut to fit the budget.")
 
 
@@ -692,6 +694,8 @@ class StageDigest(BaseModel):
     figures: list["EstablishedFigure"] = Field(default_factory=list, max_length=60)
     #: The stages after this one, by label. Their content is out of scope here.
     later_stages: list[str] = Field(default_factory=list, max_length=40)
+    #: The version this stage's text will be saved as (28 Nov, L-341): what it calls itself.
+    this_version: int | None = None
     #: The instruction the user reviewed, which this stage's deliverable is
     #: produced from (Single Output: Review → Output). Empty when there is none.
     reviewed_prompt: str = Field(default="", max_length=20_000)

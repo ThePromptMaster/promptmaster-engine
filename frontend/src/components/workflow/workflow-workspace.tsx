@@ -150,6 +150,8 @@ import { useBriefChange } from './use-brief-change';
 import { useTaskReconcile } from './use-task-reconcile';
 import { StageStatusLine } from './stage-status-line';
 import { OutdatedNote } from './outdated-note';
+import { VersionConflictsNote } from './version-conflicts-note';
+import { versionConflicts } from '@/lib/workflow/version-refs';
 import { outdatedRecord } from '@/lib/workflow/outdated';
 import { latestChangeGroup, latestUpdate } from '@/lib/workflow/latest-update';
 import { stageStatusSummary } from '@/lib/workflow/stage-status';
@@ -1472,6 +1474,11 @@ export function WorkflowWorkspace({
     () => (stage ? outdatedRecord({ template, state, bundles: stageBundles, facts: project.facts, stageId: stage.id }) : null),
     [stage, template, state, stageBundles, project.facts]
   );
+  // Versions any record names that the saved stages contradict, shown on open (L-341): this stage's first.
+  const conflictsNow = useMemo(() => {
+    const all = template.stages.filter((st) => !rendererHoldsItems(st.renderer)).flatMap((st) => versionConflicts(template, stageBundles, project, st.id));
+    return stage ? [...all.filter((c) => c.stageId === stage.id), ...all.filter((c) => c.stageId !== stage.id)] : all;
+  }, [template, stageBundles, project, stage]);
   const briefChange = useMemo(() => openBriefChange(events ?? [], state), [events, state]);
   const heldHereNow = useMemo(() => heldStages(project.inherited, events).get(stageId), [project.inherited, events, stageId]);
   // A commitments sign-off on a version that proposes none is recorded as not
@@ -3351,6 +3358,7 @@ export function WorkflowWorkspace({
           />
           <StageStatusLine line={stageStatus} />
           <OutdatedNote record={outdatedHere} stageName={(id) => stageNameShown(id, 'short')} onOpenStage={(id) => setViewingStageId(id === state.current_stage_id ? null : id)} />
+          <VersionConflictsNote conflicts={conflictsNow} stageName={(id) => stageNameShown(id, 'short')} onOpenStage={(id) => setViewingStageId(id === state.current_stage_id ? null : id)} />
           <WebFoundNotice projectId={project.id} stageId={stage.id} />
           <SentRecord
             head={headVersion ? { id: headVersion.id, version_number: headVersion.version_number } : null}

@@ -31,7 +31,8 @@ export function OutdatedNote({
   const t = useT();
   if (!record || !record.later.length) return null;
   const newest = record.later[0];
-  const ids = record.later.flatMap((l) => l.ids);
+  // Each fact by the decision it records first ("D5", not the packet "P4" it also names).
+  const ids = record.later.map((l) => l.ids[0]).filter(Boolean);
   const what = ids.length === record.later.length ? ids.join(', ') : t('odt.decisions', { count: record.later.length + record.more });
   const quote = newest.statement.length > 280 ? `${newest.statement.slice(0, 279)}…` : newest.statement;
   return (
