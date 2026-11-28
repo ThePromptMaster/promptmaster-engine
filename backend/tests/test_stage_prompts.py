@@ -907,3 +907,19 @@ def test_every_stage_prompt_says_a_role_is_not_a_task(basic_inputs, prose_stage,
     assert "A role or title is not a task" in system
     assert "Never put a named person into a role the material says is unfilled" in system
     assert '"Owner: to confirm"' in system
+
+
+def test_the_writer_is_told_the_saved_versions_and_its_own_number(basic_inputs, prose_stage):
+    """28 Nov (Sean, Larkspur retest; L-341): the Scorecard's status table said Outreach v2 was current
+    while the Outreach stage was v3, approved on v1; the Outreach text headed itself "v2"."""
+    from promptmaster.schemas import StageDigest, StageDigestEntry
+    digest = StageDigest(
+        objective="Four records",
+        prior_stages=[StageDigestEntry(stage_id="outreach_wording", label="Outreach Wording", text="# Outreach Wording v2\nThis position requires three days onsite.", version=3, approval="approved on v1; v3 not yet approved")],
+        this_version=6,
+    )
+    system, user = build_stage_prompt(basic_inputs, prose_stage, digest)
+    both = system + user
+    assert "### Outreach Wording — v3 (approved on v1; v3 not yet approved)" in both
+    assert "never a version label written inside a document" in both
+    assert "THIS STAGE'S TEXT WILL BE SAVED AS v6." in both

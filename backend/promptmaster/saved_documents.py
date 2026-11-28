@@ -51,6 +51,17 @@ DOCUMENTS_RULE = (
 )
 
 
+#: 28 Nov (Sean, Larkspur retest; L-341): "the saved status table inside Scorecard still said
+#: Outreach v2 was current", while the Outreach stage was v3, approved on v1. The Outreach text
+#: headed itself "Outreach Wording v2" (the model counting its own revisions), and the Scorecard
+#: copied that label.
+VERSIONS_RULE = (
+    " The version after each document's heading (— vN), and the approval beside it, are PromptMaster's "
+    "saved record. Wherever your text names a record's version or approval status, use those numbers and "
+    "that status, never a version label written inside a document."
+)
+
+
 def format_prior_documents(digest: StageDigest, empty: str = "(nothing completed before this stage)") -> str:
     """Each earlier stage, in order: its full saved text where sent, else its summary."""
     if not digest.prior_stages:
@@ -63,6 +74,8 @@ def format_prior_documents(digest: StageDigest, empty: str = "(nothing completed
         if text:
             any_text = True
             version = f" — v{entry.version}" if entry.version else ""
+            if entry.version and entry.approval.strip():
+                version += f" ({' '.join(entry.approval.split())})"
             cut = " (cut to fit; the rest is not shown)" if entry.truncated else ""
             blocks.append(f"### {label}{version}{cut}\n--- BEGIN SAVED DOCUMENT ---\n{text}\n--- END SAVED DOCUMENT ---")
         else:
@@ -71,5 +84,5 @@ def format_prior_documents(digest: StageDigest, empty: str = "(nothing completed
             summary = entry.summary.strip() or "(no summary recorded)"
             blocks.append(f"- {label}: {summary}")
     if any_text:
-        blocks.insert(0, DOCUMENTS_RULE)
+        blocks.insert(0, DOCUMENTS_RULE + VERSIONS_RULE)
     return "\n\n".join(blocks)
