@@ -165,3 +165,27 @@ describe('what an outreach round delivers (27 Nov pass)', () => {
     expect(doc.text).not.toContain('"items"');
   });
 });
+
+// 28 Nov (Sean, Helix Alder; L-336): "Go stopped at Contacts" 28 seconds before a change reopened
+// the brief, and the brief was never rechecked: the stop stood, and Go raised it again first.
+describe('a stop for material gives way to a stage the change reopened', () => {
+  const contacts = stage('contacts');
+  const first = template.stages[0];
+  const facts = { outreach: outreachFacts({ template, stage: contacts, bundles: {}, webOn: true, running: false }) };
+  const base = initialState(template);
+  const reopened = { ...base, stages: { ...base.stages, [first.id]: { ...base.stages[first.id], status: 'stale' as const, stale: { since: '2026-11-28T07:28:40.000Z', reason: 'D3 changed the role.' } } } };
+
+  it('is not raised while another stage waits for its recheck', () => {
+    const need = needsUser({ state: reopened as never, stage: contacts, stageEvaluation: evaluation, allowed: [], policy: 'autonomous', outlineStageId: null, facts });
+    expect(need?.kind).not.toBe('import_contacts');
+  });
+
+  it('a stop raised before the change no longer holds; one raised after it still does', async () => {
+    const { overtakenByChange } = await import('./needs');
+    expect(overtakenByChange({ kind: 'import_contacts', stageId: contacts.id, raisedAt: '2026-11-28T07:28:12.000Z' } as never, reopened as never)).toBe(true);
+    expect(overtakenByChange({ kind: 'import_contacts', stageId: contacts.id, raisedAt: '2026-11-28T07:29:00.000Z' } as never, reopened as never)).toBe(false);
+    // Its own stage going stale is not a change that overtakes it.
+    const own = { ...base, stages: { ...base.stages, [contacts.id]: { ...base.stages[contacts.id], status: 'stale' as const, stale: { since: '2026-11-28T07:28:40.000Z', reason: 'x' } } } };
+    expect(overtakenByChange({ kind: 'import_contacts', stageId: contacts.id, raisedAt: '2026-11-28T07:28:12.000Z' } as never, own as never)).toBe(false);
+  });
+});

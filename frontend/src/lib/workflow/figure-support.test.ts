@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { figureFindings, unsupportedFigures } from './figure-support';
+import { derivedNumbers, figureFindings, unsupportedFigures, workedResults } from './figure-support';
 
 const brief = 'Northstar: revenue $412m in FY25, up from $388.5m. Gross margin fell from 31.2% to 24.6%. Plant 3 runs at 61% utilisation.';
 
@@ -57,5 +57,29 @@ describe('calculated figures and mathematics (8 Oct; Sean, portfolio and physics
   it('LaTeX is not money: $2$, $x_1 = 0.5$ and display maths are skipped', () => {
     const text = 'The root is $2$, with $x_1 = 0.5$ and\n$$E = \\frac{1}{2} m v^2 = 4.5$$\nso the loss is $3.2m.';
     expect(unsupportedFigures(text, [])).toEqual(['$3.2m']);
+  });
+});
+
+// 28 Nov (Sean, Tern; L-337): "Go paused to ask whether to restore $100 of headroom even though the
+// update supplied a $300 cap, $120 room cost, and $80 in supplies."
+describe('three figures, one taken away from two or two from one', () => {
+  it('$100 left under a $300 cap after $120 and $80 is supported', () => {
+    expect(unsupportedFigures('Budget: $120 room, $80 supplies, $100 remaining under the cap.', ['Cap $300. Room costs $120. Supplies cost $80.'])).toEqual([]);
+    expect(derivedNumbers(new Set(['300|money', '120|money', '80|money'])).has('100|money')).toBe(true);
+    // a + b − c too.
+    expect(derivedNumbers(new Set(['300|money', '120|money', '80|money'])).has('340|money')).toBe(true);
+  });
+
+  it('a figure from nowhere is still unsupported', () => {
+    expect(unsupportedFigures('Budget: $120 room, $80 supplies, $135 remaining.', ['Cap $300. Room costs $120. Supplies cost $80.'])).toEqual(['$135']);
+  });
+
+  it('a result the text works out from supported figures is supported; a wrong sum is not', () => {
+    const sources = ['Cap $300. Room $120. Supplies $80. Printing $45. Badges $15.'];
+    expect(unsupportedFigures('Headroom: $300 − $120 − $80 − $45 − $15 = $40.', sources)).toEqual([]);
+    expect(workedResults('Headroom: $300 − $120 − $80 − $45 − $15 = $40.', () => true)).toEqual(new Set(['40']));
+    expect(workedResults('Headroom: $300 − $120 − $80 = $90.', () => true).size).toBe(0);
+    // An operand from nowhere does not make its result supported.
+    expect(workedResults('Headroom: $300 − $125 = $175.', (n) => n !== '125').size).toBe(0);
   });
 });

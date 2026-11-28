@@ -138,6 +138,12 @@ def test_a_reading_that_says_concise_is_raised_for_a_full_process_request(client
     ("Email these six test contacts in the attached sheet to show them the PromptMaster beta", True),
     ("Summarise the emails these contacts sent me last week", False),
     ("Write one email to each of my two landlords about the leak", False),
+    # 28 Nov (Sean; L-336): wording nobody may send, and "outreach" as the name of a record.
+    ("Fictional Larkspur recruiting project (internal simulation): create a baseline of four identifiable saved records — Candidate Brief, Screening Guide, Outreach and Interview Scorecard — with version history and a clear status for each record (current, stale or pending).", False),
+    ("Fictional Helix Alder outreach simulation. Create and save an internal project record with release register, exact packet text, stock ledger and training checklist. No actual sending, buying or other external action.", False),
+    ("Foxglove Components is fictional. Create a retained-search kickoff packet for a VP of Operations. Include three clearly headed parts: Role brief, Internal screening guide, and Candidate outreach. Treat outreach as draft until I approve a specific version. Do not send or contact anyone.", False),
+    ("Here is a list of 40 candidates. Write a personal note to each and send them after I approve. This is an internal exercise; nobody is authorized to contact candidates.", False),
+    ("Run an outreach campaign to these 30 prospects about the beta", True),
 ])
 def test_emails_to_a_list_are_never_the_one_stage_workflow(request_text, outreach):
     """26 Nov (Sean): each email is short, but the work is the list, the research, the approval and the send."""
@@ -178,5 +184,26 @@ def test_rule_only_sizing_reads_nothing():
         r = c.post("/api/size-request", json={"description": "A note to the team about Friday", "rule_only": True})
         assert r.json()["outreach"] is False and r.json()["by"] == "default"
         stub.generate_json.assert_not_called()
+    finally:
+        app.dependency_overrides.pop(get_client, None)
+
+
+def test_wording_nobody_may_send_is_never_the_sending_workflow():
+    """28 Nov (Sean, Larkspur; L-336): setup chose Email outreach for an internal exercise, and Go
+    stopped at Contacts asking for a list the project didn't need. A reading that picks it anyway is
+    overruled by the request's own words."""
+    from promptmaster.request_size import sends_nothing
+    assert sends_nothing("The brief says this is an internal exercise and nobody is authorized to contact candidates.")
+    assert sends_nothing("Do not send or contact anyone.")
+    assert not sends_nothing("Draft a personalised email to each and send them after I approve")
+    stub = AsyncMock()
+    stub.generate_json = AsyncMock(return_value=({"mode": "architect", "audience": "Recruiters", "workflow": "email_outreach", "workflow_reason": "Outreach."}, {}))
+    app.dependency_overrides[get_client] = lambda: stub
+    try:
+        c = TestClient(app)
+        r = c.post("/api/generate-setup", json={"objective": "Fictional Larkspur recruiting project (internal simulation): four records — Candidate Brief, Screening Guide, Outreach and Interview Scorecard. Nobody is authorized to contact candidates."})
+        assert r.json()["suggestion"]["workflow"] == "single_output"
+        r = c.post("/api/generate-setup", json={"objective": "I have a list of 10 companies from Clay; write a personal note to each and send"})
+        assert r.json()["suggestion"]["workflow"] == "email_outreach"
     finally:
         app.dependency_overrides.pop(get_client, None)

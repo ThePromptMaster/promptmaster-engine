@@ -16,7 +16,7 @@ from routers._errors import llm_http_error
 from promptmaster.schemas import GuideAnswer, GuideQuestion, PMInput, SavedSource, SetupSuggestion, ThirdPartyItem, WebUse
 from promptmaster.project_context import brought_titles
 from promptmaster import web_search
-from promptmaster.request_size import SizeRequest, SizeResponse, is_outreach, size_request
+from promptmaster.request_size import SizeRequest, SizeResponse, is_outreach, sends_nothing, size_request
 from promptmaster.workflow_designer import DesignedWorkflow, design_workflow
 from promptmaster.workflow_revision import RevisedWorkflow, revise_workflow
 from promptmaster.front_door import BRIEF_FIELDS, DraftBrief, FrontDoorTurn, Turn, front_door_turn
@@ -55,6 +55,11 @@ async def api_generate_setup(
             material=req.material,
             web_access=req.web_access,
         )
+        # Wording nobody may send is not the sending workflow, whatever the reading said (L-336):
+        # Sean's Larkspur run stopped at Contacts, asking for a list the project didn't need.
+        if suggestion.workflow == "email_outreach" and sends_nothing(" ".join([req.objective, *(a.answer for a in req.answers or [])])):
+            suggestion.workflow = "single_output"
+            suggestion.workflow_reason = "Wording only: the request says nothing is sent."
         return GenerateSetupResponse(suggestion=suggestion)
     except OpenRouterError as e:
         raise llm_http_error(e, PRESERVED_NOTHING_WRITTEN)
