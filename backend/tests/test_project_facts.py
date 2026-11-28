@@ -210,3 +210,17 @@ def test_today_is_said_with_the_facts_and_in_the_start_conversation():
     assert context_block(PMInput(objective="x", mode="analyst")) == ""
     _, user = build_front_door_prompt([Turn(role="user", content="Move the meeting to December 1.")], DraftBrief())
     assert user.startswith(today_line())
+
+
+def test_a_later_fact_is_how_a_task_the_brief_left_open_stands_now():
+    # 28 Nov (Northline): "Leave it open" in the brief kept a verified task Open.
+    inputs = PMInput(
+        objective="Legal Checklist contains one independent open task, verify entity names. Leave it open.",
+        mode="analyst",
+        facts=[AcceptedFact(statement="Legal counsel has verified the entity names against the signed charter and acquisition agreement.", source="added to the brief, 28 Nov")],
+    )
+    block = context_block(inputs)
+    assert "describes where the work started" in block
+    assert "never keep it open because the brief said to leave it open" in block
+    # Every writer reads it.
+    assert "never keep it open because the brief said to leave it open" in build_stage_prompt(inputs, StageDescriptor(id="legal_checklist", label="Legal Checklist"), StageDigest())[0] + build_stage_prompt(inputs, StageDescriptor(id="legal_checklist", label="Legal Checklist"), StageDigest())[1]

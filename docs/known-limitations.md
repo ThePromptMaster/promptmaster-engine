@@ -7082,3 +7082,39 @@ nothing and names no approver (`fact_filters._granting`, `approver`). An approve
 or an instruction ("Preserve the …"). "The board approved budget increases" is still the board's approval.
 
 Limits: a describing word not in the list ("the signed approved contract") is still read as granting.
+### L-358 — A task the user has said is done is marked done, whatever the brief said to leave (2026-11-28)
+Sean, 28 Nov, Northline PE: the brief said "Legal Checklist contains one independent open task, verify entity
+names. Leave it open." He then added "Legal counsel has verified the entity names against the signed charter and
+acquisition agreement." Legal v4 recorded the verification and kept "| 1 | Verify entity names | Open |", "because
+the checklist requires it to be left open"; the task list closed the same task as Done. "The expected result is
+that … only the Legal task closes."
+
+Why: the facts header said a later fact outranks a value in the brief, but "leave it open" read as an instruction,
+not a value. Nothing compared a status row with a fact that reports the work done.
+
+Now:
+- Every prompt's facts header says the state the brief gives a task ("leave it open", "still open", "not yet done")
+  is where the work started, and a later fact that reports it done is how it stands now.
+- Go's recheck reads every table row marked open (Open, Pending, To do, Not started, …) against the user's own
+  facts that report something done (verified, completed, signed, …) (`doneStillOpen`,
+  `lib/workflow/done-still-open.ts`); a row still open is named in one more try: "mark each done, and say it is
+  done wherever the text says it is open".
+- A row about an approval is never closed this way; only the approval gives it.
+
+Limits: rows in tables only, matched by words (each compared by its first five letters; at least two, and most, of
+the task's words);
+a task written as a list item or in prose is left to the header's rule.
+
+### L-359 — Go's facts and the user's are two changes, Go's first (2026-11-28)
+Sean, 28 Nov, Northline PE: "I added only 'Legal counsel has verified the entity names …'. I gave no approval for
+the $62M bid. Go recorded a decision saying Committee v3 was approved … Can you trace how that decision got
+recorded?"
+
+Trace: at 13:48 Go answered its own approval question and recorded "Chosen by Go … version 3 … is approved" (fixed
+in L-345). The page saw that fact only when Sean added his at 13:52, judged the two as one change, and the task
+his fact closed read "(after: Decision: Chosen by Go …)".
+
+Now: when facts Go or the policy recorded (`origin` model_assumed or policy) and the user's own arrive together,
+the watcher records them as two `brief_changed` events, Go's first (`withGoFacts`): each is judged on its own, Go's
+delegated choices still reopen what relies on them (`answeredOnStages`), and the user's change names only what they
+added.

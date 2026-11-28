@@ -4,9 +4,9 @@ import { changeWindow } from '@/lib/data/context-for-request';
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 
 import { api } from '@/lib/api/client';
-import { BRIEF_FIELDS, answeredOnStages, finishedConclusions, leftToGo, onlyFromTheChat, presentationOnly, type WatchedField } from '@/lib/workflow/brief-change';
+import { BRIEF_FIELDS, answeredOnStages, finishedConclusions, leftToGo, onlyFromTheChat, presentationOnly, withGoFacts, type WatchedField } from '@/lib/workflow/brief-change';
 import { decisionsSetAside, setAsideLater, setAsideReason, type SetAsideDecision } from '@/lib/workflow/approvals';
-import { factsText } from '@/lib/workflow/facts';
+import { factLine, factsText } from '@/lib/workflow/facts';
 import { replacementOf, rewordedOnly, stagesExtendingSeries, stagesUsingFacts, statementsOf } from '@/lib/workflow/fact-dependencies';
 import type { StageArtifactBundle } from '@/lib/workflow/digest';
 import type { NewWorkflowEvent } from '@/lib/supabase/workflow';
@@ -103,10 +103,22 @@ export function useBriefChange({
       const carried = mark && Date.now() - mark.at < CARRIED_MS ? mark.stageId : null;
       const since = changedAt.current ?? new Date().toISOString();
       changedAt.current = null;
+      // What Go recorded meanwhile and what the user added are two changes, Go's first
+      // (28 Nov, Sean, Northline; L-359): the page saw Go's "Chosen by Go" fact only with his
+      // own, and his change named Go's decision. Each is judged and recorded on its own.
+      const withGo = withGoFacts(was.facts, is.facts, p.facts);
+      const goLines = new Set(withGo.split('\n'));
+      const steps = changed.flatMap((field) =>
+        field === 'facts' && withGo !== was.facts && withGo !== is.facts
+          ? [
+              { field, before: was.facts, after: withGo, facts: (p.facts ?? []).filter((f) => f.retired_at || goLines.has(factLine(f))) },
+              { field, before: withGo, after: is.facts, facts: p.facts },
+            ]
+          : [{ field, before: was[field], after: is[field], facts: p.facts }]
+      );
       void (async () => {
-        for (const field of changed) {
-          const before = was[field];
-          const after = is[field];
+        for (const step of steps) {
+          const { field, before, after } = step;
           // The text before and after rides on the event, so a previous brief
           // can be read back (6 Oct: "previous versions remain available").
           const texts = { before: before.slice(0, BRIEF_TEXT_KEPT), after: after.slice(0, BRIEF_TEXT_KEPT) };
@@ -119,7 +131,7 @@ export function useBriefChange({
           const stages = finishedConclusions(t, s, b, since, false, true).filter((st) => st.stage_id !== carried);
           // A new decision that continues a series a stage records reopens that stage, read in code
           // (L-338: Brief v5 restated Q1–Q8, and Q9 and Q10 were judged to concern only later stages).
-          const added = field === 'facts' ? statementsOf(is.facts).filter((f) => !statementsOf(was.facts).includes(f)) : [];
+          const added = field === 'facts' ? statementsOf(after).filter((f) => !statementsOf(before).includes(f)) : [];
           const series = added.length
             ? stagesExtendingSeries(added, finishedConclusions(t, s, b, since, true, true).filter((st) => st.stage_id !== carried).map((st) => ({ stage_id: st.stage_id, label: st.label, text: b[st.stage_id]?.versions.at(-1)?.content ?? '' })))
             : [];
@@ -128,9 +140,9 @@ export function useBriefChange({
           // the text. Only those stages reopen, each with the sentence; the
           // change is recorded even when nothing is finished yet.
           if (field === 'facts') {
-            const after = new Set(statementsOf(is.facts));
+            const kept = new Set(statementsOf(after));
             // A fact only reworded, every value the same, is judged below like an added one (27 Nov).
-            const removed = statementsOf(was.facts).filter((f) => !after.has(f) && !rewordedOnly(f, replacementOf(f, p.facts ?? [])));
+            const removed = statementsOf(before).filter((f) => !kept.has(f) && !rewordedOnly(f, replacementOf(f, p.facts ?? [])));
             if (removed.length) {
               const affected = withSeries(stagesUsingFacts(
                 removed,
@@ -182,7 +194,7 @@ export function useBriefChange({
             // the facts before it could not be told apart, L-322). Nothing reopens: there is nothing
             // finished, and a draft saved from before it is caught by what Go saves next.
             if (field === 'facts') {
-              const onlyOffered = onlyFromTheChat(before, p.facts);
+              const onlyOffered = onlyFromTheChat(before, step.facts);
               await append({ type: 'brief_changed', stage_id: at, payload: { field, kind: 'fact', presentation_only: false, affected: onlyOffered ? [] : series, ...(onlyOffered && series.length ? { proposed: series } : {}), ...(onlyOffered ? { offered: true } : {}), ...texts } });
             }
             continue;
@@ -192,11 +204,11 @@ export function useBriefChange({
             // An answer given to Go is judged against every finished stage, and
             // the stage it was given on is then left to Go, which acts on it
             // there (4 Nov).
-            const judged = leftToGo(impact.affected, field === 'facts' ? answeredOnStages(before, p.facts, t.stages.map((st) => st.id)) : null);
+            const judged = leftToGo(impact.affected, field === 'facts' ? answeredOnStages(before, step.facts, t.stages.map((st) => st.id)) : null);
             const affected = withSeries(judged.affected);
             const left = judged.left;
             // Recorded from a side-chat reply: offered, and nothing reopens until the user says so (5 Nov).
-            const onlyOffered = field === 'facts' && onlyFromTheChat(before, p.facts);
+            const onlyOffered = field === 'facts' && onlyFromTheChat(before, step.facts);
             await append({
               type: 'brief_changed', stage_id: at,
               payload: {
@@ -209,7 +221,7 @@ export function useBriefChange({
           } catch {
             // Not being able to judge it is no reason to reopen everything:
             // the change stands, and only what code finds is marked.
-            if (series.length && !onlyFromTheChat(before, p.facts)) {
+            if (series.length && !onlyFromTheChat(before, step.facts)) {
               await append({ type: 'brief_changed', stage_id: at, payload: { field, kind: 'fact', presentation_only: false, affected: series, method: 'decision_series', ...texts } }).catch(() => undefined);
             }
           }

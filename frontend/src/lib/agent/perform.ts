@@ -93,6 +93,7 @@ import { unmetHumanRequirements } from '@/lib/workflow/human-requirements';
 import { approverFindings, approverSources } from '@/lib/workflow/approver-support';
 import { claimsInstruction, claimsStillIn, dependentClaimsFor } from '@/lib/workflow/dependent-claims';
 import { dutiesNobodyGave, writtenClaimFindings } from '@/lib/workflow/claim-support';
+import { doneStillOpen, usersOwnFacts } from '@/lib/workflow/done-still-open';
 import { refreshVersionRefs, versionConflicts, versionRefFindings } from '@/lib/workflow/version-refs';
 import { isSuperseded, markSuperseded, replacedValues } from '@/lib/workflow/superseded-rows';
 import { refreshStatusWords } from '@/lib/workflow/status-words';
@@ -1677,6 +1678,16 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
       if (content && staleClaims.length) {
         ({ res, content } = await attempt(
           `${instruction} YOUR PREVIOUS ATTEMPT KEPT THESE SENTENCES WORD FOR WORD, though they no longer follow: ${staleClaims.map((c) => `"${c.quote}"`).join('; ')}. Rewrite or remove each.`
+        ));
+        leftover = content ? leftoverIn(content) : [];
+        staleClaims = content ? claimsStillIn(content, claims) : [];
+      }
+      // A task the user has said is done, still marked open (28 Nov, Sean, Northline; L-358): the brief's
+      // "Leave it open" kept "Verify entity names | Open" after counsel had verified them.
+      const stillOpen = content && !before ? doneStillOpen(content, usersOwnFacts(ctx.project.facts)) : [];
+      if (stillOpen.length) {
+        ({ res, content } = await attempt(
+          `${instruction} YOUR PREVIOUS ATTEMPT STILL MARKS AS OPEN WHAT THE USER HAS RECORDED AS DONE: ${stillOpen.map((s) => `"${s.task}" (${s.status}) — the user's fact: "${s.fact}"`).join('; ')}. Mark each done, and say it is done wherever the text says it is open: the brief's "leave it open" described where the work started.`
         ));
         leftover = content ? leftoverIn(content) : [];
         staleClaims = content ? claimsStillIn(content, claims) : [];
