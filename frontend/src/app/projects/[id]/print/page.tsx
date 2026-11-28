@@ -5,9 +5,9 @@ import { use, useEffect, useMemo, useState } from 'react';
 import { MarkdownOutput } from '@/components/shared/markdown-output';
 import { ProjectImagesProvider } from '@/components/shared/project-images';
 import { toManuscriptMarkdown } from '@/lib/export/project-export';
-import { getLatestTemplate, getTemplateById } from '@/lib/supabase/workflow';
-import { initialState } from '@/lib/workflow/engine';
-import type { WorkflowTemplate } from '@/lib/workflow/types';
+import { getLatestTemplate, getTemplateById, listWorkflowEvents } from '@/lib/supabase/workflow';
+import { initialState, projectState } from '@/lib/workflow/engine';
+import type { WorkflowEvent, WorkflowTemplate } from '@/lib/workflow/types';
 import { useProjectStore } from '@/stores/project-store';
 import { useT } from '@/lib/i18n/i18n-provider';
 
@@ -26,9 +26,12 @@ export default function PrintPage({ params }: { params: Promise<{ id: string }> 
   const error = useProjectStore((s) => s.error);
   const loadProject = useProjectStore((s) => s.loadProject);
   const [template, setTemplate] = useState<WorkflowTemplate | null>(null);
+  // The log, so the print view reads approvals as the page does (L-355); none is no reason not to print.
+  const [events, setEvents] = useState<WorkflowEvent[]>([]);
 
   useEffect(() => {
     void loadProject(id);
+    listWorkflowEvents(id).then(setEvents).catch(() => setEvents([]));
   }, [id, loadProject]);
 
   useEffect(() => {
@@ -40,8 +43,14 @@ export default function PrintPage({ params }: { params: Promise<{ id: string }> 
 
   const markdown = useMemo(() => {
     if (!project || !template) return '';
-    return toManuscriptMarkdown({ project, template, state: initialState(template), events: [], stages, evaluations: {} });
-  }, [project, template, stages]);
+    let state = initialState(template);
+    try {
+      state = projectState(template, events);
+    } catch {
+      // The status lines read approvals, not stage states: the initial state prints the same text.
+    }
+    return toManuscriptMarkdown({ project, template, state, events, stages, evaluations: {} });
+  }, [project, template, stages, events]);
 
   if (loading || (!project && !error)) return <p className="p-8 text-body">{t('print.loading')}</p>;
   if (error || !project) return <p className="p-8 text-body">{t('print.notFound')}</p>;

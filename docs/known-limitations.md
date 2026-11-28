@@ -6925,3 +6925,30 @@ Limits:
   found.
 - A record approved on its current text keeps whatever it says; the status line and the export say which
   version is approved.
+
+### L-355 — The full set of records, with each one's saved approval, in every export (2026-11-28)
+Sean, 28 Nov, Northline PE: "'Read the full set of deal records' shows only the Legal Checklist, even when
+opened from Committee." Export → PDF and Word did the same; Markdown had all four records but no export said
+that Committee v3 was still pending while its v1 approval stood. "Can we make the full-packet formats include
+all four current records and show the saved approval status consistently?"
+
+Why: the reader, the print view, Word, LaTeX, PPTX and the finished panel print `toManuscriptMarkdown`, which
+printed `deliverableDocument`: for a workflow with no chapters, its last required prose stage (Legal). No
+export read `manual_check_versions`.
+
+Now:
+- When the brief names two or more stages as whole words and asks for several deliverables (or lists those
+  names among others), those stages are the records (`recordStages`, `lib/workflow/record-set.ts`), and every
+  document export prints all of them: a table of records, current versions and approvals, then each record
+  under its own heading, its headings nested beneath it. Derived, so a project made before this reads the same.
+- Every record carries one line written by code from the saved approvals (`recordStatus`,
+  `lib/workflow/record-status.ts`), read as the rail reads them: "v3 current · approved on v1 (an earlier
+  version) · v3 pending approval", "approved", "pending approval", "no approval asked". An approval Go took
+  back when it went back to the stage keeps the version it was given on and is shown on it.
+- The Markdown record prints the same approval under each stage; the JSON adds `manual_check_versions` and
+  each stage's `approval_status`. The print view loads the event log.
+
+Limits:
+- A brief that names its records in other words than the stage labels gets the single deliverable, as before.
+- A combined final stage the brief does not name (a "Final records" package) is left out of the set.
+- `deliverableDocument` is unchanged: the objective check, repairs and references still read one stage.

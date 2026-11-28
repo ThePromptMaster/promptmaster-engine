@@ -1,0 +1,83 @@
+/**
+ * A record's approval as saved, in one line written by code (L-355). Pure.
+ *
+ * Sean, 28 Nov (Northline): "the exported memo implies the $62M bid has committee
+ * approval while the sidebar still says Re-approve. Can we make the full-packet formats
+ * include all four current records and show the saved approval status consistently?
+ * For Northline, that's v1 approved historically, v3 pending." The reading view, the
+ * print view, Word and Markdown each told the reader nothing of it; the only words
+ * about the approval were the model's, inside the record.
+ *
+ * Read from the same saved approvals as the rail (`approvalsOnEarlierVersion`): a tick and
+ * the version it was given on (`manual_check_versions`). An approval Go took back when it
+ * went back to the stage (`reopenApprovals`) keeps its version, and stays on record as
+ * given on that version; one the user unticked has none and is not shown.
+ */
+import type { ArtifactVersion, Project } from '@/types/project';
+import { chosenFor } from './approvals';
+import type { StageDefinition } from './types';
+
+export type RecordStatusKind = 'approved' | 'reapprove' | 'pending' | 'none';
+
+export interface RecordStatus {
+  kind: RecordStatusKind;
+  /** The record's current version; 0 when nothing is saved. */
+  current: number;
+  /** The earliest version an approval on record was given on, when it is not the current one. */
+  approvedOn: number | null;
+  /** The approvals this record asks of the user, by label. */
+  approvals: string[];
+  /** The approval part alone: "approved on v1 (an earlier version) · v3 pending approval". */
+  approval: string;
+  /** The line, in words: "v3 current · approved on v1 (an earlier version) · v3 pending approval". */
+  line: string;
+}
+
+/** How Go writes a version under the routine-decision policy (as `approvals.ts` reads it). */
+const GO_ROUTINE_OPERATIONS: ReadonlySet<string> = new Set(['agent_revise', 'agent_apply', 'continuation']);
+
+/** The approvals on this stage that are the user's to give: reserved ones, and delegable ones unless Go handles them. */
+export function usersApprovals(stage: Pick<StageDefinition, 'exit_criteria'>, routine: Project['routine_decisions'] | undefined) {
+  return stage.exit_criteria.filter((c) => c.check === 'manual' && !(c.authority === 'delegable' && routine === 'handle'));
+}
+
+export function recordStatus(
+  stage: Pick<StageDefinition, 'exit_criteria'>,
+  versions: readonly Pick<ArtifactVersion, 'id' | 'version_number' | 'content' | 'source_operation'>[],
+  project: Partial<Pick<Project, 'manual_checks' | 'manual_check_versions' | 'routine_decisions' | 'facts'>>
+): RecordStatus {
+  const head = versions.at(-1);
+  const current = head?.version_number ?? 0;
+  const criteria = usersApprovals(stage, project.routine_decisions);
+  const approvals = criteria.map((c) => c.label);
+  const here = current ? `v${current} current` : 'not written yet';
+  const status = (kind: RecordStatusKind, approval: string, approvedOn: number | null = null): RecordStatus => ({
+    kind, current, approvedOn, approvals, approval, line: [here, approval].filter(Boolean).join(' · '),
+  });
+  if (!criteria.length) return status('none', current ? 'no approval asked' : '');
+  if (!head) return status('pending', 'pending approval');
+
+  const chosen = chosenFor(project.facts);
+  const onHead: boolean[] = [];
+  const earlier: number[] = [];
+  for (const c of criteria) {
+    const on = versions.find((v) => v.id === project.manual_check_versions?.[c.id]);
+    if (!on) continue;
+    const ticked = Boolean(project.manual_checks?.[c.id]);
+    // As the rail reads it: the same text is the version approved, and a decision made by
+    // choosing an option is not asked again for Go writing that decision in.
+    const later = versions.filter((v) => v.version_number > on.version_number);
+    const stands = ticked && (on.id === head.id || on.content === head.content || (chosen.has(c.id) && later.every((v) => GO_ROUTINE_OPERATIONS.has(v.source_operation))));
+    if (stands) onHead.push(true);
+    else earlier.push(on.version_number);
+  }
+  if (onHead.length === criteria.length) {
+    return status('approved', 'approved');
+  }
+  if (earlier.length) {
+    const first = Math.min(...earlier);
+    return status('reapprove', `approved on v${first} (an earlier version) · v${current} pending approval`, first);
+  }
+  const part = onHead.length ? ` (${onHead.length} of ${criteria.length} approvals given)` : '';
+  return status('pending', `pending approval${part}`);
+}
