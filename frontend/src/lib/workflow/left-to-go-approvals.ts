@@ -147,3 +147,39 @@ export function leavesChoiceToGo(
 ): boolean {
   return routine === 'handle' && isDelegatedAnswer(text) && mayBeLeftToGo(template, stage, criterion);
 }
+
+/** A question that asks the user to approve or sign off something (28 Nov, L-345). */
+const ASKS_APPROVAL =
+  /\b(?:do|will|would|can|could|shall)\s+you\s+(?:re-?)?(?:approve|sign\s+off|give\s+(?:your\s+)?(?:re-?)?approval)\b|\b(?:re-?)?approve\s+(?:version|v)\s*\d+\b|\b(?:keep|move|give|record|put)\s+(?:my|your|the)\s+approval\b|\b(?:your|the)\s+(?:re-?)?approval\s+(?:of|on|for)\s+(?:version|v)\s*\d+\b/i;
+
+/**
+ * The reserved approval, on any stage, that a question asks the user to give (28 Nov, Sean's
+ * Northline, L-345). On Legal Checklist Go asked "Do you approve version 3 of the Committee
+ * Recommendation …?"; the question screen was told only Legal's approvals, read it as a routine
+ * choice, and Go "chose" the approval itself and recorded it as a decision. An approval the user
+ * has not left to Go (`withApprovalsLeftToGo` makes those delegable) is never Go's to answer.
+ * Null when the question asks for no approval, or names none of the reserved ones.
+ */
+export function reservedApprovalAsked(template: Pick<WorkflowTemplate, 'stages'>, question: string): { stage: StageDefinition; criterion: ExitCriterion } | null {
+  if (!ASKS_APPROVAL.test(question)) return null;
+  const asked = stems(question);
+  const lower = question.toLowerCase();
+  let best: { stage: StageDefinition; criterion: ExitCriterion; score: number } | null = null;
+  for (const stage of template.stages) {
+    const named = [stage.label, stage.short_label].some((l) => typeof l === 'string' && l.trim().length > 2 && lower.includes(l.toLowerCase()));
+    for (const c of stage.exit_criteria) {
+      if (c.check !== 'manual' || c.authority === 'delegable') continue;
+      const shared = [...stems(c.label)].filter((w) => asked.has(w)).length;
+      const score = shared + (named ? 3 : 0);
+      if (score >= 2 && (!best || score > best.score)) best = { stage, criterion: c, score };
+    }
+  }
+  return best ? { stage: best.stage, criterion: best.criterion } : null;
+}
+
+/** Every reserved approval in the workflow, named with its stage: what the question screen is told. */
+export function reservedApprovalLabels(template: Pick<WorkflowTemplate, 'stages'>): string[] {
+  return template.stages.flatMap((stage) =>
+    stage.exit_criteria.filter((c) => c.check === 'manual' && c.authority !== 'delegable').map((c) => `${stage.label}: ${c.label}`)
+  ).slice(0, 40);
+}

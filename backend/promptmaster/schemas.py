@@ -135,6 +135,20 @@ class UserApproval(BaseModel):
     unchanged_sections: list[str] = Field(default_factory=list, max_length=20)
 
 
+class PendingDecision(BaseModel):
+    """A reserved approval not on record for its stage's current text (28 Nov, Sean's Northline,
+    L-346): the repair wrote "The committee recommends proceeding with the $62m equity bid" while
+    the committee had approved only v1."""
+    stage: str = Field(default="", max_length=200)
+    approval: str = Field(..., min_length=1, max_length=400)
+    #: Whose decision it is ("the committee"); "" when nothing names them.
+    approver: str = Field(default="", max_length=120)
+    #: The version it was given on before the text changed; 0 when never given.
+    given_on: int = 0
+    #: The stage's current version; 0 when nothing is written yet.
+    current: int = 0
+
+
 class ThirdPartyItem(BaseModel):
     """Something other people wrote, that the user chose to bring in (4 Nov): a
     calendar entry, an email, a document. Evidence of what they said, never the
@@ -203,6 +217,8 @@ class PMInput(BaseModel):
     # 25 Oct: the approvals the user gave, so no later stage or check treats an
     # approved decision as unresolved (`project_context.approvals_block`).
     approvals: list[UserApproval] = Field(default_factory=list, max_length=60)
+    # 28 Nov (L-346): the decisions still to be made, so no writer states one as made.
+    decisions_pending: list[PendingDecision] = Field(default_factory=list, max_length=20)
     mode: ModeType = Field(..., description="Selected operational mode")
     # Custom mode fields (only used when mode == 'custom')
     custom_name: str = Field(default="", max_length=MAX_SHORT_TEXT_CHARS, description="Custom mode persona name")

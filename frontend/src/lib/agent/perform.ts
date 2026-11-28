@@ -41,6 +41,8 @@ import { notRemovedByUser } from '@/lib/workflow/removed-text';
 import { addedClaims, noInventedDetails, suppliedText } from '@/lib/workflow/fact-boundary';
 import { isDone } from '@/lib/workflow/types';
 import { approvalsOnEarlierVersion } from '@/lib/workflow/approvals';
+import { reservedApprovalAsked } from '@/lib/workflow/left-to-go-approvals';
+import { decisionClaimFindings, pendingOn } from '@/lib/workflow/decision-claims';
 import { deliverableDocument } from '@/lib/workflow/deliverable';
 import { appliedFindingsVersion, carryUserFields, findingsInstruction, reviseWithFindings } from '@/lib/workflow/apply-findings';
 import { findInstructionConflicts, recordConflictChoice } from '@/lib/workflow/conflict-trail';
@@ -1095,6 +1097,18 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
       // model call; a version the model writes is saved only if it lost lines and
       // gained or changed none (`onlyRemoves`).
       const removalOnly = revising && params.removal_beyond_limit === true && !rendererHoldsItems(ctx.stage.renderer);
+      // A reserved approval is never Go's to settle by "leaving it to Go" (28 Nov, Sean's
+      // Northline, L-345): the question goes to the user, and no choice is recorded.
+      const approvalLeft = typeof params.left_to_go === 'string' ? reservedApprovalAsked(ctx.template, params.left_to_go) : null;
+      if (approvalLeft) {
+        const question = String(params.left_to_go).slice(0, 1000);
+        return done(key, {
+          status: 'blocked', blockKind: 'needs_decision', toolsUsed: [], changes: {},
+          output: `Not decided by Go: "${approvalLeft.criterion.label}" on ${approvalLeft.stage.label} is your approval to give. ${question}`,
+          stop: { status: 'awaiting_decision', reason: question },
+          needs: { kind: 'answer_question', question },
+        });
+      }
       if (removalOnly) {
         const cut = splitUserNote(head);
         if (cut.note && cut.body.trim() && onlyRemoves(head, cut.body)) {
@@ -2064,6 +2078,8 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
           ...approverFindings(version.content, approverSources(ctx.project)),
           // Versions it names that the saved stages contradict (L-341).
           ...(rendererHoldsItems(ctx.stage.renderer) ? [] : versionRefFindings(versionConflicts(ctx.template, ctx.bundles, ctx.project, ctx.stage.id, version.content).map((c) => (c.kind === 'self' ? { ...c, current: version.version_number } : c)))),
+          // A decision this record still waits on, stated as made (28 Nov, Northline; L-346).
+          ...(rendererHoldsItems(ctx.stage.renderer) ? [] : decisionClaimFindings(version.content, pendingOn(ctx.project, ctx.stage.label))),
           // 18 Oct (Summit): a conclusion the corrected facts no longer support is a finding, not a pass.
           ...(rendererHoldsItems(ctx.stage.renderer) ? [] : await writtenClaimFindings(ctx.project, ctx.stage.label, version.content, ctx.signal)),
         ])

@@ -266,3 +266,21 @@ def test_the_designer_gives_each_separately_approved_record_its_own_stage():
     assert "each one is its own write stage named after it, with its own approval" in user
     assert "never two such records in one stage" in user
     assert "one deliverable of ordinary size" not in user
+
+
+def test_a_designed_stage_carries_no_version_number_in_its_name_or_sign_off():
+    """28 Nov, Juniper rebuild: "Shipping Schedule v1" and "I approve Shipping Schedule v1 exactly as
+    written" would ask the re-approval of v2 in v1's name (L-344)."""
+    from promptmaster.workflow_designer import parse_workflow
+
+    stage = lambda label, approval: {"label": label, "short_label": label, "kind": "write", "instruction": "x", "approval": approval}
+    out = parse_workflow({"name": "J", "description": "d", "stages": [
+        stage("Objective", ""),
+        stage("Shipping Schedule v1", "As operations lead, I approve Shipping Schedule v1 exactly as written for internal planning"),
+        stage("Label Artwork version 1", "I approve Label Artwork v1."),
+    ]})
+    labels = [s.label for s in out.stages]
+    assert "Shipping Schedule" in labels and "Label Artwork" in labels
+    approvals = [s.approval for s in out.stages]
+    assert "As operations lead, I approve Shipping Schedule exactly as written for internal planning" in approvals
+    assert "I approve Label Artwork." in approvals

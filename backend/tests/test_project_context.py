@@ -225,3 +225,33 @@ def test_an_approval_on_an_earlier_version_says_which_sections_still_stand():
         "Rider notice changed, which is not yet approved; Schedule, Staff handoff and Stock checklist are word for "
         "word as approved and stay approved."
     ) in block
+
+
+# 28 Nov, Sean's Northline (L-346): the committee approved v1 only, and the repair wrote "The
+# committee recommends proceeding with the $62m equity bid" into v3.
+def test_a_decision_not_on_record_is_said_to_be_pending():
+    from promptmaster.project_context import approvals_block, context_block
+    from promptmaster.schemas import PMInput
+
+    inputs = PMInput(
+        objective="Northline", mode="architect",
+        decisions_pending=[
+            {"stage": "Committee Recommendation", "approval": "I approve this baseline recommendation", "approver": "the committee", "given_on": 1, "current": 3},
+            {"stage": "Label Artwork", "approval": "As operations lead, I approve Label Artwork", "approver": "the operations lead"},
+        ],
+    )
+    block = context_block(inputs)
+    assert "NOT YET DECIDED" in block
+    assert "approved on v1 only; a newer version awaits the committee's decision" in block
+    assert 'write "Committee decision pending."' in block
+    assert "nor put the recommendation in their mouth" in block
+    # Never given: it may await the approval, never claim it; no "pending" wording forced into a first draft.
+    assert "not given yet. The record may say it awaits the operations lead's approval, never that it has it." in block
+    assert approvals_block(inputs) == ""
+
+
+def test_an_approval_on_an_earlier_version_does_not_cover_the_new_text():
+    from promptmaster.project_context import APPROVALS_HEADER
+
+    assert "covers what that version said and nothing written since" in APPROVALS_HEADER
+    assert "the decision on the new text is pending" in APPROVALS_HEADER

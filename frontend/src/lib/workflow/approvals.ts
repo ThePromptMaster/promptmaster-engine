@@ -10,6 +10,7 @@
  */
 import type { ArtifactVersion, Project, ProjectFact } from '@/types/project';
 import type { StageArtifactBundle } from './digest';
+import { decisionsPending } from './pending-decisions';
 import { choosesAnOption } from './decision-options';
 import { DECISION_LINE } from './facts';
 import { concernsItem, itemLabels } from './item-labels';
@@ -264,7 +265,10 @@ export function withApprovals<P extends Project>(
   events?: readonly Pick<WorkflowEvent, 'type' | 'payload'>[] | null
 ): P {
   const approvals = approvalsGiven(project, template, bundles, events);
-  return approvals.length ? { ...project, approvals } : project;
+  // And the decisions still to be made, so no writer states one as made (L-346).
+  const pending = decisionsPending(project, template, bundles);
+  if (!approvals.length && !pending.length) return project;
+  return { ...project, ...(approvals.length ? { approvals } : {}), ...(pending.length ? { decisions_pending: pending } : {}) };
 }
 
 /** A decision the user made by choosing an option, set aside because a fact about that option changed (L-272). */

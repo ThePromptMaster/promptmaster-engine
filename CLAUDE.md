@@ -152,6 +152,8 @@ A project pins a **workflow template version** (`projects.workflow_template_id`)
 
 **A decision made by choosing an option is taken back when a fact about that option changes** (22 Nov, L-272): `decisionsSetAside` unticks it and retires its fact before the `brief_changed` that reopens its stage (as a draft in progress), so Go asks again with the options; a revision never offers the decision itself for change (`isDecisionRecord`, L-278). Every other approval stands for its version (L-117), and the rail draws a done stage with one as "re-approve", apart from "done" (`reapprovalByStage`, L-273). An option the stage's text shows failing one of the user's requirements is explained, never offered (`fails`, L-274), and a typed answer that chooses an option is that decision and replaces earlier typed choices (`decisionCandidates`, `answersReplacedBy`, L-275).
 
+**A record never states a decision that is not on record** (28 Nov, L-345/L-346): every request carries `decisions_pending` (`lib/workflow/pending-decisions.ts`, rendered as NOT YET DECIDED), the stage check flags a sentence that states one as made (`decisionClaimFindings`), and a question asking for a reserved approval on any stage is never settled by Go (`reservedApprovalAsked`; the screen is told every stage's approvals).
+
 **What PromptMaster can verify is a rule; what is left is the user's approval, worded in the first person** ("I approve this analysis plan for execution"). The checklist groups them as "PromptMaster verified" and "You approve".
 
 **Exit criteria are declarative predicates evaluated by pure functions** — never an LLM call. A gate that fails because a model timed out is a gate users learn to resent. Unknown rule types degrade to a manual checklist item rather than throwing.
