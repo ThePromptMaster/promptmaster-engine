@@ -146,9 +146,13 @@ export function declineFact(input: {
   stageId: string;
   via?: 'project' | 'review';
 }): NewFact {
-  const who = input.by.trim() || 'The user';
+  const named = input.by.trim() || 'The user';
+  const who = `${named.slice(0, 1).toUpperCase()}${named.slice(1)}`;
+  // "Shipping Schedule v1 v2": a name that carries its own number is said without it (L-344).
+  const stage = input.stage.trim().replace(/\s+v\d+$/i, '');
+  const note = input.note.trim().replace(/[.!?…]+$/, '');
   return {
-    statement: `${who} declined ${input.stage} v${input.versionNumber} ("${input.approval.trim()}")${input.note.trim() ? `: ${input.note.trim()}` : ''}. The decision is recorded on v${input.versionNumber}; any approval given on an earlier version stays on that version only.`.slice(0, 1_000),
+    statement: `${who} declined ${stage} v${input.versionNumber} ("${input.approval.trim()}")${note ? `: ${note}` : ''}. The decision is recorded on v${input.versionNumber}; any approval given on an earlier version stays on that version only.`.slice(0, 1_000),
     subject: 'Decision',
     kind: 'fact',
     source_kind: 'user_edit',

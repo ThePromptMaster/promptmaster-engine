@@ -55,6 +55,9 @@ describe('a decline is the decision of record on its version', () => {
   it('as a fact, it says the earlier approval stays where it was given', () => {
     const f = declineFact({ stage: 'Committee Recommendation', approval: LABEL, versionNumber: 3, by: 'Investment committee', note: 'No headroom', criterionId: CRITERION, versionId: 'v3', stageId: STAGE.id });
     expect(f.statement).toContain('Investment committee declined Committee Recommendation v3');
+    // Juniper hand pass: "the operations lead declined Shipping Schedule v1 v2 (…): … yet.."
+    const j = declineFact({ stage: 'Shipping Schedule v1', approval: 'As operations lead, I approve', versionNumber: 2, by: 'the operations lead', note: 'Not confirmed with the carrier yet.', criterionId: 'x', versionId: 'v2', stageId: 's' });
+    expect(j.statement.startsWith('The operations lead declined Shipping Schedule v2 ("As operations lead, I approve"): Not confirmed with the carrier yet. The decision')).toBe(true);
     expect(f.statement).toContain('any approval given on an earlier version stays on that version only');
     expect(f.source_ref).toMatchObject({ via: 'decline', criterion_id: CRITERION });
     expect(declineLine({ versionNumber: 3, by: 'Investment committee', note: '' })).toBe('Declined on v3 by Investment committee');
