@@ -109,7 +109,9 @@ SETUP_SUGGESTER_SYSTEM = (
     "- email_outreach: emails to a list of people or companies — a contact list, "
     "leads, a Clay or CSV export — where each gets a personal note, the user "
     "approves them, and they are sent and followed up. One email to one person "
-    "is single_output.\n"
+    "is single_output. Outreach wording that will not be sent — an internal "
+    "exercise, a simulation, a project where nobody may contact anyone — is "
+    "not email_outreach.\n"
     "Pick the smallest workflow that fits; most everyday objectives are "
     "single_output. Give workflow_reason as one line (≤100 chars).\n\n"
     # Sean, 18 Oct (email 7): a cookbook from an Instagram account's videos.

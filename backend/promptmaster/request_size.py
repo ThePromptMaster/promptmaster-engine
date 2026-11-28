@@ -94,7 +94,11 @@ def stated_words(text: str) -> int | None:
 
 #: Emails to a list (26 Nov): each one is short, but the work is the list, the research, approval and sending.
 _OUTREACH = re.compile(
-    r"\b(outreach|cold[- ]e-?mails?|e-?mail campaign|mail ?merge|prospecting)\b"
+    # "Outreach" alone is a record's name as often as the work ("Candidate outreach", a recruiting
+    # packet's "Outreach" draft): 28 Nov, Sean's Larkspur, Helix and Foxglove tests all pinned the
+    # sending workflow for wording nobody may send (L-336). The work is outreach to someone.
+    r"\b(cold[- ]e-?mails?|e-?mail campaign|mail ?merge|prospecting)\b"
+    r"|\boutreach\s+(campaign|sequence|e-?mails?\s+to|to\s+(\d{1,4}|these|those|each|every|all|our|my|a list))\b"
     r"|\b(personal|personali[sz]ed|custom|individual|tailored)\s+(notes?|e-?mails?|messages?)\b[^.\n]{0,40}\b(to|for)\s+each\b"
     r"|\b(to|for|at)\s+each\s+(contact|company|person|lead|prospect|row|name|recipient|firm)\b"
     r"|\b(list|csv|spreadsheet|export|clay)\b[^\n]{0,120}\b(e-?mail them|write to (them|each)|reach out|personal notes?|send (them|it|each|out))\b"
@@ -109,9 +113,31 @@ _OUTREACH = re.compile(
 )
 
 
+#: What says nothing will be sent (28 Nov, Sean; L-336): "nobody was authorized to contact
+#: candidates", "Do not send or contact anyone", "outreach simulation … No actual sending",
+#: "internal simulation". Wording for outreach that is never sent is a document, not outreach.
+_SENDS_NOTHING = re.compile(
+    r"\b(no ?(body|one)|none of (us|them))\s+(is\s+|are\s+|was\s+|were\s+)?(authori[sz]ed|allowed|permitted|cleared)\s+to\s+(contact|e-?mail|send|reach out)"
+    r"|\b(no ?(body|one))\s+(may|can|should|will)\s+(contact|e-?mail|send|reach out)"
+    r"|\b(do not|don'?t|never|must not|may not|should not|will not|won'?t)\s+(actually\s+)?(send|contact|e-?mail|reach out to)\b"
+    r"|\bno\s+(actual\s+|real\s+)?(sending|contact(ing)?\s+(of\s+)?(candidates|anyone|people|contacts)|e-?mails? (are |will be )?sent)\b"
+    r"|\bnot\s+(be\s+)?(authori[sz]ed|allowed|permitted|cleared)\s+to\s+(contact|send|e-?mail)"
+    r"|\b(outreach|e-?mail|recruiting|recruitment)\s+simulation\b|\bsimulat(ed|ion)\s+(outreach|e-?mails?|campaign)\b"
+    r"|\binternal\s+(exercise|simulation|drill)\b"
+    r"|\bwording only\b",
+    re.I,
+)
+
+
+def sends_nothing(text: str) -> bool:
+    """The request says nothing will be sent and nobody contacted (L-336)."""
+    return bool(_SENDS_NOTHING.search(text or ""))
+
+
 def is_outreach(text: str) -> bool:
-    """Emails to a list of people or companies: never the one-stage workflow."""
-    return bool(_OUTREACH.search(text or ""))
+    """Emails to a list of people or companies: never the one-stage workflow. Not when the
+    request says nothing is sent: then it is the wording, written and approved (L-336)."""
+    return bool(_OUTREACH.search(text or "")) and not sends_nothing(text)
 
 
 def asks_full_process(text: str) -> bool:

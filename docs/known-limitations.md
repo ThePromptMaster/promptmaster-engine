@@ -6642,3 +6642,48 @@ Final pack v12 raised it, and Go overrode it five times.
 
 Now the objective, audience, constraints and output format are sent first, as "THE REQUEST"; "general"
 and empty fields are left out.
+
+### L-336 — Email outreach only for real sending; a change before the stop is worked first (2026-11-28)
+
+Sean, Larkspur (28 Nov): "The brief explicitly said this was an internal exercise and nobody was
+authorized to contact candidates. PromptMaster chose Email outreach and eventually stopped at Contacts,
+asking me for a list the project didn't need." The sizing rule `is_outreach` matched the bare word
+"outreach", and his objective named a record "Outreach". Helix Alder, Helix Birch ("outreach
+simulation … No actual sending") and Foxglove ("Candidate outreach … Do not send or contact anyone")
+pinned the sending workflow the same way. In Helix Alder, Go had stopped on that Contacts request 28
+seconds before a change reopened the brief, and never came back to recheck it.
+
+Now:
+- "Outreach" alone is not outreach. "An outreach campaign", "outreach to these 30" and "outreach emails
+  to" are.
+- A request that says nothing is sent is never outreach (`sends_nothing`): "nobody is authorized to
+  contact", "do not send or contact anyone", "no actual sending", "internal exercise/simulation",
+  "outreach simulation", "wording only".
+- A setup reading that picks `email_outreach` for such a request falls back to `single_output`.
+- A request for material (`import_contacts`, `paste_batch`) is not raised while another stage waits for
+  a recheck, and a stop of that kind raised before a change reopened another stage no longer holds
+  (`overtakenByChange`).
+
+Limits:
+- A project already pinned to Email outreach keeps it. Its Contacts stage still needs a list before Go
+  can pass it; "Take this into the full process" or a new project chooses again.
+- The negative guard reads the request's words. A request that never says it won't send ("draft the
+  outreach for these candidates") is still outreach when it names a list.
+
+### L-337 — Three figures settle a fourth; a sum the text works out is supported (2026-11-28)
+
+Sean, Tern (28 Nov): "Go paused to ask whether to restore $100 of headroom even though the update
+supplied a $300 cap, $120 room cost, and $80 in supplies." The figure check (`derivedNumbers`) covered
+sums and differences of two figures and sums of three, never 300 − 120 − 80. So "$100 remaining" was
+unsupported and the repair took it out. The setup polish cap left the put-back to the user, as a
+question.
+
+Now:
+- A figure one supplied figure minus two others gives (a − b − c), or two minus one (a + b − c), is
+  supported.
+- So is a result the text works out in front of the reader ("$300 − $120 − $80 − $45 − $15 = $40"),
+  when every term is supported and the sum holds (`workedResults`).
+- Percentages are still never combined.
+
+Limits: four or more figures combined without the working shown are still unsupported, so the check
+can still flag an honest total built from many lines. Writing the sum out is what settles it.

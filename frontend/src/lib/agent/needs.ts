@@ -1074,9 +1074,12 @@ export function needsUser(input: {
 
   // Nothing to judge yet, and nothing Go can fetch: said plainly, before any planner
   // call. Left to the planner it told testers to "attach a data file" (6 Nov, production).
-  if (facts.batch && !facts.batch.offered) return { kind: 'paste_batch', stageId: stage.id, noun: facts.batch.noun };
+  // Not while another stage waits for a recheck (28 Nov, Sean, Helix Alder; L-336): the stop for
+  // contacts stood while the brief before it was reopened, and Go never went back to it.
+  const otherStale = Object.entries(state.stages).some(([id, s]) => id !== stage.id && s?.status === 'stale');
+  if (!otherStale && facts.batch && !facts.batch.offered) return { kind: 'paste_batch', stageId: stage.id, noun: facts.batch.noun };
   // The same for an outreach list with no contacts: left to the planner, it sent the user to the Data panel (26 Nov).
-  if (facts.outreach?.part === 'contacts' && facts.outreach.empty && !facts.outreach.running) return { kind: 'import_contacts', stageId: stage.id };
+  if (!otherStale && facts.outreach?.part === 'contacts' && facts.outreach.empty && !facts.outreach.running) return { kind: 'import_contacts', stageId: stage.id };
 
   // FR-18: a large drafting run under Autonomous is a spend the user confirms.
   if (policy === 'autonomous' && allowed.includes('draft_sections') && facts.manuscript) {
@@ -1161,6 +1164,12 @@ export function needsUser(input: {
 
 /** Requests asked of finished work, which a later change can leave asking about the wrong version. */
 const ASKED_OF_FINISHED_WORK: ReadonlySet<Need['kind']> = new Set(['tick_criterion', 'objective_check', 'answer_question']);
+/**
+ * Requests for material a stage needs, raised while the stages before it stood: a change that
+ * reopens another stage is worked first (28 Nov, Sean, Helix Alder; L-336: Go stopped for a
+ * contact list 28 seconds before the brief was reopened, and never came back to recheck it).
+ */
+const ASKED_FOR_MATERIAL: ReadonlySet<Need['kind']> = new Set(['import_contacts', 'paste_batch']);
 
 /**
  * A request raised before a change reopened stages is outdated: the stages are
@@ -1172,10 +1181,13 @@ const ASKED_OF_FINISHED_WORK: ReadonlySet<Need['kind']> = new Set(['tick_criteri
  * about a stale stage is not cleared as soon as it is asked.
  */
 export function overtakenByChange(need: NeedsUser, state: WorkflowState): boolean {
-  if (!need.raisedAt || !ASKED_OF_FINISHED_WORK.has(need.kind)) return false;
+  const material = ASKED_FOR_MATERIAL.has(need.kind);
+  if (!need.raisedAt || (!ASKED_OF_FINISHED_WORK.has(need.kind) && !material)) return false;
   const raised = Date.parse(need.raisedAt);
   if (Number.isNaN(raised)) return false;
-  return Object.values(state.stages).some((s) => {
+  const own = material && 'stageId' in need ? need.stageId : null;
+  return Object.entries(state.stages).some(([id, s]) => {
+    if (id === own) return false;
     const since = s?.status === 'stale' && s.stale?.since ? Date.parse(s.stale.since) : NaN;
     return !Number.isNaN(since) && since > raised;
   });
