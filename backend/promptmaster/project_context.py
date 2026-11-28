@@ -62,7 +62,14 @@ FACTS_HEADER = (
     "their figures exactly, and never call one unsupported or suggest removing it. Where "
     "other text contradicts one, the fact stands and the other text is what is wrong — "
     "including a value written in the objective, the brief or an earlier stage: a fact "
-    "the user recorded later is their later word. Where a fact replaces an earlier one, "
+    "the user recorded later is their later word. "
+    # 28 Nov (a client's Northline test): the brief said a task was open and "Leave it open";
+    # the user later recorded that counsel had verified it, and the record kept it Open
+    # "because the checklist requires it to be left open".
+    "That holds for the state the brief gives a task or step too: \"leave it open\", \"still open\" "
+    "or \"not yet done\" in the brief describes where the work started. A fact the user recorded "
+    "later that reports it done, verified or completed is how it stands now: mark it done, and never "
+    "keep it open because the brief said to leave it open. Where a fact replaces an earlier one, "
     "the earlier value is no longer true; replace it wherever it appears. A requirement "
     "binds every recommendation. A fact marked as reported and not verified records what "
     "someone said, not what is true: never state it as true, and leave it out of the document "

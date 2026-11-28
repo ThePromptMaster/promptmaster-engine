@@ -289,3 +289,25 @@ export function leftToGo<A extends { stage_id: string }>(affected: readonly A[],
     left: affected.filter((a) => answeredOn.has(a.stage_id)).map((a) => a.stage_id),
   };
 }
+
+/**
+ * The facts as they stood before the user's change, with what Go recorded meanwhile (L-359).
+ *
+ * Sean, 28 Nov (Northline): "I added only 'Legal counsel has verified the entity names …'.
+ * I gave no approval for the $62M bid. Go recorded a decision saying Committee v3 was
+ * approved." Go had recorded its "Chosen by Go" fact four minutes earlier, while running; the
+ * page saw it only with his, judged the two as one change, and the task his fact closed read
+ * "(after: Decision: Chosen by Go …)". The facts Go or the policy recorded (`origin`
+ * model_assumed or policy) are their own change, recorded first: this is the text between
+ * the two, in the order the facts stand now, with any fact the user took out still in it.
+ */
+export function withGoFacts(was: string, is: string, facts: readonly ProjectFact[] | undefined): string {
+  const goLines = new Set(currentFacts(facts).filter((f) => f.origin === 'model_assumed' || f.origin === 'policy').map(factLine));
+  if (!goLines.size) return was;
+  const before = was.split('\n').filter(Boolean);
+  const held = new Set(before);
+  const out = is.split('\n').filter((line) => line && (held.has(line) || goLines.has(line)));
+  if (out.length === before.filter((l) => out.includes(l)).length) return was;
+  for (const line of before) if (!out.includes(line)) out.push(line);
+  return out.join('\n');
+}

@@ -104,3 +104,29 @@ describe('a fact only reworded is judged, not matched by its values (27 Nov, pro
     expect(payload.affected).toEqual([]);
   });
 });
+
+describe("Go's fact and the user's, seen together, are two changes, Go's first (28 Nov, Sean, Northline; L-359)", () => {
+  it("the user's change names only their own fact", async () => {
+    vi.useFakeTimers();
+    const base = { id: 'p', user_id: 'u', status: 'active', objective: 'Northline', constraints: '', output_format: '', audience: '' } as unknown as Project;
+    const bid = fact('f2', 'The seller lowered the proposed equity bid to $62m.', {}, { origin: 'user_stated' });
+    const chosen = fact('f3', 'Chosen by Go when you left it to Go — asked "Do you approve version 3 …": version 3 is approved.', { via: 'go answer', stage_id: 'review', delegated: true }, { origin: 'model_assumed' });
+    const legal = fact('f4', 'Legal counsel has verified the entity names against the signed charter and acquisition agreement.', {}, { origin: 'user_stated' });
+    const state = projectState(SINGLE_OUTPUT_V1, []);
+    const appendEvent = vi.fn(async (e: unknown) => e);
+    const props = { template: SINGLE_OUTPUT_V1, state, bundles: {}, stageId: 'output', appendEvent, enabled: true };
+    const { rerender } = renderHook((p: { project: Project }) => useBriefChange({ ...props, project: p.project }), {
+      initialProps: { project: { ...base, facts: [bid] } as Project },
+    });
+    rerender({ project: { ...base, facts: [bid, chosen, legal] } as Project });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3_000);
+    });
+    expect(appendEvent).toHaveBeenCalledTimes(2);
+    const [first, second] = appendEvent.mock.calls.map((c) => (c[0] as { payload: { before: string; after: string } }).payload);
+    expect(first.after).toContain('Chosen by Go');
+    expect(first.after).not.toContain('Legal counsel');
+    expect(second.before).toContain('Chosen by Go');
+    expect(second.after.split('\n').filter((l) => !second.before.split('\n').includes(l))).toEqual([`- ${legal.statement}`]);
+  });
+});
