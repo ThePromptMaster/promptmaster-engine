@@ -35,6 +35,10 @@ class StageConclusion(BaseModel):
     figures: list[str] = Field(default_factory=list, max_length=60)
     #: True when the stage holds numbers worked out from data (an analysis), not a recommendation.
     computed: bool = False
+    #: What the stage is there to check or decide, from its own instructions (28 Nov, Sean, Flint;
+    #: L-334): a review stage built to check owners was kept unchecked after new owner rows were
+    #: added, because nothing it had concluded relied on them.
+    checks: str = Field(default="", max_length=800)
 
 
 class Affected(BaseModel):
@@ -59,6 +63,9 @@ _IMPACT_INSTRUCTION = (
     "For a change of intent, numbers worked out from data usually still hold — list such a "
     "stage only if the change alters what it had to compute; recommendations, plans and "
     "conclusions judged against the old intent are affected.\n"
+    "A stage whose own job (its CHECKS) covers what the change added or altered — a review that checks "
+    "owners when owners were added, a budget check when costs moved — is affected: it has not seen the new "
+    "text.\n"
     "- calculations_hold: false only if computed results themselves are no longer right.\n"
     "Return JSON only."
 )
@@ -69,7 +76,8 @@ def build_impact_prompt(field: str, before: str, after: str, stages: list[StageC
     for s in stages:
         figs = f" Figures: {'; '.join(s.figures[:20])}." if s.figures else ""
         tag = " (computed from data)" if s.computed else ""
-        lines.append(f"- id={s.stage_id} — {s.label}{tag}: {s.summary or '(no summary)'}{figs}")
+        checks = f" CHECKS: {' '.join(s.checks.split())}" if s.checks.strip() else ""
+        lines.append(f"- id={s.stage_id} — {s.label}{tag}: {s.summary or '(no summary)'}{figs}{checks}")
     user = (
         f"FIELD: {field}\n"
         f"--- BEFORE ---\n{before.strip() or '(empty)'}\n--- AFTER ---\n{after.strip() or '(empty)'}\n\n"

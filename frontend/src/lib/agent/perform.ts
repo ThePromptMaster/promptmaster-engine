@@ -90,7 +90,7 @@ import { checkGoal } from './code-check';
 import { unmetHumanRequirements } from '@/lib/workflow/human-requirements';
 import { approverFindings, approverSources } from '@/lib/workflow/approver-support';
 import { claimsInstruction, claimsStillIn, dependentClaimsFor } from '@/lib/workflow/dependent-claims';
-import { writtenClaimFindings } from '@/lib/workflow/claim-support';
+import { dutiesNobodyGave, writtenClaimFindings } from '@/lib/workflow/claim-support';
 import { isSuperseded, markSuperseded, replacedValues } from '@/lib/workflow/superseded-rows';
 import { refreshStatusWords } from '@/lib/workflow/status-words';
 import { approvedCopiesFor, approvedSources } from '@/lib/workflow/approved-copy';
@@ -2974,6 +2974,11 @@ async function keptAndSupplied(
     const claims = await addedClaims({ before: head, after: kept.text, supplied: suppliedText(ctx.project), instruction: asked, model: ctx.project.model });
     if (claims.length) notes.push(`It adds details you did not supply: ${describeLines(claims.map((c) => c.quote), 3)} — take them out in the side chat, or tell me the real ones.`);
   }
+  // A step it gives a named person that nobody gave them (28 Nov, Sean, Flint; L-334): "Maya is
+  // the internal training lead" became "Owner: Maya — lead the 10 a.m. session", with the
+  // facilitators still unengaged.
+  const duties = await dutiesNobodyGave(ctx.project, 'the revision', head, kept.text, ctx.signal);
+  if (duties.length) notes.push(`It gives people steps the material does not give them: ${describeLines(duties.map((c) => c.quote), 3)}. Check them before anyone acts on this version.`);
   return { content: kept.text, notes };
 }
 
@@ -3188,6 +3193,9 @@ async function keptAfterCheck(ctx: PerformContext, key: string, target: StageDef
         summary: (artifact?.summary?.trim() || summariseStageContent(target, head.content)).slice(0, 2_000),
         figures: figures.slice(0, 60).map((f) => `${f.name}: ${f.value}`),
         computed: figures.some((f) => f.source === 'sandbox'),
+        // What the stage is there to check (28 Nov, Flint; L-334): "Check that owners are named only
+        // where the facts name them" was kept unchecked after owner rows were added before it.
+        ...(target.entry_prompt_hint?.trim() ? { checks: target.entry_prompt_hint.trim().slice(0, 800) } : {}),
       }],
       model: ctx.project.model || undefined,
     });

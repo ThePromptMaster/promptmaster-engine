@@ -8,7 +8,7 @@ vi.mock('@/lib/api/client', () => ({ api: { claimSupport: vi.fn(), dependentClai
 
 import { api } from '@/lib/api/client';
 import type { ProjectFact } from '@/types/project';
-import { claimSupportFindings, claimSupportFor, suppliedMaterial, UNSUPPORTED_CLAIM, writtenClaimFindings } from './claim-support';
+import { claimSupportFindings, claimSupportFor, dutiesNobodyGave, stepsGivenToPeople, suppliedMaterial, UNSUPPORTED_CLAIM, writtenClaimFindings } from './claim-support';
 
 const context = 'Option B:\n- $500 one-time setup fee.\n- The annual subscription payment is nonrefundable.';
 const fact = (statement: string): ProjectFact => ({ id: statement, statement, kind: 'fact', source_kind: 'brief' }) as unknown as ProjectFact;
@@ -61,5 +61,58 @@ describe('the user\'s own approvals are supplied (19 Nov, Scanner Readiness)', (
     ] } as never);
     expect(text).toContain('APPROVED BY THE USER:\n- Announcement v1: approved by the user ("I approve this announcement")');
     expect(text).not.toContain('Brief v2');
+  });
+});
+
+describe('the brief is supplied material (28 Nov, Sean, Quartz Transit; L-335)', () => {
+  it('a clearance granted in the constraints reaches the check', () => {
+    const text = suppliedMaterial({
+      context: '',
+      facts: [fact('Stock checklist: count 24 sealed map bundles and report any shortage.')],
+      objective: 'Fictional Quartz Transit launch: a project with four distinct records.',
+      audience: 'general',
+      constraints: 'Stock checklist is already cleared for internal use: count 24 sealed map bundles and report any shortage.',
+      output_format: '',
+    });
+    expect(text).toMatch(/^THE REQUEST:\nObjective: Fictional Quartz Transit launch/);
+    expect(text).toContain('Constraints: Stock checklist is already cleared for internal use');
+    // "general" says nothing, and an empty field is left out.
+    expect(text).not.toMatch(/Audience|Output format/);
+    expect(text).toContain('ACCEPTED FACTS:\n- Stock checklist: count 24');
+  });
+});
+
+// 28 Nov (Sean, Flint; L-334): "I named two internal room leads, and the saved handoff assigned
+// them to lead the actual sessions even though the facilitators were still unengaged." Plan v8 → v9.
+describe('steps a revision gives named people are read before it is saved', () => {
+  const v8 = [
+    '| # | Action | Authority needed | Owner |',
+    '| 7.4.3 | Stage the 22 eligible kits now: 12 for Cedar and 10 for Pine. | Permitted now under S3 | Owner: to confirm. S3 names "staff" but no individual. |',
+    '- Two facilitators run the session at 10 a.m.: Facilitator 1 with Crew A in Cedar and Facilitator 2 in Pine.',
+  ].join('\n');
+  const v9 = [
+    v8,
+    '- **Training leads (S7):** Maya is the internal training lead for Cedar, and Evan is the internal training lead for Pine.',
+    '| 7.4.3b | Brief the facilitators once engaged | Internal planning | Proposed owner: Maya for Cedar and Evan for Pine |',
+    '| 7.4.12 | Lead the 10 a.m. session in each room: Cedar (Crew A) and Pine (Crew B) | Internal assignment under S7 | Owner: Maya (Cedar) and Evan (Pine), as recorded in S7 |',
+  ].join('\n');
+
+  it('only new lines that give a named person a step, never a proposal or an unchanged line', () => {
+    const lines = stepsGivenToPeople(v8, v9);
+    expect(lines).toContain('| 7.4.12 | Lead the 10 a.m. session in each room: Cedar (Crew A) and Pine (Crew B) | Internal assignment under S7 | Owner: Maya (Cedar) and Evan (Pine), as recorded in S7 |');
+    expect(lines.some((l) => /Proposed owner/.test(l) || /^\| 7\.4\.3 /.test(l))).toBe(false);
+    expect(stepsGivenToPeople(v9, v9)).toEqual([]);
+  });
+
+  it('one call on those lines; none when nothing new gives a step', async () => {
+    vi.mocked(api.claimSupport).mockReset();
+    const lead = { quote: 'Owner: Maya (Cedar) and Evan (Pine), as recorded in S7', supplied: 'Maya is the internal training lead for Cedar', why: 'S7 names them training leads, not session leads.' };
+    vi.mocked(api.claimSupport).mockResolvedValue({ claims: [lead] });
+    const project = { context: '', facts: [fact('S7: Maya is the internal training lead for Cedar, and Evan is the internal training lead for Pine.')], model: '' };
+    expect(await dutiesNobodyGave(project, 'Plan', v8, v9)).toEqual([lead]);
+    expect(vi.mocked(api.claimSupport).mock.calls[0][0].text).toContain('| 7.4.12 | Lead the 10 a.m. session');
+    vi.mocked(api.claimSupport).mockClear();
+    expect(await dutiesNobodyGave(project, 'Plan', v9, v9)).toEqual([]);
+    expect(api.claimSupport).not.toHaveBeenCalled();
   });
 });

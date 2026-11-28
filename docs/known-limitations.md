@@ -6577,3 +6577,68 @@ section, page, letter, email, report, plan, material} with/by …", "entire/whol
 
 Limits: a wholesale replacement worded another way ("swap the memo for an FAQ") still reads as targeted; the next
 revision is guarded as before.
+
+### L-333 — The put-back keeps only what the revision did not settle (2026-11-28)
+
+Sean, Alder (28 Nov): "In v2 there was a four-kit shortage. After two kits arrived and demand fell, v3
+correctly calculated one kit spare. But the same saved handoff still told the reader to choose an option
+for 'Covering the 4-kit shortfall.' The revision log explicitly said it kept that text because I hadn't
+asked to remove it." The model had removed the line. The put-back guard (`keepUnasked`) restored it, and
+did the same in every "Change it" revision of that handoff:
+- v2 kept v1's "Spare 0" row beside the new "Shortfall 4" row.
+- v3 kept the "Shortfall 4" row and the "Choose one option" heading, with none of its options.
+- v4 kept v3's "Spare 1" row beside the reopened shortfall.
+- Each restored row brought a blank line with it, which split the table in two.
+
+The guard read only words shared with the instruction. A new fact that changes a worked-out result
+("two kits arrived, West now nine") shares none with the lines it makes untrue. The number mask also
+turned "4-kit" into "#kit", which matched no word.
+
+Now (`settledByRevision`, `preservation.ts`), a dropped line is not put back when any of these holds:
+- A sentence the revision added says the line's subject is resolved, superseded, reopened, removed or no
+  longer needed. It must share two of the line's words, or every word of a short row, and one of them must
+  have five letters or more.
+- It is a labelled line ("**Superseded:** none.") and the revision wrote the same label with a value.
+- It is a table row, and the row now standing in its place after the row before it is new.
+- Restored rows go back inside their table with no blank line between them, and the mask keeps the word
+  after a number. This applies to both "Change it" and Go's revisions.
+
+Limits: the "settled" reading is by words. A revision that settles a line in words sharing nothing with it
+("the gap is closed" for "Shortfall: 4 kits") still has the line put back, and says so in its record.
+
+### L-334 — A role is not a task: steps given to named people are checked (2026-11-28)
+
+Sean, Flint (28 Nov): "I named two internal room leads, and the saved handoff assigned them to lead the
+actual sessions even though the facilitators were still unengaged." A Go recheck made plan v9 read
+"Lead the 10 a.m. session in each room … Owner: Maya (Cedar) and Evan (Pine)". Three things allowed it:
+- The rule "name a person as an owner only when the supplied material names them" reached only the side
+  chat, never a stage prompt.
+- The claim check read terms on amounts and items, never duties.
+- The "Budget and checks" stage, which exists to check owners, was kept unchecked after the change,
+  because nothing it had concluded relied on the new rows.
+
+Now:
+- Every stage prompt carries `OWNER_RULE` (`stage.py`). A role is not a task, and no named person is put
+  into a role the material says is unfilled.
+- The claim check (`claim_support.py`) reports a duty given to a named person that the material does not
+  give them.
+- Before Go saves a revision, the lines it added that give a named person a step are checked in one small
+  call (`dutiesNobodyGave`), and the step's record names any it finds.
+- The "kept after a change" judgment is told what each stage is there to check (`checks`, from
+  `entry_prompt_hint`). A stage whose job covers what changed is affected.
+
+Limits:
+- Go records a duty it finds before saving; it does not rewrite the version itself. The stage check
+  raises the same finding, and Go applies it.
+- A name the line gives only in lower case, or a step given by a pronoun, is not read before saving.
+
+### L-335 — The brief is supplied material for the claim check (2026-11-28)
+
+Sean, Quartz Transit (28 Nov): "the checker flagged the stock checklist's internal clearance as
+unsupported even though I explicitly granted it in the original brief." The grant was in the constraints.
+The check (`suppliedMaterial`) was sent the material, the facts and the approvals, never the brief's
+fields, and the saved fact had dropped "already cleared for internal use". Every check from Brief v1 to
+Final pack v12 raised it, and Go overrode it five times.
+
+Now the objective, audience, constraints and output format are sent first, as "THE REQUEST"; "general"
+and empty fields are left out.

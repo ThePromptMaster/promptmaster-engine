@@ -1,4 +1,4 @@
-import { statesValue, valueMentions, type ValueMention } from './fact-values';
+import { SETS_ASIDE_WORDS, statesValue, valueMentions, type ValueMention } from './fact-values';
 import { isSourceListLine, withoutSourcesList } from './sources';
 
 /**
@@ -52,8 +52,12 @@ function norm(line: string): string {
     .toLowerCase();
 }
 
-/** The line with its numbers and times as placeholders: a moved time is the same line. */
-const masked = (line: string) => norm(line).replace(TIME, '#').replace(NUMBER, '#').replace(/[^\p{L}\p{N}#\s]/gu, '').replace(/\s+/g, ' ').trim();
+/**
+ * The line with its numbers and times as placeholders: a moved time is the same line. The
+ * placeholder stands apart, so "4-kit" keeps its word, "kit" (28 Nov, Sean, Alder: "Covering the
+ * 4-kit shortfall" was read as "#kit" and matched nothing; L-333).
+ */
+const masked = (line: string) => norm(line).replace(TIME, ' # ').replace(NUMBER, ' # ').replace(/[^\p{L}\p{N}#\s]/gu, ' ').replace(/\s+/g, ' ').trim();
 const words = (line: string) => masked(line).split(' ').filter((w) => w && w !== '#');
 
 /** Things a document is made of, as a revision note names them. */
@@ -226,9 +230,22 @@ export function restoreLines(before: string, after: string, lines: readonly stri
   a.forEach((l, i) => {
     out.push(l);
     const add = inserts.get(i);
-    if (add) out.push(...add);
+    if (add) out.push(...inTable(add, l, a[i + 1]));
   });
   return out.join('\n').replace(/\n{3,}/g, '\n\n').replace(/^\n+/, '').replace(/\n+$/, after.endsWith('\n') ? '\n' : '');
+}
+
+const isRow = (line: string | undefined) => typeof line === 'string' && line.trim().startsWith('|');
+
+/**
+ * Rows put back beside a table's rows go in as rows of that table: the blank line that followed
+ * a row in the earlier version split the table in two (28 Nov, Sean, Alder v2–v4: "| Spare … |",
+ * a blank line, then "| Shortfall … |" as a table of its own; L-333).
+ */
+function inTable(run: readonly string[], before: string, next: string | undefined): string[] {
+  const filled = run.filter((l) => l.trim());
+  if (!filled.length || !filled.every(isRow) || !(isRow(before) || isRow(next))) return [...run];
+  return filled;
 }
 
 /** "minutes" and "0-minute" are the same word to a reader. */
@@ -271,7 +288,8 @@ export function keepUnasked(
   };
   const replaced = correctedValues(instruction);
   const stale = (line: string) => replaced.some((v) => statesValue(line, v.kind, v.value));
-  const removed = removedLines(before, after).filter((r) => keep(r.line) && !stale(r.line) && !mentioned(r.line));
+  const settled = settledByRevision(before, after);
+  const removed = removedLines(before, after).filter((r) => keep(r.line) && !stale(r.line) && !mentioned(r.line) && !settled(r.line));
   const wanted = removed.filter((r) => r.restorable).map((r) => r.line.trim());
   const text = restoreLines(before, after, wanted);
   // What found a place is said as put back; the rest is reported as gone.
@@ -279,6 +297,89 @@ export function keepUnasked(
   const restored = wanted.filter((l) => back.has(l));
   const reported = [...removed.filter((r) => !r.restorable).map((r) => r.line.trim()), ...wanted.filter((l) => !back.has(l))];
   return { text, restored, reported };
+}
+
+/** Words that say something earlier is settled, set aside or open again: what a revision writes about a line it dropped. */
+const SETTLES = new RegExp(
+  String.raw`\b(?:${SETS_ASIDE_WORDS}|resolved|reopened|re-opened|no longer (?:needed|required|open|relevant|applies|apply|needs?)|not needed|closed|cancell?ed|obsolete|removed)\b`,
+  'i'
+);
+/** Words too common to tie a sentence to a line. */
+const COMMON = new Set([
+  'the', 'and', 'for', 'with', 'from', 'that', 'this', 'these', 'those', 'are', 'was', 'were', 'has', 'have', 'had', 'not', 'but', 'its', 'one', 'two',
+  'all', 'any', 'each', 'per', 'now', 'new', 'old', 'by', 'of', 'to', 'in', 'on', 'at', 'is', 'be', 'or', 'as', 'it', 'there', 'their', 'which', 'what',
+  'will', 'would', 'should', 'can', 'may', 'must', 'only', 'also', 'still', 'more', 'less', 'than', 'into', 'over', 'under', 'none', 'yes', 'no',
+  'version', 'decision', 'option', 'choose', 'choice', 'note', 'item', 'line', 'row', 'table', 'section', 'status', 'total', 'date', 'stated', 'supplied',
+]);
+const contentStems = (text: string) => new Set([...stems(masked(text))].filter((w) => !COMMON.has(w) && !SETTLES.test(w)));
+/** "**Superseded:** none." → superseded / none: a short label and what it says. */
+const LABELLED = /^\s*(?:[-*+]|\d+[.)])?\s*[*_]*([^*_:|]{2,40}?)[*_]*:[*_]*\s*(.*)$/;
+const EMPTY_VALUE = /^[*_\s]*(?:none|n\/a|na|nothing|nil|not applicable|not yet|pending|tbd|tbc|[-–—])?[*_.\s]*$/i;
+const labelOf = (line: string) => {
+  const m = LABELLED.exec(line);
+  return m && m[1].trim().split(/\s+/).length <= 4 ? { label: m[1].trim().toLowerCase(), value: m[2] } : null;
+};
+
+/**
+ * Whether a line the revision dropped is one the revision itself settled (28 Nov, Sean, Alder;
+ * L-333). The guard read only words: "Covering the 4-kit shortfall. Choose one option:" shared
+ * nothing with "two Fern kits were bought … West now expects nine visitors", and was put back into
+ * a handoff whose new lines said "the 4-kit shortfall in version 2 is resolved by D6 … 1 kit
+ * spare". A dropped line is settled when:
+ * - a sentence the revision added says its subject is resolved, superseded, removed, reopened or
+ *   no longer needed, sharing two of its words, or every word of a short row, one of them five
+ *   letters or more;
+ * - it is a labelled line ("**Superseded:** none.") and the revision wrote that label anew, with a
+ *   value where it said nothing, or where the label stood once;
+ * - it is a table row, and the row now standing in its place, after the row before it, is new.
+ */
+function settledByRevision(before: string, after: string): (line: string) => boolean {
+  const beforeNorm = new Set(before.split('\n').map((l) => norm(l)).filter(Boolean));
+  const added = after.split('\n').map((l) => l.trim()).filter((l) => l && !beforeNorm.has(norm(l)));
+  const settling = added
+    .flatMap((l) => l.split(/(?<=[.!?])\s+(?=[A-Z*])/))
+    .filter((sentence) => SETTLES.test(sentence))
+    .map(contentStems);
+  const addedLabels = added.map(labelOf).filter((x): x is NonNullable<typeof x> => Boolean(x) && !EMPTY_VALUE.test(x!.value));
+  const beforeLabels = before.split('\n').map(labelOf).filter(Boolean).map((x) => x!.label);
+  const b = before.split('\n');
+  const a = after.split('\n');
+  const aNorm = a.map((l) => norm(l));
+  const aMask = a.map((l) => masked(l));
+  const locate = (line: string) => {
+    const exact = aNorm.indexOf(norm(line));
+    return exact >= 0 ? exact : aMask.indexOf(masked(line));
+  };
+  const rowReplaced = (line: string) => {
+    const at = b.findIndex((l) => l.trim() === line.trim());
+    if (at <= 0) return false;
+    let p = at - 1;
+    while (p >= 0 && !b[p].trim()) p -= 1;
+    if (p < 0 || !isRow(b[p])) return false;
+    // The first row of a table follows its separator: find the header instead.
+    const separator = /^\|?[\s:|-]+\|?$/.test(b[p].trim());
+    const anchor = separator ? p - 1 : p;
+    if (anchor < 0 || !isRow(b[anchor])) return false;
+    let i = locate(b[anchor]);
+    if (i < 0) return false;
+    i += 1;
+    if (separator && i < a.length && /^\|?[\s:|-]+\|?$/.test(a[i].trim())) i += 1;
+    while (i < a.length && !a[i].trim()) i += 1;
+    return i < a.length && isRow(a[i]) && !beforeNorm.has(aNorm[i]);
+  };
+  return (line: string) => {
+    if (isRow(line) && rowReplaced(line)) return true;
+    const own = contentStems(line);
+    const shared = (set: Set<string>) => [...own].filter((w) => set.has(w));
+    if (settling.some((set) => {
+      const both = shared(set);
+      // Two words in common, or every word of a short line ("| Shortfall (34 − 30) | 4 |"), one of them distinctive.
+      return (both.length >= 2 || (both.length >= 1 && both.length === own.size)) && both.some((w) => w.length >= 5);
+    })) return true;
+    const l = labelOf(line);
+    if (l && addedLabels.some((x) => x.label === l.label) && (EMPTY_VALUE.test(l.value) || beforeLabels.filter((x) => x === l.label).length === 1)) return true;
+    return false;
+  };
 }
 
 /**
