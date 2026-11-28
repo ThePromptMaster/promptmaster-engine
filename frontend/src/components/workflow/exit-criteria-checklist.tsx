@@ -310,7 +310,8 @@ export function ExitCriteriaChecklist({
                 )}
               </span>
             )}
-            {manual && !c.satisfied && !readOnly && onDecline && c.authority !== 'delegable' && declining !== c.id && (
+            {/* Also on a re-approval (28 Nov, Northline: approved v3, now v5): the new text can be declined. */}
+            {manual && (!c.satisfied || olderApprovals[c.id]) && !c.declined && !readOnly && onDecline && c.authority !== 'delegable' && declining !== c.id && (
               <button
                 type="button"
                 data-decline
