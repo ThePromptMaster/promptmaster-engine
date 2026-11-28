@@ -333,8 +333,8 @@ def removed_block(inputs: PMInput) -> str:
 APPROVALS_HEADER = (
     "APPROVED BY THE USER — decisions of record. What an approval below covers is settled: never report it as "
     "unresolved, pending or awaiting the user. One given on an earlier version than the stage's current one "
-    "covers what that version said; where the current version changed it, say what changed rather than calling "
-    "it approved. Where one says what the user decided, that is the option they chose: carry it through, and "
+    "covers what that version said and nothing written since: where the current version changed it, say what "
+    "changed rather than calling it approved, and the decision on the new text is pending (see NOT YET DECIDED). Where one says what the user decided, that is the option they chose: carry it through, and "
     "never ask for it again or present the other options as still open:"
 )
 
@@ -371,6 +371,37 @@ def _approval_line(a) -> str:
             f"{_listed(a.unchanged_sections)} are word for word as approved and stay approved."
         )
     return f"- {where}: {' '.join(a.approval.split())}{decided}{when}{parts}"
+
+
+PENDING_HEADER = (
+    "NOT YET DECIDED — these decisions are not on record for the text written now. Never write that the person "
+    "or body whose decision it is has decided, approved, agreed, declined, chosen or recommends anything, nor put "
+    "the recommendation in their mouth (\"The committee recommends …\"). State the result and the recommendation "
+    "as a recommendation to them. Where the record states the decision, it says it is pending:"
+)
+
+
+def _pending_line(d) -> str:
+    where = d.stage.strip() or "A stage"
+    who = d.approver.strip()
+    whose = f"{who}'s" if who else "the approver's"
+    approval = " ".join(d.approval.split())
+    if d.given_on:
+        # Sean's words for the Northline case: "The $62M bid passes the valuation test. Committee decision pending."
+        name = re.sub(r"^the\s+", "", who, flags=re.I)
+        pending = f"{name[:1].upper()}{name[1:]} decision pending" if name else "Decision pending"
+        since = f"approved on v{d.given_on} only" if d.current and d.given_on != d.current else "approved on an earlier text only"
+        return (f"- {where}: \"{approval}\" — {since}; a newer version awaits {whose} decision. Where the record "
+                f"states the decision, write \"{pending}.\"")
+    return f"- {where}: \"{approval}\" — not given yet. The record may say it awaits {whose} approval, never that it has it."
+
+
+def pending_decisions_block(inputs: PMInput) -> str:
+    """The reserved approvals not on record for their stage's current text, or "" (L-346)."""
+    pending = [d for d in (inputs.decisions_pending or []) if d.approval.strip()]
+    if not pending:
+        return ""
+    return f"{PENDING_HEADER}\n" + "\n".join(_pending_line(d) for d in pending)
 
 
 def approvals_block(inputs: PMInput) -> str:
@@ -481,6 +512,7 @@ def context_block(inputs: PMInput, limit: int | None = None) -> str:
     said = instructions_block(inputs)
     removed = removed_block(inputs)
     approved = approvals_block(inputs)
+    pending = pending_decisions_block(inputs)
     text = (inputs.context or "").strip()
     if limit is not None and len(text) > limit:
         # At a line, and said plainly: "[…not shown]" read to the objective
@@ -498,7 +530,7 @@ def context_block(inputs: PMInput, limit: int | None = None) -> str:
     third_party = third_party_block(inputs, limit)
     # The rule about what the user supplied goes wherever their facts or material go.
     given = SUPPLIED_RULE if facts or context else ""
-    blocks = [b for b in (facts, approved, sources, said, removed, boundary, context, given, sample, references, third_party) if b]
+    blocks = [b for b in (facts, approved, pending, sources, said, removed, boundary, context, given, sample, references, third_party) if b]
     # Dates in the facts and material are read against today, not the model's own year (18 Nov).
     return "\n\n".join([*blocks, today_line()]) if blocks else ""
 

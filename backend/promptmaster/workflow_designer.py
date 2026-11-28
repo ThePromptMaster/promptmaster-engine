@@ -214,7 +214,8 @@ def build_workflow_prompt(description: str, objective: str, web_access: str | No
         "a stage after it may check or finish the whole. Its instruction says how each chapter is "
         "written.\n\n"
         "For each stage write:\n"
-        "- label: a plain name (≤40 chars), and short_label (≤20 chars) for the side rail\n"
+        "- label: a plain name (≤40 chars), and short_label (≤20 chars) for the side rail; never a version "
+        "number in either, nor in the approval: the stage keeps its own versions\n"
         "- purpose: one sentence the user reads on arrival — what this stage is for\n"
         "- instruction: what the model must produce on this stage, specifically for this "
         "kind of work, including what a lazy answer would look like so it is avoided. Name "
@@ -341,6 +342,15 @@ def signoff_for_the_work(approval: str, label: str, *, last: bool) -> str:
     return f"I approve the {name} as final." if last else f"I approve the {name}."
 
 
+#: A version number in a stage's name or sign-off ("Shipping Schedule v1", "I approve Shipping Schedule v1
+#: exactly as written"): the stage keeps its versions itself, and its re-approval is of v2 (28 Nov, L-344).
+_VERSION_IN_NAME = re.compile(r"\s+(?:v|version\s+)\d+\b(?=\s|$|[,.;:)])", re.I)
+
+
+def _unversioned(text: str) -> str:
+    return _VERSION_IN_NAME.sub("", text).strip()
+
+
 def parse_workflow(result: object) -> DesignedWorkflow:
     """Keep what is usable; refuse what cannot become a workflow."""
     if not isinstance(result, dict):
@@ -349,19 +359,19 @@ def parse_workflow(result: object) -> DesignedWorkflow:
     for raw in result.get("stages") or []:
         if not isinstance(raw, dict):
             continue
-        label = _clip(raw.get("label"), 60)
+        label = _unversioned(_clip(raw.get("label"), 60))
         kind = str(raw.get("kind") or "").strip().lower()
         if not label or kind not in KINDS:
             continue
         stages.append(
             DesignedStage(
                 label=label,
-                short_label=_clip(raw.get("short_label"), 24) or label[:24],
+                short_label=_unversioned(_clip(raw.get("short_label"), 24)) or label[:24],
                 kind=kind,
                 purpose=_clip(raw.get("purpose"), 240),
                 instruction=_clip(raw.get("instruction"), 1_200) or f"Produce the {label.lower()}.",
                 required=raw.get("required") is not False,
-                approval=_clip(raw.get("approval"), 120),
+                approval=_unversioned(_clip(raw.get("approval"), 120)),
                 # Anything unclear is the user's: only an explicit "routine" is delegable.
                 approval_kind="routine" if str(raw.get("approval_kind") or "").strip().lower() == "routine" else "decision",
                 decision=_clip(raw.get("decision"), 120),

@@ -72,7 +72,11 @@ SCREEN_INSTRUCTION = (
     "when the user required eight). The requirement stands as the user stated it: the work says that no option "
     "currently qualifies, what each misses by and what would have to be confirmed. Copy the requirement's exact "
     "words into requirement_quote.\n\n"
-    "reserved_approval: it asks the user to approve or sign off something listed under RESERVED APPROVALS.\n\n"
+    # 28 Nov, Sean's Northline (L-345): "Do you approve version 3 of the Committee Recommendation?"
+    # was read as a routine choice, and the assistant approved it itself.
+    "reserved_approval: it asks the user to approve, re-approve or sign off something listed under RESERVED "
+    "APPROVALS, on any stage, including whether an approval given on an earlier version should now cover a "
+    "newer one. Never routine_choice, whatever the options say.\n\n"
     "missing_input: the document cannot be written without a fact only the user has, and the brief does not "
     "allow it to be left as a stated gap.\n\n"
     "business_decision: a choice that changes what the work commits to and that nothing supplied settles: "

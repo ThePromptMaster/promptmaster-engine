@@ -69,7 +69,7 @@ import { performStep, type PerformContext, type StepOutcome } from '@/lib/agent/
 import { needsExpert, packageMarkdown, recordDocuments } from '@/lib/agent/expert';
 import { creditStop, isOutOfCredits } from '@/lib/agent/credit-stop';
 import { findingAsQuestion, MAX_FINDINGS_SCREENED, planFromScreen, shouldScreen, type ScreenPlan } from '@/lib/agent/question-screen';
-import { approvalTheQuestionIsAbout, LEFT_TO_GO } from '@/lib/workflow/left-to-go-approvals';
+import { approvalTheQuestionIsAbout, LEFT_TO_GO, reservedApprovalLabels } from '@/lib/workflow/left-to-go-approvals';
 import { createTask, listTasks } from '@/lib/supabase/tasks';
 import { hasSameTask, taskWords } from '@/lib/workflow/task-reconcile';
 import { approvalStandsThroughRepairs } from '@/lib/workflow/approvals';
@@ -775,7 +775,8 @@ export function useGoLoop(opts: Options) {
       const screen = await api.agentScreenQuestion({
         inputs: inputsFrom(o.project), question, stage_label: stage.label,
         earlier_stages: o.template.stages.slice(0, Math.max(at, 0)).map((s) => s.label),
-        reserved_approvals: stage.exit_criteria.filter((c) => c.check === 'manual' && c.authority !== 'delegable').map((c) => c.label),
+        // Every stage's, named with it: a question on one stage may ask for another's (L-345).
+        reserved_approvals: reservedApprovalLabels(o.template),
         delegation: delegationSentences(o.project), model: o.project.model,
       }, signal).catch(() => null);
       if (signal.aborted) throw new Stopped();

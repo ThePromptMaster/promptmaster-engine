@@ -116,6 +116,8 @@ export interface Project {
   removed_text?: import('@/lib/workflow/removed-text').RemovedText[];
   /** The approvals the user gave, for prompts (`withApprovals`); not a column. */
   approvals?: import('@/lib/workflow/approvals').GivenApproval[];
+  /** The reserved approvals not on record for their stage's current text, for prompts (`withApprovals`, L-346); not a column. */
+  decisions_pending?: import('@/lib/workflow/pending-decisions').PendingDecision[];
   /**
    * The project's sandbox runs that exited cleanly, by id. Not a column:
    * joined on in the browser, so a result called "calculated" can be checked

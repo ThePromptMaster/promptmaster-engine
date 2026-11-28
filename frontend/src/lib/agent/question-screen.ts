@@ -11,6 +11,7 @@
 import type { ExecutionPolicy } from '@/types/agent';
 import type { StageDefinition, WorkflowTemplate } from '@/lib/workflow/types';
 import { DELEGATED_RULE } from '@/lib/workflow/answers';
+import { reservedApprovalAsked } from '@/lib/workflow/left-to-go-approvals';
 
 export type ScreenVerdict = 'routine_repair' | 'routine_choice' | 'real_world_action' | 'business_decision' | 'reserved_approval' | 'missing_input' | 'optional_suggestion' | 'changes_supplied';
 
@@ -84,6 +85,11 @@ export function planFromScreen(
     lastStage?: boolean;
   }
 ): ScreenPlan {
+  // A question asking for a reserved approval, on any stage, is the user's whatever the screen
+  // said (28 Nov, Sean's Northline: "Do you approve version 3 of the Committee Recommendation?",
+  // asked on Legal, was read as a routine choice and Go approved it itself; L-345).
+  const approval = reservedApprovalAsked(input.template, input.question);
+  if (approval && !(screen.verdict === 'reserved_approval' && input.approvalStands)) return { kind: 'ask' };
   if (screen.verdict === 'real_world_action') return { kind: 'record', action: screen.action, reason: screen.reason };
   if (screen.verdict === 'optional_suggestion') return { kind: 'leave_out', suggestion: screen.suggestion || input.question, reason: screen.reason };
   // 19 Nov (Sean, packaging vendors): no vendor met his eight-week deadline, and Go

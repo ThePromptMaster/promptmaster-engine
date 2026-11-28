@@ -1,0 +1,95 @@
+/**
+ * A record that states a decision nobody has made yet (28 Nov, Sean's Northline, L-346). Pure.
+ *
+ * The committee had approved Committee Recommendation v1 only. Go's repair saved v3 opening
+ * "The committee recommends proceeding with the $62m equity bid", and "someone reading the
+ * draft on its own could reasonably think it had" decided. Writers are told which decisions are
+ * pending (`pending_decisions_block`); this finds the sentences that still say otherwise, as a
+ * finding on the stage's check, so Go's repair rewrites them like any other finding.
+ *
+ * Only affirmative claims are read: a decline is the Phase 3 record's to judge (L-347).
+ */
+
+import type { AuditFinding } from '@/types';
+import type { PendingDecision } from './pending-decisions';
+
+export const DECISION_NOT_ON_RECORD = 'Decision not on record';
+
+/** The approver's name as it is written in a sentence: "the committee" → "committee". */
+function nounOf(approver: string): string {
+  return approver.trim().replace(/^the\s+/i, '').replace(/\s+/g, ' ');
+}
+
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Saying the decision is made: "recommends", "has approved", "agreed to proceed". */
+const DECIDES = String.raw`(?:has\s+|have\s+|formally\s+|unanimously\s+|now\s+)?(?:recommends?|recommended|approves?|approved|endorses?|endorsed|agrees?|agreed|signs?\s+off|signed\s+off|decided\s+to\s+(?:proceed|approve|go\s+ahead)|resolved\s+to\s+(?:proceed|approve))\b`;
+
+/**
+ * Saying the approval is in force: "The committee's internal-planning approval holds … and that
+ * condition is met" (Northline Investment Memo v3). Not its scope ("applies only within these limits").
+ */
+const IN_FORCE = String.raw`(?:'s|’s)\s+(?:[\w-]+\s+){0,3}?(?:approval|sign-?off|decision)\s+(?:still\s+|now\s+)?(?:holds|stands|remains\s+in\s+(?:place|force)|is\s+in\s+(?:place|force)|still\s+covers|covers\s+(?:this|the\s+(?:new|current|revised)))\b`;
+
+/** Words just before the name that make it a condition, a question or a future, not a statement of fact. */
+const HEDGED = /\b(?:if|until|once|when|whether|unless|before|after|for|to|asks?|asked|ask|awaits?|awaiting|pending|would|will|may|might|must|should|can|could|whom|which|that\s+the)\s+(?:the\s+)?$/i;
+
+export interface DecisionClaim {
+  stage: string;
+  approver: string;
+  /** The sentence, as written. */
+  quote: string;
+  given_on: number;
+}
+
+/**
+ * The sentences of `text` that state a pending decision as made, or the approval as in force.
+ * Any record's text against any of the project's pending decisions: a memo can claim the
+ * committee's approval as well as the committee's own record can.
+ */
+export function decisionClaims(text: string, pending: readonly PendingDecision[]): DecisionClaim[] {
+  const out: DecisionClaim[] = [];
+  const seen = new Set<string>();
+  for (const d of pending) {
+    const noun = nounOf(d.approver);
+    if (!noun) continue;
+    const said = new RegExp(String.raw`(?<![\p{L}\p{N}'’])(?:the\s+)?${esc(noun)}(?:(?:'s|’s)?\s+${DECIDES}|${IN_FORCE})`, 'giu');
+    for (const raw of text.split('\n')) {
+      const line = raw.replace(/^\s*(?:[-*>]|\d+[.)])\s+/, '');
+      for (const sentence of line.split(/(?<=[.!?])\s+/)) {
+        said.lastIndex = 0;
+        const m = said.exec(sentence);
+        if (!m) continue;
+        const before = sentence.slice(Math.max(0, m.index - 40), m.index);
+        if (HEDGED.test(before)) continue;
+        // "the committee's approval applies only …": a possessive is the approval named, not given,
+        // unless it says the approval is in force.
+        if (/(?:'s|’s)\s/.test(m[0]) && !new RegExp(IN_FORCE, 'iu').test(m[0])) continue;
+        const quote = sentence.replace(/\*\*/g, '').trim().slice(0, 300);
+        if (seen.has(quote)) continue;
+        seen.add(quote);
+        out.push({ stage: d.stage, approver: d.approver, quote, given_on: d.given_on });
+      }
+    }
+  }
+  return out.slice(0, 6);
+}
+
+/** The decisions pending on one stage, from the project as `withApprovals` gives it. */
+export function pendingOn(project: { decisions_pending?: readonly PendingDecision[] }, stageLabel: string): PendingDecision[] {
+  return (project.decisions_pending ?? []).filter((d) => d.stage === stageLabel);
+}
+
+/** As findings on the stage's check: the repair writes the decision as pending. */
+export function decisionClaimFindings(text: string, pending: readonly PendingDecision[]): AuditFinding[] {
+  return decisionClaims(text, pending).map((c, i) => {
+    const name = nounOf(c.approver);
+    const label = `${name.slice(0, 1).toUpperCase()}${name.slice(1)} decision pending`;
+    return {
+      id: `decision-claim-${i + 1}`,
+      category: DECISION_NOT_ON_RECORD,
+      summary: `"${c.quote}" states ${c.approver}'s decision, which is not on record for this version${c.given_on ? ` (approved on v${c.given_on} only)` : ''}.`,
+      suggested_change: `State the result and the recommendation as a recommendation to ${c.approver}, and write "${label}." where the record states the decision. Never say ${c.approver} has decided, recommends or approves until it is recorded.`,
+    };
+  });
+}

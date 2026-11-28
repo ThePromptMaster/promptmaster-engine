@@ -117,3 +117,12 @@ def test_a_question_that_would_change_a_supplied_requirement_keeps_it():
     # A requirement his words do not hold is not kept: the question is asked.
     unheld = parse_screen({"verdict": "changes_supplied", "reason": "x", "requirement_quote": "within six weeks"}, req)
     assert unheld.verdict == "business_decision"
+
+
+def test_an_approval_on_any_stage_is_never_a_routine_choice():
+    """28 Nov, Sean's Northline (L-345): asked on Legal, "Do you approve version 3 of the Committee
+    Recommendation?" was read as a routine choice and the assistant approved it itself."""
+    from promptmaster.question_screen import SCREEN_INSTRUCTION
+
+    assert "on any stage, including whether an approval given on an earlier version should now cover a newer one" in SCREEN_INSTRUCTION
+    assert "Never routine_choice, whatever the options say." in SCREEN_INSTRUCTION

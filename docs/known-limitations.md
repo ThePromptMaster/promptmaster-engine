@@ -6878,3 +6878,50 @@ Now:
 Limits:
 - Recognising several deliverables is a reading of words. A brief that names several records without
   any of these phrasings can still be read as one piece by the model.
+
+### L-345 — Go never answers an approval question itself (2026-11-28)
+Sean, 28 Nov, Northline PE: the committee had approved Committee Recommendation v1. After the bid fell to
+$62M, Go asked on Legal Checklist "Do you approve version 3 of the Committee Recommendation …?". Under
+"Handle them for me" its question screen read that as a routine choice, Go revised Legal "to settle it",
+and recorded the fact "Chosen by Go when you left it to Go …: version 3 … is approved". The approval box
+stayed unticked, so the sidebar said Re-approve while a fact said approved, and Committee v6 wrote
+"Version 3 is recorded as approved … the record does not say whether that decline withdraws it".
+
+Why: the screen was told only the current stage's reserved approvals, and Legal had none.
+
+Now:
+- The screen is told every stage's reserved approvals, named with their stage, and its prompt says an
+  approval or re-approval question is never a routine choice.
+- In code, a question that asks the user to approve and names a reserved approval on any stage
+  (`reservedApprovalAsked`) is asked, whatever the screen says; a revision sent to "settle" one is
+  refused before any model call, and no "Chosen by Go" fact is recorded.
+- An approval the user did leave to Go (`approval_left_to_go`, L-258) is delegable and unaffected.
+
+### L-346 — A record says the decision is pending until it is on record (2026-11-28)
+Sean, 28 Nov, Northline PE: Committee v3 opened "The committee recommends proceeding with the $62m equity
+bid" while the committee had approved v1 only. "Someone reading the draft on its own could reasonably
+think it had." He asked for "The $62M bid passes the valuation test. Committee decision pending."
+
+Why: writers were told only the approvals given, under a header that forbids calling them pending, and
+never which decisions their own record still waits on. Nothing checked a sentence that states the
+approver's decision.
+
+Now:
+- Every request carries the reserved approvals not on record for their stage's current text
+  (`decisionsPending`, `PMInput.decisions_pending`), with whose decision it is (`approverFor`: "As
+  operations lead, I approve …", "Committee approves …" in the brief, or a body the stage is named after).
+  `NOT YET DECIDED` in every prompt: never write that the approver has decided, approves or recommends;
+  state the result and the recommendation as one to them. One approved on an earlier version says "approved
+  on v1 only" and asks for "Committee decision pending." where the record states the decision. The
+  approvals header now says an earlier approval covers nothing written since.
+- The stage check, the page's and Go's, adds a finding for each sentence that states a pending decision as
+  made (`decisionClaimFindings`, category "Decision not on record"), so Go's repair rewrites it.
+- Designed stages carry no version number in their name or sign-off ("Shipping Schedule v1" would ask the
+  re-approval of v2 in v1's name).
+
+Limits:
+- Only affirmative claims are read (recommends, approves, endorses, agrees, signed off); a decline is read
+  by the decision record (L-347). A sentence that names the approver differently from the brief is not
+  found.
+- A record approved on its current text keeps whatever it says; the status line and the export say which
+  version is approved.
