@@ -384,6 +384,10 @@ export default function NewProjectPage() {
     // concise one is the one-stage workflow and is not designed; a larger one
     // is designed to its size. A size that cannot be read designs as before.
     const sizing = api.sizeRequest({ description: [ask.trim(), brought].filter(Boolean).join('\n\n').slice(0, 20_000), attached_chars: brought.length }).catch(() => null);
+    // What the one-stage route is checked against: the typed request as well as what was attached
+    // (28 Nov, Sean's Juniper: "two independently viewable versioned records" was typed, and only
+    // attached files were read for several deliverables, L-344).
+    const typed = [ask, brought].filter((part) => part.trim()).join('\n\n');
     const [{ suggestion }, design] = await Promise.all([
       api.generateSetup({
         objective: ask.trim(),
@@ -393,7 +397,7 @@ export default function NewProjectPage() {
         web_access: 'on',
       }),
       // Emails to a list are the Outreach workflow as it stands: nothing is designed for them (26 Nov).
-      sizing.then((size) => ((size?.outreach && templateFor('email_outreach')) || (oneStageFor(size, brought) && templateFor('quick')) ? null : designFor(ask, brought, given, designDepth(size) ?? (size?.depth === 'concise' ? 'standard' : undefined)))),
+      sizing.then((size) => ((size?.outreach && templateFor('email_outreach')) || (oneStageFor(size, typed) && templateFor('quick')) ? null : designFor(ask, brought, given, designDepth(size) ?? (size?.depth === 'concise' ? 'standard' : undefined)))),
     ]);
     const sized = await sizing;
     const picked = templateFor(suggestion.workflow);
@@ -401,7 +405,7 @@ export default function NewProjectPage() {
     // request's own words (`sized.outreach`) or the setup's pick name it.
     const asIs = (sized?.outreach ? templateFor('email_outreach') : null) ?? (picked?.used_as_is ? picked : null);
     const standard = asIs ?? picked ?? templateFor('single_output');
-    const concise = !asIs && oneStageFor(sized, brought) ? templateFor('quick') : undefined;
+    const concise = !asIs && oneStageFor(sized, typed) ? templateFor('quick') : undefined;
     const recommended = asIs ?? concise ?? (design || standard);
     const split = withDocuments(ask);
     const suggested: SetupDraft = {
@@ -421,9 +425,9 @@ export default function NewProjectPage() {
     };
     if (asIs) {
       const reason = suggestion.workflow === asIs.key ? suggestion.workflow_reason : words.pitch(asIs);
-      return { suggestion: { ...suggestion, workflow: asIs.key as typeof suggestion.workflow, workflow_reason: reason }, recommended, standard, design: null, draft: suggested };
+      return { suggestion: { ...suggestion, workflow: asIs.key as typeof suggestion.workflow, workflow_reason: reason }, recommended, standard, design: null, draft: suggested, sizedReason: '' };
     }
-    return { suggestion, recommended, standard, design, draft: suggested };
+    return { suggestion, recommended, standard, design, draft: suggested, sizedReason: concise ? sized?.reason ?? '' : '' };
   }
 
   /**
@@ -452,14 +456,19 @@ export default function NewProjectPage() {
     setWorking('setup');
     setError(null);
     try {
-      const { suggestion, recommended, standard, design, draft: suggested } = await suggestSetup(given, from);
+      const { suggestion, recommended, standard, design, draft: suggested, sizedReason } = await suggestSetup(given, from);
+      // The one-stage route chosen by the request's size is the recommendation, said with the size's
+      // reason: the banner read "Recommended: Single output" beside a selected Quick answer (28 Nov, L-344).
+      const oneStage = !design && recommended?.key === 'quick';
       // One designed workflow at a time: a new recommendation replaces the last.
       setTemplates((prior) => [...(design ? [design] : []), ...prior.filter((x) => !x.id.startsWith(DESIGNED))]);
       setKeepDesigned(false);
       setTemplateId(recommended?.id ?? null);
-      setRecommendedKey(design ? design.key : suggestion.workflow);
+      setRecommendedKey(design ? design.key : oneStage ? 'quick' : suggestion.workflow);
       setWorkflowReason(
-        design
+        oneStage && sizedReason
+          ? sizedReason
+          : design
           // Named from the key, which needs no loaded list: pressed before the
           // workflows had loaded, the raw key "single_output" was shown (24 Oct, CI).
           ? t('start.designedReason', { closest: words.name(standard ?? { key: suggestion.workflow, name: suggestion.workflow }) })

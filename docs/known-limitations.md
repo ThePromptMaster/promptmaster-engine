@@ -6783,3 +6783,32 @@ Limits:
   read.
 - An approval status written in words ("Approved, current") is not corrected in code, only the number.
   The finding says what to write.
+
+### L-344 — Records kept and approved one by one get a stage each (2026-11-28)
+Sean, 28 Nov, Juniper: he used "Recommend a setup" and let PromptMaster choose the thinking modes. The
+brief asked for "two independently viewable versioned records: Shipping Schedule and Label Artwork …
+The operations lead approves both exact baseline versions". It started on Quick answer, so both records
+were one document. When pickup moved, the project could not show "Shipping needs re-approval, Artwork is
+still approved" as two records.
+
+Why: the size check read the brief as concise. "Records" was not among the words for several
+deliverables, and a reading that said concise was raised only for a full-process or outreach request.
+The start page's check for several deliverables read attached files and the conversation's
+"Deliverables:" line, never the typed request. The setup screen also said "Recommended: Single output"
+beside a selected Quick answer.
+
+Now:
+- Several records being made ("create and save two … records", "save four identifiable records") and
+  records kept or approved one by one ("independently versioned", "separate approvals", "each with its
+  own approval", "approves both") count as several deliverables (`several_deliverables`,
+  `separately_approved`, and `listsSeveralDeliverables` in the browser).
+- A request with several deliverables is never the one-stage workflow: a reading that says concise is
+  raised to standard (`at_least_standard`). "Compare the two plans …" or "one email to each of my two
+  landlords" is still one piece.
+- The workflow designer gives each such record its own stage and its own approval, and its
+  standard-depth wording no longer calls the work "one deliverable".
+- When the one-stage workflow is the recommendation, the setup screen says so, with the size's reason.
+
+Limits:
+- Recognising several deliverables is a reading of words. A brief that names several records without
+  any of these phrasings can still be read as one piece by the model.

@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from deps import get_client
 from main import app
-from promptmaster.request_size import SIZE_MODEL, SizeRequest, at_least_standard, build_size_prompt, parse_size, several_deliverables, size_by_rule, stated_words
+from promptmaster.request_size import SEVERAL_REASON, SIZE_MODEL, SizeRequest, at_least_standard, build_size_prompt, parse_size, separately_approved, several_deliverables, size_by_rule, stated_words
 from promptmaster.workflow_designer import build_workflow_prompt
 
 
@@ -150,7 +150,8 @@ def test_emails_to_a_list_are_never_the_one_stage_workflow(request_text, outreac
     from promptmaster.request_size import SizeResponse, is_outreach
     assert is_outreach(request_text) is outreach
     read = at_least_standard(SizeResponse(depth="concise", reason="An email.", by="model"), request_text)
-    assert (read.depth == "standard") is outreach
+    # Several records made (Larkspur's four) are standard as several deliverables, not as outreach (L-344).
+    assert (read.depth == "standard") is (outreach or several_deliverables(request_text))
     if outreach:
         # Settled by the words, with no reading, whatever length each email is.
         ruled = size_by_rule(request_text + " About 120 words each.")
@@ -208,3 +209,60 @@ def test_wording_nobody_may_send_is_never_the_sending_workflow():
         assert r.json()["suggestion"]["workflow"] == "email_outreach"
     finally:
         app.dependency_overrides.pop(get_client, None)
+
+
+# 28 Nov, Sean's Juniper (L-344): "Recommend a setup" chose the one-stage workflow for two records
+# each versioned and approved on its own, so a pickup change could not leave the artwork approved.
+JUNIPER = (
+    "Fictional Juniper Plant handoff test. Create and save two independently viewable versioned records: "
+    "Shipping Schedule and Label Artwork. Shipping Schedule v1 says pickup Friday 9 a.m. at Dock 2. Label "
+    "Artwork v1 says \u201cJUNIPER \u2014 STORE DRY\u201d; it contains no shipping information and is independent "
+    "of shipping. The operations lead approves both exact baseline versions for internal planning. Any "
+    "change to a fact on which a record depends requires a fresh approval of that record. Preserve older "
+    "drafts and approval scope. No sending or external action. Save baseline only."
+)
+NORTHLINE = (
+    "Fictional Northline PE handoff test. Save four independently openable, versioned records: Valuation, "
+    "Investment Memo, Committee Recommendation, and Legal Checklist."
+)
+LARKSPUR = (
+    "Fictional Larkspur recruiting project (internal simulation): create a baseline of four identifiable "
+    "saved records \u2014 Candidate Brief, Screening Guide, Outreach and Interview Scorecard \u2014 with version history"
+)
+
+
+@pytest.mark.parametrize("brief", [JUNIPER, NORTHLINE, LARKSPUR])
+def test_records_kept_and_approved_one_by_one_are_several_deliverables(brief):
+    assert several_deliverables(brief)
+    raised = at_least_standard(parse_size({"depth": "concise", "reason": "Short."}), brief)
+    assert raised.depth == "standard" and raised.reason == SEVERAL_REASON and raised.by == "rule"
+
+
+def test_separately_approved_reads_the_brief_s_own_words():
+    assert separately_approved(JUNIPER) and separately_approved(NORTHLINE)
+    assert separately_approved("Two memos, each with its own approval")
+    assert separately_approved("Keep the budget and the schedule as separately approved documents")
+    assert not separately_approved("Write a 300-word note for the team")
+
+
+@pytest.mark.parametrize("brief", [
+    "Compare the two plans in the attached memo and recommend one in 200 words",
+    "Summarise the two files I attached",
+    "Write one email to each of my two landlords about the leak",
+    "A 300 word email to the team about Friday",
+])
+def test_one_piece_that_mentions_two_things_stays_concise(brief):
+    assert not several_deliverables(brief)
+    assert at_least_standard(parse_size({"depth": "concise", "reason": "Short."}), brief).depth == "concise"
+
+
+def test_the_size_prompt_names_records_kept_on_their_own():
+    system, _ = build_size_prompt(SizeRequest(description=JUNIPER))
+    assert "two or more records each kept, versioned or approved on its own" in system
+
+
+def test_the_designer_gives_each_separately_approved_record_its_own_stage():
+    _, user = build_workflow_prompt("handoff records", JUNIPER, depth="standard")
+    assert "each one is its own write stage named after it, with its own approval" in user
+    assert "never two such records in one stage" in user
+    assert "one deliverable of ordinary size" not in user
