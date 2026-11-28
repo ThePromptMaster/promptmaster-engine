@@ -176,7 +176,7 @@ export const ar: Record<keyof typeof en, string> = {
   'chs.decisionAfter_one': 'يمكنك الاختيار بعد تحديث {names}.',
   'chs.decisionAfter_other': 'يمكنك الاختيار بعد تحديث {names}.',
   'chs.reapprove': '{stage}: وافق عليها من جديد. وافقت على v{version}، وهي الآن v{current}.',
-  'chs.reapproveSections': "{stage}: اعتمد {changed} في v{current}، وهو الجزء الوحيد الذي تغيّر منذ أن وافقت على v{version}. أمّا {unchanged} فتبقى معتمدة حرفيًا.",
+  'chs.reapproveSections': "{stage}: اعتمد {changed} في v{current}؛ لم يتغيّر شيء آخر منذ أن وافقت على v{version}. أمّا {unchanged} فتبقى معتمدة حرفيًا.",
   'chs.item': '{stage}: {text}',
   'chs.chooseAgain': 'اختر من جديد',
   'chs.open': 'فتح',

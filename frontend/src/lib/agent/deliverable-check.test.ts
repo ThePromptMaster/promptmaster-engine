@@ -211,7 +211,7 @@ describe('an accepted row written before later decisions is carried only where t
 
   it('marks the row that says something is current, naming the decisions after it', () => {
     const [a, b] = markWrittenBefore([i8, other], facts);
-    expect(a.suggested_change).toMatch(/\[Written before Q6–Q8 were recorded: carry it only where they leave it true\. Something they made unusable is "Outdated — no … is usable", never current\.\]$/);
+    expect(a.suggested_change).toMatch(/\[It names decisions up to Q5; Q6–Q8 are on record since: carry it only where they leave it true\. Something they made unusable is "Outdated — no … is usable", never current\.\]$/);
     expect(b).toEqual(other);
   });
 

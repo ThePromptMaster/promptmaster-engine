@@ -58,9 +58,16 @@ export function previewRowAction(items: readonly StageItem[], action: ReplyActio
         lines.push(`${label.get(key)}: ${clip(item[key]!)}`);
       }
       if (!lines.length) continue;
-      // A row the model wrote starts where every generated row starts.
+      // The status the user asked for ("add it as accepted"): theirs, since they press the button that
+      // says so (28 Nov, production pass: the row was saved undecided). Otherwise a row the model wrote
+      // starts where every generated row starts.
+      const asked = typeof row.status === 'string' ? statusOption(schema, row.status) : undefined;
       const start = schema.statuses?.find((s) => s.modelDefault);
-      if (start) {
+      if (asked && !asked.requiresReason) {
+        item.status = asked.value;
+        item.status_source = 'user';
+        lines.push(`Status: ${asked.label}`);
+      } else if (start) {
         item.status = start.value;
         item.status_source = 'model';
       }

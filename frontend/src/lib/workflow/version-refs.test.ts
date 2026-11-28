@@ -65,6 +65,8 @@ describe('versions a text names, against the saved stages', () => {
     const text = '## Staff handoff\nUse rider notice v5 (current wording).\n\n## Rider notice\nRider notice v6 is current: "Quartz Transit service begins Friday at 2 p.m."';
     const found = versionConflicts({ stages: [] } as never, {}, {}, 'pack', text);
     expect(found).toEqual([expect.objectContaining({ kind: 'item', names: expect.objectContaining({ named: 5 }), current: 6 })]);
+    // Its own words, not the word before them (28 Nov, production pass: "riders rider notice").
+    expect(versionConflicts({ stages: [] } as never, {}, {}, 'pack', '- Hand riders rider notice v1 (current wording) at the door.\nRider notice v2 is current.')[0]?.names.label).toBe('rider notice');
     expect(versionConflicts({ stages: [] } as never, {}, {}, 'pack', 'Rider notice v6 is current. Rider notice v5 was superseded.')).toEqual([]);
   });
 });

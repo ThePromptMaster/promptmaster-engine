@@ -33,7 +33,8 @@ export function OutdatedNote({
   const newest = record.later[0];
   // Each fact by the decision it records first ("D5", not the packet "P4" it also names).
   const ids = record.later.map((l) => l.ids[0]).filter(Boolean);
-  const what = ids.length === record.later.length ? ids.join(', ') : t('odt.decisions', { count: record.later.length + record.more });
+  // Two facts can record one decision (a chat apply restates it): each id once (28 Nov, production pass: "Q3, Q3").
+  const what = ids.length === record.later.length ? [...new Set(ids)].join(', ') : t('odt.decisions', { count: record.later.length + record.more });
   const quote = newest.statement.length > 280 ? `${newest.statement.slice(0, 279)}…` : newest.statement;
   return (
     <div role="note" data-outdated={record.stageId} className="rounded-lg bg-[var(--caution-container)] px-3 py-2 text-body text-[var(--on-caution-container)]">

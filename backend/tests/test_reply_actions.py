@@ -157,3 +157,14 @@ def test_item_labels_match_the_frontend():
     assert not about_another_item(s, "Requirement: Hard $60,000 all-in budget")
     assert about_another_item(s, "Each option includes a $6,000 training charge.")
     assert not about_another_item("All options now include $7,500 training.", "Option A: $6,000 training")
+
+
+def test_an_added_row_keeps_a_listed_status_the_user_asked_for():
+    """28 Nov (production pass): "Add row i9 as accepted" was saved undecided; the status was dropped."""
+    raw = {"actions": [{"label": "Add it as completed", "kind": "add_rows", "rows": [
+        {"run": "Where this stopped", "status": "completed"},
+        {"run": "Made-up status", "status": "invented"},
+        {"run": "Needs a reason", "status": "not_run"},
+    ]}]}
+    parsed = parse_reply_actions(raw, TABLE)
+    assert parsed[0].rows == [{"run": "Where this stopped", "status": "completed"}, {"run": "Made-up status"}, {"run": "Needs a reason"}]

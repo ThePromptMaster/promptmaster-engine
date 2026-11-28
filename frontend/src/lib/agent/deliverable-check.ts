@@ -202,14 +202,20 @@ export function markWrittenBefore<R extends AcceptedRow>(rows: readonly R[], fac
     const text = `${r.finding} ${r.suggested_change}`;
     if (!SAYS_CURRENT.test(text)) return r;
     const later: string[] = [];
+    const named: string[] = [];
     for (const [letter, n] of newest) {
       const cited = [...seriesCited(text, letter)];
       if (!cited.length) continue;
       const top = Math.max(...cited);
-      if (top < n) later.push(top + 1 === n ? `${letter}${n}` : `${letter}${top + 1}–${letter}${n}`);
+      if (top < n) {
+        later.push(top + 1 === n ? `${letter}${n}` : `${letter}${top + 1}–${letter}${n}`);
+        named.push(`${letter}${top}`);
+      }
     }
     if (!later.length) return r;
-    const note = ` [Written before ${later.join(' and ')} were recorded: carry it only where they leave it true. Something they made unusable is "Outdated — no … is usable", never current.]`;
+    // What the row names and what is on record after it, not when it was written (28 Nov, production pass:
+    // a row naming only Q1, added after Q2, read "Written before Q2–Q4").
+    const note = ` [It names decisions up to ${named.join(' and ')}; ${later.join(' and ')} are on record since: carry it only where they leave it true. Something they made unusable is "Outdated — no … is usable", never current.]`;
     return { ...r, suggested_change: `${r.suggested_change}${note}`.slice(0, 1_200) };
   });
 }
