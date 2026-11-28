@@ -1,5 +1,6 @@
 'use client';
 
+import type { Decline } from '@/lib/workflow/declines';
 import { isDone } from '@/lib/workflow/types';
 import { useLocale, useT } from '@/lib/i18n/i18n-provider';
 import { shownCheckText } from '@/lib/i18n/check-text';
@@ -89,6 +90,8 @@ interface Props {
    * warehouse: ticks beside Approve option and Final memo while Go waited on him).
    */
   reapprove?: Readonly<Record<string, { approvals: string[]; version: number; current: number }>>;
+  /** Per stage, approvals declined on its current text (28 Nov, Sean's Northline; L-347): drawn "declined". */
+  declined?: Readonly<Record<string, readonly Decline[]>>;
   /**
    * Icons only, for the rail pulled in to a strip (24 Nov, Sean: "a moving thingy
    * to shorten the stage side, like the side chat"). Each stage keeps its glyph and
@@ -97,7 +100,7 @@ interface Props {
   compact?: boolean;
 }
 
-export function StageRail({ template, state, nextSuggestedId, onSelect, approvalPendingIds, projectOpenOn, openFindings, reapprove, compact = false }: Props) {
+export function StageRail({ template, state, nextSuggestedId, onSelect, approvalPendingIds, projectOpenOn, openFindings, reapprove, declined, compact = false }: Props) {
   // Group consecutive stages so the rail reads as phases rather than a flat
   // list of 13. Consecutive, not sorted: a template may legitimately revisit a
   // group later (Research returns to planning for Mechanism).
@@ -124,9 +127,11 @@ export function StageRail({ template, state, nextSuggestedId, onSelect, approval
     const projectOpen = projectOpenOn === stage.id;
     const openCount = isDone(status) && !projectOpen ? openFindings?.[stage.id] ?? 0 : 0;
     const toReapprove = isDone(status) && !projectOpen ? reapprove?.[stage.id] ?? null : null;
-    const icon = projectOpen ? 'pending_actions' : openElsewhere ? OPEN_ELSEWHERE_ICON : toReapprove ? REAPPROVE_ICON : STATUS_ICON[status];
+    // Declined is a decision, shown whatever else the stage is doing: the record is still there to read.
+    const declinedHere = declined?.[stage.id]?.length ? declined[stage.id] : null;
+    const icon = projectOpen ? 'pending_actions' : openElsewhere ? OPEN_ELSEWHERE_ICON : toReapprove ? REAPPROVE_ICON : declinedHere && isDone(status) ? 'cancel' : STATUS_ICON[status];
     const iconColour = openElsewhere || projectOpen || ((openCount || toReapprove) && !isCurrent) ? 'text-[var(--pm-tertiary)]' : statusColor(status, isCurrent);
-    return { status, isCurrent, isNext, openElsewhere, leftOpen, awaitingApproval, projectOpen, openCount, toReapprove, icon, iconColour };
+    return { status, isCurrent, isNext, openElsewhere, leftOpen, awaitingApproval, projectOpen, openCount, toReapprove, declinedHere, icon, iconColour };
   };
 
   if (compact) {
@@ -143,6 +148,8 @@ export function StageRail({ template, state, nextSuggestedId, onSelect, approval
                   ? t('rail.recheck')
                   : m.toReapprove
                     ? t('rail.reapprove')
+                    : m.declinedHere
+                      ? t('rail.declined')
                     : m.openCount > 0
                       ? t('rail.doneOpen', { count: m.openCount })
                       : m.awaitingApproval && m.isCurrent
@@ -195,7 +202,7 @@ export function StageRail({ template, state, nextSuggestedId, onSelect, approval
 
           <ul className="space-y-0.5">
             {group.stages.map((stage) => {
-              const { status, isCurrent, isNext, openElsewhere, leftOpen, awaitingApproval, projectOpen, openCount, toReapprove, icon, iconColour } = marks(stage);
+              const { status, isCurrent, isNext, openElsewhere, leftOpen, awaitingApproval, projectOpen, openCount, toReapprove, declinedHere, icon, iconColour } = marks(stage);
               const skipReason = state.stages[stage.id]?.skipped_reason;
 
               return (
@@ -272,6 +279,16 @@ export function StageRail({ template, state, nextSuggestedId, onSelect, approval
                         className="shrink-0 text-label uppercase tracking-wide text-[var(--pm-tertiary)]"
                       >
                         {t('rail.doneOpen', { count: openCount })}
+                      </span>
+                    )}
+
+                    {declinedHere && !toReapprove && (
+                      <span
+                        data-declined
+                        title={declinedHere.map((d) => `${t('cl.declined', { version: d.versionNumber })}${d.by ? ` ${t('cl.declinedBy', { by: d.by })}` : ''}${d.note ? ` — ${d.note}` : ''}`).join(' · ')}
+                        className="shrink-0 text-label uppercase tracking-wide text-[var(--pm-tertiary)]"
+                      >
+                        {t('rail.declined')}
                       </span>
                     )}
 

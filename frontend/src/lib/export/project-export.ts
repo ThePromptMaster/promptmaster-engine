@@ -24,6 +24,7 @@
  * source of truth, and nothing that can fail halfway and leave a partial file.
  */
 
+import { declinedNow } from '@/lib/workflow/declines';
 import { parseAssessment, sortByVerdict } from '@/lib/workflow/assess';
 import { isCutSection } from '@/lib/jobs/continuation';
 import { deliverableDocument } from '@/lib/workflow/deliverable';
@@ -146,10 +147,16 @@ export function nestHeadings(text: string, top = 3): string {
     .join('\n');
 }
 
+/** The declines that stand, read from the bundle's events (L-347). */
+function declinesIn(bundle: { stages: ExportBundle['stages']; events?: ExportBundle['events'] }) {
+  return declinedNow(bundle.events ?? [], bundle.stages as unknown as Parameters<typeof declinedNow>[1]);
+}
+
 /** Each record's saved approval status, by stage id: what the packet prints under every record (L-355). */
-export function recordStatuses(bundle: Pick<ExportBundle, 'project' | 'template' | 'stages'>): Record<string, RecordStatus> {
+export function recordStatuses(bundle: Pick<ExportBundle, 'project' | 'template' | 'stages'> & Partial<Pick<ExportBundle, 'events'>>): Record<string, RecordStatus> {
   const out: Record<string, RecordStatus> = {};
-  for (const stage of bundle.template.stages) out[stage.id] = recordStatus(stage, bundle.stages[stage.id]?.versions ?? [], bundle.project);
+  const declines = declinesIn(bundle);
+  for (const stage of bundle.template.stages) out[stage.id] = recordStatus(stage, bundle.stages[stage.id]?.versions ?? [], bundle.project, declines);
   return out;
 }
 
@@ -204,7 +211,7 @@ export function toManuscriptMarkdown(bundle: ExportBundle): string {
   // The sources the work cites, listed once at the end (31 Oct).
   const cited = /^\s*[{[]/.test(raw) ? '' : sourcesSection(body, project.sources);
   // The approval the deliverable asks for, as saved, when it asks for one (L-355).
-  const status = doc.stage.renderer === 'prose' || doc.stage.renderer === 'list' ? recordStatus(doc.stage, stages[doc.stage.id]?.versions ?? [], project) : null;
+  const status = doc.stage.renderer === 'prose' || doc.stage.renderer === 'list' ? recordStatus(doc.stage, stages[doc.stage.id]?.versions ?? [], project, declinesIn(bundle)) : null;
   const line = status && status.kind !== 'none' ? `_${status.line}_\n\n` : '';
   return `# ${project.title || 'Untitled project'}
 
@@ -330,7 +337,7 @@ export function toMarkdown(bundle: ExportBundle): string {
     ].filter(Boolean);
     lines.push(`_${provenance.join(' · ')}_`, '', `_${stampFor(stage.id, current)}_`, '');
     // The approval as saved, the line every export prints (L-355).
-    const approval = recordStatus(stage, versions, project);
+    const approval = recordStatus(stage, versions, project, declinesIn(bundle));
     if (approval.kind !== 'none') lines.push(`_Approval: ${approval.approval}_`, '');
 
     const evaluation = evaluations[current.id];
@@ -403,7 +410,7 @@ export function toJson(bundle: ExportBundle): string {
         renderer: s.renderer,
         status: stageStatus(state, s),
         skipped_reason: state.stages[s.id]?.skipped_reason ?? null,
-        approval_status: (({ kind, current, approvedOn, line }) => ({ kind, current, approved_on: approvedOn, line }))(recordStatus(s, stages[s.id]?.versions ?? [], project)),
+        approval_status: (({ kind, current, approvedOn, line }) => ({ kind, current, approved_on: approvedOn, line }))(recordStatus(s, stages[s.id]?.versions ?? [], project, declinesIn(bundle))),
       })),
     },
     // The record itself. `projects.stage` is a denormalised cursor; this is

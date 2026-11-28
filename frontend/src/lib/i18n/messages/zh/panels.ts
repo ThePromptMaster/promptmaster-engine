@@ -91,6 +91,7 @@ export const zh: Record<keyof typeof en, string> = {
   'lu.redone': '已重做，现为 v{n}',
   'lu.state.redone': '已重做',
   'lu.state.kept': '已检查并保留',
+  'lu.state.declined': '已拒绝',
   'lu.state.being_redone': '正在重做',
   'lu.state.waiting': '等待更新',
   'lu.state.to_check': '前面的工作更新后再检查',

@@ -147,6 +147,10 @@ class PendingDecision(BaseModel):
     given_on: int = 0
     #: The stage's current version; 0 when nothing is written yet.
     current: int = 0
+    #: Declined on this version, by whom and why (L-347): the decision is made, and it is no.
+    declined_on: int = 0
+    declined_by: str = Field(default="", max_length=120)
+    declined_note: str = Field(default="", max_length=400)
 
 
 class ThirdPartyItem(BaseModel):

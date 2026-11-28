@@ -22,6 +22,10 @@ export interface StageStatusSummary {
   openMore: number;
   /** Approved on an earlier version, and only some sections changed since (L-342). */
   sections?: { changed: string[]; unchanged: string[] };
+  /** Declined, on which version and by whom (L-347). */
+  declined?: { version: number; by: string };
+  /** With a decline: the earlier version the approval stays on ("approved v1"). */
+  approvedBefore?: number;
 }
 
 export function stageStatusSummary(input: {
@@ -36,6 +40,8 @@ export function stageStatusSummary(input: {
   actionable: readonly ProjectTask[];
   /** The sections changed since the approval and those still as approved (`sectionsSinceApproval`). */
   sections?: { changed: string[]; unchanged: string[] };
+  /** This stage's standing declines (`declinedNow`), L-347. */
+  declined?: readonly { criterionId: string; versionNumber: number; by: string }[];
 }): StageStatusSummary | null {
   const head = input.versions.at(-1);
   if (!head) return null;
@@ -56,6 +62,13 @@ export function stageStatusSummary(input: {
     written: head.version_number, checked, approved, openInWorld: open.slice(0, 2), openMore: Math.max(0, open.length - 2),
     ...(input.sections && approved !== null && approved !== head.version_number ? { sections: input.sections } : {}),
   };
-  const differs = (checked !== null && checked !== line.written) || (approved !== null && approved !== line.written) || open.length > 0;
+  // Declined (28 Nov, Sean's Northline; L-347): "the original approval should stay on v1".
+  const no = input.declined?.[0];
+  if (no) {
+    line.declined = { version: no.versionNumber, by: no.by };
+    const before = numberOf(input.manualCheckVersions?.[no.criterionId]);
+    if (typeof before === 'number' && before !== no.versionNumber) line.approvedBefore = before;
+  }
+  const differs = (checked !== null && checked !== line.written) || (approved !== null && approved !== line.written) || open.length > 0 || Boolean(no);
   return differs ? line : null;
 }

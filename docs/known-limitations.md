@@ -6952,3 +6952,35 @@ Limits:
 - A brief that names its records in other words than the stage labels gets the single deliverable, as before.
 - A combined final stage the brief does not name (a "Final records" package) is left out of the set.
 - `deliverableDocument` is unchanged: the objective check, repairs and references still read one stage.
+
+### L-347 — Declined is a decision on the version it was asked of (2026-11-28)
+Sean, 28 Nov, his acceptance test for the next pass: "After the Northline committee declines the $62M bid,
+someone who missed the update should open the project and see Declined. The valuation should still show
+$64M. The memo should reflect the decline or be visibly flagged for review. The original approval should
+stay on v1. The full packet should include all four records and show the same decision."
+
+Why: a reserved approval was a tick or nothing. His "decline the $62m bid" became an answer in the facts;
+the rail kept saying Re-approve, Go kept asking, and a decision typed on the approval card was recorded as
+an approval of the head.
+
+Now:
+- **The record.** An `approval_declined` event (migration `20261227000000`): the criterion, the version,
+  who decided, why, and whether it came from the page or a review; actor user, never a run. A later event
+  marked `undone` takes it back, and approving afterwards outranks it. Declining unticks the approval and
+  leaves `manual_check_versions` on the version it was given: the v1 approval stays on v1.
+- **Where.** "Decline" beside a reserved approval on the checklist and on Go's approval stop (who decided,
+  defaulting to the approver the brief names; why). A typed decision that declines ("decline the $62M
+  bid", "not approved") is recorded as the decline, on the card and as an answer to Go's question.
+- **What reads it.** The criterion counts as decided (`StageContext.declined`, like a sign-off that does
+  not apply), so nothing asks for it again while only Go has written since; a version the user writes
+  afterwards opens it again. The rail says "declined", the status line "Declined on v3 by Investment
+  committee · approved v1", the Latest update names the record as declined, and every writer is told
+  DECLINED on v3 (`decisions_pending`). The decline is also the user's fact, so a change to the facts
+  reopens the records that still say otherwise (the memo shows "awaiting recheck" until Go repairs it).
+- **The packet.** The record status every export prints (`recordStatus`, L-355) gains `declined`:
+  "v6 current · declined on v3 (Investment committee, 28 Nov) · approved on v1 (an earlier version)".
+
+Limits:
+- Which records the decline reopens is the change check's reading of the fact; a record that relies on the
+  decision without saying so is not reopened.
+- Taking a decline back retires its fact but does not reopen what was repaired for it.

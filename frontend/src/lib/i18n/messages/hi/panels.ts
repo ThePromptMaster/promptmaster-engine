@@ -91,6 +91,7 @@ export const hi: Record<keyof typeof en, string> = {
   'lu.redone': 'फिर से किया गया, अब v{n}',
   'lu.state.redone': 'फिर से किया गया',
   'lu.state.kept': 'जाँचा गया और रखा गया',
+  'lu.state.declined': 'अस्वीकृत',
   'lu.state.being_redone': 'फिर से किया जा रहा है',
   'lu.state.waiting': 'अपडेट की प्रतीक्षा में',
   'lu.state.to_check': 'पहले का काम अपडेट होने पर जाँचा जाएगा',

@@ -54,6 +54,7 @@ const UNION: WorkflowEventType[] = [
   'inherited_hold',
   'version_shared',
   'version_predates_change',
+  'approval_declined',
 ];
 
 function checkConstraintValues(): string[] {

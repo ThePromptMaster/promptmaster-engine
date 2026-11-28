@@ -5,6 +5,8 @@ export const sw: Record<keyof typeof en, string> = {
   "tw:Recorded who has a version": "Imerekodiwa nani ana toleo",
   "tw:Saved from the project before a change; reopened": "Imehifadhiwa kutoka kwa mradi kabla ya mabadiliko; imefunguliwa tena",
   "tw:Took back a record of who has a version": "Rekodi ya nani ana toleo imeondolewa",
+  "tw:Declined an approval": "Idhini ilikataliwa",
+  "tw:Took back a decline": "Kukataa kulirudishwa",
   "tw:Your change reopened later stages": "Badiliko lako limefungua tena hatua zinazofuata",
   "tw:Checked after a change and kept": "Imekaguliwa baada ya badiliko na kubaki",
   'tw:Objective is stated': 'Lengo limeelezwa',

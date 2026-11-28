@@ -14,6 +14,7 @@
  * anyStageId, context)` is right for any stage, whoever asks.
  */
 
+import { declinedNow } from './declines';
 import { cutSections } from '@/lib/jobs/continuation';
 import { countNamedSections, parseOutlineDocument } from '@/lib/outline/model';
 import { approvedOutlineVersionId } from '@/lib/supabase/outline';
@@ -248,6 +249,7 @@ export function buildStageContext(input: BuildContextInput): StageContext {
     // Approval is an event, not a mode the long-form machine happens to be in.
     outlineApproved: approvedOutlineVersionId(events) !== null,
     notApplicable: notApplicableNow(events, bundles),
+    declined: declinedNow(events, bundles),
     sections,
     findings,
     manualChecks: project.manual_checks ?? {},

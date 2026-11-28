@@ -25,8 +25,17 @@ export function NeedsYouCard({
   offer = null,
   onChoose,
   pausesAfter = false,
+  onDecline,
+  approver = '',
 }: {
   need: NeedsUser;
+  /**
+   * Decline the approval asked, on the version this stop asks about (28 Nov, Sean's Northline;
+   * L-347): decided, not approved, and Go stops asking for it. Rejects with a message the card shows.
+   */
+  onDecline?: (by: string, note: string) => Promise<void>;
+  /** Whose decision it is ("the committee"), the decline's "who decided" to begin with. */
+  approver?: string;
   /**
    * The answer is recorded but the run stays paused, because something else on
    * the list still waits: the buttons say "Approve", not "Approve and resume" (19 Nov).
@@ -100,6 +109,19 @@ export function NeedsYouCard({
   // No options read from the text, and the approval is worded as a decision: a place to say it.
   const [said, setSaid] = useState('');
   const canSay = decides && !readingOptions && !hasOptions && need.kind === 'tick_criterion' && asksForDecision(need.label);
+  const [declining, setDeclining] = useState(false);
+  const [declineBy, setDeclineBy] = useState(approver);
+  const [declineNote, setDeclineNote] = useState('');
+  const canDecline = need.kind === 'tick_criterion' && need.authority !== 'policy_ask' && Boolean(onDecline);
+  const decline = () => {
+    if (!onDecline) return;
+    setBusy(true);
+    setError(null);
+    onDecline(declineBy.trim(), declineNote.trim())
+      .then(() => setDeclining(false))
+      .catch((e: unknown) => setError(e instanceof Error && e.message ? e.message : t('nyc.failed')))
+      .finally(() => setBusy(false));
+  };
   const choose = (choice: string) => {
     if (!onChoose) return;
     setBusy(true);
@@ -179,6 +201,29 @@ export function NeedsYouCard({
         {deciding && (readingOptions || hasOptions) && (
           <DecisionChoices offer={deciding} busy={busy} onChoose={choose} recordLabel={pausing ? t('cl.recordDecision') : t('nyc.decideResume')} />
         )}
+        {declining && (
+          <div data-decline-form className="mt-3 rounded-lg bg-[var(--surface-container)] px-3 py-2">
+            <label className="block text-label text-[var(--on-surface-variant)]">
+              {t('cl.declineBy')}
+              <input value={declineBy} onChange={(e) => setDeclineBy(e.target.value)} maxLength={120} disabled={busy}
+                className="mt-1 w-full rounded-lg bg-[var(--surface-container-lowest)] px-3 py-1.5 text-body text-[var(--on-surface)]" />
+            </label>
+            <label className="mt-2 block text-label text-[var(--on-surface-variant)]">
+              {t('cl.declineNote')}
+              <textarea value={declineNote} onChange={(e) => setDeclineNote(e.target.value)} rows={2} maxLength={600} disabled={busy}
+                className="mt-1 w-full rounded-lg bg-[var(--surface-container-lowest)] px-3 py-2 text-body text-[var(--on-surface)]" />
+            </label>
+            <div className="mt-2 flex items-center gap-3">
+              <button type="button" data-decline-save onClick={decline} disabled={busy}
+                className="rounded-lg bg-[var(--pm-primary)] px-3 py-1.5 text-label font-semibold text-[var(--on-primary)] disabled:opacity-50">
+                {busy ? t('nyc.working') : t('cl.decline')}
+              </button>
+              <button type="button" onClick={() => setDeclining(false)} disabled={busy} className="text-label text-[var(--on-surface-variant)]">
+                {t('cl.declineCancel')}
+              </button>
+            </div>
+          </div>
+        )}
         {canSay && (
           <label className="mt-3 block">
             <span className="text-label text-[var(--on-surface-variant)]">{t('nyc.sayDecision')}</span>
@@ -201,6 +246,17 @@ export function NeedsYouCard({
               className="rounded-lg bg-[var(--pm-primary)] px-4 py-2 text-title text-[var(--on-primary)] disabled:opacity-50"
             >
               {busy ? t('nyc.working') : action}
+            </button>
+          )}
+          {canDecline && !declining && (
+            <button
+              type="button"
+              data-decline
+              onClick={() => setDeclining(true)}
+              disabled={busy}
+              className="rounded-lg bg-[var(--surface-container-low)] px-4 py-2 text-title text-[var(--on-surface)] disabled:opacity-50"
+            >
+              {t('cl.decline')}
             </button>
           )}
           <span className="text-label text-[var(--on-surface-variant)]">

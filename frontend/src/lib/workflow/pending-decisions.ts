@@ -15,6 +15,7 @@
 
 import type { Project } from '@/types/project';
 import type { StageArtifactBundle } from './digest';
+import type { Decline } from './declines';
 import type { ExitCriterion, StageDefinition, WorkflowTemplate } from './types';
 
 export interface PendingDecision {
@@ -28,6 +29,10 @@ export interface PendingDecision {
   given_on: number;
   /** The stage's current version; 0 when nothing is written yet. */
   current: number;
+  /** Declined, and on which version, by whom and why (L-347): the decision is made, and it is no. */
+  declined_on?: number;
+  declined_by?: string;
+  declined_note?: string;
 }
 
 /** Bodies and roles that decide: the noun that ends an approver's name. */
@@ -63,7 +68,9 @@ export function approverFor(
 export function decisionsPending(
   project: Pick<Project, 'manual_checks' | 'manual_check_versions' | 'objective' | 'constraints'>,
   template: Pick<WorkflowTemplate, 'stages'>,
-  bundles: Record<string, StageArtifactBundle> | null | undefined
+  bundles: Record<string, StageArtifactBundle> | null | undefined,
+  /** Standing declines by criterion (`declinedNow`): said as declined, not pending (L-347). */
+  declined: Record<string, Decline> = {}
 ): PendingDecision[] {
   const ticked = project.manual_checks ?? {};
   const given = project.manual_check_versions ?? {};
@@ -77,12 +84,14 @@ export function decisionsPending(
       const on = versions.find((v) => v.id === given[c.id]);
       // On the current text (or the same text saved again): decided.
       if (ticked[c.id] && on && head && (on.id === head.id || on.content === head.content)) continue;
+      const no = declined[c.id];
       out.push({
         stage: stage.label,
         approval: c.label.slice(0, 400),
         approver: approverFor(stage, c, brief),
         given_on: on?.version_number ?? 0,
         current: head?.version_number ?? 0,
+        ...(no ? { declined_on: no.versionNumber, declined_by: no.by.slice(0, 120), declined_note: no.note.slice(0, 400) } : {}),
       });
     }
   }

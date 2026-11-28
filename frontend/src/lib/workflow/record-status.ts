@@ -15,9 +15,10 @@
  */
 import type { ArtifactVersion, Project } from '@/types/project';
 import { chosenFor } from './approvals';
+import type { Decline } from './declines';
 import type { StageDefinition } from './types';
 
-export type RecordStatusKind = 'approved' | 'reapprove' | 'pending' | 'none';
+export type RecordStatusKind = 'approved' | 'reapprove' | 'pending' | 'none' | 'declined';
 
 export interface RecordStatus {
   kind: RecordStatusKind;
@@ -44,7 +45,9 @@ export function usersApprovals(stage: Pick<StageDefinition, 'exit_criteria'>, ro
 export function recordStatus(
   stage: Pick<StageDefinition, 'exit_criteria'>,
   versions: readonly Pick<ArtifactVersion, 'id' | 'version_number' | 'content' | 'source_operation'>[],
-  project: Partial<Pick<Project, 'manual_checks' | 'manual_check_versions' | 'routine_decisions' | 'facts'>>
+  project: Partial<Pick<Project, 'manual_checks' | 'manual_check_versions' | 'routine_decisions' | 'facts'>>,
+  /** Standing declines by criterion (`declinedNow`): a declined record says so (L-347). */
+  declines: Readonly<Record<string, Decline>> = {}
 ): RecordStatus {
   const head = versions.at(-1);
   const current = head?.version_number ?? 0;
@@ -56,6 +59,17 @@ export function recordStatus(
   });
   if (!criteria.length) return status('none', current ? 'no approval asked' : '');
   if (!head) return status('pending', 'pending approval');
+
+  // Declined (28 Nov, Sean's Northline acceptance test; L-347): "v6 current · declined on v3
+  // (Investment committee, 28 Nov) · approved on v1 (an earlier version)".
+  const no = criteria.map((c) => declines[c.id]).find(Boolean);
+  if (no) {
+    const when = no.at ? new Date(no.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '';
+    const who = [no.by, when].filter(Boolean).join(', ');
+    const given = criteria.map((c) => versions.find((v) => v.id === project.manual_check_versions?.[c.id])?.version_number).filter((n): n is number => typeof n === 'number' && n !== no.versionNumber);
+    const before = given.length ? ` · approved on v${Math.min(...given)} (an earlier version)` : '';
+    return status('declined', `declined on v${no.versionNumber}${who ? ` (${who})` : ''}${before}`, given.length ? Math.min(...given) : null);
+  }
 
   const chosen = chosenFor(project.facts);
   const onHead: boolean[] = [];

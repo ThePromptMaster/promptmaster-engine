@@ -441,6 +441,13 @@ export type WorkflowEventType =
    */
   | 'version_predates_change'
   /**
+   * A reserved approval the user (or the reviewer they sent it to) declined, on the version it was
+   * asked of (28 Nov, Sean's Northline; L-347). payload: criterion_id, version_id, version_number,
+   * by, note, via ('project' | 'review'), review_id?; or criterion_id + undone. Actor user, never a run.
+   * The criterion counts as decided (`declinedNow`), and the approval it replaced stays on its version.
+   */
+  | 'approval_declined'
+  /**
    * The brief changed (5 Oct). payload: field, kind ('fact' | 'intent' |
    * 'wording'), presentation_only, affected [{stage_id, reason}]. Marks only
    * the affected done stages for recheck.
@@ -497,6 +504,8 @@ export interface StageContext {
   fields: Record<string, string>;
   /** Per criterion id: a sign-off recorded as not applying to its stage's current version, with the words that show it (18 Nov). */
   notApplicable?: Record<string, { versionId: string; quote: string }>;
+  /** Per criterion id: a reserved approval declined on its stage's current text (28 Nov, L-347): decided, not approved. */
+  declined?: Record<string, import('./declines').Decline>;
   /** Per stage id: how many items that stage's list artifact holds. */
   itemCounts: Record<string, number>;
   /** Per stage id: items still lacking a status value. */
@@ -600,6 +609,8 @@ export interface CriterionResult {
   hint?: string;
   /** Met because it does not apply to this version: the words of the version that show it (18 Nov). */
   notApplicable?: string;
+  /** Decided by a decline, not an approval: on which version, by whom and why (28 Nov, L-347). */
+  declined?: { versionNumber: number; by: string; note: string; at: string; via: 'project' | 'review' };
   /** A reserved approval the user left to Go, and the words that did (19 Nov). */
   leftToGo?: { quote: string; source: 'brief' | 'answer' };
 }

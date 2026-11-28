@@ -77,7 +77,14 @@ export function LatestUpdateCard({
                   ? t('lu.written', { n: r.version })
                   : r.state === 'awaiting_approval' && r.version
                     ? t('lu.awaiting', { n: r.version })
-                    : t(`lu.state.${r.state}` as const)}
+                    : r.state === 'declined' && r.declined
+                      ? `${t('cl.declined', { version: r.declined.version })}${r.declined.by ? ` ${t('cl.declinedBy', { by: r.declined.by })}` : ''}`
+                      : t(`lu.state.${r.state}` as const)}
+              {r.state !== 'declined' && r.declined && (
+                <span data-latest-declined className="text-[var(--pm-tertiary)]">
+                  {' · '}{t('cl.declined', { version: r.declined.version })}{r.declined.by ? ` ${t('cl.declinedBy', { by: r.declined.by })}` : ''}
+                </span>
+              )}
               {/* Which parts changed, each opening at its heading (L-343). */}
               {r.parts && r.parts.length > 1 && (
                 <ul className="ms-4 mt-0.5 space-y-0.5" data-latest-parts>
