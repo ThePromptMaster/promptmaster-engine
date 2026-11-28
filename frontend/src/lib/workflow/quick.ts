@@ -1,5 +1,7 @@
+import type { ArtifactVersion } from '@/types/project';
 import { deliverableStage } from './engine';
-import type { WorkflowTemplate } from './types';
+import { sharedPayload, sharedVersions } from './shared-versions';
+import type { WorkflowEvent, WorkflowTemplate } from './types';
 
 /**
  * Quick answer → the full process (Sean, 26 Oct: "a clear button to take that
@@ -44,9 +46,78 @@ export function switchBrief(objective: string, answer: string, max = 8_000): str
  * Where the answer goes in the new workflow: the stage that holds its
  * deliverable, when that is a single draft. A manuscript (`long_form`) is
  * written section by section, so the answer cannot stand as its first
- * version; it stays readable on the Answer stage's history instead.
+ * version: nothing is carried, and the new workflow starts from its own first
+ * stage (the Answer stage is not in it, so its versions are not shown).
  */
 export function carryTarget(template: WorkflowTemplate): { id: string; label: string } | null {
   const stage = deliverableStage(template);
   return stage && stage.renderer === 'prose' ? { id: stage.id, label: stage.label } : null;
+}
+
+/** A version of the quick answer, as the carried stage's version (L-356). */
+export interface CarriedCopy {
+  /** The quick answer's version this copies. */
+  from: string;
+  number: number;
+  content: string;
+  change_summary: string;
+}
+
+/** When a version was saved, as the copy names it: "28 Nov 16:53 UTC". */
+function savedAt(iso: string | null | undefined): string {
+  const d = iso ? new Date(iso) : null;
+  if (!d || Number.isNaN(d.getTime())) return '';
+  const month = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()];
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${d.getUTCDate()} ${month} ${two(d.getUTCHours())}:${two(d.getUTCMinutes())} UTC`;
+}
+
+/**
+ * Every version of the quick answer, oldest first, to save as the carried stage's
+ * versions (28 Nov, Sean, Juniper: "before conversion I could open both saved
+ * versions, but afterward Final records showed only 'v1 · current'. The older
+ * Friday version was still described in the draft."). Only the head was carried;
+ * the Answer stage is not in the new workflow, so v1 could no longer be opened.
+ * The last copy is the head, so a carried draft still reads as one (`digest.ts`).
+ */
+export function carriedCopies(
+  versions: readonly Pick<ArtifactVersion, 'id' | 'version_number' | 'content' | 'created_at' | 'change_summary'>[]
+): CarriedCopy[] {
+  return [...versions]
+    .sort((a, b) => a.version_number - b.version_number)
+    .filter((v) => (v.content ?? '').trim())
+    .map((v) => {
+      const when = savedAt(v.created_at);
+      const why = (v.change_summary ?? '').split('\n')[0].trim().slice(0, 200);
+      return {
+        from: v.id,
+        number: v.version_number,
+        content: v.content,
+        change_summary: `Your quick answer v${v.version_number}${when ? `, saved ${when}` : ''}, carried into the full process.${why ? ` ${why}` : ''}`,
+      };
+    });
+}
+
+/**
+ * The user's records of who received a quick-answer version (`version_shared`, L-289),
+ * recorded again on the copy of that version: the projection reads only events after the
+ * switch, so a record left on the Answer stage would vanish with it.
+ */
+export function carriedShares(
+  events: readonly WorkflowEvent[],
+  fromStageId: string,
+  toStageId: string,
+  copies: ReadonlyMap<string, { id: string; version_number: number }>
+): { stage_id: string; payload: Record<string, unknown> }[] {
+  return (sharedVersions([...events])[fromStageId] ?? []).flatMap((r) => {
+    const to = copies.get(r.versionId);
+    if (!to) return [];
+    return [{
+      stage_id: toStageId,
+      payload: {
+        ...sharedPayload({ recordId: r.recordId, versionId: to.id, versionNumber: to.version_number, to: r.to, on: r.on, how: r.how, note: r.note, notSending: r.notSending }),
+        carried_from: r.versionId,
+      },
+    }];
+  });
 }

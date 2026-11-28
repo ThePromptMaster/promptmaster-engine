@@ -9,7 +9,8 @@
  * prose stage: Legal.
  *
  * Derived, so a project already made reads the same: the stages the brief names, as whole
- * words, when it asks for several deliverables or lists those names among others. A book's
+ * words (a letter off allowed, `namedAs`), when it asks for several deliverables or lists
+ * those names among others. A book's
  * chapters and an outreach batch stay one document, as does a brief that names one stage.
  */
 import type { Project } from '@/types/project';
@@ -21,10 +22,52 @@ import type { StageDefinition, WorkflowTemplate } from './types';
 /** Renderers a record is written in: prose and lists, never a review, an assessment table, chapters or emails. */
 const RECORD_RENDERERS: ReadonlySet<string> = new Set(['prose', 'list']);
 
-function named(label: string, text: string): boolean {
-  const words = label.trim();
-  if (words.length < 3) return false;
-  return new RegExp(`(?<![\\p{L}\\p{N}])${words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+')}(?![\\p{L}\\p{N}])`, 'iu').test(text);
+/** Whether two words differ by at most one letter added, dropped or changed. */
+function nearly(a: string, b: string): boolean {
+  if (a === b) return true;
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  let j = 0;
+  let edits = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) {
+      i += 1;
+      j += 1;
+      continue;
+    }
+    edits += 1;
+    if (edits > 1) return false;
+    if (a.length > b.length) i += 1;
+    else if (b.length > a.length) j += 1;
+    else {
+      i += 1;
+      j += 1;
+    }
+  }
+  return edits + (a.length - i) + (b.length - j) <= 1;
+}
+
+/**
+ * Where the brief names this label, as the brief writes it: the same words in order, each
+ * word of five letters or more allowed one letter off ("Invetment Memo", "Legal Checlist":
+ * a brief typed in a hurry still names its records). Null when it does not.
+ */
+export function namedAs(label: string, text: string): string | null {
+  const want = label.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  if (!want.length || want.join('').length < 3) return null;
+  const words = [...text.matchAll(/[\p{L}\p{N}]+/gu)];
+  for (let at = 0; at + want.length <= words.length; at += 1) {
+    const hit = want.every((w, k) => {
+      const got = words[at + k][0].toLowerCase();
+      return w.length >= 5 && got.length >= 5 ? nearly(w, got) : w === got;
+    });
+    if (hit) {
+      const start = words[at].index!;
+      const last = words[at + want.length - 1];
+      return text.slice(start, last.index! + last[0].length);
+    }
+  }
+  return null;
 }
 
 export function recordStages(
@@ -35,8 +78,12 @@ export function recordStages(
   if (!base || base.renderer === 'long_form' || base.renderer === 'outreach') return null;
   const brief = [project.objective ?? '', project.output_format ?? ''].join('\n');
   if (!brief.trim()) return null;
-  const records = template.stages.filter((s) => s.required && RECORD_RENDERERS.has(s.renderer) && named(s.label, brief));
-  if (records.length < 2) return null;
-  const listed = records.filter((s) => listedAmongParts(s.label, brief)).length;
+  const found = template.stages.flatMap((s) => {
+    const as = s.required && RECORD_RENDERERS.has(s.renderer) ? namedAs(s.label, brief) : null;
+    return as ? [{ stage: s, as }] : [];
+  });
+  if (found.length < 2) return null;
+  const records = found.map((f) => f.stage);
+  const listed = found.filter((f) => listedAmongParts(f.as, brief)).length;
   return listsSeveralDeliverables(brief) || listed >= 2 ? records : null;
 }

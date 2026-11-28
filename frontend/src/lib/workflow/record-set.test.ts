@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { markdownToBlocks } from '@/lib/export/docx-export';
 import { nestHeadings, toJson, toManuscriptMarkdown, toMarkdown, type ExportBundle } from '@/lib/export/project-export';
-import { recordStages } from './record-set';
+import { namedAs, recordStages } from './record-set';
 import { recordStatus } from './record-status';
 import { BOOK_V1 } from './templates/book.v1';
 import { SINGLE_OUTPUT_V1 } from './templates/single-output.v1';
@@ -153,5 +153,19 @@ describe('the full set, in every document export (L-355)', () => {
 describe('nested headings', () => {
   it('leaves code fences alone and never goes past six', () => {
     expect(nestHeadings('# A\n```\n# not a heading\n```\n###### deep')).toBe('### A\n```\n# not a heading\n```\n###### deep');
+  });
+});
+
+describe('a brief typed in a hurry still names its records (L-355 follow-up)', () => {
+  it('a letter off in a long word still names the stage', () => {
+    const typed = 'Fictional Northline PE handoff test. Save four indepndently openable, versioned records: Valuation, Invetment Memo, Committee Recommendation, and Legal Checlist. Leaveit open.';
+    expect(recordStages(NORTHLINE, { objective: typed })?.map((s) => s.id)).toEqual(['valuation', 'investment_memo', 'committee_recommendation', 'legal_checklist']);
+    expect(namedAs('Legal Checklist', typed)).toBe('Legal Checlist');
+  });
+
+  it('short words must match exactly, and two letters off is another word', () => {
+    expect(namedAs('Investment Memo', 'the Investment Mema')).toBeNull();
+    expect(namedAs('Valuation', 'the Valuaton record')).toBe('Valuaton');
+    expect(namedAs('Valuation', 'the Vluaton record')).toBeNull();
   });
 });

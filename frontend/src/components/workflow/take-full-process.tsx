@@ -23,13 +23,13 @@ import { useWorkflowWords } from '@/components/projects/workflow-picker';
 import { templateFromDesign } from '@/lib/workflow/custom';
 import { validateTemplate } from '@/lib/workflow/validate';
 import { CARRIED_FROM_QUICK } from '@/lib/workflow/digest';
-import { carryTarget, switchBrief } from '@/lib/workflow/quick';
+import { carriedCopies, carriedShares, carryTarget, switchBrief } from '@/lib/workflow/quick';
 import { designDepth, keepSize, outgrowsOneStage, readSize, sizeKey, type RequestSize } from '@/lib/workflow/request-size';
-import { appendWorkflowEvent, getLatestTemplate, publishUserTemplate } from '@/lib/supabase/workflow';
+import { appendWorkflowEvent, getLatestTemplate, listWorkflowEvents, publishUserTemplate } from '@/lib/supabase/workflow';
 import { appendVersion, createArtifact } from '@/lib/supabase/versions';
 import { loadStageChat, saveStageChatMessage } from '@/lib/supabase/conversation';
 import type { WorkflowTemplate } from '@/lib/workflow/types';
-import type { Project } from '@/types/project';
+import type { ArtifactVersion, Project } from '@/types/project';
 import type { SetupSuggestion } from '@/types';
 
 type Choice = { template: WorkflowTemplate & { id: string }; designed: boolean };
@@ -40,11 +40,13 @@ interface Props {
   stageId: string;
   /** The answer as it stands: the head version on the Answer stage. */
   answer: string;
+  /** Every saved version of the answer, carried in order so its history stays readable (L-356). */
+  versions?: readonly ArtifactVersion[];
   /** After the switch: the workspace reloads onto the new workflow. */
   onSwitched: () => void;
 }
 
-export function TakeFullProcess({ project, stageId, answer, onSwitched }: Props) {
+export function TakeFullProcess({ project, stageId, answer, versions, onSwitched }: Props) {
   const t = useT();
   const words = useWorkflowWords();
   const [open, setOpen] = useState(false);
@@ -143,14 +145,22 @@ export function TakeFullProcess({ project, stageId, answer, onSwitched }: Props)
       }
       const first = target.stages[0]?.id ?? '';
       const carry = carryTarget(target);
+      // Every version of the answer, oldest first, the head last (28 Nov, Juniper: only the
+      // head was carried, and the earlier version could no longer be opened).
+      const copied = new Map<string, { id: string; version_number: number }>();
       if (carry && answer.trim()) {
         const artifact = await createArtifact(project.id, project.user_id, 'output', carry.label, carry.id);
-        await appendVersion(artifact, {
-          content: answer,
-          source_operation: CARRIED_FROM_QUICK,
-          change_summary: 'The quick answer, carried into the full process.',
-        });
+        const copies = carriedCopies(versions?.length ? versions : []);
+        if (!copies.length || copies.at(-1)!.content !== answer) {
+          copies.push({ from: '', number: 0, content: answer, change_summary: 'The quick answer, carried into the full process.' });
+        }
+        for (const copy of copies) {
+          const saved = await appendVersion(artifact, { content: copy.content, source_operation: CARRIED_FROM_QUICK, change_summary: copy.change_summary });
+          if (copy.from) copied.set(copy.from, { id: saved.id, version_number: saved.version_number });
+        }
       }
+      // Who already received which version of the answer (L-289), read before the switch.
+      const earlier = copied.size ? await listWorkflowEvents(project.id).catch(() => []) : [];
       if (first) {
         for (const m of await loadStageChat(project.id, stageId)) {
           await saveStageChatMessage({
@@ -170,8 +180,15 @@ export function TakeFullProcess({ project, stageId, answer, onSwitched }: Props)
           from_template_id: project.workflow_template_id ?? null,
           to_template_id: target.id,
           deliverable_stage_id: carry?.id ?? null,
+          ...(copied.size ? { carried_versions: [...copied].map(([from, to]) => ({ from, to: to.id, number: to.version_number })) } : {}),
         },
       });
+      // Recorded again on the copies, after the switch, so the project still shows them.
+      if (carry) {
+        for (const share of carriedShares(earlier, stageId, carry.id, copied)) {
+          await appendWorkflowEvent(project.id, project.user_id, { type: 'version_shared', stage_id: share.stage_id, actor: 'user', payload: share.payload }).catch(() => undefined);
+        }
+      }
       const { createClient } = await import('@/lib/supabase/client');
       // The setup the quick answer never had, where the project has none of its own.
       const setup = suggestion

@@ -3519,6 +3519,7 @@ export function WorkflowWorkspace({
               project={project}
               stageId={stage.id}
               answer={headVersion.content}
+              versions={stageVersionList}
               onSwitched={() => window.location.reload()}
             />
           )}
