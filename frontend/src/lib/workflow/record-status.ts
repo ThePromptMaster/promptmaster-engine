@@ -57,7 +57,19 @@ export function recordStatus(
   const status = (kind: RecordStatusKind, approval: string, approvedOn: number | null = null): RecordStatus => ({
     kind, current, approvedOn, approvals, approval, line: [here, approval].filter(Boolean).join(' · '),
   });
-  if (!criteria.length) return status('none', current ? 'no approval asked' : '');
+  if (!criteria.length) {
+    // An approval the user left to Go under "Handle them for me" is still an approval, given
+    // by Go (28 Nov, hand pass: Legal's rail said "Your approval" while this said "no approval
+    // asked"). It is said as Go's, never as the user's.
+    const routine = stage.exit_criteria.filter((c) => c.check === 'manual');
+    if (!routine.length || !current) return status('none', current ? 'no approval asked' : '');
+    const byGo = routine.map((c) => versions.find((v) => v.id === project.manual_check_versions?.[c.id] && project.manual_checks?.[c.id]));
+    if (byGo.every((v) => v && (v.id === head!.id || v.content === head!.content))) return status('approved', 'approved by Go (a routine approval left to it)');
+    const on = byGo.filter((v): v is NonNullable<typeof v> => Boolean(v)).map((v) => v.version_number);
+    return on.length
+      ? status('pending', `approved by Go on v${Math.min(...on)} (routine) · v${current} not yet checked by Go`)
+      : status('pending', 'routine approval left to Go, not given yet');
+  }
   if (!head) return status('pending', 'pending approval');
 
   // Declined (28 Nov, Sean's Northline acceptance test; L-347): "v6 current · declined on v3

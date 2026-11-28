@@ -6945,7 +6945,8 @@ Now:
 - Every record carries one line written by code from the saved approvals (`recordStatus`,
   `lib/workflow/record-status.ts`), read as the rail reads them: "v3 current · approved on v1 (an earlier
   version) · v3 pending approval", "approved", "pending approval", "no approval asked". An approval Go took
-  back when it went back to the stage keeps the version it was given on and is shown on it.
+  back when it went back to the stage keeps the version it was given on and is shown on it. An approval left to
+  Go under "Handle them for me" is said as Go's: "approved by Go (a routine approval left to it)".
 - The Markdown record prints the same approval under each stage; the JSON adds `manual_check_versions` and
   each stage's `approval_status`. The print view loads the event log.
 

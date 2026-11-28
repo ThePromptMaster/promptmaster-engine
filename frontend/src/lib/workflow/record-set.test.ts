@@ -99,9 +99,11 @@ describe('a record’s saved approval, in one line (L-355)', () => {
     expect(recordStatus(NORTHLINE.stages[0], northline().stages.valuation.versions, {}).line).toBe('v3 current · no approval asked');
   });
 
-  it('a delegable approval Go handles is not the user’s to show', () => {
+  it('a delegable approval Go handles is said as Go’s, never as the user’s (28 Nov hand pass)', () => {
     const delegable = { ...committee, exit_criteria: committee.exit_criteria.map((c) => (c.check === 'manual' ? { ...c, authority: 'delegable' } : c)) } as StageDefinition;
-    expect(recordStatus(delegable, versions, { routine_decisions: 'handle' }).kind).toBe('none');
+    expect(recordStatus(delegable, versions, { routine_decisions: 'handle' }).line).toBe('v3 current · routine approval left to Go, not given yet');
+    expect(recordStatus(delegable, versions, { routine_decisions: 'handle', manual_checks: { [APPROVE]: true }, manual_check_versions: { [APPROVE]: 'c3' } }).line).toBe('v3 current · approved by Go (a routine approval left to it)');
+    expect(recordStatus(delegable, versions, { routine_decisions: 'handle', manual_checks: { [APPROVE]: true }, manual_check_versions: { [APPROVE]: 'c1' } }).line).toBe('v3 current · approved by Go on v1 (routine) · v3 not yet checked by Go');
     expect(recordStatus(delegable, versions, { routine_decisions: 'ask' }).kind).toBe('pending');
   });
 });
