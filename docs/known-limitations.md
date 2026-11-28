@@ -6954,6 +6954,7 @@ Limits:
 - `deliverableDocument` is unchanged: the objective check, repairs and references still read one stage.
 
 ### L-347 — Declined is a decision on the version it was asked of (2026-11-28)
+
 Sean, 28 Nov, his acceptance test for the next pass: "After the Northline committee declines the $62M bid,
 someone who missed the update should open the project and see Declined. The valuation should still show
 $64M. The memo should reflect the decline or be visibly flagged for review. The original approval should
@@ -6984,6 +6985,16 @@ Limits:
 - Which records the decline reopens is the change check's reading of the fact; a record that relies on the
   decision without saying so is not reopened.
 - Taking a decline back retires its fact but does not reopen what was repaired for it.
+
+Follow-up (28 Nov, a peer's production pass on a Northline rebuild): the user approved Committee v3, which
+said "Committee decision pending", and Go asked whether to reword it, which would have made a v4 needing
+approval again. Writers now use exactly "Committee decision pending." for a decision not yet made (first
+drafts too), and the page writes it as the decision when it is made: approving or declining the current
+version saves a status-only version ("Committee approved v3 (28 Nov)."; operation `decision_status`) that
+the approval is given on, and a decline stands through it. A claim check reads "approved v3" said of the
+version the approval was given on as history. Decline is also offered on a re-approval (approved v3, now
+v5). Limits: a decision that arrives through a review link (L-348) does not rewrite the words; the
+decline's fact reopens the record for Go instead. Words other than the exact ones are the writer's.
 
 ### L-348 — One version sent to one reviewer, and their decision back on that version (2026-11-28)
 Sean, 28 Nov, emails 4 and 5: "From a stage, a team member could send a specific version to a colleague

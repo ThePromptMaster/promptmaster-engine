@@ -394,14 +394,16 @@ def _pending_line(d) -> str:
         earlier = f" An approval given on v{d.given_on} stays on v{d.given_on} only." if d.given_on and d.given_on != d.declined_on else ""
         return (f"- {where}: \"{approval}\" — DECLINED on v{d.declined_on}{by}{why}. Write it as declined, never "
                 f"as approved, recommended or pending.{earlier}")
+    # Sean's words for the Northline case: "The $62M bid passes the valuation test. Committee decision pending."
+    # The exact words, so the page can write them as the decision when it is made (L-346 follow-up).
+    name = re.sub(r"^the\s+", "", who, flags=re.I)
+    pending = f"{name[:1].upper()}{name[1:]} decision pending" if name else "Decision pending"
     if d.given_on:
-        # Sean's words for the Northline case: "The $62M bid passes the valuation test. Committee decision pending."
-        name = re.sub(r"^the\s+", "", who, flags=re.I)
-        pending = f"{name[:1].upper()}{name[1:]} decision pending" if name else "Decision pending"
         since = f"approved on v{d.given_on} only" if d.current and d.given_on != d.current else "approved on an earlier text only"
         return (f"- {where}: \"{approval}\" — {since}; a newer version awaits {whose} decision. Where the record "
                 f"states the decision, write \"{pending}.\"")
-    return f"- {where}: \"{approval}\" — not given yet. The record may say it awaits {whose} approval, never that it has it."
+    return (f"- {where}: \"{approval}\" — not given yet. Where the record states the decision, write \"{pending}.\" "
+            f"(it is written as the decision when it is made); never that it has {whose} approval.")
 
 
 def pending_decisions_block(inputs: PMInput) -> str:

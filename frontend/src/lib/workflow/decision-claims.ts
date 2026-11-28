@@ -65,6 +65,8 @@ export function decisionClaims(text: string, pending: readonly PendingDecision[]
         // "the committee's approval applies only …": a possessive is the approval named, not given,
         // unless it says the approval is in force.
         if (/(?:'s|’s)\s/.test(m[0]) && !new RegExp(IN_FORCE, 'iu').test(m[0])) continue;
+        // History, true as said: "Committee approved v3 (28 Nov)." when the approval was given on v3.
+        if (d.given_on && new RegExp(`\\bv(?:ersion\\s+)?${d.given_on}\\b`, 'i').test(sentence)) continue;
         const quote = sentence.replace(/\*\*/g, '').trim().slice(0, 300);
         if (seen.has(quote)) continue;
         seen.add(quote);

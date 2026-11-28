@@ -62,7 +62,7 @@ export function declinesOf(events: readonly EventLike[] | null | undefined): Map
 }
 
 /** Versions Go writes itself: recording a decline in the text does not make new text to decide on. */
-const GO_OPERATIONS: ReadonlySet<string> = new Set(['agent_revise', 'agent_apply', 'agent_draft', 'continuation']);
+const GO_OPERATIONS: ReadonlySet<string> = new Set(['agent_revise', 'agent_apply', 'agent_draft', 'continuation', 'decision_status']);
 
 /**
  * The declines that still decide their criterion: the declined version is the stage's newest, or
