@@ -350,6 +350,11 @@ POLICY_APPROVALS_HEADER = (
 )
 
 
+def _listed(items: list[str]) -> str:
+    names = [" ".join(i.split()) for i in items if i.strip()][:12]
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
+
+
 def _approval_line(a) -> str:
     where = a.stage.strip() or "A stage"
     when = ""
@@ -358,7 +363,14 @@ def _approval_line(a) -> str:
     elif a.version:
         when = f" (on v{a.version}, the current version)"
     decided = f" — decided: {' '.join(a.choice.split())}" if a.choice.strip() else ""
-    return f"- {where}: {' '.join(a.approval.split())}{decided}{when}"
+    # 28 Nov (Sean, Quartz; L-342): only the notice changed, and the other three items keep their approval.
+    parts = ""
+    if when and a.changed_sections and a.unchanged_sections:
+        parts = (
+            f" Since then only {_listed(a.changed_sections)} changed, which is not yet approved; "
+            f"{_listed(a.unchanged_sections)} are word for word as approved and stay approved."
+        )
+    return f"- {where}: {' '.join(a.approval.split())}{decided}{when}{parts}"
 
 
 def approvals_block(inputs: PMInput) -> str:

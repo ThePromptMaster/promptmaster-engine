@@ -130,6 +130,9 @@ class UserApproval(BaseModel):
     choice: str = Field(default="", max_length=400)
     #: Given by PromptMaster under the routine-decision policy, not by the user (16 Nov).
     by_policy: bool = False
+    #: Given on an earlier version: the sections changed since, and those word for word as approved (L-342).
+    changed_sections: list[str] = Field(default_factory=list, max_length=20)
+    unchanged_sections: list[str] = Field(default_factory=list, max_length=20)
 
 
 class ThirdPartyItem(BaseModel):

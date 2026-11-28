@@ -22,6 +22,11 @@ export function StageStatusLine({ line }: { line: Line | null }) {
       {parts.map((p, i) => (
         <span key={p} className={i === 0 ? 'text-[var(--on-surface)]' : undefined}>{i > 0 ? '· ' : ''}{p}</span>
       ))}
+      {line.sections && (
+        <span className="text-[var(--on-surface)]" data-status-sections>
+          · {t('sst.sections', { changed: line.sections.changed.join(', '), count: line.sections.unchanged.length })}
+        </span>
+      )}
       {line.openInWorld.length > 0 && (
         <span className="text-[var(--on-surface)]">
           · {t('sst.openInWorld', { what: line.openInWorld.join('; ') })}{line.openMore > 0 ? ` ${t('sst.andMore', { count: line.openMore })}` : ''}

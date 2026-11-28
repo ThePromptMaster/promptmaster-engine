@@ -45,7 +45,7 @@ export interface ChangeSummary {
 
 export type NeedsYouItem =
   | { kind: 'decision'; stageId: string; choice: string; because: string; waitingOn: string[] }
-  | { kind: 'reapprove'; stageId: string; version: number; current: number; sent?: { to: string; version: number } }
+  | { kind: 'reapprove'; stageId: string; version: number; current: number; sent?: { to: string; version: number }; sections?: { changed: string[]; unchanged: string[] } }
   /** Its readers have an older version than the current one (L-289): send it, or say they keep theirs. */
   | { kind: 'resend'; stageId: string; to: string; version: number; current: number }
   | { kind: 'approval' | 'question'; stageId: string; text: string };
@@ -61,7 +61,7 @@ export interface ChangeSummaryInput {
   /** What became of each, once finished again (`changeOutcomes`). */
   outcomes: readonly ChangeOutcome[];
   /** Done stages whose approval was given on an earlier text (`reapprovalByStage`). */
-  reapprove: Readonly<Record<string, { approvals: string[]; version: number; current: number }>>;
+  reapprove: Readonly<Record<string, { approvals: string[]; version: number; current: number; sections?: { changed: string[]; unchanged: string[] } }>>;
   /** What waits on the user (`userQueue`). */
   queue: readonly QueueItem[];
   manualChecks: Record<string, boolean> | null | undefined;
@@ -158,7 +158,11 @@ export function changeSummary(input: ChangeSummaryInput): ChangeSummary {
   for (const [stageId, r] of Object.entries(reapprove)) {
     if (order.indexOf(stageId) < from) continue;
     const b = behindBy.get(stageId);
-    needsYou.push({ kind: 'reapprove', stageId, version: r.version, current: r.current, ...(b ? { sent: { to: b.sent.to, version: b.sent.versionNumber } } : {}) });
+    needsYou.push({
+      kind: 'reapprove', stageId, version: r.version, current: r.current,
+      ...(b ? { sent: { to: b.sent.to, version: b.sent.versionNumber } } : {}),
+      ...(r.sections ? { sections: r.sections } : {}),
+    });
   }
   // Readers with an older version, where no re-approval already says so: the update is theirs to send.
   for (const b of input.sentBehind ?? []) {

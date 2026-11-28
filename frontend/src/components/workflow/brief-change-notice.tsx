@@ -314,7 +314,10 @@ function needLine(item: NeedsYouItem, stageLabel: (id: string) => string, t: Ret
     return item.waitingOn.length ? `${head} ${t('chs.decisionAfter', { count: item.waitingOn.length, names: listOf(item.waitingOn.map(stageLabel)) })}` : head;
   }
   if (item.kind === 'reapprove') {
-    const line = t('chs.reapprove', { stage, version: item.version, current: item.current });
+    // Only some sections changed since the approval (L-342): approve those; the rest stand.
+    const line = item.sections
+      ? t('chs.reapproveSections', { stage, version: item.version, current: item.current, changed: listOf(item.sections.changed), unchanged: listOf(item.sections.unchanged) })
+      : t('chs.reapprove', { stage, version: item.version, current: item.current });
     return item.sent ? `${line} ${t('chs.sentHas', { to: item.sent.to, version: item.sent.version })}` : line;
   }
   if (item.kind === 'resend') return t('chs.resend', { stage, to: item.to, version: item.version, current: item.current });

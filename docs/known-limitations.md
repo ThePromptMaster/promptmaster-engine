@@ -6784,6 +6784,37 @@ Limits:
 - An approval status written in words ("Approved, current") is not corrected in code, only the number.
   The finding says what to write.
 
+### L-342 — A re-approval asks only for the sections that changed (2026-11-28)
+
+Sean, Quartz (28 Nov): "I approved Final pack v4 for internal planning and approved the exact rider notice
+wording … Then I changed only 'launches' to 'service begins.' The schedule, staff handoff, and stock checklist
+stayed the same. Go saved Final pack v5, kept the v4 approval in history, and asked me to reapprove the entire
+pack. … when only the notice changes, ask me to approve the new notice and keep the unrelated approvals in
+force." One approval covers a stage version, and `approvalOnHead` and `approvalsOnEarlierVersion` compared the
+whole text.
+
+Decided with the user (28 Nov): derived by section, with no new record.
+
+Now `sectionChanges` (`lib/agent/approved-sections.ts`) compares the approved version and the current one by
+section: the heading level that divides the text, each section by its plain name. Note lines and bold status
+labels are not changes. When some sections changed and some did not (`sectionsSinceApproval`), each place that
+talks about the re-approval says so:
+- The approval card says: "Since you approved v4, only Rider notice changed: that is what to approve now.
+  Schedule, Staff handoff and Stock checklist are word for word what you approved and stay approved."
+- The change notice names the section to approve.
+- The objective check's closing line says the same.
+- The stage status line reads "Approved v4 · Rider notice changed since, awaiting approval; 3 sections
+  unchanged and still approved".
+- Writers and checks are told it with the approval: "Since then only Rider notice changed, which is not yet
+  approved; …".
+
+One tick still approves the new version as a whole. The sections it did not change are the same words that
+were approved, so nothing more is being approved.
+
+Limits:
+- A text without headings, or one where every section changed or none did, is asked for as a whole, as before.
+- A section is matched by its heading's name. One renamed between versions reads as one section removed and
+  one added.
 ### L-344 — Records kept and approved one by one get a stage each (2026-11-28)
 Sean, 28 Nov, Juniper: he used "Recommend a setup" and let PromptMaster choose the thinking modes. The
 brief asked for "two independently viewable versioned records: Shipping Schedule and Label Artwork …

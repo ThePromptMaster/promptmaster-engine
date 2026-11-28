@@ -20,6 +20,8 @@ export interface StageStatusSummary {
   /** Real-world actions this stage still asks for (open tasks), the first few. */
   openInWorld: string[];
   openMore: number;
+  /** Approved on an earlier version, and only some sections changed since (L-342). */
+  sections?: { changed: string[]; unchanged: string[] };
 }
 
 export function stageStatusSummary(input: {
@@ -32,6 +34,8 @@ export function stageStatusSummary(input: {
   manualCheckVersions: Readonly<Record<string, string>> | null | undefined;
   /** Open tasks to act on now (`currentTasks(...).actionable`). */
   actionable: readonly ProjectTask[];
+  /** The sections changed since the approval and those still as approved (`sectionsSinceApproval`). */
+  sections?: { changed: string[]; unchanged: string[] };
 }): StageStatusSummary | null {
   const head = input.versions.at(-1);
   if (!head) return null;
@@ -48,7 +52,10 @@ export function stageStatusSummary(input: {
   const approvedNumbers = reserved.map((c) => numberOf(input.manualCheckVersions?.[c.id])).filter((n): n is number => typeof n === 'number');
   const approved = approvedNumbers.length ? Math.min(...approvedNumbers) : null;
   const open = input.actionable.filter((t) => t.origin === 'system' && t.stage === input.stage.id).map((t) => t.title);
-  const line: StageStatusSummary = { written: head.version_number, checked, approved, openInWorld: open.slice(0, 2), openMore: Math.max(0, open.length - 2) };
+  const line: StageStatusSummary = {
+    written: head.version_number, checked, approved, openInWorld: open.slice(0, 2), openMore: Math.max(0, open.length - 2),
+    ...(input.sections && approved !== null && approved !== head.version_number ? { sections: input.sections } : {}),
+  };
   const differs = (checked !== null && checked !== line.written) || (approved !== null && approved !== line.written) || open.length > 0;
   return differs ? line : null;
 }

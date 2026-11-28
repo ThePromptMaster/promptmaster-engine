@@ -176,6 +176,7 @@ export const sw: Record<keyof typeof en, string> = {
   'chs.decisionAfter_one': 'Utaweza kuchagua {names} ikishasasishwa.',
   'chs.decisionAfter_other': 'Utaweza kuchagua {names} zikishasasishwa.',
   'chs.reapprove': '{stage}: iidhinishe tena. Uliidhinisha v{version}; sasa ni v{current}.',
+  'chs.reapproveSections': "{stage}: idhinisha {changed} katika v{current}, sehemu pekee iliyobadilika tangu ulipoidhinisha v{version}. {unchanged} zinabaki zimeidhinishwa, neno kwa neno.",
   'chs.item': '{stage}: {text}',
   'chs.chooseAgain': 'Chagua tena',
   'chs.open': 'Fungua',

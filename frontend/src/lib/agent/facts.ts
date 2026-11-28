@@ -12,6 +12,7 @@
  * claim against it.
  */
 
+import { sectionsSinceApproval, type ApprovalSections } from './approved-sections';
 import { outreachFacts, type OutreachFacts } from '@/lib/outreach/go-work';
 import { PREPARED_OPERATION } from '@/lib/projects/examples/cards';
 import { batchAwaited } from '@/lib/workflow/assess';
@@ -193,6 +194,8 @@ export interface StageFacts {
    * to him unchecked).
    */
   reapprovalDue?: boolean;
+  /** When it was, which sections changed since and which stand as approved (L-342). */
+  approvalSections?: ApprovalSections;
 }
 
 /**
@@ -212,23 +215,31 @@ export function newSinceRoundBegan(
   );
 }
 
-/** Whether the user's own approval stands on this stage's current version, or was given on an earlier one. */
+/**
+ * Whether the user's own approval stands on this stage's current version, or was given on an earlier one;
+ * and, when earlier, which sections changed since (28 Nov, Sean, Quartz; L-342: "when only the notice
+ * changes, ask me to approve the new notice and keep the unrelated approvals in force").
+ */
 export function approvalOnHead(
   project: Pick<Project, 'manual_checks' | 'manual_check_versions'>,
   stage: Pick<StageDefinition, 'exit_criteria'>,
-  versions: readonly { id: string; content?: string | null }[]
-): { approvedHead: boolean; reapprovalDue: boolean } {
+  versions: readonly { id: string; content?: string | null; version_number?: number }[]
+): { approvedHead: boolean; reapprovalDue: boolean; sections?: ApprovalSections } {
   const head = versions.at(-1);
   if (!head) return { approvedHead: false, reapprovalDue: false };
   const ticked = project.manual_checks ?? {};
   const given = project.manual_check_versions ?? {};
   const reserved = stage.exit_criteria.filter((c) => c.check === 'manual' && c.authority !== 'delegable' && ticked[c.id]);
   const onHead = (id: string | undefined) => id === head.id || (id !== undefined && versions.find((v) => v.id === id)?.content === head.content);
+  const reapprovalDue = reserved.some((c) => given[c.id] !== undefined && !onHead(given[c.id]));
+  const sections = reapprovalDue ? sectionsSinceApproval(versions, reserved.map((c) => given[c.id]).filter((id): id is string => typeof id === 'string' && !onHead(id))) : undefined;
   return {
     approvedHead: reserved.length > 0 && reserved.every((c) => onHead(given[c.id])),
-    reapprovalDue: reserved.some((c) => given[c.id] !== undefined && !onHead(given[c.id])),
+    reapprovalDue,
+    ...(sections ? { sections } : {}),
   };
 }
+
 
 export async function readStageFacts(input: {
   project: Project;
@@ -324,6 +335,7 @@ export async function readStageFacts(input: {
   const approval = approvalOnHead(project, stage, bundles[stage.id]?.versions ?? []);
   if (approval.approvedHead) facts.approvedHead = true;
   if (approval.reapprovalDue) facts.reapprovalDue = true;
+  if (approval.sections) facts.approvalSections = approval.sections;
   if (stage.renderer === 'outreach') {
     // The page filling in the blanks holds the same lock Go's research takes.
     const running = assessRunFor(assessKey(project.id, stage.id))?.by === 'page';

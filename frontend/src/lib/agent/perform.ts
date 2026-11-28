@@ -2685,7 +2685,11 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
           // Met on this text; an approval given on an earlier one still needs
           // saying, or "done" reads as approved (5 Nov).
           const earlier = approvalsOnEarlierVersion(ctx.project, ctx.template, ctx.bundles)
-            .map((a) => ` Your approval "${a.approval}" was given on ${a.label} v${a.version}; the current version is v${a.current}, so re-confirm it if it should stand.${a.since?.length ? ` Changed since: ${a.since.slice(0, 3).join('; ')}.` : ''}`)
+            .map((a) =>
+              a.sections
+                ? ` Your approval "${a.approval}" was given on ${a.label} v${a.version}; since then only ${a.sections.changed.join(', ')} changed, so approve that on v${a.current}. ${a.sections.unchanged.join(', ')} are word for word as you approved them and stay approved.`
+                : ` Your approval "${a.approval}" was given on ${a.label} v${a.version}; the current version is v${a.current}, so re-confirm it if it should stand.${a.since?.length ? ` Changed since: ${a.since.slice(0, 3).join('; ')}.` : ''}`
+            )
             .join('');
           return done(key, {
             ...judged, status: 'succeeded',

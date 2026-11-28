@@ -113,6 +113,8 @@ export const zh: Record<keyof typeof en, string> = {
   'sst.openInWorld': '实际仍未完成：{what}',
   'sst.andMore_one': '（另 {count} 项）',
   'sst.andMore_other': '（另 {count} 项）',
+  'sst.sections_one': "{changed} 此后已更改，等待批准；{count} 个部分未变，仍然有效",
+  'sst.sections_other': "{changed} 此后已更改，等待批准；{count} 个部分未变，仍然有效",
   'odt.title': '过时：{what} 记录于 {stage} v{n} 之后，且未包含在其中。',
   'odt.decisions_one': '{count} 项决定',
   'odt.decisions_other': '{count} 项决定',

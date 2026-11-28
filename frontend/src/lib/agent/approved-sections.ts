@@ -162,3 +162,80 @@ export function comparisonLine(c: ApprovedComparison, judged: string): string {
   }
   return `${head} — differs: ${c.differences.join(' | ')}`;
 }
+
+export interface SectionChange {
+  /** The section's heading name: "Rider notice" in "## 3. Rider notice". */
+  name: string;
+  state: 'same' | 'changed' | 'added' | 'removed';
+}
+
+/** A heading's name without its numbering: "3. Rider notice" → "Rider notice". */
+const plainName = (name: string) => name.replace(/^(?:\d+[.)]\s*|[A-Z][.)]\s+|part\s+\d+[.:)]?\s*|section\s+\d+[.:)]?\s*)/i, '').trim();
+
+/**
+ * The parts of a text: its sections at the level that divides it (the smallest heading level with two
+ * or more headings, below a lone title), each by its plain name. Empty when it has fewer than two.
+ */
+function partsOf(text: string): { name: string; body: string[] }[] {
+  const all = headingsOf(text);
+  const levels = [...new Set(all.map((h) => h.level))].sort((a, b) => a - b);
+  const level = levels.find((l) => all.filter((h) => h.level === l).length >= 2);
+  if (level === undefined) return [];
+  const lines = text.split('\n');
+  const heads = all.filter((h) => h.level === level);
+  return heads.map((h, i) => {
+    const next = heads[i + 1];
+    // A section runs to the next heading at its level, or to a heading above it.
+    const above = all.find((x) => x.at > h.at && x.level < level);
+    const end = Math.min(next ? next.at : lines.length, above ? above.at : lines.length);
+    return { name: plainName(h.title.split(/\s+[—–-]\s+/)[0]) || h.title, body: lineSet(lines.slice(h.at + 1, end).join('\n')).filter((l) => !isNote(l)) };
+  });
+}
+
+/**
+ * Each part of `after` against the same part of `before`, by its heading's name, in code (28 Nov,
+ * Sean, Quartz; L-342): "I changed only 'launches' to 'service begins.' … Go … asked me to reapprove
+ * the entire pack. … when only the notice changes, ask me to approve the new notice and keep the
+ * unrelated approvals in force." A note line or a bold status label is not a change. Empty when
+ * either text has no parts to compare.
+ */
+export function sectionChanges(before: string, after: string): SectionChange[] {
+  const was = partsOf(before);
+  const now = partsOf(after);
+  if (!was.length || !now.length) return [];
+  const key = (n: string) => n.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const out: SectionChange[] = now.map((p) => {
+    const old = was.find((w) => key(w.name) === key(p.name));
+    if (!old) return { name: p.name, state: 'added' };
+    const same = old.body.length === p.body.length && old.body.every((l, i) => l === p.body[i]);
+    return { name: p.name, state: same ? 'same' : 'changed' };
+  });
+  for (const w of was) if (!now.some((p) => key(p.name) === key(w.name))) out.push({ name: w.name, state: 'removed' });
+  return out;
+}
+
+/** What changed, by section, since the version an approval was given on (L-342). */
+export interface ApprovalSections {
+  /** The version the approval was given on. */
+  since: number;
+  /** Sections changed, added or taken out since: what is to approve. */
+  changed: string[];
+  /** Sections word for word as approved: still approved. */
+  unchanged: string[];
+}
+
+/** The sections changed since the earliest version among `approvedOn`, or undefined when the text has none. */
+export function sectionsSinceApproval(
+  versions: readonly { id: string; content?: string | null; version_number?: number }[],
+  approvedOn: readonly string[]
+): ApprovalSections | undefined {
+  const head = versions.at(-1);
+  const on = versions.filter((v) => approvedOn.includes(v.id)).sort((a, b) => (a.version_number ?? 0) - (b.version_number ?? 0))[0];
+  if (!head?.content || !on?.content || typeof on.version_number !== 'number') return undefined;
+  const parts = sectionChanges(on.content, head.content);
+  const changed = parts.filter((p) => p.state !== 'same').map((p) => p.name);
+  const unchanged = parts.filter((p) => p.state === 'same').map((p) => p.name);
+  // Only worth saying when some of it still stands and some changed.
+  if (!changed.length || !unchanged.length) return undefined;
+  return { since: on.version_number, changed, unchanged };
+}

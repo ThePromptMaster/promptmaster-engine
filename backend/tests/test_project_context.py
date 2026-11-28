@@ -209,3 +209,19 @@ def test_approvals_go_gave_under_the_routine_policy_are_listed_apart():
     assert "is still not confirmed, and text for other people never promises it" in policy_part
     assert "not to be asked for again" in policy_part
 
+
+
+def test_an_approval_on_an_earlier_version_says_which_sections_still_stand():
+    """28 Nov (Sean, Quartz; L-342): only the rider notice changed after Final pack v4 was approved;
+    the schedule, staff handoff and stock checklist keep their approval."""
+    from promptmaster.schemas import PMInput, UserApproval
+    inputs = PMInput(objective="Launch pack.", mode="analyst", approvals=[
+        UserApproval(stage="Final pack", approval="I approve the finished launch pack", version=4, current=5,
+                     changed_sections=["Rider notice"], unchanged_sections=["Schedule", "Staff handoff", "Stock checklist"]),
+    ])
+    block = context_block(inputs)
+    assert (
+        "- Final pack: I approve the finished launch pack (given on v4; the current version is v5) Since then only "
+        "Rider notice changed, which is not yet approved; Schedule, Staff handoff and Stock checklist are word for "
+        "word as approved and stay approved."
+    ) in block
