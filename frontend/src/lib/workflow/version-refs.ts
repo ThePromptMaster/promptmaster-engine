@@ -123,7 +123,10 @@ function itemConflicts(stageId: string, content: string): VersionConflict[] {
       const key = itemKey(m[1]);
       if (!key || key.length < 4) continue;
       const list = seen.get(key) ?? [];
-      list.push({ n: Number(m[2]), line: line.slice(0, 220), label: m[1].trim() });
+      // Named by its own words, as the key reads them: "rider notice", not "riders rider notice".
+      const words = m[1].trim().split(/\s+/);
+      const label = words.slice(-Math.max(1, key.split(' ').length)).join(' ');
+      list.push({ n: Number(m[2]), line: line.slice(0, 220), label });
       seen.set(key, list);
     }
   }

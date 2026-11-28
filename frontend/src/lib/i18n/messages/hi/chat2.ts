@@ -176,7 +176,7 @@ export const hi: Record<keyof typeof en, string> = {
   'chs.decisionAfter_one': '{names} अपडेट होने के बाद आप चुन सकते हैं।',
   'chs.decisionAfter_other': '{names} अपडेट होने के बाद आप चुन सकते हैं।',
   'chs.reapprove': '{stage}: इसे फिर से स्वीकृत करें। आपने v{version} स्वीकृत किया था; अब यह v{current} है।',
-  'chs.reapproveSections': "{stage}: v{current} में {changed} स्वीकृत करें, आपके v{version} स्वीकृत करने के बाद केवल यही बदला है। {unchanged} शब्दशः वही हैं और स्वीकृत बने रहते हैं।",
+  'chs.reapproveSections': "{stage}: v{current} में {changed} स्वीकृत करें; आपके v{version} स्वीकृत करने के बाद और कुछ नहीं बदला। {unchanged} शब्दशः वही हैं और स्वीकृत बने रहते हैं।",
   'chs.item': '{stage}: {text}',
   'chs.chooseAgain': 'फिर से चुनें',
   'chs.open': 'खोलें',

@@ -47,4 +47,15 @@ describe('previewRowAction: a chat action as row changes (1 Oct, item 15)', () =
     expect(items[0]).toMatchObject({ work: 'Ascarza 2018', status: 'candidate', status_source: 'model' });
     expect(changes[0]).toMatchObject({ added: true, title: 'Ascarza 2018' });
   });
+
+  // 28 Nov (production pass, Quartz rebuild): the chat offered "Add row i9 as accepted", and the row was saved
+  // undecided. The status the user asked for is set, as theirs: they press the button that says so.
+  it('an added row takes the status the user asked for, as theirs; one needing a reason is left as it starts', () => {
+    const action: ReplyAction = { label: 'Add row i9 as accepted', kind: 'add_rows', rows: [{ run: 'Where this stopped', status: 'completed' }, { run: 'Not run one', status: 'not_run' }] };
+    const { items, changes } = previewRowAction([], action, runs);
+    expect(items[0]).toMatchObject({ run: 'Where this stopped', status: 'completed', status_source: 'user' });
+    expect(changes[0].lines.at(-1)).toMatch(/^Status: /);
+    expect(items[1].status_source).not.toBe('user');
+  });
 });
+

@@ -6845,6 +6845,17 @@ Also from this round's production pass:
   ready stage, and moving on is not offered while it can still revise. On the Larkspur rebuild the cap had
   taken every revision away. The only move left was to move on, which was refused twice, and the run
   failed.
+- The second hand pass (Quartz rebuild 91d34031, Larkspur rebuild 43faf456) found five small faults:
+  - The change notice's re-approve line said "the only part changed" when two sections had. It now reads
+    "approve X on vN; nothing else changed since you approved vM".
+  - The Outdated note named "Q3, Q3" when a chat apply restated a decision as a second fact. Each id is now
+    named once.
+  - A check row naming only Q1 was marked "Written before Q2–Q4", though Q2 came before the row. It now
+    says what the row names and what is on record since.
+  - A same-text version conflict named its item "riders rider notice". It now names "rider notice".
+  - The side chat offered "Add row i9 as accepted" on a findings table, and the row was saved undecided,
+    because added rows carried no status. A listed status the user asked for now goes on the new row as
+    the user's decision; one that needs a reason does not.
 
 Limits:
 - Sections are compared by heading name (L-342). A text with no headings lists no parts.

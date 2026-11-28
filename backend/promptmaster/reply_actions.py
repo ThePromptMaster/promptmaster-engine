@@ -115,7 +115,7 @@ _TABLE_KINDS = (
     "are listed, only statuses that are listed, and give a \"reason\" where "
     "the status requires one. Change only what the answer supports.\n"
     "- kind \"add_rows\": \"rows\" is a list of new rows, each an object of "
-    "the listed field keys.\n"
+    "the listed field keys, and \"status\" (a listed status) only when the user asked for the row to have it.\n"
     "Do not use kind \"revise\" for a table.\n"
 )
 
@@ -266,6 +266,11 @@ def parse_reply_actions(
                 if not isinstance(r, dict):
                     continue
                 row = {k: str(v).strip() for k, v in r.items() if k in field_keys and str(v).strip()}
+                # A listed status the user asked the new row to have ("add it as accepted", 28 Nov
+                # production pass: the button said "as accepted" and the row was saved undecided).
+                status = str(r.get("status") or "").strip()
+                if row and status in statuses and not statuses[status].requires_reason:
+                    row["status"] = status
                 if row:
                     rows.append(row)
             if rows:

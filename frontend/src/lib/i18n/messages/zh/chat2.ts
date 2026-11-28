@@ -176,7 +176,7 @@ export const zh: Record<keyof typeof en, string> = {
   'chs.decisionAfter_one': '{names} 更新后即可选择。',
   'chs.decisionAfter_other': '{names} 更新后即可选择。',
   'chs.reapprove': '{stage}：请重新批准。你批准的是 v{version}，现在是 v{current}。',
-  'chs.reapproveSections': "{stage}：请批准 v{current} 中的 {changed}，这是自您批准 v{version} 以来唯一的改动。{unchanged} 逐字未变，仍然有效。",
+  'chs.reapproveSections': "{stage}：请批准 v{current} 中的 {changed}；自您批准 v{version} 以来没有其他改动。{unchanged} 逐字未变，仍然有效。",
   'chs.item': '{stage}：{text}',
   'chs.chooseAgain': '重新选择',
   'chs.open': '打开',
