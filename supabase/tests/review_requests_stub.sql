@@ -1,0 +1,11 @@
+create extension if not exists pgcrypto;
+create role anon nologin; create role authenticated nologin;
+create schema auth;
+create table auth.users (id uuid primary key);
+create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+create function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
+create table public.projects (id uuid primary key, user_id uuid not null references auth.users(id), manual_checks jsonb not null default '{}', manual_check_versions jsonb not null default '{}', unique (id, user_id));
+create table public.artifact_versions (id uuid primary key, project_id uuid not null, user_id uuid not null, version_number int not null, content text not null, created_at timestamptz not null default now());
+create sequence we_seq;
+create table public.workflow_events (id uuid primary key default gen_random_uuid(), user_id uuid not null, project_id uuid not null, seq bigint not null default nextval('we_seq'), type text not null, stage_id text not null default '', actor text not null default 'user', reason text, payload jsonb not null default '{}', agent_run_id uuid, created_at timestamptz not null default now());
+create table public.project_facts (id uuid primary key default gen_random_uuid(), project_id uuid not null, user_id uuid not null, statement text not null, subject text, kind text not null default 'fact', source_kind text not null, source_ref jsonb, accepted_by text not null default 'user', origin text not null default 'user_stated', agent_run_id uuid, created_at timestamptz not null default now());

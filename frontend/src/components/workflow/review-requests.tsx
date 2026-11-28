@@ -1,0 +1,190 @@
+'use client';
+
+/**
+ * Send one version of a stage to one reviewer, and see their answer on it (28 Nov, Sean's emails 4
+ * and 5; L-348). "From a stage, a team member could send a specific version to a colleague or an
+ * outside client for review … Inside the project, I'd want to see who has the review, whether they
+ * responded, and which version their decision applies to … The team should also be able to revoke
+ * access."
+ */
+
+import { useState } from 'react';
+
+import { useLocale, useT } from '@/lib/i18n/i18n-provider';
+import type { ReviewAsk, ReviewRequest } from '@/lib/supabase/reviews';
+import { reviewerLabel, reviewLink, reviewState } from '@/lib/workflow/reviews';
+
+export interface NewReview {
+  ask: ReviewAsk;
+  criterionId: string | null;
+  reviewerName: string;
+  reviewerEmail: string | null;
+  message: string;
+}
+
+export function ReviewRequests({
+  head,
+  approvals,
+  rows,
+  canSend,
+  onCreate,
+  onRevoke,
+}: {
+  /** The stage's current version: what a new request sends. */
+  head: { id: string; version_number: number } | null;
+  /** The stage's reserved approvals, which a reviewer may be asked to decide. */
+  approvals: readonly { id: string; label: string }[];
+  /** This stage's requests, newest first. */
+  rows: readonly ReviewRequest[];
+  canSend: boolean;
+  onCreate: (input: NewReview) => Promise<ReviewRequest>;
+  onRevoke: (id: string) => Promise<void>;
+}) {
+  const t = useT();
+  const locale = useLocale();
+  const [form, setForm] = useState<NewReview | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
+  if (!head || (!rows.length && !canSend)) return null;
+
+  const origin = typeof window === 'undefined' ? '' : window.location.origin;
+  const day = (iso: string | null) => {
+    if (!iso) return '';
+    try {
+      return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }).format(new Date(iso));
+    } catch {
+      return iso.slice(0, 10);
+    }
+  };
+  const copy = async (r: ReviewRequest) => {
+    try {
+      await navigator.clipboard.writeText(reviewLink(origin, r.token));
+      setCopied(r.id);
+      setTimeout(() => setCopied((c) => (c === r.id ? null : c)), 2000);
+    } catch {
+      /* the link is shown beside the button to copy by hand */
+    }
+  };
+  const create = async () => {
+    if (!form) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const made = await onCreate(form);
+      setForm(null);
+      await copy(made);
+    } catch (e) {
+      setError(e instanceof Error && e.message ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const label = (id: string | null) => approvals.find((a) => a.id === id)?.label ?? '';
+
+  return (
+    <section data-review-requests className="mt-3 rounded-xl bg-[var(--surface-container-low)] px-4 py-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <span aria-hidden className="material-symbols-outlined text-[18px] text-[var(--on-surface-variant)]">{'rate_review'}</span>
+        <span className="text-label font-semibold text-[var(--on-surface)]">{t('rv.title')}</span>
+        {canSend && !form && (
+          <button
+            type="button"
+            data-review-send
+            onClick={() => setForm({ ask: approvals.length ? 'decide' : 'comment', criterionId: approvals[0]?.id ?? null, reviewerName: '', reviewerEmail: null, message: '' })}
+            className="ms-auto rounded-lg bg-[var(--surface-container)] px-3 py-1.5 text-label text-[var(--on-surface)]"
+          >
+            {t('rv.send', { version: head.version_number })}
+          </button>
+        )}
+      </div>
+
+      {rows.length > 0 && (
+        <ul className="mt-2 space-y-2">
+          {rows.map((r) => {
+            const state = reviewState(r);
+            const link = reviewLink(origin, r.token);
+            return (
+              <li key={r.id} data-review-row={state} className="text-label text-[var(--on-surface)]">
+                <span className="font-semibold">{reviewerLabel(r) || '—'}</span>
+                {' · v'}{r.version_number}{' · '}
+                <span className={state === 'declined' ? 'text-[var(--pm-tertiary)]' : state === 'approved' ? 'text-[var(--pm-secondary)]' : 'text-[var(--on-surface-variant)]'}>
+                  {t(`rv.state.${state}` as const)}
+                </span>
+                {r.responded_at ? ` · ${day(r.responded_at)}` : ` · ${day(r.created_at)}`}
+                {r.response && r.responder_name && r.responder_name !== r.reviewer_name ? ` · ${r.responder_name}` : ''}
+                {r.ask === 'decide' && label(r.criterion_id) ? <span className="block text-[var(--on-surface-variant)]">{`“${label(r.criterion_id)}”`}</span> : null}
+                {r.response_note && <span className="block text-[var(--on-surface-variant)]">{`“${r.response_note}”`}</span>}
+                {r.response && r.version_number !== head.version_number && (
+                  <span className="block text-[var(--on-surface-variant)]">{t('rv.newer', { current: head.version_number, version: r.version_number })}</span>
+                )}
+                {!r.revoked_at && !r.response && (
+                  <span className="mt-1 flex flex-wrap items-center gap-3">
+                    <button type="button" onClick={() => void copy(r)} className="underline underline-offset-2">
+                      {copied === r.id ? t('rv.copied') : t('rv.copy')}
+                    </button>
+                    <button
+                      type="button"
+                      data-review-revoke
+                      onClick={() => void onRevoke(r.id).catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))}
+                      className="underline underline-offset-2 text-[var(--on-surface-variant)]"
+                    >
+                      {t('rv.revoke')}
+                    </button>
+                    <span data-review-link className="break-all text-[var(--on-surface-variant)]">{link}</span>
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {form && (
+        <div data-review-form className="mt-3 space-y-2">
+          <label className="block text-label text-[var(--on-surface-variant)]">
+            {t('rv.reviewer')}
+            <input value={form.reviewerName} onChange={(e) => setForm({ ...form, reviewerName: e.target.value })} maxLength={120} disabled={busy}
+              className="mt-1 w-full rounded-lg bg-[var(--surface-container-lowest)] px-3 py-1.5 text-body text-[var(--on-surface)]" />
+          </label>
+          <label className="block text-label text-[var(--on-surface-variant)]">
+            {t('rv.email')}
+            <input type="email" value={form.reviewerEmail ?? ''} onChange={(e) => setForm({ ...form, reviewerEmail: e.target.value || null })} maxLength={254} disabled={busy}
+              className="mt-1 w-full rounded-lg bg-[var(--surface-container-lowest)] px-3 py-1.5 text-body text-[var(--on-surface)]" />
+          </label>
+          <fieldset className="text-label text-[var(--on-surface-variant)]">
+            <legend>{t('rv.ask')}</legend>
+            {approvals.map((a) => (
+              <label key={a.id} className="mt-1 flex items-start gap-2 text-[var(--on-surface)]">
+                <input type="radio" name="review-ask" checked={form.ask === 'decide' && form.criterionId === a.id} onChange={() => setForm({ ...form, ask: 'decide', criterionId: a.id })} disabled={busy} className="mt-0.5" />
+                {t('rv.askDecide', { approval: a.label })}
+              </label>
+            ))}
+            <label className="mt-1 flex items-center gap-2 text-[var(--on-surface)]">
+              <input type="radio" name="review-ask" checked={form.ask === 'comment'} onChange={() => setForm({ ...form, ask: 'comment', criterionId: null })} disabled={busy} />
+              {t('rv.askComment')}
+            </label>
+            <label className="mt-1 flex items-center gap-2 text-[var(--on-surface)]">
+              <input type="radio" name="review-ask" checked={form.ask === 'view'} onChange={() => setForm({ ...form, ask: 'view', criterionId: null })} disabled={busy} />
+              {t('rv.askView')}
+            </label>
+          </fieldset>
+          <label className="block text-label text-[var(--on-surface-variant)]">
+            {t('rv.message')}
+            <textarea value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} rows={2} maxLength={2000} disabled={busy}
+              className="mt-1 w-full rounded-lg bg-[var(--surface-container-lowest)] px-3 py-2 text-body text-[var(--on-surface)]" />
+          </label>
+          <p className="text-label text-[var(--on-surface-variant)]">{t('rv.linkNote')}</p>
+          <div className="flex items-center gap-3">
+            <button type="button" data-review-create onClick={() => void create()} disabled={busy || !(form.reviewerName.trim() || form.reviewerEmail?.trim())}
+              className="rounded-lg bg-[var(--pm-primary)] px-3 py-1.5 text-label font-semibold text-[var(--on-primary)] disabled:opacity-50">
+              {t('rv.create')}
+            </button>
+            <button type="button" onClick={() => setForm(null)} disabled={busy} className="text-label text-[var(--on-surface-variant)]">{t('rv.cancel')}</button>
+          </div>
+        </div>
+      )}
+      {error && <p role="alert" className="mt-2 text-label text-[var(--pm-tertiary)]">{error}</p>}
+    </section>
+  );
+}

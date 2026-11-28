@@ -51,6 +51,8 @@ export interface NeedsActions {
   decline?: (criterionId: string, stageId: string, by: string, note: string, versionId?: string) => Promise<void>;
   /** Whose decision an approval is ("the committee"), by criterion id. */
   approverOf?: (criterionId: string, stageId: string) => string;
+  /** A review link still waiting on this approval (L-348): said on Go's stop. */
+  reviewWaiting?: (criterionId: string) => { who: string; version: number; date: string } | null;
   /**
    * Say a row carried forward as unmet is settled (12 Nov), with the answer
    * that settles it when one was typed: the answer is recorded as a fact and
@@ -519,6 +521,7 @@ export function GoPanel({
               offer={need.kind === 'tick_criterion' ? decisionOffers?.[need.criterionId] ?? null : null}
               pausesAfter={cardPauses}
               approver={need.kind === 'tick_criterion' ? needsActions?.approverOf?.(need.criterionId, need.stageId) ?? '' : ''}
+              reviewWaiting={need.kind === 'tick_criterion' ? needsActions?.reviewWaiting?.(need.criterionId) ?? null : null}
               onDecline={
                 need.kind === 'tick_criterion' && needsActions?.decline
                   ? async (by, note) => {

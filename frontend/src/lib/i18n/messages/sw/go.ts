@@ -185,6 +185,7 @@ export const sw: Record<keyof typeof en, string> = {
   'nyc.sayDecision': 'Unachoamua (si lazima). Kinarekodiwa pamoja na idhini yako.',
   'nyc.chooseOnCard': 'Chagua chaguo',
   'nyc.thenResume': 'Kisha bonyeza Endelea tena.',
+  'nyc.reviewWaiting': 'Imetumwa kwa {who} kukagua toleo {version} tarehe {date}: jibu lao litafika hapa. Bado unaweza kuamua mwenyewe.',
   'gt.label': 'Go inaruhusiwa kufanya nini',
   'gt.auto': 'Go inapitia hatua na kusimama inapokuhitaji. Kumaliza mradi daima ni kubofya kwako.',
   'gt.checkpoint': 'Go inafanya kazi yenyewe na kusimama kusubiri idhini yako kabla ya hatua muhimu.',

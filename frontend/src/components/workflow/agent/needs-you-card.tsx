@@ -27,8 +27,11 @@ export function NeedsYouCard({
   pausesAfter = false,
   onDecline,
   approver = '',
+  reviewWaiting = null,
 }: {
   need: NeedsUser;
+  /** A review link waiting on this approval: who has it, on which version, since when (L-348). */
+  reviewWaiting?: { who: string; version: number; date: string } | null;
   /**
    * Decline the approval asked, on the version this stop asks about (28 Nov, Sean's Northline;
    * L-347): decided, not approved, and Go stops asking for it. Rejects with a message the card shows.
@@ -200,6 +203,11 @@ export function NeedsYouCard({
         <>
         {deciding && (readingOptions || hasOptions) && (
           <DecisionChoices offer={deciding} busy={busy} onChoose={choose} recordLabel={pausing ? t('cl.recordDecision') : t('nyc.decideResume')} />
+        )}
+        {reviewWaiting && need.kind === 'tick_criterion' && (
+          <p data-review-waiting className="mt-2 text-label text-[var(--on-surface-variant)]">
+            {t('nyc.reviewWaiting', { who: reviewWaiting.who, version: reviewWaiting.version, date: reviewWaiting.date })}
+          </p>
         )}
         {declining && (
           <div data-decline-form className="mt-3 rounded-lg bg-[var(--surface-container)] px-3 py-2">
