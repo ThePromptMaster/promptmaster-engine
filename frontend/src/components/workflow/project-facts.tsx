@@ -1,5 +1,6 @@
 'use client';
 
+import { alreadyRecorded, factReplaced, sourceChangeFact, type SourceChange } from '@/lib/workflow/source-change';
 import { useLocale, useT } from '@/lib/i18n/i18n-provider';
 import { useState } from 'react';
 
@@ -33,6 +34,8 @@ function shownSource(f: ProjectFact, t: ReturnType<typeof useT>, locale: string)
         ? t('facts.src.frontDoor')
         : f.source_ref?.delegated
           ? t('facts.src.delegated')
+        : f.source_ref?.via === 'source_system' && typeof f.source_ref?.system === 'string'
+          ? t('facts.src.system', { system: f.source_ref.system })
         : f.source_ref?.via === 'go answer'
           ? t('facts.src.goAnswer')
           : f.source_ref?.via === 'revision'
@@ -73,6 +76,8 @@ export function ProjectFacts({
   const [showHistory, setShowHistory] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A change read from another system (28 Nov, Sean's ERP question; L-349).
+  const [change, setChange] = useState<SourceChange | null>(null);
 
   const act = async (work: () => Promise<unknown>) => {
     setBusy(true);
@@ -208,7 +213,59 @@ export function ProjectFacts({
                 >
                   {busy ? t('facts.saving') : t('facts.add')}
                 </button>
+                {!change && (
+                  <button
+                    type="button"
+                    data-source-change-open
+                    onClick={() => setChange({ system: '', record: '', field: '', previous: '', value: '', observedOn: new Date().toISOString().slice(0, 10) })}
+                    className={quiet}
+                  >
+                    {t('sc.open')}
+                  </button>
+                )}
               </div>
+              {change && (
+                <div data-source-change className="mt-1 grid grid-cols-1 gap-2 rounded-lg bg-[var(--surface-container)] p-3 sm:grid-cols-2">
+                  {([
+                    ['system', 'sc.system'],
+                    ['record', 'sc.record'],
+                    ['field', 'sc.field'],
+                    ['observedOn', 'sc.observed'],
+                    ['previous', 'sc.previous'],
+                    ['value', 'sc.value'],
+                  ] as const).map(([key, label]) => (
+                    <label key={key} className="block text-label text-[var(--on-surface-variant)]">
+                      {t(label)}
+                      <input
+                        type={key === 'observedOn' ? 'date' : 'text'}
+                        value={change[key]}
+                        onChange={(e) => setChange({ ...change, [key]: e.target.value.slice(0, 200) })}
+                        className={`${field} mt-1`}
+                      />
+                    </label>
+                  ))}
+                  <p className="text-label text-[var(--on-surface-variant)] sm:col-span-2">{t('sc.note')}</p>
+                  <div className="flex items-center gap-3 sm:col-span-2">
+                    <button
+                      type="button"
+                      data-source-change-save
+                      disabled={busy || !change.system.trim() || !change.record.trim() || !change.field.trim() || !change.value.trim()}
+                      onClick={() => void act(async () => {
+                        if (alreadyRecorded(project.facts, change)) throw new Error(t('sc.repeat'));
+                        const earlier = factReplaced(project.facts, change);
+                        const fact = sourceChangeFact(change);
+                        if (earlier) await supersedeFact(project, earlier, fact.statement, fact.source_ref ?? {}, 'user_edit');
+                        else await recordFacts(project, [fact]);
+                        setChange(null);
+                      })}
+                      className="rounded-lg bg-[var(--pm-primary)] px-3 py-1 text-label text-[var(--on-primary)] disabled:opacity-40"
+                    >
+                      {busy ? t('facts.saving') : t('sc.save')}
+                    </button>
+                    <button type="button" onClick={() => setChange(null)} className={quiet}>{t('sc.cancel')}</button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

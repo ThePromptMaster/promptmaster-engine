@@ -19,6 +19,7 @@ where the two disagree, the discrepancy is called out inline.
 | Assessing what is and is not finished | [`known-limitations.md`](known-limitations.md) |
 | Changing the schema | [`data-model.md`](data-model.md) |
 | Debugging a stalled draft | [`jobs.md`](jobs.md) |
+| Connecting another system (an ERP, a CRM) | [`source-changes.md`](source-changes.md) |
 
 ## The documents
 
