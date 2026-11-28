@@ -916,10 +916,10 @@ def test_the_writer_is_told_the_saved_versions_and_its_own_number(basic_inputs, 
     digest = StageDigest(
         objective="Four records",
         prior_stages=[StageDigestEntry(stage_id="outreach_wording", label="Outreach Wording", text="# Outreach Wording v2\nThis position requires three days onsite.", version=3, approval="approved on v1; v3 not yet approved")],
-        this_version=6,
     )
     system, user = build_stage_prompt(basic_inputs, prose_stage, digest)
     both = system + user
     assert "### Outreach Wording — v3 (approved on v1; v3 not yet approved)" in both
-    assert "never a version label written inside a document" in both
-    assert "THIS STAGE'S TEXT WILL BE SAVED AS v6." in both
+    assert "never a version label written inside that document" in both
+    # Its own version label is its record's, which the stage's instructions may set (production pass).
+    assert "WILL BE SAVED AS" not in both

@@ -97,8 +97,6 @@ export interface StageDigest {
    * 12-month plan, two stages later (4 Oct).
    */
   later_stages?: string[];
-  /** The version this stage's text will be saved as (L-341): the number it calls itself by. */
-  this_version?: number;
 }
 
 /** What a prompt is told about one data file. Never the file. */
@@ -466,7 +464,6 @@ export function buildStageDigest(
     // quoting it "exactly" carried November 12 into the repairs (8 Oct).
     figures: withoutSuperseded(establishedFigures(template, state, bundles, upToStageId), supersededFactValues(project.facts)),
     later_stages: cutoff >= 0 ? template.stages.slice(cutoff + 1).map((s) => s.label.slice(0, 120)) : [],
-    ...(cutoff >= 0 ? { this_version: (bundles[template.stages[cutoff].id]?.versions.at(-1)?.version_number ?? 0) + 1 } : {}),
     ...reviewedPrompt(template, state, bundles, cutoff),
   };
 }

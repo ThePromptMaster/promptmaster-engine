@@ -57,8 +57,9 @@ DOCUMENTS_RULE = (
 #: copied that label.
 VERSIONS_RULE = (
     " The version after each document's heading (— vN), and the approval beside it, are PromptMaster's "
-    "saved record. Wherever your text names a record's version or approval status, use those numbers and "
-    "that status, never a version label written inside a document."
+    "saved record. Where a text names another record's version or approval status, these are the right "
+    "ones, never a version label written inside that document: a record's own label may count its versions "
+    "differently, and that is not a disagreement."
 )
 
 

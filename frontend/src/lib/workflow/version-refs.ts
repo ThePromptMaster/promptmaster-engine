@@ -9,8 +9,8 @@
  *
  * A text names a stage by its label ("Outreach Wording", "Outreach") and a version ("v2",
  * "version 2") on the same line. Where that line presents the version as current, pending or the
- * latest, and the stage's saved head is another number, the two disagree. A heading that names
- * the text's own stage with a number other than its own does too.
+ * latest, and the stage's saved head is another number, the two disagree. A text's own version
+ * label is its record's, which a stage's instructions may set, and is not read.
  */
 
 import type { AuditFinding } from '@/types';
@@ -69,20 +69,16 @@ export function versionConflicts(
 ): VersionConflict[] {
   const content = text ?? bundles[stageId]?.versions.at(-1)?.content ?? '';
   if (!content.trim()) return [];
-  const own = template.stages.find((s) => s.id === stageId);
-  const ownHead = bundles[stageId]?.versions.at(-1)?.version_number ?? 0;
   const out: VersionConflict[] = [];
-  // Its own title is its first heading; a later heading naming an earlier version heads history it keeps.
-  const title = content.split('\n').map((l) => l.trim()).find((l) => /^#{1,6}\s/.test(l)) ?? null;
   for (const raw of content.split('\n')) {
     const line = raw.trim();
     if (!line) continue;
-    const heading = line === title;
     for (const stage of template.stages) {
       const head = bundles[stage.id]?.versions.at(-1)?.version_number;
       if (!head) continue;
-      const self = stage.id === stageId;
-      if (self && !heading) continue;
+      // A text's own version label is its record's, which a stage's instructions may set ("Mark this
+      // record as version 1"); only what it says of other stages is read (28 Nov, production pass).
+      if (stage.id === stageId) continue;
       let found: { at: number; label: string } | null = null;
       for (const name of namesOf(stage)) {
         const m = new RegExp(`(?<![\\p{L}\\p{N}])${escape(name)}(?![\\p{L}\\p{N}])`, 'iu').exec(line);
@@ -94,12 +90,6 @@ export function versionConflicts(
       if (!found) continue;
       const named = versionAfter(line, found.at);
       if (named === null) continue;
-      if (self) {
-        // Its own heading: the text is about to be, or is, its stage's saved version.
-        const expected = text === undefined ? ownHead : ownHead + 1;
-        if (named !== expected && named !== ownHead) out.push({ stageId, line: line.slice(0, 220), names: { stageId, label: found.label, named }, current: expected, kind: 'self' });
-        continue;
-      }
       if (named > head) {
         out.push({ stageId, line: line.slice(0, 220), names: { stageId: stage.id, label: found.label, named }, current: head, approval: approvalWords(stage as never, bundles[stage.id]?.versions as never, project), kind: 'missing' });
       } else if (named < head && AS_CURRENT.test(line) && !AS_HISTORY.test(line)) {
@@ -107,7 +97,6 @@ export function versionConflicts(
       }
     }
   }
-  void own;
   out.push(...itemConflicts(stageId, content));
   return out;
 }

@@ -486,12 +486,6 @@ def build_stage_prompt(
     # A Diagnosis draft spent much of itself on Turnaround Options and the
     # 12-month plan — two stages later — and a later check had to flag it
     # (4 Oct). Each stage does its own work; the later ones get theirs.
-    if digest.this_version:
-        # L-341: the text's own version label is the app's number, not the model's count.
-        parts.append(
-            f"THIS STAGE'S TEXT WILL BE SAVED AS v{digest.this_version}. If it names its own version, it is "
-            f"v{digest.this_version}; earlier versions keep their own numbers."
-        )
     if digest.later_stages:
         later = ", ".join(s[:120] for s in digest.later_stages[:40])
         parts.append(

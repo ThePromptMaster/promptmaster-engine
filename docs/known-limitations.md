@@ -6764,19 +6764,20 @@ version number in text.
 Now:
 - **What writers are told.** Each earlier document a writer reads carries its saved version and its
   approval as saved: "### Outreach Wording — v3 (approved on v1; v3 not yet approved)" (`approvalWords`).
-  The writer is told to use those, never a label inside a document. A stage is told the number it will be
-  saved as (`this_version`).
+  Writers and checks are told to use those, never a label inside a document.
 - **The check.** `versionConflicts` reads a text's lines. A line that names a stage by its label or short
   label and gives a version is checked against that stage's saved head:
   - an older version presented as current or pending;
   - a version that does not exist;
-  - a title giving its own stage another number;
   - one item at two versions in the same text, both presented as in use ("rider notice v5" beside "v6").
+- **A record's own label is its own.** A text's own version label is not read, and the writer is not told
+  its save number. The production pass of 28 Nov showed why: the designer had told each Larkspur stage
+  "Mark this record as version 1". Told it would be saved as v2, the writer wrote "Version 2", the stage
+  check called the draft incomplete, and the run stopped.
 - **What happens to a conflict.** Each becomes a check finding (`versionRefFindings`) on the page's stage
   check and on Go's. The project view shows them under the stage status line, this stage's first, with a
   link to each stage (`VersionConflictsNote`). Before Go saves a revision, a number it names for another
-  stage is brought up to that stage's saved one in code (`refreshVersionRefs`); its own title is left to
-  the writer.
+  stage is brought up to that stage's saved one in code (`refreshVersionRefs`).
 
 Limits:
 - A record named only by an id the user made up ("LRK-OW-001 v2", with no stage label on the line) is not
