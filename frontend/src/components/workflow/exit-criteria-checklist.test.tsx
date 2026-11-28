@@ -223,3 +223,24 @@ describe('declining a reserved approval (28 Nov, Sean’s Northline; L-347)', ()
     expect(screen.queryByRole('button', { name: 'Decline' })).not.toBeInTheDocument();
   });
 });
+
+describe('a re-approval while the stage is only viewed (a peer\u2019s acceptance pass, 28 Nov)', () => {
+  it('offers Approve v5 and Decline without editing the stage', async () => {
+    const user = userEvent.setup();
+    const onToggleManual = vi.fn();
+    render(
+      <ExitCriteriaChecklist
+        criteria={[{ id: 'c', label: 'I approve this recommendation', satisfied: true, blocking: true, manual: true }]}
+        onToggleManual={onToggleManual} onDecline={async () => {}} readOnly reapprovable
+        approvedVersions={{ c: { approved: 3, current: 5 } }}
+      />
+    );
+    expect(screen.getByRole('button', { name: 'Decline' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Approve v5' }));
+    expect(onToggleManual).toHaveBeenCalledWith('c', true);
+  });
+  it('offers nothing on a viewed stage that is not awaiting re-approval', () => {
+    render(<ExitCriteriaChecklist criteria={[{ id: 'c', label: 'I approve', satisfied: false, blocking: true, manual: true }]} onToggleManual={() => {}} onDecline={async () => {}} readOnly reapprovable />);
+    expect(screen.queryByRole('button', { name: 'Decline' })).not.toBeInTheDocument();
+  });
+});

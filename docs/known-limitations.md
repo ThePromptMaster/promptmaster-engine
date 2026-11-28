@@ -7009,6 +7009,17 @@ version the approval was given on as history. Decline is also offered on a re-ap
 v5). Limits: a decision that arrives through a review link (L-348) does not rewrite the words; the
 decline's fact reopens the record for Go instead. Words other than the exact ones are the writer's.
 
+Second follow-up (28 Nov, a peer's acceptance pass on a Northline rebuild):
+- **What a decline makes untrue is reopened in code** (`lib/workflow/decline-ripple.ts`), once per decline
+  (`decline_of` on the `brief_changed` it writes): every written record that still claims the declined
+  approval ("The committee has approved the baseline recommendation …"), and, for a reviewer's decline
+  (written by the database, so the page sees no change to the facts), the declined record still saying
+  "Committee decision pending.". Before, the change check's reading of the decline reopened nothing.
+- **A re-approval can be given or declined while a finished stage is only viewed** ("Approve v5" and
+  Decline on the row), without "Edit this stage".
+- The claim check no longer reads a negation ("does not state … that the committee has approved"), the
+  brief's own rule restated, or a row of a table of items as a claim.
+
 ### L-348 — One version sent to one reviewer, and their decision back on that version (2026-11-28)
 Sean, 28 Nov, emails 4 and 5: "From a stage, a team member could send a specific version to a colleague
 or an outside client for review … A client should only see the material and comments we deliberately

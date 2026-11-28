@@ -1,5 +1,6 @@
 'use client';
 
+import { declineRipple, rippleKey } from '@/lib/workflow/decline-ripple';
 import { decisionWritten, DECISION_STATUS_OPERATION } from '@/lib/workflow/decision-status';
 import { ReviewRequests } from './review-requests';
 import { createReviewRequest, listReviewRequests, revokeReviewRequest, type ReviewRequest } from '@/lib/supabase/reviews';
@@ -2162,6 +2163,34 @@ export function WorkflowWorkspace({
   useEffect(() => {
     declineRef.current = declineApproval;
   }, [declineApproval]);
+  // What a decline makes untrue is reopened in code, once per decline (L-347 follow-up): a record that
+  // still claims the approval, and, for a reviewer's decline written by the database, the declined
+  // record's own "… decision pending".
+  const rippled = useRef(new Set<string>());
+  useEffect(() => {
+    // Not where nothing can be written (a preview), and not on a finished project.
+    if (!events || project.status === 'finalized' || !appendStageVersion) return;
+    const done = new Set(events.filter((e) => e.type === 'brief_changed' && typeof e.payload?.decline_of === 'string').map((e) => e.payload!.decline_of as string));
+    const brief = [project.objective, project.constraints].filter(Boolean).join('\n');
+    for (const d of declinesOf(events).values()) {
+      const key = rippleKey(d);
+      if (done.has(key) || rippled.current.has(key)) continue;
+      rippled.current.add(key);
+      const target = getStage(template, d.stageId);
+      const criterion = target?.exit_criteria.find((c) => c.id === d.criterionId);
+      if (!target || !criterion) continue;
+      const approver = approverFor(target, criterion, brief);
+      const givenOn = stageBundles[d.stageId]?.versions.find((v) => v.id === project.manual_check_versions?.[d.criterionId])?.version_number ?? 0;
+      const affected = declineRipple({ template, bundles: stageBundles, state, decline: d, approver, givenOn, brief });
+      if (!affected.length) continue;
+      void appendEvent({
+        type: 'brief_changed', stage_id: d.stageId, actor: 'user', reason: declineLine(d).slice(0, 300),
+        payload: { field: 'facts', kind: 'fact', origin: 'decline', decline_of: key, before: '', after: `- ${declineLine(d)} (${target.label})`, affected },
+      })
+        .then(() => onReload?.())
+        .catch(() => rippled.current.delete(key));
+    }
+  }, [events, project.status, project.objective, project.constraints, project.manual_check_versions, appendStageVersion, template, stageBundles, state, appendEvent, onReload]);
   const undoDecline = useCallback(
     async (criterionId: string, onStageId: string) => {
       await appendEvent({ type: DECLINED, stage_id: onStageId, actor: 'user', reason: 'You took back the decline.', payload: { criterion_id: criterionId, undone: true } });
@@ -4030,6 +4059,7 @@ export function WorkflowWorkspace({
               onDecide={(id, choice) => decideApproval(id, stageId, choice)}
               onDecline={project.status === 'finalized' ? undefined : (id, by, note) => declineApproval(id, stageId, by, note)}
               onUndoDecline={project.status === 'finalized' ? undefined : (id) => void undoDecline(id, stageId).catch(() => undefined)}
+              reapprovable={project.status !== 'finalized' && Boolean(appendStageVersion)}
               approvers={stage ? Object.fromEntries(stage.exit_criteria.map((c) => [c.id, approverFor(stage, c, [project.objective, project.constraints].filter(Boolean).join('\n'))])) : {}}
               openMajors={openMajorFindings(outstanding)}
               headVersion={stageBundles[stageId]?.versions.at(-1)?.version_number}

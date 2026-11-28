@@ -163,7 +163,7 @@ export function useStageEvaluation({
           // Versions it names that the saved stages contradict (L-341).
           ...(rendererHoldsItems(stage.renderer) ? [] : versionRefFindings(versionConflicts(t, b, p, stage.id, version.content).map((c) => (c.kind === 'self' ? { ...c, current: version.version_number } : c)))),
           // A decision this record still waits on, stated as made (L-346).
-          ...(rendererHoldsItems(stage.renderer) ? [] : decisionClaimFindings(version.content, pendingOn(p, stage.label))),
+          ...(rendererHoldsItems(stage.renderer) ? [] : decisionClaimFindings(version.content, pendingOn(p, stage.label), [p.objective, p.constraints].filter(Boolean).join('\n'))),
           ...(rendererHoldsItems(stage.renderer) ? [] : await writtenClaimFindings(p, stage.label, version.content)),
         ])
       );

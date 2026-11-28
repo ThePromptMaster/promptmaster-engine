@@ -75,6 +75,11 @@ interface Props {
   onUndoDecline?: (id: string) => void;
   /** Whose decision each reserved approval is ("the committee"), for the decline's "who decided". */
   approvers?: Record<string, string>;
+  /**
+   * A re-approval may be given or declined while the stage is only being viewed (a peer's acceptance
+   * pass, 28 Nov: on a finished Committee in Re-approve, Decline needed "Edit this stage" first).
+   */
+  reapprovable?: boolean;
 }
 
 /**
@@ -172,6 +177,7 @@ export function ExitCriteriaChecklist({
   onDecline,
   onUndoDecline,
   approvers = {},
+  reapprovable = false,
 }: Props) {
   // A box only the user can tick is never folded away, ticked or not.
   const t = useT();
@@ -311,7 +317,20 @@ export function ExitCriteriaChecklist({
               </span>
             )}
             {/* Also on a re-approval (28 Nov, Northline: approved v3, now v5): the new text can be declined. */}
-            {manual && (!c.satisfied || olderApprovals[c.id]) && !c.declined && !readOnly && onDecline && c.authority !== 'delegable' && declining !== c.id && (
+            {manual && olderApprovals[c.id] && readOnly && reapprovable && !c.declined && c.authority !== 'delegable' && declining !== c.id && (
+              <button
+                type="button"
+                data-reapprove-now
+                onClick={(e) => {
+                  e.preventDefault();
+                  onToggleManual(c.id, true);
+                }}
+                className="ms-2 rounded bg-[var(--pm-primary)] px-2 py-0.5 text-label font-semibold text-[var(--on-primary)]"
+              >
+                {t('cl.approveVersion', { version: olderApprovals[c.id].current })}
+              </button>
+            )}
+            {manual && (!c.satisfied || olderApprovals[c.id]) && !c.declined && (!readOnly || (reapprovable && olderApprovals[c.id])) && onDecline && c.authority !== 'delegable' && declining !== c.id && (
               <button
                 type="button"
                 data-decline

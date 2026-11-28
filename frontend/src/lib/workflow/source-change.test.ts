@@ -16,6 +16,7 @@ const fact = (id: string, statement: string, ref: Record<string, unknown> | null
 describe('a change read from another system', () => {
   it('says where it came from, in the fact itself', () => {
     expect(sourceChangeStatement(change)).toBe('ERP PO-4471: Supplier delivery date changed from 3 Dec to 10 Dec (read from ERP on 2026-11-28).');
+    expect(sourceChangeFact(change).subject).toBeNull();
     expect(sourceChangeFact(change).source_ref).toMatchObject({ via: 'source_system', system: 'ERP', record: 'PO-4471', previous: '3 Dec', value: '10 Dec' });
   });
   it('names the record as an id, so what cites PO-4471 is reopened', () => {
