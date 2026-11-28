@@ -47,6 +47,10 @@ export interface NeedsActions {
    * written into it.
    */
   decide?: (criterionId: string, stageId: string, choice: string) => Promise<void>;
+  /** Decline a reserved approval on the version the stop asked about (28 Nov, L-347). */
+  decline?: (criterionId: string, stageId: string, by: string, note: string, versionId?: string) => Promise<void>;
+  /** Whose decision an approval is ("the committee"), by criterion id. */
+  approverOf?: (criterionId: string, stageId: string) => string;
   /**
    * Say a row carried forward as unmet is settled (12 Nov), with the answer
    * that settles it when one was typed: the answer is recorded as a fact and
@@ -514,6 +518,15 @@ export function GoPanel({
               meanwhile={need.kind === 'tick_criterion' ? meanwhileFor?.(need.stageId) ?? null : null}
               offer={need.kind === 'tick_criterion' ? decisionOffers?.[need.criterionId] ?? null : null}
               pausesAfter={cardPauses}
+              approver={need.kind === 'tick_criterion' ? needsActions?.approverOf?.(need.criterionId, need.stageId) ?? '' : ''}
+              onDecline={
+                need.kind === 'tick_criterion' && needsActions?.decline
+                  ? async (by, note) => {
+                      await needsActions.decline!(need.criterionId, need.stageId, by, note, need.checkedVersionId);
+                      await resumeUnlessMoreWaits({ criterionIds: [need.criterionId] }, `“${need.label}”`, () => go.go());
+                    }
+                  : undefined
+              }
               onChoose={
                 need.kind === 'tick_criterion' && needsActions?.decide
                   ? async (choice) => {

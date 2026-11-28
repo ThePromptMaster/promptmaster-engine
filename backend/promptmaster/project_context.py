@@ -374,10 +374,11 @@ def _approval_line(a) -> str:
 
 
 PENDING_HEADER = (
-    "NOT YET DECIDED — these decisions are not on record for the text written now. Never write that the person "
-    "or body whose decision it is has decided, approved, agreed, declined, chosen or recommends anything, nor put "
-    "the recommendation in their mouth (\"The committee recommends …\"). State the result and the recommendation "
-    "as a recommendation to them. Where the record states the decision, it says it is pending:"
+    "NOT YET DECIDED, OR DECLINED — the decisions below are not approvals of the text written now. Unless a line "
+    "says DECLINED, never write that the person or body whose decision it is has decided, approved, agreed, "
+    "declined, chosen or recommends anything, nor put the recommendation in their mouth (\"The committee "
+    "recommends …\"). State the result and the recommendation as a recommendation to them. Where the record "
+    "states the decision, it says it is pending, or declined where a line says so:"
 )
 
 
@@ -386,6 +387,13 @@ def _pending_line(d) -> str:
     who = d.approver.strip()
     whose = f"{who}'s" if who else "the approver's"
     approval = " ".join(d.approval.split())
+    if d.declined_on:
+        # 28 Nov, Sean's Northline acceptance test (L-347): the committee declined the $62M bid.
+        by = f" by {d.declined_by.strip()}" if d.declined_by.strip() else ""
+        why = f": \"{' '.join(d.declined_note.split())}\"" if d.declined_note.strip() else ""
+        earlier = f" An approval given on v{d.given_on} stays on v{d.given_on} only." if d.given_on and d.given_on != d.declined_on else ""
+        return (f"- {where}: \"{approval}\" — DECLINED on v{d.declined_on}{by}{why}. Write it as declined, never "
+                f"as approved, recommended or pending.{earlier}")
     if d.given_on:
         # Sean's words for the Northline case: "The $62M bid passes the valuation test. Committee decision pending."
         name = re.sub(r"^the\s+", "", who, flags=re.I)

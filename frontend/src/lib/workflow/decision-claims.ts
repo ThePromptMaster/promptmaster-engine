@@ -85,11 +85,19 @@ export function decisionClaimFindings(text: string, pending: readonly PendingDec
   return decisionClaims(text, pending).map((c, i) => {
     const name = nounOf(c.approver);
     const label = `${name.slice(0, 1).toUpperCase()}${name.slice(1)} decision pending`;
-    return {
-      id: `decision-claim-${i + 1}`,
-      category: DECISION_NOT_ON_RECORD,
-      summary: `"${c.quote}" states ${c.approver}'s decision, which is not on record for this version${c.given_on ? ` (approved on v${c.given_on} only)` : ''}.`,
-      suggested_change: `State the result and the recommendation as a recommendation to ${c.approver}, and write "${label}." where the record states the decision. Never say ${c.approver} has decided, recommends or approves until it is recorded.`,
-    };
+    const no = pending.find((d) => d.stage === c.stage && d.approver === c.approver && d.declined_on);
+    return no
+      ? {
+          id: `decision-claim-${i + 1}`,
+          category: DECISION_NOT_ON_RECORD,
+          summary: `"${c.quote}" states ${c.approver}'s approval or recommendation, but ${c.approver} declined v${no.declined_on}.`,
+          suggested_change: `Write that ${c.approver} declined it on v${no.declined_on}${no.declined_note ? ` ("${no.declined_note}")` : ''}; keep the figures as they are.`,
+        }
+      : {
+          id: `decision-claim-${i + 1}`,
+          category: DECISION_NOT_ON_RECORD,
+          summary: `"${c.quote}" states ${c.approver}'s decision, which is not on record for this version${c.given_on ? ` (approved on v${c.given_on} only)` : ''}.`,
+          suggested_change: `State the result and the recommendation as a recommendation to ${c.approver}, and write "${label}." where the record states the decision. Never say ${c.approver} has decided, recommends or approves until it is recorded.`,
+        };
   });
 }

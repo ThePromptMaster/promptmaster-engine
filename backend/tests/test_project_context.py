@@ -255,3 +255,18 @@ def test_an_approval_on_an_earlier_version_does_not_cover_the_new_text():
 
     assert "covers what that version said and nothing written since" in APPROVALS_HEADER
     assert "the decision on the new text is pending" in APPROVALS_HEADER
+
+
+def test_a_declined_decision_is_written_as_declined():
+    """28 Nov, Sean's Northline acceptance test (L-347): the committee declined v3; v1's approval stays on v1."""
+    from promptmaster.project_context import context_block
+    from promptmaster.schemas import PMInput
+
+    inputs = PMInput(objective="Northline", mode="architect", decisions_pending=[{
+        "stage": "Committee Recommendation", "approval": "I approve this baseline recommendation", "approver": "the committee",
+        "given_on": 1, "current": 4, "declined_on": 3, "declined_by": "Investment committee", "declined_note": "No headroom",
+    }])
+    block = context_block(inputs)
+    assert 'DECLINED on v3 by Investment committee: "No headroom". Write it as declined, never as approved, recommended or pending.' in block
+    assert "An approval given on v1 stays on v1 only." in block
+    assert "Unless a line says DECLINED" in block

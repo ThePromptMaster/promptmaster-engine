@@ -39,7 +39,7 @@ export interface PMInput {
   /** 25 Oct: the approvals the user gave, so no stage or check calls them unresolved. */
   approvals?: { stage: string; approval: string; version: number; current: number; choice?: string; by_policy?: boolean }[];
   /** 28 Nov (L-346): the reserved approvals not on record for their stage's current text. */
-  decisions_pending?: { stage: string; approval: string; approver: string; given_on: number; current: number }[];
+  decisions_pending?: { stage: string; approval: string; approver: string; given_on: number; current: number; declined_on?: number; declined_by?: string; declined_note?: string }[];
   /** The user's other projects this one draws on, cited as [R1]… (client, 21 Oct, email 5). */
   references?: ReferencedProject[];
   mode: ModeType;

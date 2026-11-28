@@ -1,0 +1,158 @@
+/**
+ * Reserved approvals declined on the version they were asked of (28 Nov, Sean's Northline
+ * acceptance test; L-347). Pure.
+ *
+ * "After the Northline committee declines the $62M bid, someone who missed the update should
+ * open the project and see Declined. The valuation should still show $64M … The original
+ * approval should stay on v1." Until now an approval was a tick or none: the decline was words in
+ * a fact, so the rail kept saying Re-approve and Go kept asking for the approval it had been
+ * refused. An `approval_declined` event is the decision of record. The criterion counts as decided
+ * (`evaluateCriterion` reads `StageContext.declined`), its earlier approval stays on the version it
+ * was given on, and nothing asks for it again until the user changes the text it was asked of.
+ */
+
+import type { NewFact } from '@/lib/supabase/facts';
+import type { StageArtifactBundle } from './digest';
+import type { WorkflowEvent } from './types';
+
+export const DECLINED = 'approval_declined' as const;
+
+export interface Decline {
+  criterionId: string;
+  stageId: string;
+  versionId: string;
+  versionNumber: number;
+  /** Who decided, in the user's words ("Investment committee"); "" when they did not say. */
+  by: string;
+  note: string;
+  at: string;
+  via: 'project' | 'review';
+  reviewId?: string;
+}
+
+type EventLike = Pick<WorkflowEvent, 'type' | 'payload' | 'stage_id'> & { created_at?: string };
+
+/** The newest decline for each criterion, unless it was taken back. */
+export function declinesOf(events: readonly EventLike[] | null | undefined): Map<string, Decline> {
+  const newest = new Map<string, Decline | null>();
+  for (const e of events ?? []) {
+    if (e.type !== DECLINED) continue;
+    const p = (e.payload ?? {}) as Record<string, unknown>;
+    const id = typeof p.criterion_id === 'string' ? p.criterion_id : '';
+    if (!id) continue;
+    if (p.undone === true || typeof p.version_id !== 'string' || !e.stage_id) {
+      newest.set(id, null);
+      continue;
+    }
+    newest.set(id, {
+      criterionId: id,
+      stageId: e.stage_id,
+      versionId: p.version_id,
+      versionNumber: typeof p.version_number === 'number' ? p.version_number : 0,
+      by: typeof p.by === 'string' ? p.by.trim().slice(0, 120) : '',
+      note: typeof p.note === 'string' ? p.note.trim().slice(0, 600) : '',
+      at: e.created_at ?? '',
+      via: p.via === 'review' ? 'review' : 'project',
+      ...(typeof p.review_id === 'string' ? { reviewId: p.review_id } : {}),
+    });
+  }
+  const out = new Map<string, Decline>();
+  for (const [id, d] of newest) if (d) out.set(id, d);
+  return out;
+}
+
+/** Versions Go writes itself: recording a decline in the text does not make new text to decide on. */
+const GO_OPERATIONS: ReadonlySet<string> = new Set(['agent_revise', 'agent_apply', 'agent_draft', 'continuation']);
+
+/**
+ * The declines that still decide their criterion: the declined version is the stage's newest, or
+ * every version after it is Go's own (writing the decline into the record, a routine repair). A
+ * version the user wrote or restored afterwards is new text, and its decision is open again.
+ */
+export function declinedNow(
+  events: readonly EventLike[] | null | undefined,
+  bundles: Record<string, StageArtifactBundle> | null | undefined
+): Record<string, Decline> {
+  const out: Record<string, Decline> = {};
+  for (const [id, d] of declinesOf(events)) {
+    const versions = bundles?.[d.stageId]?.versions ?? [];
+    const at = versions.findIndex((v) => v.id === d.versionId);
+    if (at < 0) continue;
+    const later = versions.slice(at + 1);
+    if (later.every((v) => GO_OPERATIONS.has(String((v as { source_operation?: unknown }).source_operation ?? '')))) out[id] = d;
+  }
+  return out;
+}
+
+/** Per stage: its standing declines, for the rail, the status line and the latest update. */
+export function declinedByStage(declined: Record<string, Decline>): Record<string, Decline[]> {
+  const out: Record<string, Decline[]> = {};
+  for (const d of Object.values(declined)) (out[d.stageId] ??= []).push(d);
+  return out;
+}
+
+/** The decline as the user reads it: "Declined on v3 by the investment committee: no headroom". */
+export function declineLine(d: Pick<Decline, 'versionNumber' | 'by' | 'note'>): string {
+  const by = d.by ? ` by ${d.by}` : '';
+  return `Declined on v${d.versionNumber}${by}${d.note ? `: ${d.note}` : ''}`;
+}
+
+/** The payload of a decline, from the page or a review. */
+export function declinePayload(input: {
+  criterionId: string;
+  versionId: string;
+  versionNumber: number;
+  by: string;
+  note: string;
+  via?: 'project' | 'review';
+  reviewId?: string;
+}): Record<string, unknown> {
+  return {
+    criterion_id: input.criterionId,
+    version_id: input.versionId,
+    version_number: input.versionNumber,
+    by: input.by.trim().slice(0, 120),
+    note: input.note.trim().slice(0, 600),
+    via: input.via ?? 'project',
+    ...(input.reviewId ? { review_id: input.reviewId } : {}),
+  };
+}
+
+/**
+ * Whether typed words decline the approval asked: "decline the $62M bid", "not approved", "the
+ * committee rejects it". `decideApproval` recorded any typed decision as an approval (L-347).
+ */
+const DECLINES = /\b(?:declin(?:e|es|ed|ing)|reject(?:s|ed|ing)?|turn(?:s|ed)?\s+(?:it\s+)?down|turned\s+down|not\s+approv(?:e|ed|ing)|do(?:es)?\s+not\s+approve|don'?t\s+approve|won'?t\s+approve|refus(?:e|es|ed)\s+(?:to\s+approve|approval))\b/i;
+const UNLESS = /\b(?:if|unless|whether|should\s+(?:we|i|the\s+\w+))\b[^.]{0,40}\b(?:declin|reject|not\s+approv)/i;
+
+export function declinesApproval(text: string): boolean {
+  const t = text.trim();
+  return Boolean(t) && DECLINES.test(t) && !UNLESS.test(t);
+}
+
+/**
+ * The decline as the user's fact (L-347): every prompt reads it, and as a change to the facts it
+ * reopens the records that still state the opposite (Sean: "The memo should reflect the decline or
+ * be visibly flagged for review").
+ */
+export function declineFact(input: {
+  stage: string;
+  approval: string;
+  versionNumber: number;
+  by: string;
+  note: string;
+  criterionId: string;
+  versionId: string;
+  stageId: string;
+  via?: 'project' | 'review';
+}): NewFact {
+  const who = input.by.trim() || 'The user';
+  return {
+    statement: `${who} declined ${input.stage} v${input.versionNumber} ("${input.approval.trim()}")${input.note.trim() ? `: ${input.note.trim()}` : ''}. The decision is recorded on v${input.versionNumber}; any approval given on an earlier version stays on that version only.`.slice(0, 1_000),
+    subject: 'Decision',
+    kind: 'fact',
+    source_kind: 'user_edit',
+    origin: 'user_stated',
+    source_ref: { via: 'decline', criterion_id: input.criterionId, version_id: input.versionId, stage_id: input.stageId, by: input.by.trim(), ...(input.via ? { from: input.via } : {}) },
+  };
+}

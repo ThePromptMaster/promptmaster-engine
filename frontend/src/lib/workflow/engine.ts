@@ -68,7 +68,14 @@ function evaluateCriterion(
 
   // A sign-off recorded as not applying to the current version is met, and says why (18 Nov).
   const na = ctx.manualChecks[criterion.id] ? undefined : ctx.notApplicable?.[criterion.id];
-  const manual = { ...base, manual: true, satisfied: Boolean(ctx.manualChecks[criterion.id]) || Boolean(na), ...(na ? { notApplicable: na.quote } : {}) };
+  // A reserved approval declined on this text is decided, not approved (28 Nov, L-347): nothing
+  // asks for it again, and the page says Declined, by whom and on which version.
+  const no = ctx.manualChecks[criterion.id] || na ? undefined : ctx.declined?.[criterion.id];
+  const manual = {
+    ...base, manual: true, satisfied: Boolean(ctx.manualChecks[criterion.id]) || Boolean(na) || Boolean(no),
+    ...(na ? { notApplicable: na.quote } : {}),
+    ...(no ? { declined: { versionNumber: no.versionNumber, by: no.by, note: no.note, at: no.at, via: no.via } } : {}),
+  };
 
   if (criterion.check === 'manual') {
     const left = criterion.leftToGo ? { leftToGo: criterion.leftToGo } : {};

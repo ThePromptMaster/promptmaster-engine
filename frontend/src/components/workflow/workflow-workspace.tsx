@@ -110,6 +110,8 @@ import { assessKey, assessRunFor, claimAssess, releaseAssess, reportAssess, stop
 import { keepFound, webAccessOf } from '@/lib/workflow/web-found';
 import { goWaitingLine, latestObjectiveAssessment, objectiveNotRechecked, objectiveUnmet, executableNext } from '@/lib/workflow/objective';
 import { listProjectFacts, recordFacts, retireFact, supersedeFact } from '@/lib/supabase/facts';
+import { DECLINED, declinedByStage, declineFact, declineLine, declinePayload, declinesApproval } from '@/lib/workflow/declines';
+import { approverFor } from '@/lib/workflow/pending-decisions';
 import { dbErrorTechnical } from '@/lib/supabase/errors';
 import { writeDecision } from '@/lib/workflow/record-decision';
 import { factsAlreadyRecorded, planFactRecording } from '@/lib/workflow/record-facts';
@@ -790,6 +792,8 @@ export function WorkflowWorkspace({
   // Done stages whose approval was given on an earlier text (L-273): the rail
   // marks them and the count keeps them apart from "done".
   const reapprove = useMemo(() => reapprovalByStage(outstanding), [outstanding]);
+  // Stages whose approval was declined on their current text (L-347): drawn "declined" on the rail.
+  const declinedStages = useMemo(() => declinedByStage(context.declined ?? {}), [context.declined]);
   const progress = useMemo(() => progressSummary(template, state, reapprove), [template, state, reapprove]);
   // "12 done · 1 left open · 0 to go" rather than "12 done · 1 to go" on a
   // finished project: a stage moved past is named for what it is.
@@ -1481,9 +1485,10 @@ export function WorkflowWorkspace({
                 .filter((id): id is string => typeof id === 'string');
               return ids.length ? sectionsSinceApproval(stageVersionList, ids) : undefined;
             })(),
+            declined: Object.values(context.declined ?? {}).filter((d) => d.stageId === stage.id),
           })
         : null,
-    [stage, stageVersionList, evaluations, events, project.manual_checks, project.manual_check_versions, taskView.actionable]
+    [stage, stageVersionList, evaluations, events, project.manual_checks, project.manual_check_versions, taskView.actionable, context.declined]
   );
   // Out of date, and what governs now (L-340): on the record itself, waiting or finished.
   const outdatedHere = useMemo(
@@ -1889,10 +1894,13 @@ export function WorkflowWorkspace({
   // Filled in further down, once the stage bar's own actions are built.
   const controlsRef = useRef<StageControl[] | null>(null);
 
+  // Go's answer path records a decline the way the stage's Decline does (L-347); defined below.
+  const declineRef = useRef<((criterionId: string, stageId: string, by: string, note: string) => Promise<void>) | null>(null);
   const go = useGoLoop({
     project,
     template,
     state,
+    declineApproval: (criterionId, onStageId, by, note) => declineRef.current?.(criterionId, onStageId, by, note) ?? Promise.resolve(),
     // Go works the stage the project is on, never one the user is browsing.
     stage: getStage(template, state.current_stage_id),
     unsavedRows: stage && stage.renderer === 'review' && dirtyState?.dirty ? { stageId: stage.id, save: dirtyState.save } : null,
@@ -2066,12 +2074,61 @@ export function WorkflowWorkspace({
   const goRunId = go.run?.id ?? null;
   // The last decision recorded here, shown in Go's panel until dismissed (L-275).
   const [recordedDecision, setRecordedDecision] = useState<{ stageId: string; criterionId: string; choice: string; replaces: string[]; at: number } | null>(null);
+  /**
+   * Decline a reserved approval on a version (28 Nov, Sean's Northline; L-347): the approval it
+   * replaced stays on the version it was given on, the decline is the decision of record on this
+   * one, and as the user's fact it reopens what still says otherwise (the memo).
+   */
+  const declineApproval = useCallback(
+    async (criterionId: string, onStageId: string, by: string, note: string, versionId?: string) => {
+      const target = getStage(template, onStageId);
+      const criterion = target?.exit_criteria.find((c) => c.id === criterionId);
+      const versions = stageBundles[onStageId]?.versions ?? [];
+      const version = (versionId ? versions.find((v) => v.id === versionId) : undefined) ?? versions.at(-1);
+      if (!target || !criterion || !version) throw new Error(tr('wserr.noChange'));
+      const latest = useProjectStore.getState().project ?? project;
+      if (latest.manual_checks?.[criterionId]) {
+        // Not ticked any more, and the version it was given on is kept: it stays on v1.
+        onPatchProject({ manual_checks: { ...(latest.manual_checks ?? {}), [criterionId]: false } });
+        await flushProject();
+      }
+      await appendEvent({
+        type: DECLINED, stage_id: onStageId, actor: 'user',
+        reason: `${declineLine({ versionNumber: version.version_number, by, note })}: "${criterion.label}"`.slice(0, 300),
+        payload: declinePayload({ criterionId, versionId: version.id, versionNumber: version.version_number, by, note }),
+      });
+      await recordFacts(project, [declineFact({ stage: target.label, approval: criterion.label, versionNumber: version.version_number, by, note, criterionId, versionId: version.id, stageId: onStageId })]);
+      await onReload?.();
+    },
+    [template, stageBundles, project, onPatchProject, flushProject, appendEvent, onReload]
+  );
+  useEffect(() => {
+    declineRef.current = declineApproval;
+  }, [declineApproval]);
+  const undoDecline = useCallback(
+    async (criterionId: string, onStageId: string) => {
+      await appendEvent({ type: DECLINED, stage_id: onStageId, actor: 'user', reason: 'You took back the decline.', payload: { criterion_id: criterionId, undone: true } });
+      for (const f of project.facts ?? []) {
+        const ref = (f.source_ref ?? {}) as { via?: unknown; criterion_id?: unknown };
+        if (!f.retired_at && ref.via === 'decline' && ref.criterion_id === criterionId) await retireFact(f.id, 'You took back the decline.').catch(() => undefined);
+      }
+      await onReload?.();
+    },
+    [appendEvent, project.facts, onReload]
+  );
+
   const decideApproval = useCallback(
     async (criterionId: string, onStageId: string, choice: string) => {
       const target = getStage(template, onStageId);
       const criterion = target?.exit_criteria.find((c) => c.id === criterionId);
       const text = decisionText(choice);
       if (!target || !criterion || !text) throw new Error(tr('wserr.noChange'));
+      // A typed decision that declines is the decline, never an approval (28 Nov, Sean's Northline:
+      // "decline the $62m bid" at the approval was recorded as an approval of the head; L-347).
+      if (criterion.check === 'manual' && criterion.authority !== 'delegable' && declinesApproval(text)) {
+        await declineApproval(criterionId, onStageId, approverFor(target, criterion, [project.objective, project.constraints].filter(Boolean).join('\n')), text);
+        return;
+      }
       const head = stageBundles[onStageId]?.versions.at(-1);
       // "You choose" said where the decision is asked for (19 Nov, Sean, Equipment
       // Replacement: the card's "Or say what you decide instead"). Ticked as his
@@ -2153,7 +2210,7 @@ export function WorkflowWorkspace({
       setRecordedDecision({ stageId: onStageId, criterionId, choice: text, replaces, at: Date.now() });
       await onReload?.();
     },
-    [template, stageBundles, project, goRunId, handleToggleManual, appendEvent, onReload]
+    [template, stageBundles, project, goRunId, handleToggleManual, appendEvent, onReload, declineApproval]
   );
   // Read for Go's waiting approval, and for a decision-worded approval on the
   // stage in view; a plain sign-off costs no call.
@@ -2191,6 +2248,12 @@ export function WorkflowWorkspace({
       unblock: () => setBlocked(null),
       tick: (criterionId: string, reason?: string, onStageId?: string) => handleToggleManual(criterionId, true, reason, onStageId),
       decide: decideApproval,
+      decline: declineApproval,
+      approverOf: (criterionId: string, onStageId: string) => {
+        const s = template.stages.find((x) => x.id === onStageId);
+        const c = s?.exit_criteria.find((x) => x.id === criterionId);
+        return s && c ? approverFor(s, c, [project.objective, project.constraints].filter(Boolean).join('\n')) : '';
+      },
       // A row carried forward as unmet, settled from Go's stop (12 Nov): by the
       // user's word alone, or by the answer they typed, which becomes a fact.
       settleRow: async (rowStageId: string, rowId: string, answer?: string) => {
@@ -2367,8 +2430,9 @@ export function WorkflowWorkspace({
       steps: [...(go.priorSteps ?? []), ...go.steps], tasks: recommendations.tasks, onHold: taskView.onHold.length,
       versions: (id) => stageBundles[id]?.versions ?? [],
       outdated: (id) => outdatedRecord({ template, state, bundles: stageBundles, facts: project.facts, stageId: id }),
+      declines: Object.values(context.declined ?? {}),
     });
-  }, [events, state, summariseSince, go.priorSteps, go.steps, recommendations.tasks, taskView.onHold.length, stageBundles, template, project.facts]);
+  }, [events, state, summariseSince, go.priorSteps, go.steps, recommendations.tasks, taskView.onHold.length, stageBundles, template, project.facts, context.declined]);
   const waitingQueue = useMemo(() => {
     if (!queueStopHere || project.status === 'finalized') return [];
     const asking =
@@ -3077,6 +3141,7 @@ export function WorkflowWorkspace({
             projectOpenOn={projectOpenOn}
             openFindings={openFindings}
             reapprove={reapprove}
+            declined={declinedStages}
             compact={compact}
           />
         )}
@@ -3125,6 +3190,7 @@ export function WorkflowWorkspace({
               projectOpenOn={projectOpenOn}
               openFindings={openFindings}
               reapprove={reapprove}
+              declined={declinedStages}
               nextSuggestedId={nextSuggested}
               approvalPendingIds={approvalPendingIds}
               onSelect={(stageId) => {
@@ -3875,6 +3941,9 @@ export function WorkflowWorkspace({
               offers={decisionOffers}
               decided={decidedChoices}
               onDecide={(id, choice) => decideApproval(id, stageId, choice)}
+              onDecline={project.status === 'finalized' ? undefined : (id, by, note) => declineApproval(id, stageId, by, note)}
+              onUndoDecline={project.status === 'finalized' ? undefined : (id) => void undoDecline(id, stageId).catch(() => undefined)}
+              approvers={stage ? Object.fromEntries(stage.exit_criteria.map((c) => [c.id, approverFor(stage, c, [project.objective, project.constraints].filter(Boolean).join('\n'))])) : {}}
               openMajors={openMajorFindings(outstanding)}
               headVersion={stageBundles[stageId]?.versions.at(-1)?.version_number}
               openElsewhere={finishHere ? blockingElsewhere.length : 0}

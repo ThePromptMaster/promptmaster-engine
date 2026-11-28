@@ -66,6 +66,15 @@ interface Props {
   onFinish?: () => void;
   /** Finishing now would leave work open on other stages: the button says so (18 Nov). */
   finishOverride?: boolean;
+  /**
+   * Decline a reserved approval on the stage's current version, saying who decided (28 Nov,
+   * Sean's Northline; L-347). Offered only for one not yet given.
+   */
+  onDecline?: (id: string, by: string, note: string) => Promise<void>;
+  /** Take back a decline recorded on this version. */
+  onUndoDecline?: (id: string) => void;
+  /** Whose decision each reserved approval is ("the committee"), for the decline's "who decided". */
+  approvers?: Record<string, string>;
 }
 
 /**
@@ -160,6 +169,9 @@ export function ExitCriteriaChecklist({
   offers = {},
   onDecide,
   decided = {},
+  onDecline,
+  onUndoDecline,
+  approvers = {},
 }: Props) {
   // A box only the user can tick is never folded away, ticked or not.
   const t = useT();
@@ -170,6 +182,10 @@ export function ExitCriteriaChecklist({
   const [why, setWhy] = useState('');
   const [deciding, setDeciding] = useState<string | null>(null);
   const [decideError, setDecideError] = useState<string | null>(null);
+  const [declining, setDeclining] = useState<string | null>(null);
+  const [declineBy, setDeclineBy] = useState('');
+  const [declineNote, setDeclineNote] = useState('');
+  const [declineError, setDeclineError] = useState<string | null>(null);
   if (criteria.length === 0) return null;
   // Until the user toggles it, follow whether it needs them.
   const expanded = !collapsible || (open ?? needsYou);
@@ -195,7 +211,9 @@ export function ExitCriteriaChecklist({
     return (
       <li key={c.id}>
         <Row className={`flex items-start gap-2.5 text-body ${manual && !readOnly ? 'cursor-pointer' : ''}`}>
-          {manual ? (
+          {manual && c.declined ? (
+            <span aria-hidden className="material-symbols-outlined mt-px text-[18px] text-[var(--pm-tertiary)]">{'cancel'}</span>
+          ) : manual ? (
             <input
               type="checkbox"
               checked={c.satisfied}
@@ -270,6 +288,43 @@ export function ExitCriteriaChecklist({
               <span data-decided className="mt-0.5 block text-label leading-snug text-[var(--on-surface-variant)]">
                 {t('cl.decided', { choice: decided[c.id] })}
               </span>
+            )}
+            {/* Declined on a version, by whom and why (28 Nov, L-347): decided, not approved. */}
+            {c.declined && (
+              <span data-declined className="mt-0.5 block text-label leading-snug text-[var(--pm-tertiary)]">
+                {t('cl.declined', { version: c.declined.versionNumber })}
+                {c.declined.by ? ` ${t('cl.declinedBy', { by: c.declined.by })}` : ''}
+                {c.declined.via === 'review' ? ` ${t('cl.declinedReview')}` : ''}
+                {c.declined.note ? ` — ${c.declined.note}` : ''}
+                {!readOnly && onUndoDecline && c.declined.via === 'project' && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onUndoDecline(c.id);
+                    }}
+                    className="ms-2 underline underline-offset-2 hover:text-[var(--on-surface)]"
+                  >
+                    {t('cl.undoDecline')}
+                  </button>
+                )}
+              </span>
+            )}
+            {manual && !c.satisfied && !readOnly && onDecline && c.authority !== 'delegable' && declining !== c.id && (
+              <button
+                type="button"
+                data-decline
+                onClick={(e) => {
+                  e.preventDefault();
+                  setDeclining(c.id);
+                  setDeclineBy(approvers[c.id] ?? '');
+                  setDeclineNote('');
+                  setDeclineError(null);
+                }}
+                className="ms-2 text-label underline underline-offset-2 text-[var(--on-surface-variant)] hover:text-[var(--on-surface)]"
+              >
+                {t('cl.decline')}
+              </button>
             )}
             {c.satisfied && c.notApplicable !== undefined && (
               <span data-not-applicable className="mt-0.5 block text-label leading-snug text-[var(--on-surface-variant)]">
@@ -350,6 +405,48 @@ export function ExitCriteriaChecklist({
                 {t('cl.notYet')}
               </button>
             </div>
+          </div>
+        )}
+        {declining === c.id && onDecline && (
+          <div data-decline-form className="ms-6 mt-2 rounded-lg bg-[var(--surface-container)] px-3 py-2">
+            <label className="block text-label text-[var(--on-surface-variant)]">
+              {t('cl.declineBy')}
+              <input
+                value={declineBy}
+                onChange={(e) => setDeclineBy(e.target.value)}
+                maxLength={120}
+                className="mt-1 w-full rounded-lg bg-[var(--surface-container-lowest)] px-3 py-1.5 text-body text-[var(--on-surface)]"
+              />
+            </label>
+            <label className="mt-2 block text-label text-[var(--on-surface-variant)]">
+              {t('cl.declineNote')}
+              <textarea
+                value={declineNote}
+                onChange={(e) => setDeclineNote(e.target.value)}
+                rows={2}
+                maxLength={600}
+                className="mt-1 w-full rounded-lg bg-[var(--surface-container-lowest)] px-3 py-2 text-body text-[var(--on-surface)]"
+              />
+            </label>
+            <div className="mt-2 flex items-center gap-3">
+              <button
+                type="button"
+                data-decline-save
+                onClick={() => {
+                  setDeclineError(null);
+                  void onDecline(c.id, declineBy.trim(), declineNote.trim())
+                    .then(() => setDeclining(null))
+                    .catch((e: unknown) => setDeclineError(e instanceof Error && e.message ? e.message : t('nyc.failed')));
+                }}
+                className="rounded-lg bg-[var(--pm-primary)] px-3 py-1.5 text-label font-semibold text-[var(--on-primary)]"
+              >
+                {t('cl.declineSave', { version: headVersion ?? '' })}
+              </button>
+              <button type="button" onClick={() => setDeclining(null)} className="text-label text-[var(--on-surface-variant)]">
+                {t('cl.declineCancel')}
+              </button>
+            </div>
+            {declineError && <p role="alert" className="mt-2 text-label text-[var(--pm-tertiary)]">{declineError}</p>}
           </div>
         )}
       </li>

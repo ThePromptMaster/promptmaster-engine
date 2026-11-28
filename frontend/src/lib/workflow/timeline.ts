@@ -124,6 +124,7 @@ export const DECISIONS: Partial<Record<WorkflowEvent['type'], string>> = {
   web_access_changed: 'Web access changed',
   revision_refused: 'A revision was refused',
   version_shared: 'Recorded who has a version',
+  approval_declined: 'Declined an approval',
   version_predates_change: 'Saved from the project before a change; reopened',
 };
 
@@ -174,6 +175,11 @@ export function projectTimeline(
           ? `They keep their version. ${typeof p.note === 'string' ? p.note : ''}`.trim()
           : `v${p.version_number} to ${p.to}, ${p.on}${how}`;
       }
+    }
+    if (e.type === 'approval_declined') {
+      const p = e.payload ?? {};
+      if (p.undone === true) title = 'Took back a decline';
+      else reason = `v${p.version_number}${typeof p.by === 'string' && p.by ? `, by ${p.by}` : ''}${typeof p.note === 'string' && p.note ? `: ${p.note}` : ''}`;
     }
     if (!title) return;
     const change = changeDetail(e);

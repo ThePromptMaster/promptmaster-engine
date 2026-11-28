@@ -154,6 +154,8 @@ A project pins a **workflow template version** (`projects.workflow_template_id`)
 
 **A record never states a decision that is not on record** (28 Nov, L-345/L-346): every request carries `decisions_pending` (`lib/workflow/pending-decisions.ts`, rendered as NOT YET DECIDED), the stage check flags a sentence that states one as made (`decisionClaimFindings`), and a question asking for a reserved approval on any stage is never settled by Go (`reservedApprovalAsked`; the screen is told every stage's approvals).
 
+**A reserved approval can be declined on the version it was asked of** (28 Nov, L-347): an `approval_declined` event (`lib/workflow/declines.ts`, `declinedNow`) makes the criterion decided, not approved, through `StageContext.declined`; the earlier approval stays on its version, the rail, status line, Latest update, writers (`decisions_pending`) and `recordStatus` say Declined, and the decline is also the user's fact so what states otherwise is reopened.
+
 **What PromptMaster can verify is a rule; what is left is the user's approval, worded in the first person** ("I approve this analysis plan for execution"). The checklist groups them as "PromptMaster verified" and "You approve".
 
 **Exit criteria are declarative predicates evaluated by pure functions** — never an LLM call. A gate that fails because a model timed out is a gate users learn to resent. Unknown rule types degrade to a manual checklist item rather than throwing.

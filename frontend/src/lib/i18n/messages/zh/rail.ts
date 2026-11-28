@@ -18,6 +18,7 @@ export const zh: Record<keyof typeof en, string> = {
   'rail.doneOpenWhy_one': '已完成，但仍有 {count} 个发现项未决——打开此阶段查看',
   'rail.doneOpenWhy_other': '已完成，但仍有 {count} 个发现项未决——打开此阶段查看',
   'rail.reapprove': '需重新批准',
+  'rail.declined': '已拒绝',
   'rail.reapproveWhy': '已完成，但您的批准针对的是 v{version}，此阶段现为 v{current}：{approvals}。请在此阶段的清单中重新批准。',
   'rail.waiting': '等待你处理',
   'rail.waitingWhy': '此阶段的工作已完成，但项目的目标尚未达成——在该阶段查看它在等待什么',

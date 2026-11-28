@@ -91,6 +91,7 @@ export const sw: Record<keyof typeof en, string> = {
   'lu.redone': 'imefanywa upya, sasa v{n}',
   'lu.state.redone': 'imefanywa upya',
   'lu.state.kept': 'imekaguliwa na kubakizwa',
+  'lu.state.declined': 'imekataliwa',
   'lu.state.being_redone': 'inafanywa upya',
   'lu.state.waiting': 'inasubiri kusasishwa',
   'lu.state.to_check': 'itakaguliwa kazi ya kabla yake ikisasishwa',

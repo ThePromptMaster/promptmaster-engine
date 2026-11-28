@@ -91,6 +91,7 @@ export const ar: Record<keyof typeof en, string> = {
   'lu.redone': 'أُعيد، الآن v{n}',
   'lu.state.redone': 'أُعيد',
   'lu.state.kept': 'فُحص وأُبقي',
+  'lu.state.declined': 'مرفوض',
   'lu.state.being_redone': 'قيد الإعادة',
   'lu.state.waiting': 'بانتظار التحديث',
   'lu.state.to_check': 'سيُفحص بعد تحديث العمل الذي قبله',

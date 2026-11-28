@@ -40,7 +40,7 @@ export interface LatestRecord {
    * kept; being_redone / waiting / to_check: not yet updated; awaiting_approval: written or redone, and its
    * approval is the user's to give on this version (L-343).
    */
-  state: 'redone' | 'written' | 'kept' | 'being_redone' | 'waiting' | 'to_check' | 'awaiting_approval';
+  state: 'redone' | 'written' | 'kept' | 'being_redone' | 'waiting' | 'to_check' | 'awaiting_approval' | 'declined';
   version?: number | null;
   /** Its sections against the last version before the change, when it had one and has sections (L-343). */
   parts?: { name: string; state: 'revised' | 'unchanged' | 'new' | 'removed' }[];
@@ -48,6 +48,8 @@ export interface LatestRecord {
   approve?: { since: number; changed: string[]; unchanged: string[] };
   /** Waiting for its update: the newest decision recorded since its version, to open in Facts (L-340). */
   latest?: { statement: string; factId: string };
+  /** Its approval was declined, on which version and by whom (28 Nov, Sean's Northline; L-347). */
+  declined?: { version: number; by: string };
 }
 
 /** Go's moves that check or rewrite a stage: one that failed leaves it unconfirmed. */
@@ -91,6 +93,8 @@ export function latestUpdate(input: {
   versions?: (stageId: string) => readonly { version_number: number; created_at: string; content?: string | null }[];
   /** A stage's "Outdated" reading (`outdatedRecord`): the decision a waiting record has not taken in. */
   outdated?: (stageId: string) => OutdatedRecord | null;
+  /** Standing declines (`declinedNow`): "someone who missed the update should … see Declined" (L-347). */
+  declines?: readonly { stageId: string; versionNumber: number; by: string; at: string }[];
 }): LatestUpdate | null {
   const group = latestChangeGroup(input.events);
   if (!group) return null;
@@ -152,6 +156,15 @@ export function latestUpdate(input: {
     const head = input.versions?.(stageId).at(-1);
     if (!head || head.created_at < at) continue;
     records.push({ stageId, state: 'awaiting_approval', version: head.version_number, ...(approve ? { approve } : {}) });
+  }
+
+  // Declined (L-347): on the record it belongs to, and listed when the decline is this update.
+  const DECLINE_WINDOW_MS = 10 * 60_000;
+  for (const d of input.declines ?? []) {
+    const mark = { version: d.versionNumber, by: d.by };
+    const listed = records.find((r) => r.stageId === d.stageId);
+    if (listed) listed.declined = mark;
+    else if (d.at && Date.parse(d.at) >= Date.parse(at) - DECLINE_WINDOW_MS) records.push({ stageId: d.stageId, state: 'declined', version: d.versionNumber, declined: mark });
   }
 
   // A check or repair that failed since the change, on a stage nothing has redone since.
