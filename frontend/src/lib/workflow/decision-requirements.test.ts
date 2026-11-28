@@ -122,7 +122,9 @@ describe('a decision stage already waiting for its choice to be recorded is re-m
     expect(state.stages.decision?.stale?.was).toBe('in_progress');
   });
 
-  it('a stale stage not set aside keeps its first reason, as before', async () => {
+  // 28 Nov (Sean, Helix Birch; L-339): the newer change's reason replaces the first, so the warning
+  // and Go's repair follow the latest decision; the change it waits on is still the first.
+  it('a stale stage not set aside takes the newer reason, and keeps its first change', async () => {
     const { projectState } = await import('./engine');
     const T = { key: 't', stages: ['a', 'b'].map((id) => ({ id, label: id, exit_criteria: [], transitions: {} })) } as never;
     const ev = (seq: number, type: string, stage_id: string, payload: Record<string, unknown> = {}) => ({ seq, type, stage_id, payload, created_at: `2026-11-22T19:0${seq}:00Z`, actor: 'system' });
@@ -131,7 +133,8 @@ describe('a decision stage already waiting for its choice to be recorded is re-m
       ev(3, 'brief_changed', 'b', { affected: [{ stage_id: 'b', reason: 'first' }] }),
       ev(4, 'brief_changed', 'b', { affected: [{ stage_id: 'b', reason: 'second' }] }),
     ] as never);
-    expect(state.stages.b?.stale?.reason).toBe('first');
+    expect(state.stages.b?.stale?.reason).toBe('second');
+    expect(state.stages.b?.stale?.since).toBe('2026-11-22T19:03:00Z');
   });
 });
 

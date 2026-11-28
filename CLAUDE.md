@@ -132,6 +132,8 @@ A project pins a **workflow template version** (`projects.workflow_template_id`)
 
 **Stage state is projected from the `workflow_events` log in exactly one place** (`projectState` in `engine.ts`). Events are the record; `projects.stage` is a denormalised cursor for the list view.
 
+**A record says when it is out of date** (28 Nov, L-338–L-340): a fact that records a decision continuing a series a stage records (Q9 after Q1–Q8, `stagesExtendingSeries`) reopens that stage in code; a stage waiting for its recheck is judged again with each change and takes the latest reason (`since` stays the first); `outdatedRecord`/`OutdatedNote` show "Outdated" on the record with the newest decision and the stage that carries it; a recheck writes "Outdated — no X is usable" for what nothing replaces yet, and accepted rows that say something "is current" are marked when later decisions came (`markWrittenBefore`).
+
 **A round with nothing new moves on** (28 Nov, L-323): outside research, a round's closing stage offers the next round only when the user changed something since it began (`newSinceRoundBegan`); otherwise Go advances to the write-up.
 
 **The latest update and a stage's statuses** (28 Nov, L-321): the Go panel's "Latest update" card (`lib/workflow/latest-update.ts`) reads the change summary, Go's steps and `currentTasks`, and names a blocked check as unsafe to act on; a stage's written / checked / approved / open-in-the-world line shows only when they differ (`stage-status.ts`). A Go step that saved a version after the facts changed reopens its stage (`reopenIfFactsMovedOn`, L-322) with its own event, `version_predates_change`: a `brief_changed` is the user's alone, and the database refuses one from a run.

@@ -6687,3 +6687,61 @@ Now:
 
 Limits: four or more figures combined without the working shown are still unsupported, so the check
 can still flag an honest total built from many lines. Writing the sum out is what settles it.
+
+### L-338 — A decision that continues a series reopens the record of that series (2026-11-28)
+
+Sean, Quartz (28 Nov): "side chat cited Final pack v10 and flagged that Brief v5 still lacked Q9 and Q10.
+I'd like the project view itself to show that the brief is stale". And: "the Brief still said the Annex
+move was unapproved, while the Final pack correctly said it was approved for planning only. Could you check
+whether Go should reopen the Brief for this kind of change". The Brief restated decisions Q1–Q8. Q9 and Q10
+were each judged by one model call (`assess-change`), which named only the drafts, the check and the pack.
+The source-id rule (L-316) reads only ids like OPS-02, so "Q9" was nothing to it.
+
+Now a fact that records a decision (`decisionIdsOf`: an id at its start, at a sentence's start, after
+"decision", or after a short dated lead-in such as "Simulated Dec 8, Q9.") reopens every finished or
+waiting stage that records two or more earlier decisions of the same series and not this one
+(`stagesExtendingSeries`). This is read in code, beside the model's judgment. It also runs when the
+model call fails.
+
+Limits: an id is one capital letter and its number. A series named any other way ("Decision 9", "DEC-9")
+is still left to the model's judgment.
+
+### L-339 — A stage waiting for its recheck takes the latest change's reason (2026-11-28)
+
+Sean, Helix Birch (28 Nov): "Birch correctly marked the brief Awaiting recheck, but the warning itself said
+the role was now remote after D5 had already restored Milwaukee relocation." The first change (D3)
+reopened the Brief. Later changes judged only finished stages, so the reason, the warning and Go's recheck
+instruction all stayed on "remote".
+
+Now a stage waiting for its recheck is judged again with each change, on its own text
+(`finishedConclusions(…, waiting)`). A change that names it replaces its reason. `since` stays the first
+change, so "Keep it as it is" and the change notice still point at the change that reopened it.
+
+### L-340 — An out-of-date record says so, and points to what governs (2026-11-28)
+
+Sean, Quartz and Helix Alder (28 Nov):
+- On Quartz Brief v5: "show that the brief is stale and point the user to the current decision".
+- On the Helix Alder Brief: "Clicking Brief opens the old version … The panel records D7, but I couldn't
+  click through".
+- On Quartz Final pack v6: "It calls rider notice v4 'current' while also saying it doesn't match the new
+  launch slot. A returning user should see 'Outdated — no rider notice is usable for the new slot.'"
+
+Now:
+- **The note on the record.** A stage shows an "Outdated" note under its status line (`outdatedRecord`,
+  `OutdatedNote`) in either of two cases: it is waiting for its recheck and facts were recorded after its
+  version that it does not carry, or it is finished and a later decision continues a series it records.
+  The note names the decisions, quotes the newest in the user's words, links to it in Facts, and links to
+  the stage whose current version carries it ("Final pack v10 reflects it").
+- **The recheck instruction.** It says that something a change made unusable with nothing to replace it
+  is written "Outdated — no <item> is usable for <what changed>", never current, with its last version
+  kept in the history.
+- **Accepted check rows.** An accepted row that says something "is current" and cites a series is
+  marked when later decisions in that series were recorded (`markWrittenBefore`). The final check then
+  carries it only where they leave it true. Check row i8's "rider notice v4 … is current" was enforced
+  on Final pack v6 that way.
+
+Limits:
+- "Carries" means the stage's text names the decision's id or, for a fact with none, states its figures
+  or words. A version that reflects a decision without naming it still shows as outdated.
+- A finished stage that records no series is never called outdated by this note. Only a change that
+  reopens it says so.

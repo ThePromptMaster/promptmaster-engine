@@ -10,7 +10,7 @@ import { serializeItems } from '@/lib/workflow/stage-artifact';
 import type { StageArtifactBundle } from '@/lib/workflow/digest';
 import type { WorkflowEvent } from '@/lib/workflow/types';
 import type { Artifact, ArtifactVersion } from '@/types/project';
-import { acceptedRowsBefore, checkedVersion, describeCheck, issuesFrom, MAX_CHECK_ROUNDS, roundsUsed, type DeliverableCheckRecord, noAccessClaim, noteQuotesNotInText } from './deliverable-check';
+import { acceptedRowsBefore, markWrittenBefore, checkedVersion, describeCheck, issuesFrom, MAX_CHECK_ROUNDS, roundsUsed, type DeliverableCheckRecord, noAccessClaim, noteQuotesNotInText } from './deliverable-check';
 
 const bundle = (stageId: string, content: string): StageArtifactBundle => ({
   artifact: { id: `a-${stageId}`, stage_id: stageId, long_form: null } as unknown as Artifact,
@@ -198,5 +198,24 @@ describe('a length is counted, never judged (12 Nov, an acquisition memo)', () =
     const long = Array.from({ length: 640 }, (_, i) => `word${i}`).join(' ');
     const issues = issuesFrom({ findings: [{ id: 'i5', verdict: 'carried', quote: 'word1 word2', note: '' }], contradictions: [] }, [i5], 'Final memo', lengthRows([i5], long));
     expect(issues).toEqual([expect.stringContaining('its length is NOT met: 640 words, counted in code, against about 500 words')]);
+  });
+});
+
+// 28 Nov (Sean, Quartz; L-340): row i8, accepted on Check v4 before Q6–Q8, asked the pack to say the
+// v4 notice wording "is current"; Final pack v6 then called it current beside "it does not match".
+describe('an accepted row written before later decisions is carried only where they leave it true', () => {
+  const fact = (statement: string) => ({ id: statement, statement, kind: 'fact', retired_at: null, created_at: '2026-11-28T07:00:00Z' }) as never;
+  const i8 = { id: 'i8', stage_label: 'Check', finding: 'Where this stopped is missing.', suggested_change: 'Where this stopped: rider notice v4 wording, set by Q5, is current.' };
+  const other = { id: 'i9', stage_label: 'Check', finding: 'Stock count missing.', suggested_change: 'Add the count of 24 bundles.' };
+  const facts = [fact('Confirmed fictional decision Q5: Change only the rider notice wording.'), fact('Simulated Dec 7, Q8: Director confirms Annex as venue for planning only.')];
+
+  it('marks the row that says something is current, naming the decisions after it', () => {
+    const [a, b] = markWrittenBefore([i8, other], facts);
+    expect(a.suggested_change).toMatch(/\[Written before Q6–Q8 were recorded: carry it only where they leave it true\. Something they made unusable is "Outdated — no … is usable", never current\.\]$/);
+    expect(b).toEqual(other);
+  });
+
+  it('leaves it as it is when nothing later was recorded', () => {
+    expect(markWrittenBefore([i8], [fact('Confirmed fictional decision Q5: Change only the rider notice wording.')])).toEqual([i8]);
   });
 });

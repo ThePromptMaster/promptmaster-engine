@@ -73,12 +73,19 @@ export function finishedConclusions(
    * match is made in code — a changed fact's value found in the text — not for
    * the model's judgment of which finished work relied on a change.
    */
-  drafts = false
+  drafts = false,
+  /**
+   * Include stages already waiting for a recheck (28 Nov, Sean, Helix Birch; L-339): a later
+   * change judged against them gives them its reason, so the warning and Go's repair follow the
+   * latest decision, not the first change that reopened them.
+   */
+  waiting = false
 ): StageConclusion[] {
   return template.stages
     .filter((s: StageDefinition) => {
       const st = state.stages[s.id];
       if (drafts && st?.status === 'in_progress' && bundles[s.id]?.versions.at(-1)?.content?.trim()) return true;
+      if (waiting && st?.status === 'stale' && bundles[s.id]?.versions.at(-1)?.content?.trim()) return true;
       return isDone(st?.status) && (!changedAt || !st?.completed_at || st.completed_at <= changedAt);
     })
     .map((s) => {
@@ -90,7 +97,8 @@ export function finishedConclusions(
       // for "the old Monday, November 30 start" its v1 summary still held).
       const head = bundle?.versions.at(-1);
       const completed = state.stages[s.id]?.completed_at;
-      const newer = Boolean(head?.created_at && completed && head.created_at > completed);
+      // A stage waiting for its recheck is judged on its own text, never a summary of an earlier finish.
+      const newer = state.stages[s.id]?.status === 'stale' || Boolean(head?.created_at && completed && head.created_at > completed);
       return {
         stage_id: s.id,
         label: s.label,

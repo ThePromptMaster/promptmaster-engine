@@ -149,6 +149,8 @@ import { factChangesFromRevision, withMeaningChanges, type FactChange } from '@/
 import { useBriefChange } from './use-brief-change';
 import { useTaskReconcile } from './use-task-reconcile';
 import { StageStatusLine } from './stage-status-line';
+import { OutdatedNote } from './outdated-note';
+import { outdatedRecord } from '@/lib/workflow/outdated';
 import { latestChangeGroup, latestUpdate } from '@/lib/workflow/latest-update';
 import { stageStatusSummary } from '@/lib/workflow/stage-status';
 import { currentTasks, openSystemTasks } from '@/lib/workflow/task-reconcile';
@@ -1464,6 +1466,11 @@ export function WorkflowWorkspace({
           })
         : null,
     [stage, stageVersionList, evaluations, events, project.manual_checks, project.manual_check_versions, taskView.actionable]
+  );
+  // Out of date, and what governs now (L-340): on the record itself, waiting or finished.
+  const outdatedHere = useMemo(
+    () => (stage ? outdatedRecord({ template, state, bundles: stageBundles, facts: project.facts, stageId: stage.id }) : null),
+    [stage, template, state, stageBundles, project.facts]
   );
   const briefChange = useMemo(() => openBriefChange(events ?? [], state), [events, state]);
   const heldHereNow = useMemo(() => heldStages(project.inherited, events).get(stageId), [project.inherited, events, stageId]);
@@ -3343,6 +3350,7 @@ export function WorkflowWorkspace({
             hasDraft={Boolean(context.artifactNonEmpty[stage.id])}
           />
           <StageStatusLine line={stageStatus} />
+          <OutdatedNote record={outdatedHere} stageName={(id) => stageNameShown(id, 'short')} onOpenStage={(id) => setViewingStageId(id === state.current_stage_id ? null : id)} />
           <WebFoundNotice projectId={project.id} stageId={stage.id} />
           <SentRecord
             head={headVersion ? { id: headVersion.id, version_number: headVersion.version_number } : null}

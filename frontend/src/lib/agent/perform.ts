@@ -78,7 +78,7 @@ import { changeBetween, checkBorn, hasSameTask, stageHeads, taskKey, taskWords }
 import { describeWorkingText, strayWorkingText, WorkingTextInSave } from '@/lib/workflow/working-text';
 import { arithmeticSlips } from '@/lib/workflow/arithmetic';
 import { attachedDocuments, currentFacts, supersededFactValues } from '@/lib/workflow/facts';
-import { acceptedRowsBefore, lengthRows, noAccessClaim, noteQuotesNotInText, outcomeTablesBefore, checkedVersion, describeCheck, issuesFrom, MAX_CHECK_ROUNDS, roundsUsed, type DeliverableCheckRecord } from './deliverable-check';
+import { acceptedRowsBefore, checkedVersion, type DeliverableCheckRecord, describeCheck, issuesFrom, lengthRows, markWrittenBefore, MAX_CHECK_ROUNDS, noAccessClaim, noteQuotesNotInText, outcomeTablesBefore, roundsUsed } from './deliverable-check';
 import { InputMissing, ManuscriptMissing, checkedStageFor, withCurrentLongForm, withFreshManuscript } from '@/lib/workflow/fresh-manuscript';
 import { useProjectStore } from '@/stores/project-store';
 import { describeValue, leftoverMentions, leftoverValues, namedLeftovers, type SupersededValue } from '@/lib/workflow/fact-values';
@@ -3529,6 +3529,10 @@ export function recheckInstruction(
     'Never undo what an instruction the user applied changed, removed or resolved, and keep every item\'s ID and meaning. ' +
     'Keep every figure, calculation and finding that still holds, exactly as written. ' +
     'Replace any conclusion or recommendation the change superseded, and re-test each option against the requirements as they are now: one that no longer qualifies is said to be excluded, and why. ' +
+    // 28 Nov (Sean, Quartz; L-340): "It calls rider notice v4 'current' while also saying it doesn't
+    // match the new launch slot. A returning user should see 'Outdated — no rider notice is usable
+    // for the new slot.'"
+    'Something the change made unusable with nothing yet to replace it — no wording, approval, slot or figure that fits the facts as they are now — is written "Outdated — no <item> is usable for <what changed>", never current or of record; keep its last version in the history, with what blocked it. ' +
     // 19 Nov (Sean, Inventory Selection): "The final package retained A's seven-week
     // implementation plan for possible reuse with another vendor, whose schedule could differ."
     'Work that was for an option now excluded (its plan, schedule or terms) is kept only as that option\'s, under its condition, or removed; never offer it for reuse with another option, whose own figures would differ. ' +
@@ -3778,7 +3782,7 @@ async function checkDeliverable(
   // and a change that asks for a length is decided by it before the call.
   const briefLimits = projectRequirements(ctx.project).flatMap((r) => (r.kind === 'words' && !r.per && r.max !== undefined ? [r.max] : []));
   const lengths = lengthRows(rows, content, working, briefLimits);
-  const sent = rows.map((r) => (lengths.has(r.id) ? { ...r, length_decided: lengths.get(r.id)!.line } : r));
+  const sent = markWrittenBefore(rows, ctx.project.facts).map((r) => (lengths.has(r.id) ? { ...r, length_decided: lengths.get(r.id)!.line } : r));
   const measured = [
     { label: `${label} — length`, value: `${countWords(content).toLocaleString('en-US')} words`, met: null, info: true },
     ...measuredLines(ctx.project, ctx.template, holder, content, label),

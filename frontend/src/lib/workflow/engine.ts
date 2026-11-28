@@ -560,8 +560,17 @@ export function projectState(
           // stage already waiting for Go to record a choice is re-marked when that choice is
           // set aside (L-275): left as it was, its repair still said "record the decision"
           // after the approval had been taken back.
+          const reason = typeof a.reason === 'string' ? a.reason : '';
+          // Already waiting for its recheck: the newer change's reason replaces the older one, and
+          // `since` stays the first change (28 Nov, Sean, Helix Birch; L-339: the warning said the
+          // role was now remote after D5 had restored Milwaukee relocation).
+          const st = state.stages[id];
+          if (id && was === 'stale' && st?.stale && !aside.has(id) && reason) {
+            set(id, { stale: { ...st.stale, reason } });
+            continue;
+          }
           if (!id || !(isDone(was) || was === 'in_progress' || (aside.has(id) && was === 'stale'))) continue;
-          set(id, { status: 'stale', stale: { reason: typeof a.reason === 'string' ? a.reason : '', since: event.created_at, was: aside.has(id) ? 'in_progress' : was! } });
+          set(id, { status: 'stale', stale: { reason, since: event.created_at, was: aside.has(id) ? 'in_progress' : was! } });
         }
         break;
       }
