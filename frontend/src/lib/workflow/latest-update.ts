@@ -13,6 +13,8 @@
  */
 
 import type { ProjectTask } from '@/lib/supabase/tasks';
+import { sectionChanges } from '@/lib/agent/approved-sections';
+import type { OutdatedRecord } from './outdated';
 import type { AgentStep } from '@/types/agent';
 import type { ChangeSummary } from './change-summary';
 import { changeDetail } from './timeline';
@@ -24,11 +26,28 @@ export interface LatestUpdate {
   what: string[];
   more: number;
   /** Each record the change touched, and where it stands now. */
-  records: { stageId: string; state: 'redone' | 'kept' | 'being_redone' | 'waiting' | 'to_check'; version?: number | null }[];
+  records: LatestRecord[];
   /** The task list since the change: closed as done, retired, added; and on hold now. */
   tasks: { done: number; retired: number; added: number; onHold: number };
   /** Go's checks or repairs that failed since the change and have not been done since: unsafe to act on. */
   blocked: { stageId: string; reason: string; fromThisChange: boolean }[];
+}
+
+export interface LatestRecord {
+  stageId: string;
+  /**
+   * redone: a new version since the change; written: its first version since the change; kept: checked and
+   * kept; being_redone / waiting / to_check: not yet updated; awaiting_approval: written or redone, and its
+   * approval is the user's to give on this version (L-343).
+   */
+  state: 'redone' | 'written' | 'kept' | 'being_redone' | 'waiting' | 'to_check' | 'awaiting_approval';
+  version?: number | null;
+  /** Its sections against the last version before the change, when it had one and has sections (L-343). */
+  parts?: { name: string; state: 'revised' | 'unchanged' | 'new' | 'removed' }[];
+  /** A re-approval: what to approve, and what stands as approved (L-342). */
+  approve?: { since: number; changed: string[]; unchanged: string[] };
+  /** Waiting for its update: the newest decision recorded since its version, to open in Facts (L-340). */
+  latest?: { statement: string; factId: string };
 }
 
 /** Go's moves that check or rewrite a stage: one that failed leaves it unconfirmed. */
@@ -68,6 +87,10 @@ export function latestUpdate(input: {
   tasks: readonly ProjectTask[];
   /** Open tasks on hold now (`currentTasks(...).onHold.length`). */
   onHold: number;
+  /** Each stage's versions, oldest first: to say what is new and which sections changed (L-343). */
+  versions?: (stageId: string) => readonly { version_number: number; created_at: string; content?: string | null }[];
+  /** A stage's "Outdated" reading (`outdatedRecord`): the decision a waiting record has not taken in. */
+  outdated?: (stageId: string) => OutdatedRecord | null;
 }): LatestUpdate | null {
   const group = latestChangeGroup(input.events);
   if (!group) return null;
@@ -89,13 +112,46 @@ export function latestUpdate(input: {
   }
 
   const records: LatestUpdate['records'] = [];
+  // What waits on the user's approval now, by stage: a first approval, or one given on an earlier version.
+  const approvals = new Map<string, LatestRecord['approve'] | null>();
+  for (const n of input.summary?.needsYou ?? []) {
+    if (n.kind === 'reapprove') approvals.set(n.stageId, n.sections ? { since: n.version, ...n.sections } : null);
+    else if (n.kind === 'approval' && !approvals.has(n.stageId)) approvals.set(n.stageId, null);
+  }
   for (const r of input.summary?.redoing ?? []) {
     touched.add(r.stageId);
-    const state = r.state === 'updated' ? 'redone' : r.state === 'open' ? 'being_redone' : r.state;
-    records.push({ stageId: r.stageId, state, ...(r.version !== undefined ? { version: r.version } : {}) });
+    const versions = input.versions?.(r.stageId) ?? [];
+    const before = [...versions].reverse().find((v) => v.created_at < at);
+    const head = versions.at(-1);
+    const fresh = Boolean(head && head.created_at >= at);
+    let state: LatestRecord['state'] =
+      r.state === 'updated' ? (before || !fresh ? 'redone' : 'written') : r.state === 'open' ? (fresh ? (before ? 'redone' : 'written') : 'being_redone') : r.state;
+    if ((state === 'redone' || state === 'written') && approvals.has(r.stageId)) state = 'awaiting_approval';
+    const version = r.version ?? (fresh ? head?.version_number : undefined);
+    const record: LatestRecord = { stageId: r.stageId, state, ...(version !== undefined ? { version } : {}) };
+    // Which parts changed since the version before the change (Sean, 28 Nov: "open the revised schedule
+    // and handoff, see that the notice is waiting on approval, and see that the stock checklist is still usable").
+    if (fresh && before?.content && head?.content) {
+      const parts = sectionChanges(before.content, head.content).map((p) => ({ name: p.name, state: p.state === 'same' ? ('unchanged' as const) : p.state === 'changed' ? ('revised' as const) : p.state === 'added' ? ('new' as const) : ('removed' as const) }));
+      if (parts.length) record.parts = parts;
+    }
+    const approve = approvals.get(r.stageId);
+    if (approve) record.approve = approve;
+    if (state === 'waiting') {
+      const o = input.outdated?.(r.stageId);
+      if (o?.later[0]) record.latest = { statement: o.later[0].statement, factId: o.later[0].factId };
+    }
+    records.push(record);
   }
   for (const u of input.summary?.usable ?? []) {
     if (u.kept === 'checked' || u.kept === 'by_you' || touched.has(u.stageId)) records.push({ stageId: u.stageId, state: 'kept' });
+  }
+  // A stage the change did not touch whose approval is now asked again: Final pack v4 (Quartz, 28 Nov).
+  for (const [stageId, approve] of approvals) {
+    if (records.some((r) => r.stageId === stageId)) continue;
+    const head = input.versions?.(stageId).at(-1);
+    if (!head || head.created_at < at) continue;
+    records.push({ stageId, state: 'awaiting_approval', version: head.version_number, ...(approve ? { approve } : {}) });
   }
 
   // A check or repair that failed since the change, on a stage nothing has redone since.

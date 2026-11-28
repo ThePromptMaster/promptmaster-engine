@@ -293,6 +293,13 @@ export function clampChatWidth(value: unknown): number {
 /** Versions saved by applying a check's findings, by Go or by the user's Apply. */
 const APPLIED_SOURCES = new Set(['agent_apply', 'applied_findings']);
 
+/** Scroll the page to the stage text's heading that names `name` (L-343). */
+function scrollToHeading(name: string) {
+  const want = name.toLowerCase();
+  const el = [...document.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6')].find((h) => (h.textContent ?? '').toLowerCase().includes(want));
+  el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
 export function WorkflowWorkspace({
   project: projectProp,
   artifact,
@@ -2336,7 +2343,9 @@ export function WorkflowWorkspace({
   // The work as it stands over a span of changes, for "since your last visit" (26 Nov, L-290).
   const summariseSince = useCallback(
     (since: string, touched: string[]) => {
-      const done = template.stages.map((st) => st.id).filter((id) => isDone(state.stages[id]?.status));
+      // Every stage with a version: first drafts written since the change are part of what it did (L-343).
+      const done = template.stages.map((st) => st.id).filter((id) => isDone(state.stages[id]?.status) || (stageBundles[id]?.versions.length ?? 0) > 0);
+      const writtenSince = template.stages.map((st) => st.id).filter((id) => (stageBundles[id]?.versions ?? []).some((v) => v.created_at >= since));
       const systemEvidence = new Set((events ?? []).filter((e) => e.type === 'stage_marked_complete' && e.actor === 'system' && typeof e.payload?.evidence_version_id === 'string').map((e) => e.payload!.evidence_version_id as string));
       return changeSummary({
         template, state, events: events ?? [], since, touched, reapprove,
@@ -2344,6 +2353,7 @@ export function WorkflowWorkspace({
         queue: project.status === 'finalized' ? [] : userQueue({ template, state, outstanding, bundles: stageBundles, manualChecks: project.manual_checks, routine: project.routine_decisions, kept: keptNow }),
         manualChecks: project.manual_checks,
         sentBehind,
+        writtenSince,
       });
     },
     [template, state, events, reapprove, stageBundles, evaluations, context, project.status, project.manual_checks, project.routine_decisions, outstanding, keptNow, sentBehind]
@@ -2355,8 +2365,10 @@ export function WorkflowWorkspace({
     return latestUpdate({
       events: events ?? [], state, summary: summariseSince(group.since, group.touched),
       steps: [...(go.priorSteps ?? []), ...go.steps], tasks: recommendations.tasks, onHold: taskView.onHold.length,
+      versions: (id) => stageBundles[id]?.versions ?? [],
+      outdated: (id) => outdatedRecord({ template, state, bundles: stageBundles, facts: project.facts, stageId: id }),
     });
-  }, [events, state, summariseSince, go.priorSteps, go.steps, recommendations.tasks, taskView.onHold.length]);
+  }, [events, state, summariseSince, go.priorSteps, go.steps, recommendations.tasks, taskView.onHold.length, stageBundles, template, project.facts]);
   const waitingQueue = useMemo(() => {
     if (!queueStopHere || project.status === 'finalized') return [];
     const asking =
@@ -3421,7 +3433,11 @@ export function WorkflowWorkspace({
               stageModes={{ value: project.stage_modes ?? 'stage', onChange: (v) => onPatchProject({ stage_modes: v }) }}
               latestChange={goLatestChange}
               latestUpdate={latestUpdateNow}
-              onOpenStage={(id) => setViewingStageId(id === state.current_stage_id ? null : id)}
+              onOpenStage={(id, heading) => {
+                setViewingStageId(id === state.current_stage_id ? null : id);
+                // A part of it: scrolled to its heading once the stage is drawn (L-343).
+                if (heading) window.setTimeout(() => scrollToHeading(heading), 400);
+              }}
               onApplyAnyway={applyAnyway}
               otherWork={(id) => otherWorkFor(outstanding, id)}
               meanwhileFor={(id) => {

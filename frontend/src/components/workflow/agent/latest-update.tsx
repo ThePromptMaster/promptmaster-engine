@@ -9,6 +9,7 @@
 import { useState } from 'react';
 import { useLocale, useT } from '@/lib/i18n/i18n-provider';
 import type { LatestUpdate } from '@/lib/workflow/latest-update';
+import { showFact } from '../outdated-note';
 
 export function LatestUpdateCard({
   update,
@@ -17,7 +18,8 @@ export function LatestUpdateCard({
 }: {
   update: LatestUpdate | null;
   stageName: (id: string) => string;
-  onOpenStage?: (id: string) => void;
+  /** Opens a stage, scrolled to a section heading when one is named. */
+  onOpenStage?: (id: string, heading?: string) => void;
 }) {
   const t = useT();
   const locale = useLocale();
@@ -69,7 +71,38 @@ export function LatestUpdateCard({
             <li key={`${r.stageId}-${r.state}`} data-latest-record={r.state} className="text-label text-[var(--on-surface)]">
               {link(r.stageId)}
               {' — '}
-              {r.state === 'redone' && r.version ? t('lu.redone', { n: r.version }) : t(`lu.state.${r.state}` as const)}
+              {r.state === 'redone' && r.version
+                ? t('lu.redone', { n: r.version })
+                : r.state === 'written' && r.version
+                  ? t('lu.written', { n: r.version })
+                  : r.state === 'awaiting_approval' && r.version
+                    ? t('lu.awaiting', { n: r.version })
+                    : t(`lu.state.${r.state}` as const)}
+              {/* Which parts changed, each opening at its heading (L-343). */}
+              {r.parts && r.parts.length > 1 && (
+                <ul className="ms-4 mt-0.5 space-y-0.5" data-latest-parts>
+                  {r.parts.map((p) => {
+                    const toApprove = r.approve?.changed.includes(p.name);
+                    return (
+                      <li key={p.name} data-latest-part={p.state} className="text-[var(--on-surface-variant)]">
+                        {onOpenStage ? (
+                          <button onClick={() => onOpenStage(r.stageId, p.name)} className="text-[var(--pm-secondary)] underline">{p.name}</button>
+                        ) : (
+                          <span>{p.name}</span>
+                        )}
+                        {' — '}
+                        {toApprove ? t('lu.part.toApprove') : r.approve && p.state === 'unchanged' ? t('lu.part.stillApproved') : t(`lu.part.${p.state}` as const)}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              {r.latest && (
+                <p className="ms-4 mt-0.5 text-[var(--on-surface-variant)]" data-latest-decision>
+                  {t('lu.latestDecision', { text: r.latest.statement.length > 200 ? `${r.latest.statement.slice(0, 199)}…` : r.latest.statement })}{' '}
+                  <button onClick={() => showFact(r.latest!.factId)} className="text-[var(--pm-secondary)] underline">{t('odt.openFact')}</button>
+                </p>
+              )}
             </li>
           ))}
         </ul>

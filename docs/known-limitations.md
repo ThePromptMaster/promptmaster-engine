@@ -6816,6 +6816,40 @@ Limits:
 - A text without headings, or one where every section changed or none did, is asked for as a whole, as before.
 - A section is matched by its heading's name. One renamed between versions reads as one section removed and
   one added.
+### L-343 — Latest update names every record Go wrote after the change, by part (2026-11-28)
+
+Sean, Quartz (28 Nov):
+- After a launch-date change made before the drafts existed: "Latest update showed 'Brief — redone, now
+  v2.' I had to open Drafts to see what Go did with the rest. … I want to be able to open the revised
+  schedule and handoff, see that the notice is waiting on approval, and see that the stock checklist is
+  still usable."
+- After a later change: "Latest update listed the brief, drafts, and check as redone, but left out Final
+  pack v4 even though Go was asking me to approve it."
+
+The card listed only the stages the change had named, and the stages finished again since. A stage first
+written after the change, or one Go wrote and left waiting on the user's approval, counted as untouched.
+
+Now:
+- A stage with any version saved since the change is part of the update (`writtenSince`). Its first
+  version reads "written, v1"; a new version of an earlier one reads "redone, now vN"; one that waits on
+  the user reads "vN, awaiting your approval", including one the change never named.
+- Each record lists its sections against its last version before the change: revised, unchanged and still
+  usable, new, or taken out. Each section opens the stage at its heading. Under a re-approval (L-342), the
+  changed section reads "awaiting your approval" and the rest "still approved".
+- A record still waiting for its update shows the newest decision recorded since its version, with "Open it
+  in Facts" (Helix Alder's D7).
+
+Also from this round's production pass:
+- A stage whose latest check says it is incomplete is not ready, whatever its own criteria say. Go may not
+  move it on (`checkVerdict`), so it keeps the full allowance to revise it rather than the smaller one for a
+  ready stage, and moving on is not offered while it can still revise. On the Larkspur rebuild the cap had
+  taken every revision away. The only move left was to move on, which was refused twice, and the run
+  failed.
+
+Limits:
+- Sections are compared by heading name (L-342). A text with no headings lists no parts.
+- A part opens at the first heading on the page whose text contains its name.
+
 ### L-344 — Records kept and approved one by one get a stage each (2026-11-28)
 Sean, 28 Nov, Juniper: he used "Recommend a setup" and let PromptMaster choose the thinking modes. The
 brief asked for "two independently viewable versioned records: Shipping Schedule and Label Artwork …
