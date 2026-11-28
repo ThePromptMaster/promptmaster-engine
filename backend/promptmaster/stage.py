@@ -345,6 +345,18 @@ EVIDENCE_WORDS_RULE = (
 )
 
 
+#: 28 Nov (Sean, Flint depot; L-334): "I named two internal room leads, and the saved handoff
+#: assigned them to lead the actual sessions even though the facilitators were still unengaged."
+#: The owner rule lived only in the chat's self-model; no stage draft or Go revision was told it.
+OWNER_RULE = (
+    "OWNERS AND DUTIES. Name a person as responsible for a step only when the supplied material gives that step "
+    "to that person. A role or title is not a task: \"Maya is the internal training lead for Cedar\" does not make "
+    "Maya lead the session, brief the facilitators or stage the kits. Never put a named person into a role the "
+    "material says is unfilled, not yet engaged or to be hired. Where no one is given a step, write \"Owner: to "
+    "confirm\", or \"Proposed owner: <name>\" with the reason, and keep it visibly a proposal."
+)
+
+
 #: 5 Nov (a book test): "Short review citing passages from that same saved version."
 REVIEW_NOTE_RULE = (
     "IF THIS STAGE'S TEXT INCLUDES A NOTE ON THE WORK (a review note, a note on what was checked): it reviews the "
@@ -382,6 +394,7 @@ def build_stage_prompt(
         instruction_parts.append(f"THIS STAGE — {stage.label or stage.id}:\n{hint}")
     instruction_parts.append(NEXT_STEP_RULE)
     instruction_parts.append(EVIDENCE_WORDS_RULE)
+    instruction_parts.append(OWNER_RULE)
     if stage.renderer == "review":
         instruction_parts.append(VERIFY_RULE)
         if inputs.facts:

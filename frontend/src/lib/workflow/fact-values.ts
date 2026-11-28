@@ -727,13 +727,20 @@ export function leftoverMentions(
  * current target is Week 7 Tuesday (D6). … | Week 6 Friday is **Superseded** by D6 |" (27 Nov, a
  * peer's Alder rerun). The row is history for that value, whatever its other cells say.
  */
+/**
+ * Words that set something aside as history: a row or sentence saying one of these about a value or
+ * an item is not stating it as current. Shared with the put-back guard (`preservation.ts`, L-333).
+ */
+export const SETS_ASIDE_WORDS = String.raw`supersed\w*|replaced|withdrawn|retired|no longer (?:applies|current|in force)|historical`;
+const SETS_ASIDE = new RegExp(String.raw`\b(?:${SETS_ASIDE_WORDS})\b`, 'i');
+
 function rowSetsAside(lines: readonly string[], sentence: string, s: SupersededValue): boolean {
   const piece = sentence.trim().replace(/^\|\s*/, '').slice(0, 60);
   const row = lines.find((l) => l.trim().startsWith('|') && l.includes(piece));
   if (!row) return false;
   return row.split('|').some((cell) => {
     const c = withoutEmphasis(cell);
-    return /\b(?:supersed\w*|replaced|withdrawn|retired|no longer (?:applies|current|in force)|historical)\b/i.test(c) && factValues(c)[s.kind].includes(s.value);
+    return SETS_ASIDE.test(c) && factValues(c)[s.kind].includes(s.value);
   });
 }
 

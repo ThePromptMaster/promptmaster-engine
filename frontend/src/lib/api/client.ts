@@ -1016,7 +1016,7 @@ export const api = {
   async assessChange(req: {
     /** A brief field, or `earlier_stage` with the stage named in `label`. */
     field: string; label?: string; before: string; after: string;
-    stages: { stage_id: string; label: string; summary: string; figures: string[]; computed: boolean }[];
+    stages: { stage_id: string; label: string; summary: string; figures: string[]; computed: boolean; checks?: string }[];
     model?: string;
   }): Promise<{ kind: 'fact' | 'intent' | 'wording'; affected: { stage_id: string; reason: string }[]; calculations_hold: boolean }> {
     return apiFetch('/api/assess-change', { method: 'POST', body: JSON.stringify(req) });

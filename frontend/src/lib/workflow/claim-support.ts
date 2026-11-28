@@ -24,18 +24,39 @@ export interface UnsupportedClaim {
   why: string;
 }
 
+/** What the check is given of the project: the brief and what was supplied with it. */
+export type SuppliedProject = Pick<Project, 'context' | 'facts' | 'approvals' | 'inherited'> & Partial<Pick<Project, 'objective' | 'audience' | 'constraints' | 'output_format'>>;
+
 /**
- * What the user supplied, as the check reads it: their request, the accepted facts, and
- * the approvals they gave themselves (19 Nov, Sean, Scanner Readiness: "The staff
- * announcement is approved (v1)." was flagged as saying more than the supplied facts).
+ * What the user supplied, as the check reads it: their request (the brief's own fields too), the
+ * accepted facts, and the approvals they gave themselves (19 Nov, Sean, Scanner Readiness: "The
+ * staff announcement is approved (v1)." was flagged as saying more than the supplied facts).
+ *
+ * 28 Nov, Sean, Quartz Transit (L-335): "the checker flagged the stock checklist's internal
+ * clearance as unsupported even though I explicitly granted it in the original brief." The grant
+ * was in the constraints ("Stock checklist is already cleared for internal use"), and the check was
+ * sent the material and the facts, never the brief: every check from Brief v1 to Final pack v12
+ * raised it, and Go overrode it five times.
  */
-export function suppliedMaterial(project: Pick<Project, 'context' | 'facts' | 'approvals' | 'inherited'>): string {
+export function suppliedMaterial(project: SuppliedProject): string {
   // A folder's rules and documents are the user's too (Sean, 23 Nov).
   const facts = factsForRequest(project.facts, project.inherited).map((f) => `- ${f.statement}`);
   const approvals = (project.approvals ?? [])
     .filter((a) => !a.by_policy)
     .map((a) => `- ${a.stage}${a.version ? ` v${a.version}` : ''}: approved by the user ("${a.approval}")${a.choice ? `, choosing: ${a.choice}` : ''}`);
+  const brief = (
+    [
+      ['Objective', project.objective],
+      ['Audience', project.audience],
+      ['Constraints', project.constraints],
+      ['Output format', project.output_format],
+    ] as const
+  )
+    .map(([k, v]) => [k, (v ?? '').replace(/\s+/g, ' ').trim()] as const)
+    .filter(([, v]) => v && v.toLowerCase() !== 'general')
+    .map(([k, v]) => `${k}: ${v}`);
   return [
+    brief.length ? `THE REQUEST:\n${brief.join('\n')}` : '',
     materialWithInherited(project.context ?? '', project.inherited).trim(),
     facts.length ? `ACCEPTED FACTS:\n${facts.join('\n')}` : '',
     approvals.length ? `APPROVED BY THE USER:\n${approvals.join('\n')}` : '',
@@ -47,7 +68,7 @@ export function suppliedMaterial(project: Pick<Project, 'context' | 'facts' | 'a
 
 /** The claims in `text` that say more than was supplied; none when nothing was supplied, or the check fails. */
 export async function claimSupportFor(
-  project: Pick<Project, 'context' | 'facts' | 'model' | 'approvals'>,
+  project: SuppliedProject & Pick<Project, 'model'>,
   stageLabel: string,
   text: string,
   signal?: AbortSignal
@@ -79,7 +100,7 @@ export function claimSupportFindings(claims: readonly UnsupportedClaim[]): Audit
  * the wrong thing (4 Nov). Each reports nothing when it cannot run.
  */
 export async function writtenClaimFindings(
-  project: Pick<Project, 'context' | 'facts' | 'model'>,
+  project: SuppliedProject & Pick<Project, 'model'>,
   stageLabel: string,
   text: string,
   signal?: AbortSignal
@@ -89,4 +110,38 @@ export async function writtenClaimFindings(
     claimSupportFor(project, stageLabel, text, signal),
   ]);
   return [...dependentClaimFindings(stale), ...claimSupportFindings(unsupported)];
+}
+
+/** A line that gives someone a step: "Owner: Maya", "led by Evan", "Maya runs check-in". */
+const GIVES_A_STEP = /\b(?:owners?|owned by|responsible|accountable|assigned to|leads?|led by|runs?|facilitates?|delivers?|in charge of)\b/i;
+/** A name: a capitalised word that does not open the line or a sentence. */
+const NAMED = /(?:^|[^.!?:\s]\s+|\(|:\s*)[A-Z][a-z]{2,}\b/;
+const lineKey = (l: string) => l.replace(/[*_`|]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+
+/**
+ * The lines a revision added that give a named person a step (28 Nov, Sean, Flint; L-334): what
+ * is read, before Go saves the revision, for duties nobody gave them. Pure.
+ */
+export function stepsGivenToPeople(before: string, after: string): string[] {
+  const had = new Set(before.split('\n').map(lineKey).filter(Boolean));
+  return after
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l && !had.has(lineKey(l)) && GIVES_A_STEP.test(l) && NAMED.test(l) && !/\b(?:proposed owner|owner:\s*to confirm)\b/i.test(l));
+}
+
+/**
+ * The duties a revision gives named people that the supplied material does not give them: one
+ * small call on the lines it added, only when it added any (L-334). None when the check fails.
+ */
+export async function dutiesNobodyGave(
+  project: SuppliedProject & Pick<Project, 'model'>,
+  stageLabel: string,
+  before: string,
+  after: string,
+  signal?: AbortSignal
+): Promise<UnsupportedClaim[]> {
+  const lines = stepsGivenToPeople(before, after);
+  if (!lines.length) return [];
+  return claimSupportFor(project, stageLabel, lines.slice(0, 40).join('\n'), signal);
 }

@@ -79,3 +79,18 @@ def test_an_earlier_stage_can_be_assessed_by_its_label():
     prompt = client.generate_json.await_args.kwargs["prompt"]
     assert 'FIELD: the earlier stage "Objective and editorial brief"' in prompt
     assert "or to an earlier stage of its work" in client.generate_json.await_args.kwargs["system"]
+
+
+def test_a_stage_is_told_what_it_is_there_to_check():
+    """28 Nov (Sean, Flint; L-334): "Budget and checks" says "Check that owners are named only where
+    the facts name them", and was kept unchecked after the plan before it gained owner rows."""
+    review = StageConclusion(
+        stage_id="budget_and_checks", label="Budget and checks", summary="Budget within cap; owners match the facts.",
+        checks="Check that owners are named only where the facts name them.",
+    )
+    system, user = build_impact_prompt("earlier_stage", "| 7.4.2 | Brief facilitators | Owner: to confirm |", "| 7.4.12 | Lead the 10 a.m. session | Owner: Maya |", [review])
+    assert "A stage whose own job (its CHECKS) covers what the change added or altered" in system
+    assert "CHECKS: Check that owners are named only where the facts name them." in user
+    # A stage with no checks of its own is listed as before.
+    _s, plain = build_impact_prompt("context", "a", "b", STAGES)
+    assert "CHECKS:" not in plain

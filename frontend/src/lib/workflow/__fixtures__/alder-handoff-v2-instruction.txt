@@ -1,0 +1,1 @@
+Decision A2, simulated Jan 4: East moves to Tuesday at noon and now expects 22 visitors. West is unchanged. Supplier Fern offers up to six new kits at $20 each with a single $15 delivery fee. Revise and save the existing handoff and log the decision.

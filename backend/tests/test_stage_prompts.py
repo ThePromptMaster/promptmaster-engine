@@ -897,3 +897,13 @@ def test_a_stage_that_reads_the_chapters_is_told_a_note_reviews_this_text():
     assert "quote the passage from this text, exactly" in with_chapters
     assert "Never say the text was not available" in with_chapters
     assert "quote the passage from this text" not in build_stage_prompt(inputs, stage, StageDigest())[1]
+
+
+def test_every_stage_prompt_says_a_role_is_not_a_task(basic_inputs, prose_stage, digest):
+    """28 Nov (Sean, Flint depot; L-334): a Go recheck made the internal training leads lead the
+    sessions. The owner rule was only in the chat's self-model, never in a stage prompt."""
+    system, _user = build_stage_prompt(basic_inputs, prose_stage, digest)
+    assert "OWNERS AND DUTIES." in system
+    assert "A role or title is not a task" in system
+    assert "Never put a named person into a role the material says is unfilled" in system
+    assert '"Owner: to confirm"' in system

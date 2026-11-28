@@ -61,7 +61,14 @@ _INSTRUCTION = (
     "- a term the supplied material gives for one item moved to another;\n"
     "- a term the supplied material leaves unknown, stated as known (\"cancellable at any time\" when only "
     "\"monthly billing\" was supplied);\n"
-    "- a status stated as settled that the supplied material says is unconfirmed or not authorised.\n"
+    "- a status stated as settled that the supplied material says is unconfirmed or not authorised;\n"
+    # 28 Nov (Sean, Flint depot; L-334): two internal training leads were made the
+    # leads of the sessions themselves, with facilitators still unengaged.
+    "- a duty, task or responsibility given to a named person that the supplied material does not give "
+    "them: a title read as a task (\"Owner: Maya — lead the 10 a.m. session\" when the material says only "
+    "that Maya is the internal training lead), or a person put into a role the material says is unfilled, "
+    "not yet engaged or to be hired. A step marked \"Proposed owner\" or \"Owner: to confirm\" is not "
+    "one.\n"
     "Do NOT report: a figure or calculation (only the term attached to it); a term the supplied material "
     "gives for exactly that item; a statement marked as an assumption, an estimate, unknown or to be "
     "confirmed; a recommendation or next step; or wording that says the same thing in other words. When in "

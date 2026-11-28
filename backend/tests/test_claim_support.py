@@ -90,3 +90,14 @@ def test_a_failed_call_reports_nothing():
         assert r.status_code == 200 and r.json() == {"claims": []}
     finally:
         app.dependency_overrides.pop(get_client, None)
+
+
+def test_the_prompt_asks_about_duties_given_to_named_people():
+    """28 Nov (Sean, Flint depot; L-334): "I named two internal room leads, and the saved handoff
+    assigned them to lead the actual sessions even though the facilitators were still unengaged."
+    Plan v9 added "Lead the 10 a.m. session in each room … Owner: Maya (Cedar) and Evan (Pine)"."""
+    system, _user = build_prompt(REQ)
+    assert "a duty, task or responsibility given to a named person that the supplied material does not give" in system
+    assert "a title read as a task" in system
+    assert "a person put into a role the material says is unfilled, not yet engaged or to be hired" in system
+    assert 'A step marked "Proposed owner" or "Owner: to confirm" is not one.' in system
