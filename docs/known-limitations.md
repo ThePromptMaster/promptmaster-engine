@@ -7164,5 +7164,8 @@ force while the saved record says otherwise (`recordFlags`, `lib/workflow/record
 Recommendation v3 is pending approval (approved on v1 only)." or "… was declined on v3 (Investment committee)." Go's
 check still rewrites the sentence (L-346); the flag shows it until then.
 
+Not flagged (hand pass, 28 Nov): a sentence that denies it ("does not state or imply that the committee has
+approved anything"), the brief's own rule restated word for word, and a review's table quoting a record.
+
 Limits: the sentences `decisionClaims` reads (affirmative claims and "X's approval holds/stands"); a claim worded
 otherwise is not flagged.

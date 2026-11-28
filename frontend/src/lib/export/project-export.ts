@@ -160,8 +160,9 @@ function pendingIn(bundle: Pick<ExportBundle, 'project' | 'template' | 'stages'>
 }
 
 /** A record's flags as lines under its status (L-361): what it says of a decision the record does not hold. */
-function flagLines(text: string, pending: ReturnType<typeof pendingIn>): string[] {
-  return recordFlags(text, pending).flatMap((f) => [`**${f.slice(0, 5)}**${f.slice(5)}`, '']);
+function flagLines(text: string, pending: ReturnType<typeof pendingIn>, project: Pick<Project, 'objective' | 'constraints'>): string[] {
+  const brief = [project.objective, project.constraints].filter(Boolean).join('\n');
+  return recordFlags(text, pending, brief).flatMap((f) => [`**${f.slice(0, 5)}**${f.slice(5)}`, '']);
 }
 
 /** Each record's saved approval status, by stage id: what the packet prints under every record (L-355). */
@@ -188,7 +189,7 @@ function recordSetMarkdown(bundle: ExportBundle, records: readonly StageDefiniti
     const status = statuses[stage.id];
     const body = readerBody(project, head(stages[stage.id]?.versions)?.content ?? '').trim();
     if (body) written += 1;
-    parts.push(`## ${stage.label}`, '', `_${status.line}_`, '', ...flagLines(body, pending), body ? nestHeadings(body) : '_Not written yet._', '');
+    parts.push(`## ${stage.label}`, '', `_${status.line}_`, '', ...flagLines(body, pending, project), body ? nestHeadings(body) : '_Not written yet._', '');
   }
   if (!written) return '';
   const table = [
@@ -226,7 +227,7 @@ export function toManuscriptMarkdown(bundle: ExportBundle): string {
   // The approval the deliverable asks for, as saved, when it asks for one (L-355).
   const status = doc.stage.renderer === 'prose' || doc.stage.renderer === 'list' ? recordStatus(doc.stage, stages[doc.stage.id]?.versions ?? [], project, declinesIn(bundle)) : null;
   const line = status && status.kind !== 'none' ? `_${status.line}_\n\n` : '';
-  const flags = /^\s*[{[]/.test(raw) ? [] : flagLines(body, pendingIn(bundle));
+  const flags = /^\s*[{[]/.test(raw) ? [] : flagLines(body, pendingIn(bundle), project);
   return `# ${project.title || 'Untitled project'}
 
 ${line}${flags.length ? `${flags.join('\n')}\n` : ''}${body.trim()}
@@ -354,7 +355,8 @@ export function toMarkdown(bundle: ExportBundle): string {
     // The approval as saved, the line every export prints (L-355).
     const approval = recordStatus(stage, versions, project, declinesIn(bundle));
     if (approval.kind !== 'none') lines.push(`_Approval: ${approval.approval}_`, '');
-    lines.push(...flagLines(current.content, pending));
+    // A record's own words, not a review's table quoting them.
+    if (stage.renderer === 'prose' || stage.renderer === 'list') lines.push(...flagLines(current.content, pending, project));
 
     const evaluation = evaluations[current.id];
     if (evaluation) {

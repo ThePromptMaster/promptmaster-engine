@@ -12,10 +12,25 @@
 import { decisionClaims } from './decision-claims';
 import type { PendingDecision } from './pending-decisions';
 
-/** One line per sentence of `text` that states a decision the record does not hold. */
-export function recordFlags(text: string, pending: readonly PendingDecision[]): string[] {
+const plain = (s: string) => s.toLowerCase().replace(/[*_`"“”'’]/g, '').replace(/\s+/g, ' ').trim();
+/** A sentence that says the decision was not made: "does not state or imply that the committee has approved anything". */
+const NEGATED = /\b(?:not|never|nor|no longer|without|neither)\b/i;
+
+/**
+ * One line per sentence of `text` that states a decision the record does not hold. Not a
+ * sentence that denies it, nor one that is the brief's own words ("Committee approves the
+ * exact baseline recommendation for internal planning only …" is the rule the user supplied).
+ */
+export function recordFlags(text: string, pending: readonly PendingDecision[], brief = ''): string[] {
   if (!text.trim() || !pending.length) return [];
-  return decisionClaims(text, pending).map((c) => {
+  const supplied = plain(brief);
+  return decisionClaims(text, pending).filter((c) => {
+    const said = plain(c.quote);
+    const name = c.approver.replace(/^the\s+/i, '').trim().toLowerCase();
+    const at = name ? said.indexOf(name) : -1;
+    if (NEGATED.test(at > 0 ? said.slice(0, at) : said)) return false;
+    return !(said.length > 20 && supplied.includes(said.replace(/[.!?]$/, '')));
+  }).map((c) => {
     const d = pending.find((p) => p.stage === c.stage && p.approver === c.approver);
     const state = d?.declined_on
       ? `${c.stage} was declined on v${d.declined_on}${d.declined_by ? ` (${d.declined_by})` : ''}`

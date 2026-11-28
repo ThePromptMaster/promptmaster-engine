@@ -4,6 +4,7 @@ import { markdownToBlocks } from '@/lib/export/docx-export';
 import { nestHeadings, toJson, toManuscriptMarkdown, toMarkdown, type ExportBundle } from '@/lib/export/project-export';
 import { namedAs, recordStages } from './record-set';
 import { recordStatus } from './record-status';
+import { recordFlags } from './record-flags';
 import { BOOK_V1 } from './templates/book.v1';
 import { SINGLE_OUTPUT_V1 } from './templates/single-output.v1';
 import { initialState } from './engine';
@@ -199,5 +200,27 @@ describe('a record that says an approval holds is flagged in the packet (L-361)'
 
   it('approved on the current version: nothing to flag', () => {
     expect(toManuscriptMarkdown(withMemo({ manual_checks: { [APPROVE]: true }, manual_check_versions: { [APPROVE]: 'c3' } }))).not.toContain('**Flag:**');
+  });
+});
+
+describe('what is not flagged (L-361 follow-up, 28 Nov hand pass)', () => {
+  const pending = [{ stage: 'Committee Recommendation', approval: 'I approve', approver: 'the committee', given_on: 3, current: 4, declined_on: 4, declined_by: 'Investment committee' }];
+
+  it('a sentence that denies the decision', () => {
+    expect(recordFlags('This record does not state or imply that the committee has approved anything.', pending)).toEqual([]);
+  });
+
+  it("the brief's own rule, restated", () => {
+    const brief = 'Committee approves the exact baseline recommendation for internal planning only while implied equity value covers the bid.';
+    expect(recordFlags('Committee approves the exact baseline recommendation for internal planning only while implied equity value covers the bid.', pending, brief)).toEqual([]);
+    expect(recordFlags('The committee has approved the baseline recommendation for internal planning only.', pending, brief)).toHaveLength(1);
+  });
+
+  it("a review's table quoting a record is not flagged in the Markdown record", () => {
+    const b = northline();
+    const review = { ...stage('baseline_check', 'Check'), renderer: 'review' } as StageDefinition;
+    b.template = { ...NORTHLINE, stages: [...NORTHLINE.stages, review] } as WorkflowTemplate;
+    b.stages.baseline_check = at(v('k1', 1, '[{"id":"i9","item":"v4 now reads \\"The committee has approved this exact baseline recommendation\\"","status":"accepted"}]'));
+    expect(toMarkdown(b)).not.toContain('**Flag:**');
   });
 });
