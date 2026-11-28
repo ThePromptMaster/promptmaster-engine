@@ -6937,14 +6937,16 @@ printed `deliverableDocument`: for a workflow with no chapters, its last require
 export read `manual_check_versions`.
 
 Now:
-- When the brief names two or more stages as whole words and asks for several deliverables (or lists those
-  names among others), those stages are the records (`recordStages`, `lib/workflow/record-set.ts`), and every
+- When the brief names two or more stages as whole words (a word of five letters or more may be a letter off:
+  "Invetment Memo", `namedAs`) and asks for several deliverables (or lists those names among others), those
+  stages are the records (`recordStages`, `lib/workflow/record-set.ts`), and every
   document export prints all of them: a table of records, current versions and approvals, then each record
   under its own heading, its headings nested beneath it. Derived, so a project made before this reads the same.
 - Every record carries one line written by code from the saved approvals (`recordStatus`,
   `lib/workflow/record-status.ts`), read as the rail reads them: "v3 current · approved on v1 (an earlier
   version) · v3 pending approval", "approved", "pending approval", "no approval asked". An approval Go took
-  back when it went back to the stage keeps the version it was given on and is shown on it.
+  back when it went back to the stage keeps the version it was given on and is shown on it. An approval left to
+  Go under "Handle them for me" is said as Go's: "approved by Go (a routine approval left to it)".
 - The Markdown record prints the same approval under each stage; the JSON adds `manual_check_versions` and
   each stage's `approval_status`. The print view loads the event log.
 
@@ -7022,3 +7024,39 @@ Limits:
   invite that names none).
 - The approval a reviewer gives is recorded as the approval itself; the project's owner sees who gave
   it in the stage's review list and the timeline, not on the checklist row.
+### L-356 — A quick answer taken into the full process keeps every version (2026-11-28)
+Sean, 28 Nov, Juniper: "before conversion I could open both saved versions, but afterward Final records showed
+only 'v1 · current.' The older Friday version was still described in the draft."
+
+Why: "Take this into the full PromptMaster process" saved the answer's head as the first version of the new
+workflow's deliverable stage. The Answer stage is not in the new workflow, so its versions could no longer be
+opened, and the projection reads only events after the switch, so a record of who received a version went too.
+
+Now:
+- Every version of the answer is saved on the carried stage, oldest first, the head last and current, each named
+  "Your quick answer v1, saved 28 Nov 16:53 UTC, carried into the full process." (`carriedCopies`).
+- The `workflow_switched` event records which version each copy came from (`carried_versions`).
+- Who received which version (`version_shared`, L-289) is recorded again on the copy, after the switch
+  (`carriedShares`), so the stage still shows it.
+
+Limits:
+- The copies are new versions with new ids, dated when they were carried; the change summary names when the
+  original was saved. The originals stay in the database on the Answer stage.
+- The quick answer asks for no approval, so there is none to carry. A Go or check result on a quick version
+  is not carried.
+- A workflow whose deliverable is chapters still carries nothing (`carryTarget`).
+
+### L-357 — "Approved" describing a version names nobody (2026-11-28)
+Sean, 28 Nov, Juniper: asking the quick answer to "Preserve the exact approved Friday 9 a.m. at Dock 2 version in
+history" offered a new approval, "Approved by the exact."
+
+Why: the backend read every "approved" as someone granting approval and took the words before it as the
+approver. The frontend had learnt the difference (`approver-support.ts`, "Original approved plan"); the
+backend had not.
+
+Now: "approved" (and authorised, granted, signed off) right after a determiner or a describing word ("the
+approved plan", "its approved budget", "the exact approved version", "the previously approved draft") grants
+nothing and names no approver (`fact_filters._granting`, `approver`). An approver is never a describing word
+or an instruction ("Preserve the …"). "The board approved budget increases" is still the board's approval.
+
+Limits: a describing word not in the list ("the signed approved contract") is still read as granting.

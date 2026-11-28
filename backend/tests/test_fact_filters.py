@@ -73,3 +73,28 @@ def test_approvals_and_requests_are_told_apart_by_the_verb():
     # "the proposed X" names the earlier figure; it is not someone asking.
     assert not is_request("Hours are capped at 75, replacing the proposed 100.")
     assert is_request("Luis proposed counting those days.")
+
+
+@pytest.mark.parametrize("statement", [
+    # 28 Nov, a client's Juniper test: offered as "Approved by the exact".
+    "Preserve the exact approved Friday 9 a.m. at Dock 2 version in history.",
+    "The exact approved baseline must be preserved.",
+    "The previously approved version is kept in history.",
+    "Keep the approved v1 of the Shipping Schedule.",
+    "Its approved budget stays at $40,000.",
+])
+def test_approved_describing_a_version_names_no_approver(statement):
+    from promptmaster.fact_filters import approver, classify, is_approval
+
+    assert not is_approval(statement)
+    assert approver(statement) == ""
+    assert classify(statement)[0] != "approval"
+
+
+def test_someone_approving_is_still_read_with_their_name():
+    from promptmaster.fact_filters import classify
+
+    assert classify("The operations lead approves both exact baseline versions for internal planning.") == ("approval", "operations lead")
+    assert classify("The board approved budget increases.") == ("approval", "board")
+    assert classify("The board formally approved the plan.") == ("approval", "board")
+    assert classify("The approved plan stands; the CFO authorized the extra spend.") == ("approval", "CFO")

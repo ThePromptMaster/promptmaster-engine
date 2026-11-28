@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { markdownToBlocks } from '@/lib/export/docx-export';
 import { nestHeadings, toJson, toManuscriptMarkdown, toMarkdown, type ExportBundle } from '@/lib/export/project-export';
-import { recordStages } from './record-set';
+import { namedAs, recordStages } from './record-set';
 import { recordStatus } from './record-status';
 import { BOOK_V1 } from './templates/book.v1';
 import { SINGLE_OUTPUT_V1 } from './templates/single-output.v1';
@@ -99,9 +99,11 @@ describe('a record’s saved approval, in one line (L-355)', () => {
     expect(recordStatus(NORTHLINE.stages[0], northline().stages.valuation.versions, {}).line).toBe('v3 current · no approval asked');
   });
 
-  it('a delegable approval Go handles is not the user’s to show', () => {
+  it('a delegable approval Go handles is said as Go’s, never as the user’s (28 Nov hand pass)', () => {
     const delegable = { ...committee, exit_criteria: committee.exit_criteria.map((c) => (c.check === 'manual' ? { ...c, authority: 'delegable' } : c)) } as StageDefinition;
-    expect(recordStatus(delegable, versions, { routine_decisions: 'handle' }).kind).toBe('none');
+    expect(recordStatus(delegable, versions, { routine_decisions: 'handle' }).line).toBe('v3 current · routine approval left to Go, not given yet');
+    expect(recordStatus(delegable, versions, { routine_decisions: 'handle', manual_checks: { [APPROVE]: true }, manual_check_versions: { [APPROVE]: 'c3' } }).line).toBe('v3 current · approved by Go (a routine approval left to it)');
+    expect(recordStatus(delegable, versions, { routine_decisions: 'handle', manual_checks: { [APPROVE]: true }, manual_check_versions: { [APPROVE]: 'c1' } }).line).toBe('v3 current · approved by Go on v1 (routine) · v3 not yet checked by Go');
     expect(recordStatus(delegable, versions, { routine_decisions: 'ask' }).kind).toBe('pending');
   });
 });
@@ -153,5 +155,19 @@ describe('the full set, in every document export (L-355)', () => {
 describe('nested headings', () => {
   it('leaves code fences alone and never goes past six', () => {
     expect(nestHeadings('# A\n```\n# not a heading\n```\n###### deep')).toBe('### A\n```\n# not a heading\n```\n###### deep');
+  });
+});
+
+describe('a brief typed in a hurry still names its records (L-355 follow-up)', () => {
+  it('a letter off in a long word still names the stage', () => {
+    const typed = 'Fictional Northline PE handoff test. Save four indepndently openable, versioned records: Valuation, Invetment Memo, Committee Recommendation, and Legal Checlist. Leaveit open.';
+    expect(recordStages(NORTHLINE, { objective: typed })?.map((s) => s.id)).toEqual(['valuation', 'investment_memo', 'committee_recommendation', 'legal_checklist']);
+    expect(namedAs('Legal Checklist', typed)).toBe('Legal Checlist');
+  });
+
+  it('short words must match exactly, and two letters off is another word', () => {
+    expect(namedAs('Investment Memo', 'the Investment Mema')).toBeNull();
+    expect(namedAs('Valuation', 'the Valuaton record')).toBe('Valuaton');
+    expect(namedAs('Valuation', 'the Vluaton record')).toBeNull();
   });
 });

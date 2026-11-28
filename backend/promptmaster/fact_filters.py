@@ -111,10 +111,37 @@ def records_nothing(statement: str) -> bool:
     return no_figure and bool(UNCHANGED.search(statement) or KEEP_AS_IS.search(statement))
 
 
+#: Words that, right before "approved", make it describe the thing after it: "the
+#: approved plan", "its approved budget", "the exact approved Friday version",
+#: "the previously approved draft". Nobody is granting anything there (28 Nov, a
+#: client's Juniper test: "Preserve the exact approved Friday 9 a.m. at Dock 2
+#: version in history" was offered as an approval "Approved by the exact").
+_DESCRIBING = frozenset(
+    """the a an this that these those its their his her our your my each both any every no
+    exact same original originally previous previously already earlier current currently last
+    latest final initial revised updated prior old new newly recently fully once still""".split()
+)
+#: What an approver never is: a describing word, or an instruction about a version ("Preserve the …").
+_NOT_AN_APPROVER = _DESCRIBING | frozenset({"preserve", "keep", "retain", "restore", "use", "leave", "show", "record", "save"})
+
+
+def _granting(statement: str) -> list[re.Match[str]]:
+    """The approval verbs in the statement that grant something: not those that only
+    describe the noun after them."""
+    out = []
+    for m in APPROVAL.finditer(statement):
+        before = re.findall(r"[A-Za-z']+", statement[: m.start()])
+        if before and before[-1].lower() in _DESCRIBING:
+            continue
+        out.append(m)
+    return out
+
+
 def is_approval(statement: str) -> bool:
     """An authority granting something in so many words, and not a sentence
-    that says it was refused, is pending, or is only being asked for."""
-    return bool(APPROVAL.search(statement)) and not _NOT_GRANTED.search(statement)
+    that says it was refused, is pending, or is only being asked for. "The
+    approved plan" grants nothing: the word only describes the plan."""
+    return bool(_granting(statement)) and not _NOT_GRANTED.search(statement)
 
 
 def is_request(statement: str) -> bool:
@@ -134,9 +161,15 @@ _APPROVER = re.compile(
 
 
 def approver(statement: str) -> str:
-    """The authority an approval names, as written: "CEO", "Elena", "board"; "" when none is named."""
-    m = _APPROVER.search(statement)
-    return " ".join(m.group(1).split()) if m else ""
+    """The authority an approval names, as written: "CEO", "Elena", "board"; "" when none is named.
+    "The exact approved version" names nobody: "exact" describes the version."""
+    for m in _APPROVER.finditer(statement):
+        name = " ".join(m.group(1).split())
+        words = name.lower().split()
+        if not words or words[-1] in _DESCRIBING or words[0] in _NOT_AN_APPROVER:
+            continue
+        return name
+    return ""
 
 
 def classify(statement: str, model_label: object = "", model_authority: object = "") -> tuple[str, str]:
