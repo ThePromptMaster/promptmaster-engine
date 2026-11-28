@@ -158,6 +158,8 @@ A project pins a **workflow template version** (`projects.workflow_template_id`)
 
 **One version can be sent to one reviewer by link** (28 Nov, L-348): `review_requests` (owner-only RLS; the snapshot is copied from the version by trigger), read and answered only through `review_open`/`review_respond` (security definer, token-checked, answering needs a signed-in account matching any invited email); the answer lands on the version the reviewer saw as `review_answered` plus the decline or approval and a fact. `/review/[token]` is public; `components/workflow/review-requests.tsx` sends, lists and withdraws.
 
+**A change from another system is the user's fact with where it came from** (28 Nov, L-349): the Facts panel's "Record a change from another system" (`lib/workflow/source-change.ts`) writes "ERP PO-4471: … changed from … to …" with `source_ref.via = 'source_system'`, superseding the fact with the old value; everything else is the ordinary change path. What a connector would send: `docs/source-changes.md`.
+
 **What PromptMaster can verify is a rule; what is left is the user's approval, worded in the first person** ("I approve this analysis plan for execution"). The checklist groups them as "PromptMaster verified" and "You approve".
 
 **Exit criteria are declarative predicates evaluated by pure functions** — never an LLM call. A gate that fails because a model timed out is a gate users learn to resent. Unknown rule types degrade to a manual checklist item rather than throwing.

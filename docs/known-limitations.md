@@ -7118,3 +7118,21 @@ Now: when facts Go or the policy recorded (`origin` model_assumed or policy) and
 the watcher records them as two `brief_changed` events, Go's first (`withGoFacts`): each is judged on its own, Go's
 delegated choices still reopen what relies on them (`answeredOnStages`), and the user's change names only what they
 added.
+
+### L-349 — A change from another system, recorded with where it came from (2026-11-28)
+Sean, 28 Nov: "Say a supplier delivery date moves in an ERP. Could PromptMaster take in that change, show
+where it came from, and flag the launch plan and sign-off that relied on the old date? … For a first test,
+I'd use one read-only update and run it through the same Latest Update and reapproval flow."
+
+Now: the Facts panel's **Record a change from another system** (system, record, field, was, now, read on)
+records the user's fact "ERP PO-4471: Supplier delivery date changed from 3 Dec to 10 Dec (read from ERP on
+2026-11-28)." with the same fields in `source_ref`, superseding the fact that held the old value. The
+change check, the record-id reopening (L-316), Latest update and the re-approval compare then work as for
+any change. The fact shows "read from ERP". What a connector would send is in `docs/source-changes.md`.
+
+Limits:
+- Nothing is read from the other system: the user types what it says. No connector exists yet.
+- The fact is the user's word (`accepted_by = 'user'`); a connector writing on its own needs its own
+  provenance first.
+- Which fact it replaces is a reading of words (the record id, the field or the old value); a fact that
+  states the old date without the record id or field is not superseded and both stay current.
