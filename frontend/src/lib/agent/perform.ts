@@ -19,7 +19,7 @@ import { awaitSectionJobs, type WaitResult } from '@/lib/jobs/await';
 import { cutSections } from '@/lib/jobs/continuation';
 import { enqueueContinueJobs, enqueueDraftJobs, enqueueRevisionJobs, pendingJobs, writtenSections, type SectionTarget } from '@/lib/jobs/sections';
 import { changeTerms, repairWaitMs, sectionExcerpt, sectionsWithOldValues } from './repair-targets';
-import { upstreamChanges } from './recheck-first';
+import { reopenedByBriefChange, upstreamChanges } from './recheck-first';
 import { copiesTheManuscript, loneManuscript } from './manuscript-fixes';
 import { ownerOfAll, redoesStage, unmetElsewhere } from './unmet-owner';
 import { changeWindow } from '@/lib/data/context-for-request';
@@ -1556,7 +1556,10 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
       // reopens every later stage, and the check sees only that earlier stage's diff: it
       // could close a staffing schedule that still says March 3.
       const statesReplaced = leftoverValues(ctx.bundles[target.id]?.versions.at(-1)?.content ?? '', superseded).length > 0;
-      if (st?.status === 'stale' && st.stale?.since && isDone(st.stale.was) && !measuredRepair && !carriedRepair && !userNote && !statesReplaced) {
+      // Nor for a stage a change to the brief or facts named since its current version (L-360): it is
+      // rewritten for that reason, whatever the earlier stages that also changed did to it.
+      const namedByChange = ctx.loadEvents ? reopenedByBriefChange(await ctx.loadEvents(), target.id, ctx.bundles[target.id]?.versions.at(-1)?.created_at) : false;
+      if (st?.status === 'stale' && st.stale?.since && isDone(st.stale.was) && !measuredRepair && !carriedRepair && !userNote && !statesReplaced && !namedByChange) {
         const kept = await keptAfterCheck(ctx, key, target, why);
         if (kept) return kept;
       }
