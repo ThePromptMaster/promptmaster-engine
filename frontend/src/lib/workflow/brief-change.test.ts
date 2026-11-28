@@ -261,3 +261,23 @@ describe('a reopen reason names the version the stage is at now (8 Nov, producti
     expect(stale?.since).toBe('2026-11-07T03:00:00Z');
   });
 });
+
+// 28 Nov (Sean, Helix Birch; L-339): "Birch correctly marked the brief Awaiting recheck, but the
+// warning itself said the role was now remote after D5 had already restored Milwaukee relocation."
+describe('a stage waiting for its recheck takes the latest change\'s reason', () => {
+  it('D5 replaces D3\'s reason; the change it waits on is still the first', () => {
+    const d3 = ev('brief_changed', 'positioning', '2026-11-28T07:28:43Z', { payload: { affected: [{ stage_id: 'audience', reason: 'It does not reflect the role now being remote within Central time.' }] } });
+    const d5 = ev('brief_changed', 'positioning', '2026-11-28T07:30:20Z', { payload: { affected: [{ stage_id: 'audience', reason: 'D5 restores Milwaukee relocation; the brief still describes the D3 remote role.' }] } });
+    const state = projectState(BOOK_V1, [...done, d3, d5]);
+    expect(state.stages.audience.status).toBe('stale');
+    expect(state.stages.audience.stale?.reason).toMatch(/^D5 restores Milwaukee relocation/);
+    expect(state.stages.audience.stale?.since).toBe('2026-11-28T07:28:43Z');
+    expect(openBriefChange([...done, d3, d5], state)?.event).toBe(d3);
+  });
+
+  it('a later change with no reason leaves the reason it had', () => {
+    const d3 = ev('brief_changed', 'positioning', '2026-11-28T07:28:43Z', { payload: { affected: [{ stage_id: 'audience', reason: 'remote now' }] } });
+    const later = ev('brief_changed', 'positioning', '2026-11-28T07:31:00Z', { payload: { affected: [{ stage_id: 'audience' }] } });
+    expect(projectState(BOOK_V1, [...done, d3, later]).stages.audience.stale?.reason).toBe('remote now');
+  });
+});

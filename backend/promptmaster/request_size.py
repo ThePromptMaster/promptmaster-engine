@@ -122,6 +122,8 @@ _SENDS_NOTHING = re.compile(
     r"|\b(do not|don'?t|never|must not|may not|should not|will not|won'?t)\s+(actually\s+)?(send|contact|e-?mail|reach out to)\b"
     r"|\bno\s+(actual\s+|real\s+)?(sending|contact(ing)?\s+(of\s+)?(candidates|anyone|people|contacts)|e-?mails? (are |will be )?sent)\b"
     r"|\bnot\s+(be\s+)?(authori[sz]ed|allowed|permitted|cleared)\s+to\s+(contact|send|e-?mail)"
+    # Larkspur's own words: "No authorization to send or contact anyone."
+    r"|\bno\s+(authori[sz]ation|permission)\s+to\s+(send|contact|e-?mail|reach out)"
     r"|\b(outreach|e-?mail|recruiting|recruitment)\s+simulation\b|\bsimulat(ed|ion)\s+(outreach|e-?mails?|campaign)\b"
     r"|\binternal\s+(exercise|simulation|drill)\b"
     r"|\bwording only\b",

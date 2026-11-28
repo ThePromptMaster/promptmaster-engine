@@ -195,6 +195,7 @@ def test_wording_nobody_may_send_is_never_the_sending_workflow():
     from promptmaster.request_size import sends_nothing
     assert sends_nothing("The brief says this is an internal exercise and nobody is authorized to contact candidates.")
     assert sends_nothing("Do not send or contact anyone.")
+    assert sends_nothing("Approval belongs to the exact record version. No authorization to send or contact anyone.")
     assert not sends_nothing("Draft a personalised email to each and send them after I approve")
     stub = AsyncMock()
     stub.generate_json = AsyncMock(return_value=({"mode": "architect", "audience": "Recruiters", "workflow": "email_outreach", "workflow_reason": "Outreach."}, {}))

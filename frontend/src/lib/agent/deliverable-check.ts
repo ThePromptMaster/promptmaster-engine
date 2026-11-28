@@ -15,6 +15,9 @@
 import { countWords, isPart, measure, parseRequirements, wholeLengthTarget } from '@/lib/workflow/measurable';
 import { effectiveRenderer, itemSchemaFor, parseItems } from '@/lib/workflow/stage-artifact';
 import { isSuperseded } from '@/lib/workflow/superseded-rows';
+import { decisionIdsOf, seriesCited } from '@/lib/workflow/fact-dependencies';
+import { currentFacts } from '@/lib/workflow/facts';
+import type { ProjectFact } from '@/types/project';
 import { isTriageTable } from '@/lib/workflow/triage';
 import { asksNoChange, loneManuscript } from './manuscript-fixes';
 import type { StageArtifactBundle } from '@/lib/workflow/digest';
@@ -177,6 +180,38 @@ export function acceptedRowsBefore(
         suggested_change: (i.suggested_change ?? '').slice(0, 1_000),
       }));
   }).slice(0, 30);
+}
+
+/** A row that says something stands as it is: "v4 wording … is current", "remains the wording of record". */
+const SAYS_CURRENT = /\b(?:is|are|remains?|stays?)\s+(?:the\s+)?(?:current|of record|in force|valid|usable)\b|\b(?:wording|version|text)\s+of\s+record\b/i;
+
+/**
+ * Accepted rows that say something is current, written before later decisions in a series they
+ * cite, marked so the check carries them only where those decisions leave them true (28 Nov,
+ * Sean, Quartz; L-340). Check row i8, accepted on Check v4 before Q6–Q8, asked the pack to say
+ * "rider notice v4 wording, set by Q5, is current"; the final check enforced it on Final pack v6,
+ * which then called v4 current while saying it no longer fit the launch slot.
+ */
+export function markWrittenBefore<R extends AcceptedRow>(rows: readonly R[], facts: readonly ProjectFact[] | null | undefined): R[] {
+  const newest = new Map<string, number>();
+  for (const f of currentFacts(facts ?? undefined)) {
+    for (const d of decisionIdsOf(f.statement)) newest.set(d.letter, Math.max(newest.get(d.letter) ?? 0, d.n));
+  }
+  if (!newest.size) return [...rows];
+  return rows.map((r) => {
+    const text = `${r.finding} ${r.suggested_change}`;
+    if (!SAYS_CURRENT.test(text)) return r;
+    const later: string[] = [];
+    for (const [letter, n] of newest) {
+      const cited = [...seriesCited(text, letter)];
+      if (!cited.length) continue;
+      const top = Math.max(...cited);
+      if (top < n) later.push(top + 1 === n ? `${letter}${n}` : `${letter}${top + 1}–${letter}${n}`);
+    }
+    if (!later.length) return r;
+    const note = ` [Written before ${later.join(' and ')} were recorded: carry it only where they leave it true. Something they made unusable is "Outdated — no … is usable", never current.]`;
+    return { ...r, suggested_change: `${r.suggested_change}${note}`.slice(0, 1_200) };
+  });
 }
 
 export interface RecordedTable {

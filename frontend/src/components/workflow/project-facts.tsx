@@ -92,7 +92,7 @@ export function ProjectFacts({
   const quiet = 'rounded px-1.5 py-0.5 text-label font-semibold text-[var(--pm-primary)] hover:bg-[var(--surface-container-high)] disabled:opacity-40';
 
   return (
-    <section aria-label={t('facts.label')} className="mb-6 rounded-xl bg-[var(--surface-container-low)] px-5 py-3">
+    <section aria-label={t('facts.label')} data-facts-panel className="mb-6 rounded-xl bg-[var(--surface-container-low)] px-5 py-3">
       <button
         type="button"
         onClick={() => setToggled(!open)}
@@ -114,7 +114,7 @@ export function ProjectFacts({
           {current.length > 0 && (
             <ul aria-label={t('facts.list')} className="space-y-2">
               {current.map((f) => (
-                <li key={f.id} className="text-body text-[var(--on-surface)]">
+                <li key={f.id} data-fact-id={f.id} className="text-body text-[var(--on-surface)]">
                   {editing?.id === f.id ? (
                     <div className="flex flex-col gap-2">
                       <textarea

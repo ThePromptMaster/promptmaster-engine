@@ -163,3 +163,64 @@ export function replacementOf(was: string, facts: readonly ProjectFact[]): strin
   const now = old ? facts.find((f) => f.supersedes === old.id && !f.retired_at) : undefined;
   return now ? line(now) : undefined;
 }
+
+/** A decision's id: one capital letter and its number, "Q9", "D7", "A4", "S7". */
+const DECISION_ID = /(?<![\p{L}\p{N}-])([A-Z])(\d{1,3})(?![\p{L}\p{N}]|-\p{L})/gu;
+/** What may stand before the id a fact introduces: its start, a sentence's start, "decision", or a short dated lead-in. */
+const INTRODUCES = /(?:^\s*|[.;:]\s+|\bdecisions?\s+|^[^.\n]{0,40},\s*)$/i;
+
+export interface DecisionId {
+  id: string;
+  letter: string;
+  n: number;
+}
+
+/**
+ * The decisions a fact records, by the ids it introduces (28 Nov, Sean, Quartz; L-338):
+ * "Simulated Dec 8, Q9. The director authorizes …", "Confirmed decision Q2: …", "D7: The
+ * director withdraws D6 …", "Decision A3, simulated Jan 8: …". An id it only mentions later
+ * ("… quotes the authorization from Q9") is not one it records.
+ */
+export function decisionIdsOf(statement: string): DecisionId[] {
+  const out: DecisionId[] = [];
+  for (const m of statement.matchAll(DECISION_ID)) {
+    const before = statement.slice(0, m.index);
+    const after = statement.slice((m.index ?? 0) + m[0].length);
+    if (!INTRODUCES.test(before) || !/^(?:[.:,;)\s—–]|$)/.test(after)) continue;
+    if (!out.some((d) => d.id === m[0])) out.push({ id: m[0], letter: m[1], n: Number(m[2]) });
+  }
+  return out;
+}
+
+/** The numbers a text cites in one series: "Q1", "Q3" and a range "Q1–Q8" (both ends). */
+export function seriesCited(text: string, letter: string): Set<number> {
+  const out = new Set<number>();
+  const one = new RegExp(String.raw`(?<![\p{L}\p{N}-])${letter}(\d{1,3})(?![\p{L}\p{N}])`, 'gu');
+  for (const m of text.matchAll(one)) out.add(Number(m[1]));
+  return out;
+}
+
+/**
+ * The stages a new decision belongs in (L-338): a stage that records earlier decisions of the
+ * same series and not this one. Sean, Quartz: "Brief v5 still lacked Q9 and Q10", while the
+ * brief restated Q1–Q8 and still said the Annex move was not approved. Read in code.
+ */
+export function stagesExtendingSeries(added: readonly string[], stages: readonly StageText[]): { stage_id: string; reason: string }[] {
+  const out: { stage_id: string; reason: string }[] = [];
+  for (const stage of stages) {
+    for (const fact of added) {
+      const found = decisionIdsOf(fact).find((d) => {
+        const cited = seriesCited(stage.text, d.letter);
+        return !cited.has(d.n) && [...cited].filter((n) => n < d.n).length >= 2;
+      });
+      if (!found) continue;
+      const cited = [...seriesCited(stage.text, found.letter)].filter((n) => n < found.n);
+      out.push({
+        stage_id: stage.stage_id,
+        reason: `It records ${found.letter}${Math.min(...cited)}–${found.letter}${Math.max(...cited)}, and ${found.id} was recorded after it: "${fact.slice(0, 220)}"`,
+      });
+      break;
+    }
+  }
+  return out;
+}
