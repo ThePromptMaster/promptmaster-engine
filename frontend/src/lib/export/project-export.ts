@@ -27,6 +27,8 @@
 import { parseAssessment, sortByVerdict } from '@/lib/workflow/assess';
 import { isCutSection } from '@/lib/jobs/continuation';
 import { deliverableDocument } from '@/lib/workflow/deliverable';
+import { recordStages } from '@/lib/workflow/record-set';
+import { recordStatus, type RecordStatus } from '@/lib/workflow/record-status';
 import { formatManuscript } from '@/lib/workflow/digest';
 import { isProposed, parseItems, primaryArtifactKind, statusOption, itemSchemaFor } from '@/lib/workflow/stage-artifact';
 import { STAMP_NOTE, stampFor } from '@/lib/workflow/version-stamp';
@@ -113,25 +115,100 @@ function carriedSection(bundle: ExportBundle): string {
   return `\n## ${CARRIED_HEADING}\n\n${open.map((o) => `- ${o.item}${o.reason ? ` — ${o.reason}` : ''}`).join('\n')}\n`;
 }
 
+/** A saved text for its reader: no notes about the revision (28 Oct) unless asked for; a list stage's JSON as stored. */
+function readerBody(project: Project, raw: string): string {
+  return /^\s*[{[]/.test(raw) ? raw : withoutSourcesList(forReader(raw, asksForChangeLog(project), asksForReviewNote(project)));
+}
+
+/**
+ * A record's headings moved under its own heading in the packet: its top level becomes
+ * `top` (`###` under the record's `##`), so the set reads as one document with one title.
+ */
+export function nestHeadings(text: string, top = 3): string {
+  const lines = text.split('\n');
+  let fenced = false;
+  const levels: number[] = [];
+  for (const line of lines) {
+    if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
+    const m = !fenced && /^(#{1,6})\s/.exec(line);
+    if (m) levels.push(m[1].length);
+  }
+  if (!levels.length) return text;
+  const shift = top - Math.min(...levels);
+  if (shift <= 0) return text;
+  fenced = false;
+  return lines
+    .map((line) => {
+      if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
+      const m = !fenced && /^(#{1,6})(\s.*)$/.exec(line);
+      return m ? `${'#'.repeat(Math.min(6, m[1].length + shift))}${m[2]}` : line;
+    })
+    .join('\n');
+}
+
+/** Each record's saved approval status, by stage id: what the packet prints under every record (L-355). */
+export function recordStatuses(bundle: Pick<ExportBundle, 'project' | 'template' | 'stages'>): Record<string, RecordStatus> {
+  const out: Record<string, RecordStatus> = {};
+  for (const stage of bundle.template.stages) out[stage.id] = recordStatus(stage, bundle.stages[stage.id]?.versions ?? [], bundle.project);
+  return out;
+}
+
+/**
+ * Several records, as one document (L-355): a table of them with their status, then each
+ * record under its own heading with its status line, written by code from the saved
+ * approvals, and its current text. Empty when none is written.
+ */
+function recordSetMarkdown(bundle: ExportBundle, records: readonly StageDefinition[]): string {
+  const { project, stages } = bundle;
+  const cell = (v: string) => v.replace(/\r?\n+/g, ' ').replace(/\|/g, '\\|').trim();
+  const statuses = recordStatuses(bundle);
+  const parts: string[] = [];
+  let written = 0;
+  for (const stage of records) {
+    const status = statuses[stage.id];
+    const body = readerBody(project, head(stages[stage.id]?.versions)?.content ?? '').trim();
+    if (body) written += 1;
+    parts.push(`## ${stage.label}`, '', `_${status.line}_`, '', body ? nestHeadings(body) : '_Not written yet._', '');
+  }
+  if (!written) return '';
+  const table = [
+    '| Record | Current version | Approval |',
+    '|---|---|---|',
+    ...records.map((s) => `| ${cell(s.label)} | ${statuses[s.id].current ? `v${statuses[s.id].current}` : 'not written yet'} | ${cell(statuses[s.id].approval || '—')} |`),
+  ];
+  const all = parts.join('\n');
+  const cited = sourcesSection(all, project.sources);
+  return `# ${project.title || 'Untitled project'}
+
+${table.join('\n')}
+
+${all.trim()}
+${cited ? `\n${cited}` : ''}${carriedSection(bundle)}`;
+}
+
 /**
  * The manuscript alone: title and chapters, for reading, copying and the
- * Word/PDF exports. Empty when nothing has been written.
+ * Word/PDF exports. Empty when nothing has been written. A project that delivers
+ * several records (`recordStages`) gets all of them, each with its status (L-355).
  */
 export function toManuscriptMarkdown(bundle: ExportBundle): string {
   const { project, template, stages } = bundle;
+  const records = recordStages(template, project);
+  if (records) return recordSetMarkdown(bundle, records);
   // The same text the objective check reads (5 Nov): one deliverable.
   const doc = deliverableDocument(template, stages as Parameters<typeof deliverableDocument>[1]);
   if (!doc) return '';
   const raw = doc.text;
-  // The work for its reader: no notes about the revision (28 Oct), unless the
-  // user asked for a change log. A list stage's document is left as stored.
-  const body = /^\s*[{[]/.test(raw) ? raw : withoutSourcesList(forReader(raw, asksForChangeLog(project), asksForReviewNote(project)));
+  const body = readerBody(project, raw);
   if (!body.trim()) return '';
   // The sources the work cites, listed once at the end (31 Oct).
   const cited = /^\s*[{[]/.test(raw) ? '' : sourcesSection(body, project.sources);
+  // The approval the deliverable asks for, as saved, when it asks for one (L-355).
+  const status = doc.stage.renderer === 'prose' || doc.stage.renderer === 'list' ? recordStatus(doc.stage, stages[doc.stage.id]?.versions ?? [], project) : null;
+  const line = status && status.kind !== 'none' ? `_${status.line}_\n\n` : '';
   return `# ${project.title || 'Untitled project'}
 
-${body.trim()}
+${line}${body.trim()}
 ${cited ? `\n${cited}` : ''}${carriedSection(bundle)}`;
 }
 
@@ -252,6 +329,9 @@ export function toMarkdown(bundle: ExportBundle): string {
       current.source_operation,
     ].filter(Boolean);
     lines.push(`_${provenance.join(' · ')}_`, '', `_${stampFor(stage.id, current)}_`, '');
+    // The approval as saved, the line every export prints (L-355).
+    const approval = recordStatus(stage, versions, project);
+    if (approval.kind !== 'none') lines.push(`_Approval: ${approval.approval}_`, '');
 
     const evaluation = evaluations[current.id];
     if (evaluation) {
@@ -306,6 +386,8 @@ export function toJson(bundle: ExportBundle): string {
       stage: project.stage,
       status: project.status,
       manual_checks: project.manual_checks,
+      // Which version each approval was given on (L-355): without it a tick cannot say what it approved.
+      manual_check_versions: project.manual_check_versions ?? {},
       session_facts: project.session_facts,
       created_at: project.created_at,
       updated_at: project.updated_at,
@@ -321,6 +403,7 @@ export function toJson(bundle: ExportBundle): string {
         renderer: s.renderer,
         status: stageStatus(state, s),
         skipped_reason: state.stages[s.id]?.skipped_reason ?? null,
+        approval_status: (({ kind, current, approvedOn, line }) => ({ kind, current, approved_on: approvedOn, line }))(recordStatus(s, stages[s.id]?.versions ?? [], project)),
       })),
     },
     // The record itself. `projects.stage` is a denormalised cursor; this is

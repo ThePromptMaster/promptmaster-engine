@@ -1,0 +1,157 @@
+import { describe, expect, it } from 'vitest';
+
+import { markdownToBlocks } from '@/lib/export/docx-export';
+import { nestHeadings, toJson, toManuscriptMarkdown, toMarkdown, type ExportBundle } from '@/lib/export/project-export';
+import { recordStages } from './record-set';
+import { recordStatus } from './record-status';
+import { BOOK_V1 } from './templates/book.v1';
+import { SINGLE_OUTPUT_V1 } from './templates/single-output.v1';
+import { initialState } from './engine';
+import type { StageDefinition, WorkflowTemplate } from './types';
+import type { ArtifactVersion, Project } from '@/types/project';
+
+/**
+ * 28 Nov (Sean, Northline): "Read the full set of deal records", Export → PDF and Word
+ * showed only the Legal Checklist, and no export said Committee v3 was still pending
+ * approval while its v1 approval stood in history (L-355).
+ */
+const APPROVE = 'committee_recommendation.approved';
+const stage = (id: string, label: string, approval = false, renderer: StageDefinition['renderer'] = 'prose') =>
+  ({
+    id, label, short_label: label, required: true, renderer, group: 'drafting', entry_guidance: '', expected_artifacts: [{ kind: 'output' }], recommended_modes: [], skip_reasons: [], transitions: {},
+    exit_criteria: [
+      { id: `${id}.written`, label: `${label} is written`, check: 'auto', rule: { type: 'artifact_non_empty' }, blocking: true },
+      ...(approval ? [{ id: APPROVE, label: 'I approve this baseline recommendation for internal planning only', check: 'manual', authority: 'reserved' }] : []),
+    ],
+  }) as unknown as StageDefinition;
+
+const NORTHLINE = {
+  key: 'custom_5cbe6ab96b', version: 1, name: 'Northline', nouns: { deliverable: 'set of deal records' },
+  stages: [stage('valuation', 'Valuation'), stage('investment_memo', 'Investment Memo'), stage('committee_recommendation', 'Committee Recommendation', true), stage('legal_checklist', 'Legal Checklist')],
+} as unknown as WorkflowTemplate;
+
+const OBJECTIVE =
+  'Fictional Northline PE handoff test. Save four independently openable, versioned records: Valuation, Investment Memo, Committee Recommendation, and Legal Checklist. Baseline adjusted EBITDA $12m includes an accepted $2m add-back; multiple 8x; net debt $16m; equity bid $72m. Committee approves the exact baseline recommendation for internal planning only while implied equity value covers the bid. Legal Checklist contains one independent open task, verify entity names. Leave it open. Keep prior versions and approval scope. No external action. Create the baseline only.';
+
+const v = (id: string, n: number, content: string, source_operation = 'agent_revise') => ({ id, version_number: n, content, source_operation, created_at: '2026-11-28T13:40:00Z', model: 'm', change_summary: null }) as unknown as ArtifactVersion;
+const at = (...versions: ArtifactVersion[]) => ({ artifact: null, versions });
+
+function northline(project: Partial<Project> = {}): ExportBundle {
+  return {
+    project: {
+      id: 'p', user_id: 'u', title: 'Northline — four-record PE handoff', objective: OBJECTIVE, output_format: '', audience: 'General', mode: 'architect', routine_decisions: 'handle',
+      manual_checks: {}, manual_check_versions: { [APPROVE]: 'c1' }, facts: [], sources: [],
+      ...project,
+    } as unknown as Project,
+    template: NORTHLINE,
+    state: initialState(NORTHLINE),
+    events: [],
+    stages: {
+      valuation: at(v('v1', 1, '# Northline PE: Valuation\n\n## Result\n\nImplied equity value: $80m.', 'agent_draft'), v('v3', 3, '# Northline PE: Valuation\n\n## Result\n\nImplied equity value: $64m.')),
+      investment_memo: at(v('m3', 3, '# Northline PE: Investment Memo\n\nThe valuation supports the $62m bid.')),
+      committee_recommendation: at(v('c1', 1, '# Northline PE: Committee Recommendation\n\nThe committee approves the $72m bid.', 'agent_draft'), v('c3', 3, '# Northline PE: Committee Recommendation\n\n## Recommendation\n\nThe $62m bid passes the valuation test.')),
+      legal_checklist: at(v('l4', 4, '# Northline PE: Legal Checklist\n\n## Tasks\n\n| # | Task | Status |\n|---|---|---|\n| 1 | Verify entity names | Open |')),
+    },
+    evaluations: {},
+  };
+}
+
+describe('the records a project delivers (L-355)', () => {
+  it('Northline: the four records the brief names, in workflow order', () => {
+    expect(recordStages(NORTHLINE, { objective: OBJECTIVE })?.map((s) => s.id)).toEqual(['valuation', 'investment_memo', 'committee_recommendation', 'legal_checklist']);
+  });
+
+  it('a brief that names one stage, or none, is one document', () => {
+    expect(recordStages(NORTHLINE, { objective: 'Write the Valuation for Northline.' })).toBeNull();
+    expect(recordStages(NORTHLINE, { objective: '' })).toBeNull();
+  });
+
+  it('two names in one sentence that asks for no separate records are not a set', () => {
+    expect(recordStages(NORTHLINE, { objective: 'Use the Valuation and the Legal Checklist to brief me in one memo.' })).toBeNull();
+  });
+
+  it('a book and the single-output workflow keep their one document', () => {
+    expect(recordStages(BOOK_V1, { objective: 'Write two separately approved records: Research and Drafting.' })).toBeNull();
+    expect(recordStages(SINGLE_OUTPUT_V1, { objective: 'Review it and give me the Output.' })).toBeNull();
+  });
+});
+
+describe('a record’s saved approval, in one line (L-355)', () => {
+  const committee = NORTHLINE.stages[2];
+  const versions = northline().stages.committee_recommendation.versions;
+
+  it('given on v1, taken back when Go went back to the stage: approved on v1, v3 pending', () => {
+    const s = recordStatus(committee, versions, { manual_checks: {}, manual_check_versions: { [APPROVE]: 'c1' } });
+    expect(s.kind).toBe('reapprove');
+    expect(s.line).toBe('v3 current · approved on v1 (an earlier version) · v3 pending approval');
+  });
+
+  it('still ticked on v1 while v3 is current reads the same: the rail says Re-approve', () => {
+    expect(recordStatus(committee, versions, { manual_checks: { [APPROVE]: true }, manual_check_versions: { [APPROVE]: 'c1' } }).kind).toBe('reapprove');
+  });
+
+  it('given on the current version: approved', () => {
+    expect(recordStatus(committee, versions, { manual_checks: { [APPROVE]: true }, manual_check_versions: { [APPROVE]: 'c3' } }).line).toBe('v3 current · approved');
+  });
+
+  it('never given: pending; a record that asks none says so', () => {
+    expect(recordStatus(committee, versions, { manual_checks: {}, manual_check_versions: {} }).line).toBe('v3 current · pending approval');
+    expect(recordStatus(NORTHLINE.stages[0], northline().stages.valuation.versions, {}).line).toBe('v3 current · no approval asked');
+  });
+
+  it('a delegable approval Go handles is not the user’s to show', () => {
+    const delegable = { ...committee, exit_criteria: committee.exit_criteria.map((c) => (c.check === 'manual' ? { ...c, authority: 'delegable' } : c)) } as StageDefinition;
+    expect(recordStatus(delegable, versions, { routine_decisions: 'handle' }).kind).toBe('none');
+    expect(recordStatus(delegable, versions, { routine_decisions: 'ask' }).kind).toBe('pending');
+  });
+});
+
+describe('the full set, in every document export (L-355)', () => {
+  const doc = toManuscriptMarkdown(northline());
+
+  it('has all four records, in order, each under its own heading with its status', () => {
+    const heads = [...doc.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
+    expect(heads).toEqual(['Valuation', 'Investment Memo', 'Committee Recommendation', 'Legal Checklist']);
+    expect(doc).toContain('## Committee Recommendation\n\n_v3 current · approved on v1 (an earlier version) · v3 pending approval_');
+    expect(doc).toContain('## Valuation\n\n_v3 current · no approval asked_');
+    expect(doc).toContain('Implied equity value: $64m.');
+    expect(doc).not.toContain('$80m');
+    expect(doc).toContain('| Verify entity names | Open |');
+  });
+
+  it('opens with a table of the records, their versions and approvals', () => {
+    expect(doc).toContain('| Record | Current version | Approval |');
+    expect(doc).toContain('| Committee Recommendation | v3 | approved on v1 (an earlier version) · v3 pending approval |');
+    expect(doc).toContain('| Legal Checklist | v4 | no approval asked |');
+  });
+
+  it("a record's own headings sit under its heading, and the document has one title", () => {
+    expect(doc.match(/^# /gm)).toHaveLength(1);
+    expect(doc).toContain('### Northline PE: Legal Checklist\n\n#### Tasks');
+  });
+
+  it('Markdown and JSON carry the same approval status', () => {
+    expect(toMarkdown(northline())).toContain('_Approval: approved on v1 (an earlier version) · v3 pending approval_');
+    const json = JSON.parse(toJson(northline()));
+    expect(json.project.manual_check_versions).toEqual({ [APPROVE]: 'c1' });
+    expect(json.workflow_template.stages[2].approval_status).toMatchObject({ kind: 'reapprove', current: 3, approved_on: 1 });
+  });
+
+  it('Word gets the same: a heading per record and its status line', () => {
+    const blocks = markdownToBlocks(doc);
+    expect(blocks.flatMap((b) => (b.kind === 'h1' ? [b.text] : []))).toEqual(['Valuation', 'Investment Memo', 'Committee Recommendation', 'Legal Checklist']);
+    expect(blocks.some((b) => 'text' in b && b.text === 'v3 current · approved on v1 (an earlier version) · v3 pending approval')).toBe(true);
+  });
+
+  it('a record not written yet is still listed', () => {
+    const b = northline();
+    b.stages.legal_checklist = at();
+    expect(toManuscriptMarkdown(b)).toContain('## Legal Checklist\n\n_not written yet_\n\n_Not written yet._');
+  });
+});
+
+describe('nested headings', () => {
+  it('leaves code fences alone and never goes past six', () => {
+    expect(nestHeadings('# A\n```\n# not a heading\n```\n###### deep')).toBe('### A\n```\n# not a heading\n```\n###### deep');
+  });
+});
