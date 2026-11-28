@@ -7136,3 +7136,17 @@ Limits:
   provenance first.
 - Which fact it replaces is a reading of words (the record id, the field or the old value); a fact that
   states the old date without the record id or field is not superseded and both stay current.
+
+### L-360 — A stage a brief or fact change named is rewritten, even when earlier stages also changed (2026-11-28)
+Production hand pass of L-358 (Northline rebuild): "Legal counsel has verified the entity names against the signed
+charter and acquisition agreement" reopened Legal Checklist with the right reason ("It lists 'Verify entity names'
+as Open … but legal counsel has now verified …"). Legal was also waiting after three earlier records had been
+repaired, so Go's recheck asked whether Legal relied on those (`keptAfterCheck`, L-246), heard no, and closed v1
+with the task still Open: the result Sean saw in Legal v4, by another road.
+
+Why: the keep-as-is check skips a stage reopened only by a brief or fact change because it then finds no earlier
+stage changed. When earlier stages had also changed, it ran and judged only those.
+
+Now: a stage that a `brief_changed` since its current version names in `affected` (not one only offered from the
+side chat) is rewritten for that reason; the keep-as-is check is not run on it (`reopenedByBriefChange`,
+`lib/agent/recheck-first.ts`).

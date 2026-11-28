@@ -16,7 +16,7 @@
  */
 
 import type { StageArtifactBundle } from '@/lib/workflow/digest';
-import type { WorkflowTemplate } from '@/lib/workflow/types';
+import type { WorkflowEvent, WorkflowTemplate } from '@/lib/workflow/types';
 
 export interface UpstreamChange {
   stageId: string;
@@ -65,4 +65,29 @@ export function upstreamChanges(
     });
   }
   return out;
+}
+
+/**
+ * Whether a change to the brief or the facts since this stage's current version named it
+ * (L-360). Such a stage is rewritten for that reason, never closed as it is because the
+ * earlier stages that also changed are ones it did not rely on.
+ *
+ * 28 Nov, production hand pass (Northline rebuild): "Legal counsel has verified the entity
+ * names" reopened Legal Checklist ("It lists 'Verify entity names' as Open … but legal
+ * counsel has now verified …"). Legal was also waiting after three earlier records were
+ * repaired, so the recheck asked whether it relied on those, heard no, and closed v1 with the
+ * task still Open: Sean's Legal v4 outcome again, by another road. A change Go offered from
+ * the side chat and the user has not taken (`offered`) reopens nothing, so it counts for nothing here.
+ */
+export function reopenedByBriefChange(
+  events: readonly Pick<WorkflowEvent, 'type' | 'created_at' | 'payload'>[],
+  targetId: string,
+  since: string | null | undefined
+): boolean {
+  return events.some((e) => {
+    if (e.type !== 'brief_changed' || (since && e.created_at <= since)) return false;
+    const p = (e.payload ?? {}) as { affected?: unknown; offered?: unknown; presentation_only?: unknown };
+    if (p.offered === true || p.presentation_only === true || !Array.isArray(p.affected)) return false;
+    return p.affected.some((a) => (a as { stage_id?: unknown })?.stage_id === targetId);
+  });
 }

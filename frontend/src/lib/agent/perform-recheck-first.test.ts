@@ -118,6 +118,32 @@ describe('a reopened stage is checked before it is rewritten (17 Nov)', () => {
     expect(generateStageArtifact).toHaveBeenCalled();
   });
 
+  // 28 Nov, production hand pass (Northline, L-360): Legal was named by "counsel has verified the
+  // entity names" and also waiting after three earlier records changed; the check of those closed
+  // it as it was, with the task still Open.
+  it('a stage a brief or fact change named since its version is rewritten, though earlier stages also changed', async () => {
+    assessChange.mockResolvedValue({ kind: 'fact', affected: [], calculations_hold: true });
+    const c = ctx();
+    c.loadEvents = async () => [
+      { type: 'brief_changed', stage_id: 'output', created_at: '2026-11-15T01:53:00Z', payload: { field: 'facts', affected: [{ stage_id: 'realign', reason: 'It lists the task as open, but it is now done.' }] } },
+    ] as never;
+    await performStep(c);
+    expect(assessChange).not.toHaveBeenCalled();
+    expect(generateStageArtifact).toHaveBeenCalled();
+  });
+
+  it('a change offered from the side chat and not taken, or one before the stage was written, does not count', async () => {
+    assessChange.mockResolvedValue({ kind: 'fact', affected: [], calculations_hold: true });
+    const c = ctx();
+    c.loadEvents = async () => [
+      { type: 'brief_changed', stage_id: 'output', created_at: '2026-11-15T01:53:00Z', payload: { field: 'facts', offered: true, affected: [], proposed: [{ stage_id: 'realign', reason: 'x' }] } },
+      { type: 'brief_changed', stage_id: 'output', created_at: '2026-11-13T00:00:00Z', payload: { field: 'facts', affected: [{ stage_id: 'realign', reason: 'old' }] } },
+    ] as never;
+    await performStep(c);
+    expect(assessChange).toHaveBeenCalled();
+    expect(generateStageArtifact).not.toHaveBeenCalled();
+  });
+
   it('nothing earlier changed (a brief change reopened it): no check, rewritten as before', async () => {
     const same = bundles([v('o3', 3, 'Same.', '2026-11-14T00:00:00Z')]);
     await performStep(ctx(same));
