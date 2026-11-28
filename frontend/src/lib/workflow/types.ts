@@ -448,6 +448,12 @@ export type WorkflowEventType =
    */
   | 'approval_declined'
   /**
+   * A reviewer answered a review link (28 Nov, L-348), written by `review_respond`. payload:
+   * review_id, version_id, version_number, decision ('approved' | 'declined' | 'commented'), by,
+   * by_email, note, criterion_id. Actor user (the reviewer, a person); never a run.
+   */
+  | 'review_answered'
+  /**
    * The brief changed (5 Oct). payload: field, kind ('fact' | 'intent' |
    * 'wording'), presentation_only, affected [{stage_id, reason}]. Marks only
    * the affected done stages for recheck.

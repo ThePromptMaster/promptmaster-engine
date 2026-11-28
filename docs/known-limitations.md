@@ -6984,3 +6984,41 @@ Limits:
 - Which records the decline reopens is the change check's reading of the fact; a record that relies on the
   decision without saying so is not reopened.
 - Taking a decline back retires its fact but does not reopen what was repaired for it.
+
+### L-348 — One version sent to one reviewer, and their decision back on that version (2026-11-28)
+Sean, 28 Nov, emails 4 and 5: "From a stage, a team member could send a specific version to a colleague
+or an outside client for review … A client should only see the material and comments we deliberately
+shared with them … Inside the project, I'd want to see who has the review, whether they responded, and
+which version their decision applies to … The team should also be able to revoke access." And the first
+test: "one test user would request a review of a specific version of the Committee recommendation. A
+second test user would open the request, see only the material shared with them, and decline the $62M
+bid … If a newer draft is saved while the review is open, the response should still land on the version
+the reviewer actually saw."
+
+Before: nothing. Who had which version was the owner's own note (`version_shared`, L-289); every table
+is private to its owner.
+
+Now (migration `20261227000100`):
+- **Sending.** On a stage, "Send vN for review": the reviewer's name, optionally their email, what is
+  asked (approve or decline one of the stage's reserved approvals, comments, or read only) and a note.
+  The link is copied; it is also recorded as the version sent to them (`version_shared`). The stage lists
+  each request with the version, waiting / approved / declined / commented / withdrawn, the reviewer's
+  note, "v4 saved since; their answer stays on v3", and Withdraw link.
+- **What the reviewer sees** (`/review/<token>`, public): the project and stage names, the version's text
+  as the database copied it from that version when the link was made, the sender's note, and what is
+  asked; nothing else of the project. Reading needs only the link. Answering needs a signed-in account,
+  and when the invite names an email, that account (decided 28 Nov). A withdrawn link shows nothing.
+- **The answer** (`review_respond`, a security-definer function) is written on the version the reviewer
+  saw: a `review_answered` event; for a decide request, the decline (`approval_declined`, via review,
+  L-347) or the approval on that version, so a newer version shows as needing re-approval; and the
+  decision as a fact, which reopens what still says otherwise. Go's approval stop says who has the
+  review and since when, while it waits.
+- Approval of the wording is the reserved approval; a link never authorises sending or anything else.
+
+Limits:
+- PromptMaster does not send the link: it is copied and sent by the user.
+- One reviewer per link, one answer per link; no comments thread, no team accounts. A reviewer without an
+  account signs up or continues as a guest to answer (a guest has no email, so it can answer only an
+  invite that names none).
+- The approval a reviewer gives is recorded as the approval itself; the project's owner sees who gave
+  it in the stage's review list and the timeline, not on the checklist row.

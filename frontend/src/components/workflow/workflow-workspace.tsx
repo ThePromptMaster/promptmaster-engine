@@ -1,5 +1,8 @@
 'use client';
 
+import { ReviewRequests } from './review-requests';
+import { createReviewRequest, listReviewRequests, revokeReviewRequest, type ReviewRequest } from '@/lib/supabase/reviews';
+import { reviewerLabel, reviewsForStage, waitingReview } from '@/lib/workflow/reviews';
 import { heldStages, mismatchOutstanding } from '@/lib/folders/holds';
 import { HeldStageNotice } from '@/components/folders/held-stage-notice';
 import { MismatchChoice } from '@/components/folders/mismatch-choice';
@@ -794,6 +797,20 @@ export function WorkflowWorkspace({
   const reapprove = useMemo(() => reapprovalByStage(outstanding), [outstanding]);
   // Stages whose approval was declined on their current text (L-347): drawn "declined" on the rail.
   const declinedStages = useMemo(() => declinedByStage(context.declined ?? {}), [context.declined]);
+  // Review links sent from this project (28 Nov, L-348): read again whenever the log moves, since a
+  // reviewer's answer arrives as an event.
+  const [reviews, setReviews] = useState<ReviewRequest[]>([]);
+  const reloadReviews = useCallback(async () => {
+    try {
+      setReviews(await listReviewRequests(project.id));
+    } catch {
+      /* the panel shows what it last read */
+    }
+  }, [project.id]);
+  const eventCount = events?.length ?? 0;
+  useEffect(() => {
+    void reloadReviews();
+  }, [reloadReviews, eventCount]);
   const progress = useMemo(() => progressSummary(template, state, reapprove), [template, state, reapprove]);
   // "12 done · 1 left open · 0 to go" rather than "12 done · 1 to go" on a
   // finished project: a stage moved past is named for what it is.
@@ -2249,6 +2266,10 @@ export function WorkflowWorkspace({
       tick: (criterionId: string, reason?: string, onStageId?: string) => handleToggleManual(criterionId, true, reason, onStageId),
       decide: decideApproval,
       decline: declineApproval,
+      reviewWaiting: (criterionId: string) => {
+        const r = waitingReview(reviews, criterionId);
+        return r ? { who: reviewerLabel(r), version: r.version_number, date: new Date(r.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) } : null;
+      },
       approverOf: (criterionId: string, onStageId: string) => {
         const s = template.stages.find((x) => x.id === onStageId);
         const c = s?.exit_criteria.find((x) => x.id === criterionId);
@@ -2350,7 +2371,7 @@ export function WorkflowWorkspace({
         panel.scrollIntoView({ block: 'center' });
       },
     }),
-    [project, goRunId, materialiseOutline, refreshEvents, setBlocked, handleToggleManual, decideApproval, onReload, transitions, handleTransition, state, appendEvent, template, bundles, appendStageVersion, stage?.label, t]
+    [project, goRunId, materialiseOutline, refreshEvents, setBlocked, handleToggleManual, decideApproval, declineApproval, reviews, onReload, transitions, handleTransition, state, appendEvent, template, bundles, appendStageVersion, stage?.label, t]
   );
 
   // 12 Nov (a client): "If one answer clears three blockers, Go should ask
@@ -3464,6 +3485,31 @@ export function WorkflowWorkspace({
             }}
             onUndo={async (record) => {
               await appendEvent({ type: 'version_shared', stage_id: stage.id, actor: 'user', payload: undoPayload(record) });
+            }}
+          />
+          <ReviewRequests
+            head={headVersion ? { id: headVersion.id, version_number: headVersion.version_number } : null}
+            approvals={stage.exit_criteria.filter((c) => c.check === 'manual' && c.authority !== 'delegable').map((c) => ({ id: c.id, label: c.label }))}
+            rows={reviewsForStage(reviews, stage.id)}
+            canSend={Boolean(appendStageVersion) && project.status !== 'finalized'}
+            onCreate={async (input) => {
+              if (!headVersion) throw new Error(tr('wserr.noChange'));
+              const made = await createReviewRequest(project, {
+                stageId: stage.id, versionId: headVersion.id, criterionId: input.criterionId, ask: input.ask,
+                reviewerName: input.reviewerName, reviewerEmail: input.reviewerEmail, message: input.message,
+                snapshot: { project_title: project.title || '', stage_label: stage.label, approval: stage.exit_criteria.find((c) => c.id === input.criterionId)?.label ?? '' },
+              });
+              // Who has which version (L-289): a review link is the version sent.
+              await appendEvent({
+                type: 'version_shared', stage_id: stage.id, actor: 'user',
+                payload: sharedPayload({ recordId: newRecordId(), versionId: headVersion.id, versionNumber: headVersion.version_number, to: reviewerLabel(made), on: new Date().toISOString().slice(0, 10), how: 'review link' }),
+              }).catch(() => undefined);
+              await reloadReviews();
+              return made;
+            }}
+            onRevoke={async (id) => {
+              await revokeReviewRequest(id);
+              await reloadReviews();
             }}
           />
           <FinalCheckNote state={finalCheck} />

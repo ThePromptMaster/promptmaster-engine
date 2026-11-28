@@ -125,6 +125,7 @@ export const DECISIONS: Partial<Record<WorkflowEvent['type'], string>> = {
   revision_refused: 'A revision was refused',
   version_shared: 'Recorded who has a version',
   approval_declined: 'Declined an approval',
+  review_answered: 'A reviewer answered',
   version_predates_change: 'Saved from the project before a change; reopened',
 };
 
@@ -175,6 +176,10 @@ export function projectTimeline(
           ? `They keep their version. ${typeof p.note === 'string' ? p.note : ''}`.trim()
           : `v${p.version_number} to ${p.to}, ${p.on}${how}`;
       }
+    }
+    if (e.type === 'review_answered') {
+      const p = e.payload ?? {};
+      reason = `${typeof p.by === 'string' ? p.by : ''}: ${p.decision} v${p.version_number}${typeof p.note === 'string' && p.note ? ` — ${p.note}` : ''}`;
     }
     if (e.type === 'approval_declined') {
       const p = e.payload ?? {};

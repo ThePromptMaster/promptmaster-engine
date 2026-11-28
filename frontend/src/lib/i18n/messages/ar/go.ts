@@ -185,6 +185,7 @@ export const ar: Record<keyof typeof en, string> = {
   'nyc.sayDecision': 'ما تقرره (اختياري). يُسجَّل مع موافقتك.',
   'nyc.chooseOnCard': 'اختر خيارًا',
   'nyc.thenResume': 'ثم اضغط «استئناف».',
+  'nyc.reviewWaiting': 'أُرسل إلى {who} لمراجعة الإصدار {version} في {date}: سيصل رده هنا. ولا يزال بإمكانك أن تقرر بنفسك.',
   'gt.label': 'ما يجوز لـ Go فعله',
   'gt.auto': 'يمضي Go عبر المراحل ويتوقف حين يحتاج إليك. وإنهاء المشروع دائمًا بنقرة منك.',
   'gt.checkpoint': 'يعمل Go وحده ويتوقف لأخذ موافقتك قبل الخطوات المهمة.',

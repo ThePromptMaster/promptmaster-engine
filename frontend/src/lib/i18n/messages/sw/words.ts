@@ -7,6 +7,7 @@ export const sw: Record<keyof typeof en, string> = {
   "tw:Took back a record of who has a version": "Rekodi ya nani ana toleo imeondolewa",
   "tw:Declined an approval": "Idhini ilikataliwa",
   "tw:Took back a decline": "Kukataa kulirudishwa",
+  "tw:A reviewer answered": "Mkaguzi amejibu",
   "tw:Your change reopened later stages": "Badiliko lako limefungua tena hatua zinazofuata",
   "tw:Checked after a change and kept": "Imekaguliwa baada ya badiliko na kubaki",
   'tw:Objective is stated': 'Lengo limeelezwa',

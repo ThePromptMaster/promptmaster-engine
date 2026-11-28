@@ -55,6 +55,7 @@ const UNION: WorkflowEventType[] = [
   'version_shared',
   'version_predates_change',
   'approval_declined',
+  'review_answered',
 ];
 
 function checkConstraintValues(): string[] {

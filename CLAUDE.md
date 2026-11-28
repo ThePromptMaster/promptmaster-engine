@@ -156,6 +156,8 @@ A project pins a **workflow template version** (`projects.workflow_template_id`)
 
 **A reserved approval can be declined on the version it was asked of** (28 Nov, L-347): an `approval_declined` event (`lib/workflow/declines.ts`, `declinedNow`) makes the criterion decided, not approved, through `StageContext.declined`; the earlier approval stays on its version, the rail, status line, Latest update, writers (`decisions_pending`) and `recordStatus` say Declined, and the decline is also the user's fact so what states otherwise is reopened.
 
+**One version can be sent to one reviewer by link** (28 Nov, L-348): `review_requests` (owner-only RLS; the snapshot is copied from the version by trigger), read and answered only through `review_open`/`review_respond` (security definer, token-checked, answering needs a signed-in account matching any invited email); the answer lands on the version the reviewer saw as `review_answered` plus the decline or approval and a fact. `/review/[token]` is public; `components/workflow/review-requests.tsx` sends, lists and withdraws.
+
 **What PromptMaster can verify is a rule; what is left is the user's approval, worded in the first person** ("I approve this analysis plan for execution"). The checklist groups them as "PromptMaster verified" and "You approve".
 
 **Exit criteria are declarative predicates evaluated by pure functions** — never an LLM call. A gate that fails because a model timed out is a gate users learn to resent. Unknown rule types degrade to a manual checklist item rather than throwing.

@@ -185,6 +185,7 @@ export const zh: Record<keyof typeof en, string> = {
   'nyc.sayDecision': '你的决定（可选）。它会与你的批准一起记录。',
   'nyc.chooseOnCard': '选择一个选项',
   'nyc.thenResume': '然后按“继续”。',
+  'nyc.reviewWaiting': '已于 {date} 将 v{version} 发给 {who} 审阅：对方的回复会显示在这里。你仍可自行决定。',
   'gt.label': 'Go 可以做什么',
   'gt.auto': 'Go 会推进各阶段，需要你时就停下。完成项目始终需要你亲自点击。',
   'gt.checkpoint': 'Go 自行工作，在重要操作前停下等待你的批准。',

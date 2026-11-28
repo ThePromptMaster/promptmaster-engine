@@ -7,6 +7,7 @@ export const ar: Record<keyof typeof en, string> = {
   "tw:Took back a record of who has a version": "أُلغي سجل لمن لديه إصدار",
   "tw:Declined an approval": "رُفضت موافقة",
   "tw:Took back a decline": "أُلغي رفض",
+  "tw:A reviewer answered": "ردّ المراجع",
   "tw:Your change reopened later stages": "أعاد تغييرك فتح مراحل لاحقة",
   "tw:Checked after a change and kept": "رُوجع بعد تغيير وأُبقي",
   'tw:Objective is stated': 'الهدف مذكور',
