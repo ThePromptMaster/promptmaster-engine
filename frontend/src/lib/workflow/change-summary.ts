@@ -67,6 +67,11 @@ export interface ChangeSummaryInput {
   manualChecks: Record<string, boolean> | null | undefined;
   /** Stages whose readers have an older version (`sentSuperseded`, L-289). */
   sentBehind?: readonly SentBehind[];
+  /**
+   * Stages with a version saved since the change, first drafts too (28 Nov, Sean, Quartz; L-343): the
+   * card said only "Brief — redone" while Go wrote the drafts and the pack from the new date.
+   */
+  writtenSince?: readonly string[];
 }
 
 interface SetAside {
@@ -101,6 +106,7 @@ export function changeSummary(input: ChangeSummaryInput): ChangeSummary {
     const st = state.stages[id];
     if (st?.status === 'stale' && st.stale && st.stale.since >= since) touched.add(id);
   }
+  for (const id of input.writtenSince ?? []) touched.add(id);
   const after = events.filter((e) => e.created_at >= since);
   // And what Go repaired or checked because of it, once that is done: a check repaired after the
   // costs changed was listed as untouched (22 Nov, production pass on the vendor example).

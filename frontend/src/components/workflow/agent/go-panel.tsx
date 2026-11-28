@@ -161,7 +161,7 @@ export function GoPanel({
   /** The latest update to the project: what it touched, the tasks since, and any blocked check (L-321). */
   latestUpdate?: LatestUpdate | null;
   /** Opens a stage from the latest update. */
-  onOpenStage?: (stageId: string) => void;
+  onOpenStage?: (stageId: string, heading?: string) => void;
   /** The mismatch card for a stop on a folder rule and a note (L-280), by its conflict id; null once chosen. */
   folderChoice?: (conflictId: string) => ReactNode;
   /** "Routine decisions": who may decide an approval Go can check (5 Oct). */

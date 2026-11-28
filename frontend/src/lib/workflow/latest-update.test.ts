@@ -120,3 +120,61 @@ describe('changes entered one after another are one update (27 Nov, production p
     expect(u.what[0]).toBe('D2: Elena approves the award to V-B Briar for $40,500 all-in.');
   });
 });
+
+// 28 Nov (Sean, Quartz; L-343): "Latest update showed 'Brief — redone, now v2.' I had to open Drafts to see
+// what Go did with the rest … I want to be able to open the revised schedule and handoff, see that the
+// notice is waiting on approval, and see that the stock checklist is still usable." And: "Latest update …
+// left out Final pack v4 even though Go was asking me to approve it."
+describe('the latest update names every record Go wrote after the change, by part', () => {
+  const at = '2026-11-28T06:13:20Z';
+  const q2: WorkflowEvent = { type: 'brief_changed', stage_id: 'brief', actor: 'user', created_at: at, payload: { kind: 'fact', field: 'facts', before: '- Launch: Tuesday', after: '- Launch: Tuesday\n- Confirmed decision Q2: the launch moves to Thursday December 10 at 11 a.m.', affected: [] } };
+  const pack = (time: string, notice: string) => `# Pack\n## Schedule\n- Service at ${time}\n## Staff handoff\n- Staff at ${time}\n## Rider notice\n"${notice}"\n## Stock checklist\n- Count 24 bundles.`;
+  const versions: Record<string, { version_number: number; created_at: string; content: string }[]> = {
+    brief: [{ version_number: 1, created_at: '2026-11-28T06:12:50Z', content: 'Brief' }, { version_number: 2, created_at: '2026-11-28T06:14:00Z', content: 'Brief Q2' }],
+    drafts: [{ version_number: 1, created_at: '2026-11-28T06:16:00Z', content: pack('11 a.m.', 'Launches Thursday 11 a.m.') }],
+    pack: [
+      { version_number: 3, created_at: '2026-11-28T06:00:00Z', content: pack('10 a.m.', 'Launches Tuesday 10 a.m.') },
+      { version_number: 4, created_at: '2026-11-28T06:20:00Z', content: pack('11 a.m.', 'Launches Thursday 11 a.m.') },
+    ],
+  };
+  const summary = {
+    usable: [],
+    redoing: [
+      { stageId: 'brief', state: 'updated' as const, version: 2 },
+      { stageId: 'drafts', state: 'updated' as const, version: 1 },
+    ],
+    needsYou: [{ kind: 'approval' as const, stageId: 'pack', text: 'I approve the finished launch pack' }],
+  };
+
+  it('a first draft written since is "written", not missing', () => {
+    const u = latestUpdate({ events: [q2], state: { stages: {} } as never, summary, steps: [], tasks: [], onHold: 0, versions: (id) => versions[id] ?? [] });
+    expect(u?.records.find((r) => r.stageId === 'drafts')).toMatchObject({ state: 'written', version: 1 });
+    expect(u?.records.find((r) => r.stageId === 'brief')).toMatchObject({ state: 'redone', version: 2 });
+  });
+
+  it('Final pack v4, which Go asks to be approved, is listed with the parts that changed', () => {
+    const u = latestUpdate({ events: [q2], state: { stages: {} } as never, summary, steps: [], tasks: [], onHold: 0, versions: (id) => versions[id] ?? [] });
+    const pack4 = u?.records.find((r) => r.stageId === 'pack');
+    expect(pack4).toMatchObject({ state: 'awaiting_approval', version: 4 });
+  });
+
+  it('a redone record says which parts changed and which are still usable', () => {
+    const redone = { ...summary, redoing: [{ stageId: 'pack', state: 'updated' as const, version: 4 }], needsYou: [] };
+    const u = latestUpdate({ events: [q2], state: { stages: {} } as never, summary: redone, steps: [], tasks: [], onHold: 0, versions: (id) => versions[id] ?? [] });
+    expect(u?.records[0].parts).toEqual([
+      { name: 'Schedule', state: 'revised' },
+      { name: 'Staff handoff', state: 'revised' },
+      { name: 'Rider notice', state: 'revised' },
+      { name: 'Stock checklist', state: 'unchanged' },
+    ]);
+  });
+
+  it('a record waiting for its update shows the decision it has not taken in', () => {
+    const waiting = { usable: [], redoing: [{ stageId: 'brief', state: 'waiting' as const }], needsYou: [] };
+    const u = latestUpdate({
+      events: [q2], state: { stages: {} } as never, summary: waiting, steps: [], tasks: [], onHold: 0, versions: (id) => versions[id] ?? [],
+      outdated: () => ({ stageId: 'brief', version: 1, later: [{ factId: 'f7', ids: ['D7'], statement: 'D7: The director withdraws D6.', at }], more: 0, carriedBy: null }),
+    });
+    expect(u?.records[0]).toMatchObject({ state: 'waiting', latest: { statement: 'D7: The director withdraws D6.', factId: 'f7' } });
+  });
+});

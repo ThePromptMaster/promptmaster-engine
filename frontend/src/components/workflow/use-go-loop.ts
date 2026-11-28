@@ -1,5 +1,6 @@
 'use client';
 
+import { checkVerdict as checkVerdictOf } from '@/lib/workflow/check-verdict';
 import { carriedKeys, carryThisRun, fixesToCarry, returnWorkToCarry } from '@/lib/agent/manuscript-fixes';
 import { unmetElsewhere, unmetOfJudged } from '@/lib/agent/unmet-owner';
 import { shownStepActionLabel } from '@/lib/i18n/go';
@@ -1104,11 +1105,18 @@ export function useGoLoop(opts: Options) {
         const offered = withoutOverride(
           allowedActions(o.template, o.state, o.stage, hasDraft, toolsFor(o.project), facts, !o.deliverableDone && current.policy === 'autonomous' && o.project.routine_decisions === 'handle'), stageEvaluation.canAdvance, current.policy
         );
+        // A stage whose latest check failed is not ready, whatever its own criteria say: Go may not move it
+        // on (`checkVerdict` in perform), so it keeps the full allowance to revise it rather than the smaller
+        // one for a ready stage, and moving on is not offered while it can still revise (28 Nov, production
+        // pass on the Larkspur rebuild: the cap took away every revision, the only move left was to move on,
+        // which was refused twice, and the run failed).
+        const checkFailed = Boolean(checkVerdictOf(o.latestEvaluation, o.bundles[o.stage.id]?.versions.at(-1)?.id, o.stage));
+        const canRevise = checkFailed && !polishCapped(polishedHere, false, isSetupStage(o.stage));
         const allowed = withoutSettledRuns(withoutEndlessPolish(
           // Asked once: if the user stayed, the stage is to be done.
-          offered.filter((k) => (k !== 'propose_skip' || !proposedSkipHere) && (k !== 'propose_statuses' || !proposedStatusesHere)),
+          offered.filter((k) => (k !== 'propose_skip' || !proposedSkipHere) && (k !== 'propose_statuses' || !proposedStatusesHere) && !(canRevise && k === 'advance_stage')),
           polishedHere,
-          stageEvaluation.canAdvance,
+          stageEvaluation.canAdvance && !checkFailed,
           Boolean(unsavedDerivation([...priorStepsRef.current, ...stepsRef.current], o.stage.id)),
           isSetupStage(o.stage),
           Boolean(facts.draft && !facts.draft.checked)
