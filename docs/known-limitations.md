@@ -7150,3 +7150,19 @@ stage changed. When earlier stages had also changed, it ran and judged only thos
 Now: a stage that a `brief_changed` since its current version names in `affected` (not one only offered from the
 side chat) is rewritten for that reason; the keep-as-is check is not run on it (`reopenedByBriefChange`,
 `lib/agent/recheck-first.ts`).
+
+### L-361 — A record that says an approval holds is flagged in every document export (2026-11-28)
+Sean, 28 Nov, Northline PE: "Any memo that still implies approval should be updated or visibly flagged … and the
+full packet should include all four records and show the same decision." Investment Memo v3 said "The committee's
+internal-planning approval holds only while implied equity value covers the bid, and that condition is met" while
+Committee v3 waited for re-approval, and later while it stood declined.
+
+Now: under each record's status line, the reader, the print view, Word and the other document exports, and the
+Markdown record, print one line written by code for each sentence that states a reserved decision as made or in
+force while the saved record says otherwise (`recordFlags`, `lib/workflow/record-flags.ts`, reading the L-346
+`decisionClaims` against `decisionsPending` with the L-347 declines): "Flag: this record says "…", but Committee
+Recommendation v3 is pending approval (approved on v1 only)." or "… was declined on v3 (Investment committee)." Go's
+check still rewrites the sentence (L-346); the flag shows it until then.
+
+Limits: the sentences `decisionClaims` reads (affirmative claims and "X's approval holds/stands"); a claim worded
+otherwise is not flagged.

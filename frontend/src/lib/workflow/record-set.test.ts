@@ -171,3 +171,33 @@ describe('a brief typed in a hurry still names its records (L-355 follow-up)', (
     expect(namedAs('Valuation', 'the Vluaton record')).toBeNull();
   });
 });
+
+describe('a record that says an approval holds is flagged in the packet (L-361)', () => {
+  const MEMO_V3 = '# Northline PE: Investment Memo\n\n## Conclusion\n\nAt baseline, the valuation supports the $62m bid. The committee\'s internal-planning approval holds only while implied equity value covers the bid, and that condition is met.';
+  const withMemo = (extra: Partial<Project> = {}) => {
+    const b = northline(extra);
+    b.stages.investment_memo = at(v('m3', 3, MEMO_V3));
+    return b;
+  };
+
+  it('while Committee v3 waits for re-approval, the memo carries a flag under its status', () => {
+    const doc = toManuscriptMarkdown(withMemo());
+    expect(doc).toContain(`**Flag:** this record says "The committee's internal-planning approval holds only while implied equity value covers the bid, and that condition is met.", but Committee Recommendation v3 is pending approval (approved on v1 only).`);
+    // Under the memo, not under another record.
+    const memo = doc.slice(doc.indexOf('## Investment Memo'), doc.indexOf('## Committee Recommendation'));
+    expect(memo).toContain('**Flag:**');
+    expect(toMarkdown(withMemo())).toContain('**Flag:** this record says');
+  });
+
+  it('once declined, the flag says so, and the status line reads declined', () => {
+    const b = withMemo();
+    b.events = [{ type: 'approval_declined', stage_id: 'committee_recommendation', actor: 'user', created_at: '2026-11-28T14:03:35Z', payload: { criterion_id: APPROVE, version_id: 'c3', version_number: 3, by: 'Investment committee', note: '', via: 'project' } }] as never;
+    const doc = toManuscriptMarkdown(b);
+    expect(doc).toContain('but Committee Recommendation was declined on v3 (Investment committee).');
+    expect(doc).toMatch(/_v3 current · declined on v3 \(Investment committee, 28 Nov\) · approved on v1 \(an earlier version\)_/);
+  });
+
+  it('approved on the current version: nothing to flag', () => {
+    expect(toManuscriptMarkdown(withMemo({ manual_checks: { [APPROVE]: true }, manual_check_versions: { [APPROVE]: 'c3' } }))).not.toContain('**Flag:**');
+  });
+});

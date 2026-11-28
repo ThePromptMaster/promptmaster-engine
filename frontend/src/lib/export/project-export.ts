@@ -30,6 +30,8 @@ import { isCutSection } from '@/lib/jobs/continuation';
 import { deliverableDocument } from '@/lib/workflow/deliverable';
 import { recordStages } from '@/lib/workflow/record-set';
 import { recordStatus, type RecordStatus } from '@/lib/workflow/record-status';
+import { recordFlags } from '@/lib/workflow/record-flags';
+import { decisionsPending } from '@/lib/workflow/pending-decisions';
 import { formatManuscript } from '@/lib/workflow/digest';
 import { isProposed, parseItems, primaryArtifactKind, statusOption, itemSchemaFor } from '@/lib/workflow/stage-artifact';
 import { STAMP_NOTE, stampFor } from '@/lib/workflow/version-stamp';
@@ -152,6 +154,16 @@ function declinesIn(bundle: { stages: ExportBundle['stages']; events?: ExportBun
   return declinedNow(bundle.events ?? [], bundle.stages as unknown as Parameters<typeof declinedNow>[1]);
 }
 
+/** The reserved decisions not on record for their stage's current text, declines included (L-346/L-347). */
+function pendingIn(bundle: Pick<ExportBundle, 'project' | 'template' | 'stages'> & Partial<Pick<ExportBundle, 'events'>>) {
+  return decisionsPending(bundle.project, bundle.template, bundle.stages as unknown as Parameters<typeof decisionsPending>[2], declinesIn(bundle));
+}
+
+/** A record's flags as lines under its status (L-361): what it says of a decision the record does not hold. */
+function flagLines(text: string, pending: ReturnType<typeof pendingIn>): string[] {
+  return recordFlags(text, pending).flatMap((f) => [`**${f.slice(0, 5)}**${f.slice(5)}`, '']);
+}
+
 /** Each record's saved approval status, by stage id: what the packet prints under every record (L-355). */
 export function recordStatuses(bundle: Pick<ExportBundle, 'project' | 'template' | 'stages'> & Partial<Pick<ExportBundle, 'events'>>): Record<string, RecordStatus> {
   const out: Record<string, RecordStatus> = {};
@@ -169,13 +181,14 @@ function recordSetMarkdown(bundle: ExportBundle, records: readonly StageDefiniti
   const { project, stages } = bundle;
   const cell = (v: string) => v.replace(/\r?\n+/g, ' ').replace(/\|/g, '\\|').trim();
   const statuses = recordStatuses(bundle);
+  const pending = pendingIn(bundle);
   const parts: string[] = [];
   let written = 0;
   for (const stage of records) {
     const status = statuses[stage.id];
     const body = readerBody(project, head(stages[stage.id]?.versions)?.content ?? '').trim();
     if (body) written += 1;
-    parts.push(`## ${stage.label}`, '', `_${status.line}_`, '', body ? nestHeadings(body) : '_Not written yet._', '');
+    parts.push(`## ${stage.label}`, '', `_${status.line}_`, '', ...flagLines(body, pending), body ? nestHeadings(body) : '_Not written yet._', '');
   }
   if (!written) return '';
   const table = [
@@ -213,9 +226,10 @@ export function toManuscriptMarkdown(bundle: ExportBundle): string {
   // The approval the deliverable asks for, as saved, when it asks for one (L-355).
   const status = doc.stage.renderer === 'prose' || doc.stage.renderer === 'list' ? recordStatus(doc.stage, stages[doc.stage.id]?.versions ?? [], project, declinesIn(bundle)) : null;
   const line = status && status.kind !== 'none' ? `_${status.line}_\n\n` : '';
+  const flags = /^\s*[{[]/.test(raw) ? [] : flagLines(body, pendingIn(bundle));
   return `# ${project.title || 'Untitled project'}
 
-${line}${body.trim()}
+${line}${flags.length ? `${flags.join('\n')}\n` : ''}${body.trim()}
 ${cited ? `\n${cited}` : ''}${carriedSection(bundle)}`;
 }
 
@@ -235,6 +249,7 @@ ${cited ? `\n${cited}` : ''}${carriedSection(bundle)}`;
 export function toMarkdown(bundle: ExportBundle): string {
   const { project, template, state, stages, evaluations } = bundle;
   const lines: string[] = [];
+  const pending = pendingIn(bundle);
 
   lines.push(`# ${project.title || 'Untitled project'}`, '');
 
@@ -339,6 +354,7 @@ export function toMarkdown(bundle: ExportBundle): string {
     // The approval as saved, the line every export prints (L-355).
     const approval = recordStatus(stage, versions, project, declinesIn(bundle));
     if (approval.kind !== 'none') lines.push(`_Approval: ${approval.approval}_`, '');
+    lines.push(...flagLines(current.content, pending));
 
     const evaluation = evaluations[current.id];
     if (evaluation) {
