@@ -110,6 +110,9 @@ describe('a record that states a decision not on record (L-346)', () => {
     const screen: QuestionScreen = { verdict: 'real_world_action', reason: 'r', instruction: '', target_stage: '', action: 'Obtain committee approval of Committee Recommendation v3', requirement_quote: '' };
     expect(planFromScreen(screen, { question: ASKED, template: NORTHLINE, stage: NORTHLINE.stages[3], allowed: ['revise_stage'], returnsLeft: 2 })).toEqual({ kind: 'ask' });
   });
+  it('the approval said of the version it was given on is history, not a claim', () => {
+    expect(decisionClaims('Committee approved v1 (28 Nov). The committee recommends proceeding at $62m.', pending).map((c) => c.quote)).toEqual(['The committee recommends proceeding at $62m.']);
+  });
   it('conditions, the approval named, and a decline are not claims', () => {
     expect(decisionClaims("Until the committee approves it, nothing is final. The committee's approval applies only within these limits. If the committee approves, the bid proceeds. The committee declines the $62m bid.", pending)).toEqual([]);
   });

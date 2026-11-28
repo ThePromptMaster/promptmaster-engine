@@ -189,3 +189,37 @@ it('offers "This is mine to decide" on a stage not reached yet (19 Nov productio
   fireEvent.click(screen.getByRole('button', { name: 'This is mine to decide' }));
   expect(onTakeBack).toHaveBeenCalledWith('rec.approved');
 });
+
+describe('declining a reserved approval (28 Nov, Sean’s Northline; L-347)', () => {
+  const committee = { id: 'c', label: 'I approve this recommendation', satisfied: false, blocking: true, manual: true };
+  it('is offered on an approval not given, and records who decided and why on the current version', async () => {
+    const user = userEvent.setup();
+    const onDecline = vi.fn(async () => {});
+    render(<ExitCriteriaChecklist criteria={[committee]} onToggleManual={() => {}} onDecline={onDecline} approvers={{ c: 'the committee' }} headVersion={5} />);
+    await user.click(screen.getByRole('button', { name: 'Decline' }));
+    expect(screen.getByDisplayValue('the committee')).toBeInTheDocument();
+    await user.type(screen.getByRole('textbox', { name: /Why/ }), 'No headroom');
+    await user.click(screen.getByRole('button', { name: 'Record the decline on v5' }));
+    expect(onDecline).toHaveBeenCalledWith('c', 'the committee', 'No headroom');
+  });
+  it('is offered on a re-approval too: approved on v3, now v5', () => {
+    render(
+      <ExitCriteriaChecklist
+        criteria={[{ ...committee, satisfied: true }]} onToggleManual={() => {}} onDecline={async () => {}}
+        approvedVersions={{ c: { approved: 3, current: 5 } }} headVersion={5}
+      />
+    );
+    expect(screen.getByRole('button', { name: 'Decline' })).toBeInTheDocument();
+  });
+  it('a declined approval says so, by whom and on which version, and is not a ticked box', () => {
+    render(
+      <ExitCriteriaChecklist
+        criteria={[{ ...committee, satisfied: true, declined: { versionNumber: 3, by: 'Investment committee', note: 'No headroom', at: '', via: 'review' } }]}
+        onToggleManual={() => {}} onDecline={async () => {}}
+      />
+    );
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.getByText(/Declined on v3 by Investment committee in their review — No headroom/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Decline' })).not.toBeInTheDocument();
+  });
+});

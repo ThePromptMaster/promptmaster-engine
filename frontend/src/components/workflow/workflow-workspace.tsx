@@ -1,5 +1,6 @@
 'use client';
 
+import { decisionWritten, DECISION_STATUS_OPERATION } from '@/lib/workflow/decision-status';
 import { ReviewRequests } from './review-requests';
 import { createReviewRequest, listReviewRequests, revokeReviewRequest, type ReviewRequest } from '@/lib/supabase/reviews';
 import { reviewerLabel, reviewsForStage, waitingReview } from '@/lib/workflow/reviews';
@@ -1346,6 +1347,35 @@ export function WorkflowWorkspace({
     elsewhere: outstandingOther,
   });
 
+  /**
+   * The record's "… decision pending." written as the decision now made, in a status-only version
+   * (L-346 follow-up). Its id, or null when the record states no pending decision for this approval.
+   */
+  const writeDecisionStatus = useCallback(
+    async (onStageId: string, criterionId: string, outcome: 'approved' | 'declined'): Promise<string | null> => {
+      const target = getStage(template, onStageId);
+      const criterion = target?.exit_criteria.find((c) => c.id === criterionId);
+      const head = stageBundles[onStageId]?.versions.at(-1);
+      if (!appendStageVersion || !target || !criterion || criterion.check !== 'manual' || criterion.authority === 'delegable' || !head?.content) return null;
+      const approver = approverFor(target, criterion, [project.objective, project.constraints].filter(Boolean).join('\n'));
+      const date = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+      const { content, changed } = decisionWritten(head.content, approver, outcome, head.version_number, date);
+      if (!changed) return null;
+      const created = await appendStageVersion(onStageId, target.label, {
+        content,
+        source_operation: DECISION_STATUS_OPERATION,
+        base_content: head.content,
+        instruction: `Decision status written from your ${outcome === 'approved' ? 'approval' : 'decline'} of v${head.version_number}.`,
+        model: project.model,
+        mode: modeForStage(project, target),
+        change_summary: `Decision status written from your ${outcome === 'approved' ? 'approval' : 'decline'} of v${head.version_number}; nothing else changed.`,
+      });
+      const newId = (created as { id?: unknown } | null)?.id;
+      return typeof newId === 'string' ? newId : null;
+    },
+    [template, stageBundles, appendStageVersion, project]
+  );
+
   const handleToggleManual = useCallback(
     async (id: string, checked: boolean, reason?: string, onStageId?: string) => {
       // The stage the approval belongs to. Go's card can ask for one while
@@ -1359,7 +1389,14 @@ export function WorkflowWorkspace({
       const latest = useProjectStore.getState().project ?? project;
       const manual_checks = { ...(latest.manual_checks ?? {}), [id]: checked };
       // Which version the approval was given on (19 Oct).
-      const head = stageBundles[at]?.versions.at(-1)?.id;
+      let head = stageBundles[at]?.versions.at(-1)?.id;
+      // "Committee decision pending." written from the approval itself, in a status-only version the
+      // approval is given on (28 Nov, L-346 follow-up): otherwise the approved text still says pending,
+      // and rewording it would ask for the approval again.
+      if (checked && head) {
+        const written = await writeDecisionStatus(at, id, 'approved').catch(() => null);
+        if (written) head = written;
+      }
       const others = Object.fromEntries(Object.entries(latest.manual_check_versions ?? {}).filter(([k]) => k !== id));
       onPatchProject({ manual_checks, manual_check_versions: checked && head ? { ...others, [id]: head } : others });
       // Approved with a major finding open: the reason goes on the decision trail.
@@ -1393,7 +1430,7 @@ export function WorkflowWorkspace({
         setTransitionError(e instanceof Error && e.message ? t('wsa.notClosedWhy', { message: e.message }) : t('wsa.notClosed'));
       }
     },
-    [project, onPatchProject, template, state, stageId, stage, context, flushProject, stageBundles, appendEvent, appendStageVersion, t, outstanding]
+    [project, onPatchProject, template, state, stageId, stage, context, flushProject, stageBundles, appendEvent, appendStageVersion, t, outstanding, writeDecisionStatus]
   );
 
   // "Routine decisions" (5 Oct). Written through before the event, because the
@@ -2115,9 +2152,11 @@ export function WorkflowWorkspace({
         payload: declinePayload({ criterionId, versionId: version.id, versionNumber: version.version_number, by, note }),
       });
       await recordFacts(project, [declineFact({ stage: target.label, approval: criterion.label, versionNumber: version.version_number, by, note, criterionId, versionId: version.id, stageId: onStageId })]);
+      // "Committee decision pending." written as declined, when it is the version declined (L-346 follow-up).
+      if (version.id === versions.at(-1)?.id) await writeDecisionStatus(onStageId, criterionId, 'declined').catch(() => null);
       await onReload?.();
     },
-    [template, stageBundles, project, onPatchProject, flushProject, appendEvent, onReload]
+    [template, stageBundles, project, onPatchProject, flushProject, appendEvent, onReload, writeDecisionStatus]
   );
   useEffect(() => {
     declineRef.current = declineApproval;

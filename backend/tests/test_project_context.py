@@ -245,8 +245,9 @@ def test_a_decision_not_on_record_is_said_to_be_pending():
     assert "approved on v1 only; a newer version awaits the committee's decision" in block
     assert 'write "Committee decision pending."' in block
     assert "nor put the recommendation in their mouth" in block
-    # Never given: it may await the approval, never claim it; no "pending" wording forced into a first draft.
-    assert "not given yet. The record may say it awaits the operations lead's approval, never that it has it." in block
+    # Never given: the exact pending words, which the page writes as the decision when it is made.
+    assert 'not given yet. Where the record states the decision, write "Operations lead decision pending."' in block
+    assert "never that it has the operations lead's approval" in block
     assert approvals_block(inputs) == ""
 
 
