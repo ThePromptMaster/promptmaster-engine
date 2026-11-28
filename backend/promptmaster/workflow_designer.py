@@ -169,7 +169,7 @@ STAGE_RANGE = {"standard": (MIN_STAGES, 5), "full": (5, MAX_STAGES - 2)}
 def build_workflow_prompt(description: str, objective: str, web_access: str | None = None, depth: str | None = None) -> tuple[str, str]:
     low, high = STAGE_RANGE.get(depth or "", (MIN_STAGES, MAX_STAGES - 2))
     sized = {
-        "standard": " This is one deliverable of ordinary size: keep to the fewest stages that do the work, and mark "
+        "standard": " This is work of ordinary size: keep to the fewest stages that do the work, and mark "
         "\"required\": false on any stage it could be finished without.",
         "full": " This is long or many-part work: give it the stages an expert would really go through.",
     }.get(depth or "", "")
@@ -185,6 +185,14 @@ def build_workflow_prompt(description: str, objective: str, web_access: str | No
         "the work it checks, never first — after EVERY stage whose output it checks: a final "
         "verification of several deliverables comes after the last of them, never between "
         "them (Sean, 7 Oct: verification was placed before the invitation it had to verify). "
+        # 28 Nov, Sean's Juniper: "two independently viewable versioned records … The operations
+        # lead approves both" became one document, so a pickup change could not leave the
+        # artwork approved and the schedule awaiting re-approval on its own (L-344).
+        "When the user asks for several records, documents or deliverables that are each kept, "
+        "versioned or approved on their own (\"independently versioned\", \"separate approvals\", "
+        "\"approves both\"), each one is its own write stage named after it, with its own approval "
+        "in the approver's words; never two such records in one stage. A record the user says "
+        "depends on nothing else does not wait on or repeat the others.\n"
         "Every stage's kind is one of:\n"
         f"{kinds}\n\n"
         "Use \"assess\" only when the user will judge many similar items against fixed criteria, "

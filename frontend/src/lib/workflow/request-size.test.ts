@@ -43,3 +43,17 @@ describe('a brief of several deliverables is not one stage (19 Nov)', () => {
     expect(oneStageFor({ depth: 'standard' }, '')).toBe(false);
   });
 });
+
+describe('records kept and approved one by one are not one stage (28 Nov, Sean\u2019s Juniper, L-344)', () => {
+  const juniper =
+    'Fictional Juniper Plant handoff test. Create and save two independently viewable versioned records: Shipping Schedule and Label Artwork. The operations lead approves both exact baseline versions for internal planning.';
+  it('reads the typed request, not only a Deliverables line', () => {
+    expect(listsSeveralDeliverables(juniper)).toBe(true);
+    expect(oneStageFor({ depth: 'concise' }, juniper)).toBe(false);
+    expect(listsSeveralDeliverables('Save four independently openable, versioned records: Valuation, Investment Memo, Committee Recommendation, and Legal Checklist.')).toBe(true);
+  });
+  it('one piece that mentions two things is still one stage', () => {
+    expect(oneStageFor({ depth: 'concise' }, 'Compare the two plans in the attached memo and recommend one in 200 words')).toBe(true);
+    expect(oneStageFor({ depth: 'concise' }, 'Write one email to each of my two landlords about the leak')).toBe(true);
+  });
+});

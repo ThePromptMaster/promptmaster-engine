@@ -32,8 +32,25 @@ export function isConcise(size: Pick<RequestSize, 'depth'> | null | undefined): 
  */
 export function listsSeveralDeliverables(material: string): boolean {
   const line = /^\s*Deliverables:\s*(.+)$/im.exec(material);
-  return Boolean(line && line[1].split(';').filter((part) => part.trim()).length >= 2);
+  if (line && line[1].split(';').filter((part) => part.trim()).length >= 2) return true;
+  return MADE_SEVERAL.test(material) || SEPARATELY_APPROVED.test(material);
 }
+
+const COUNT = String.raw`\b(?:two|three|four|five|six|seven|eight|nine|ten|[2-9])\s+(?:[\w-]+,?\s+){0,3}?`;
+/**
+ * Several records being made (28 Nov, Sean's Juniper: "Create and save two independently viewable
+ * versioned records"), as `request_size.several_deliverables` reads them (L-344). Only when they are
+ * being made: "compare the two plans" is one memo.
+ */
+const MADE_SEVERAL = new RegExp(
+  COUNT + String.raw`(?:documents|deliverables|outputs)\b` +
+    String.raw`|\b(?:create|save|write|prepare|draft|produce|make|build|keep|deliver)\w*\b[^.\n]{0,40}?` + COUNT +
+    String.raw`(?:records|reports|memos|notices|letters|schedules|plans)\b`,
+  'i'
+);
+/** Records kept, versioned or approved one by one: each is its own stage with its own approval (L-344). */
+const SEPARATELY_APPROVED =
+  /\bindependently\s+(?:[\w-]+,?\s+){0,2}?(?:versioned|viewable|openable|approved|saved|kept)\b|\bseparate(?:ly)?\s+(?:[\w-]+\s+){0,2}?(?:approv\w*|version(?:s|ed)?|sign-?offs?)\b|\beach\s+with\s+(?:its|their)\s+own\s+(?:[\w-]+\s+){0,2}?(?:approval|version(?:s|ing)?|sign-?off)\b|\bapproves?\s+(?:both|each)\b|\bfresh\s+approval\s+of\s+(?:that|the|each)\s+record\b/i;
 
 /** The one-stage workflow serves this start: concise, and not a brief of several deliverables. */
 export function oneStageFor(size: Pick<RequestSize, 'depth'> | null | undefined, material: string): boolean {

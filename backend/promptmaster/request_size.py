@@ -55,8 +55,24 @@ _FULL_PROCESS = re.compile(
 )
 _LIST_ITEM = re.compile(r"^\s*(?:\d{1,2}[.)]|[-*\u2022])\s+\S", re.M)
 _DELIVERABLES_LINE = re.compile(r"^\s*deliverables?\s*:\s*(.+)$", re.I | re.M)
+_COUNT = r"\b(?:two|three|four|five|six|seven|eight|nine|ten|[2-9])\s+(?:[\w-]+,?\s+){0,3}?"
 _SEVERAL = re.compile(
-    r"\b(?:two|three|four|five|six|seven|eight|nine|ten|[2-9])\s+(?:[\w-]+\s+){0,3}?(?:documents|deliverables|pieces|outputs)\b",
+    _COUNT + r"(?:documents|deliverables|pieces|outputs)\b"
+    # 28 Nov, Sean's Juniper: "Create and save two independently viewable versioned records" was one
+    # piece (L-344). Named things count only when they are being made: "compare the two plans" is one memo.
+    r"|\b(?:create|save|write|prepare|draft|produce|make|build|keep|deliver)\w*\b[^.\n]{0,40}?"
+    + _COUNT + r"(?:records|reports|memos|notices|letters|schedules|plans)\b",
+    re.I,
+)
+#: Records the brief keeps, versions or approves one by one (28 Nov, Sean's Juniper and Northline:
+#: "two independently viewable versioned records", "approves both exact baseline versions", "four
+#: independently openable, versioned records"). Each is its own stage with its own approval (L-344).
+_SEPARATELY_APPROVED = re.compile(
+    r"\bindependently\s+(?:[\w-]+,?\s+){0,2}?(?:versioned|viewable|openable|approved|saved|kept)\b"
+    r"|\bseparate(?:ly)?\s+(?:[\w-]+\s+){0,2}?(?:approv\w*|version(?:s|ed)?|sign-?offs?)\b"
+    r"|\beach\s+with\s+(?:its|their)\s+own\s+(?:[\w-]+\s+){0,2}?(?:approval|version(?:s|ing)?|sign-?off)\b"
+    r"|\bapproves?\s+(?:both|each)\b"
+    r"|\bfresh\s+approval\s+of\s+(?:that|the|each)\s+record\b",
     re.I,
 )
 
@@ -154,10 +170,16 @@ def several_deliverables(text: str) -> bool:
         return True
     if re.search(r"\bdeliverables\b", text, re.I) and len(_LIST_ITEM.findall(text)) >= 2:
         return True
-    return bool(_SEVERAL.search(text))
+    return bool(_SEVERAL.search(text)) or separately_approved(text)
+
+
+def separately_approved(text: str) -> bool:
+    """The request keeps several records, each versioned or approved on its own (L-344)."""
+    return bool(_SEPARATELY_APPROVED.search(text or ""))
 
 
 OUTREACH_REASON = "The request is emails to a list, each found, approved and sent."
+SEVERAL_REASON = "The request asks for several records, each written, kept and approved on its own."
 
 
 def size_by_rule(description: str) -> SizeResponse | None:
@@ -188,6 +210,11 @@ def at_least_standard(size: SizeResponse, description: str) -> SizeResponse:
         return SizeResponse(depth="standard", reason="The request asks for the full project workflow.", by="rule")
     if size.depth == "concise" and is_outreach(description):
         return SizeResponse(depth="standard", reason=OUTREACH_REASON, by="rule")
+    # Several deliverables are never the one-stage workflow (L-257 kept them off it only when
+    # a "Deliverables:" line said so; 28 Nov, Sean's Juniper: two records, each approved on its
+    # own, went into one document, L-344).
+    if size.depth == "concise" and several_deliverables(description):
+        return SizeResponse(depth="standard", reason=SEVERAL_REASON, by="rule")
     return size
 
 
@@ -201,6 +228,7 @@ SIZE_INSTRUCTION = (
     "standard: one deliverable that needs separate work before it is written, or a real review after: a "
     "report or proposal that has to be researched or analysed first, a plan with several parts that must "
     "agree, a decision document weighing several options with figures, a package of a few documents, "
+    "two or more records each kept, versioned or approved on its own (even short ones), "
     "emails to a list of people or companies (outreach).\n\n"
     "full: long or many-part work. A book, a manuscript, a thesis, a long report in chapters, a study "
     "or investigation that runs over rounds, a programme of many documents.\n\n"
