@@ -2181,7 +2181,9 @@ export function WorkflowWorkspace({
       if (!target || !criterion) continue;
       const approver = approverFor(target, criterion, brief);
       const givenOn = stageBundles[d.stageId]?.versions.find((v) => v.id === project.manual_check_versions?.[d.criterionId])?.version_number ?? 0;
-      const affected = declineRipple({ template, bundles: stageBundles, state, decline: d, approver, givenOn, brief });
+      // Does the same approver sign off another record? Then a sentence must name this one to be about it.
+      const approverSignsOthers = template.stages.some((s) => s.id !== d.stageId && s.exit_criteria.some((c) => c.check === 'manual' && c.authority === 'reserved' && approverFor(s, c, brief) === approver));
+      const affected = declineRipple({ template, bundles: stageBundles, state, decline: d, approver, givenOn, brief, approverSignsOthers });
       if (!affected.length) continue;
       void appendEvent({
         type: 'brief_changed', stage_id: d.stageId, actor: 'user', reason: declineLine(d).slice(0, 300),

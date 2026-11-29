@@ -84,3 +84,18 @@ describe('the brief restated, reworded or mistyped, is not a claim (Juniper, 29 
     expect(decisionClaims('The operations lead approves the Monday 2 p.m. pickup at Dock 4 for planning.', pending, brief)).toHaveLength(1);
   });
 });
+
+describe('one approver, several records (Cobalt, 29 Nov)', () => {
+  const t = { stages: [
+    { id: 'plan', label: 'Launch Plan', exit_criteria: [] },
+    { id: 'signoff', label: 'Launch Sign-off', short_label: 'Sign-off', exit_criteria: [] },
+  ] } as unknown as WorkflowTemplate;
+  const st = { stages: { plan: { status: 'done' }, signoff: { status: 'done' } } } as never;
+  const d: Decline = { criterionId: 'signoff.approved', stageId: 'signoff', versionId: 'v4', versionNumber: 4, by: 'the operations director', note: '', at: '', via: 'review' };
+  it('the plan\u2019s own approval is not about the declined sign-off; one that names it is', () => {
+    const b = { plan: head('Operations director approved v3 (28 Nov).'), signoff: head('Readiness confirmed. Operations director decision pending.') } as never;
+    expect(declineRipple({ template: t, bundles: b, state: st, decline: d, approver: 'the operations director', givenOn: 2, brief: '', approverSignsOthers: true }).map((a) => a.stage_id)).toEqual(['signoff']);
+    const named = { plan: head('The operations director has approved the Sign-off for the 12 Dec launch.'), signoff: head('Ready.') } as never;
+    expect(declineRipple({ template: t, bundles: named, state: st, decline: d, approver: 'the operations director', givenOn: 2, brief: '', approverSignsOthers: true }).map((a) => a.stage_id)).toEqual(['plan']);
+  });
+});
