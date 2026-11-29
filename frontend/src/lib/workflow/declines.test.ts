@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { declinedNow, declineFact, declinePayload, declinesApproval, declinesOf, declineLine } from './declines';
+import { approvesApproval, declinedNow, declineFact, declinePayload, declinesApproval, declinesOf, declineLine } from './declines';
 import { decisionsPending } from './pending-decisions';
 import { evaluateStage } from './engine';
 import { recordStatus } from './record-status';
@@ -51,6 +51,17 @@ describe('a decline is the decision of record on its version', () => {
     expect(declinesApproval('Not approved.')).toBe(true);
     expect(declinesApproval('Approve version 3 for internal planning only')).toBe(false);
     expect(declinesApproval('Approve it unless the committee declines later')).toBe(false);
+  });
+  it('reads an approval given at Go\u2019s question, never a conditional one (Cobalt hand pass)', () => {
+    expect(approvesApproval('As operations director, I approve the Launch Sign-off for internal planning')).toBe(true);
+    expect(approvesApproval('Yes, approved.')).toBe(true);
+    // The approval's own words, even when they carry a condition of their own.
+    expect(approvesApproval(LABEL, LABEL)).toBe(true);
+    expect(approvesApproval('I approve it once the carrier confirms Dock 4')).toBe(false);
+    expect(approvesApproval('Approve it, but move the launch to 18 Dec')).toBe(false);
+    expect(approvesApproval('I decline the Launch Sign-off: the 12 Dec launch is not achievable')).toBe(false);
+    expect(approvesApproval('Do I need to approve it?')).toBe(false);
+    expect(approvesApproval('You choose')).toBe(false);
   });
   it('as a fact, it says the earlier approval stays where it was given', () => {
     const f = declineFact({ stage: 'Committee Recommendation', approval: LABEL, versionNumber: 3, by: 'Investment committee', note: 'No headroom', criterionId: CRITERION, versionId: 'v3', stageId: STAGE.id });

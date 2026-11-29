@@ -1955,11 +1955,14 @@ export function WorkflowWorkspace({
 
   // Go's answer path records a decline the way the stage's Decline does (L-347); defined below.
   const declineRef = useRef<((criterionId: string, stageId: string, by: string, note: string) => Promise<void>) | null>(null);
+  // And an approval given there, as the checklist's Approve gives it (Cobalt hand pass, 29 Nov).
+  const approveRef = useRef<((criterionId: string, stageId: string, note: string) => Promise<void>) | null>(null);
   const go = useGoLoop({
     project,
     template,
     state,
     declineApproval: (criterionId, onStageId, by, note) => declineRef.current?.(criterionId, onStageId, by, note) ?? Promise.resolve(),
+    approveApproval: (criterionId, onStageId, note) => approveRef.current?.(criterionId, onStageId, note) ?? Promise.resolve(),
     // Go works the stage the project is on, never one the user is browsing.
     stage: getStage(template, state.current_stage_id),
     unsavedRows: stage && stage.renderer === 'review' && dirtyState?.dirty ? { stageId: stage.id, save: dirtyState.save } : null,
@@ -2166,6 +2169,9 @@ export function WorkflowWorkspace({
   useEffect(() => {
     declineRef.current = declineApproval;
   }, [declineApproval]);
+  useEffect(() => {
+    approveRef.current = (criterionId, onStageId, note) => handleToggleManual(criterionId, true, `Approved at Go's question: ${note}`.slice(0, 300), onStageId);
+  }, [handleToggleManual]);
   // What a decline makes untrue is reopened in code, once per decline (L-347 follow-up): a record that
   // still claims the approval, and, for a reviewer's decline written by the database, the declined
   // record's own "… decision pending".

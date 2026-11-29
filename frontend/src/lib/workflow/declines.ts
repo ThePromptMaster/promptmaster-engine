@@ -130,6 +130,24 @@ export function declinesApproval(text: string): boolean {
   return Boolean(t) && DECLINES.test(t) && !UNLESS.test(t);
 }
 
+const APPROVES = /\b(?:approv(?:e|es|ed|ing)|sign(?:s|ed)?\s+(?:it\s+)?off|yes)\b/i;
+const ON_CONDITION = /\b(?:if|unless|once|when|provided|after|until|subject\s+to|but|except|pending|first|instead)\b|\?\s*$/i;
+const words = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+
+/**
+ * Whether an answer to Go's approval question gives the approval asked (Cobalt hand pass, 29 Nov):
+ * "As operations director, I approve the Launch Sign-off for internal planning", chosen at Go's
+ * question, was kept as a plain answer, and Go asked again ("I asked this before — …"). The
+ * approval's own words, or approving words with no condition, give it; anything conditional,
+ * a decline, or a question does not.
+ */
+export function approvesApproval(text: string, label = ''): boolean {
+  const t = text.trim();
+  if (!t || declinesApproval(t)) return false;
+  if (label && words(t) === words(label)) return true;
+  return APPROVES.test(t) && !ON_CONDITION.test(t);
+}
+
 /**
  * The decline as the user's fact (L-347): every prompt reads it, and as a change to the facts it
  * reopens the records that still state the opposite (Sean: "The memo should reflect the decline or
