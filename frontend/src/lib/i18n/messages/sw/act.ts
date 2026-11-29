@@ -140,6 +140,7 @@ export const sw: Record<keyof typeof en, string> = {
   'cl.notApplicable': 'Haihusiki na toleo hili: “{quote}”',
   'cl.doesApply': 'Linapendekeza moja',
   'cl.decline': 'Kataa',
+  'cl.approveVersion': 'Idhinisha toleo {version}',
   'cl.declineBy': 'Nani aliamua',
   'cl.declineNote': 'Kwa nini (si lazima)',
   'cl.declineSave': 'Rekodi kukataa kwenye toleo {version}',

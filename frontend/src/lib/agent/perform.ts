@@ -2093,7 +2093,7 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
           // Versions it names that the saved stages contradict (L-341).
           ...(rendererHoldsItems(ctx.stage.renderer) ? [] : versionRefFindings(versionConflicts(ctx.template, ctx.bundles, ctx.project, ctx.stage.id, version.content).map((c) => (c.kind === 'self' ? { ...c, current: version.version_number } : c)))),
           // A decision this record still waits on, stated as made (28 Nov, Northline; L-346).
-          ...(rendererHoldsItems(ctx.stage.renderer) ? [] : decisionClaimFindings(version.content, pendingOn(ctx.project, ctx.stage.label))),
+          ...(rendererHoldsItems(ctx.stage.renderer) ? [] : decisionClaimFindings(version.content, pendingOn(ctx.project, ctx.stage.label), [ctx.project.objective, ctx.project.constraints].filter(Boolean).join('\n'))),
           // 18 Oct (Summit): a conclusion the corrected facts no longer support is a finding, not a pass.
           ...(rendererHoldsItems(ctx.stage.renderer) ? [] : await writtenClaimFindings(ctx.project, ctx.stage.label, version.content, ctx.signal)),
         ])

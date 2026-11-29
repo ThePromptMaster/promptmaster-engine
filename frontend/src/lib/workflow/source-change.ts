@@ -81,5 +81,7 @@ export function alreadyRecorded(facts: readonly ProjectFact[] | null | undefined
 }
 
 export function sourceChangeFact(c: SourceChange): NewFact {
-  return { statement: sourceChangeStatement(c), subject: clean(c.field, 120), kind: 'fact', source_kind: 'user_edit', source_ref: sourceRef(c) };
+  // No subject: the statement names the field already, and a subject is printed before it
+  // ("Supplier delivery date: ERP PO-4471: Supplier delivery date changed …", Cobalt hand pass).
+  return { statement: sourceChangeStatement(c), subject: null, kind: 'fact', source_kind: 'user_edit', source_ref: sourceRef(c) };
 }

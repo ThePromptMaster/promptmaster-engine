@@ -34,6 +34,11 @@ const IN_FORCE = String.raw`(?:'s|’s)\s+(?:[\w-]+\s+){0,3}?(?:approval|sign-?o
 /** Words just before the name that make it a condition, a question or a future, not a statement of fact. */
 const HEDGED = /\b(?:if|until|once|when|whether|unless|before|after|for|to|asks?|asked|ask|awaits?|awaiting|pending|would|will|may|might|must|should|can|could|whom|which|that\s+the)\s+(?:the\s+)?$/i;
 
+/** A negation shortly before the name: what follows is said not to have happened. */
+const NEGATED = /\b(?:not|never|no|nor|neither|without|n['’]t)\b[^.;:]{0,55}$/i;
+
+const squash = (s: string) => s.toLowerCase().replace(/\*\*/g, '').replace(/[^\p{L}\p{N}$.]+/gu, ' ').replace(/\s+/g, ' ').trim();
+
 export interface DecisionClaim {
   stage: string;
   approver: string;
@@ -47,14 +52,22 @@ export interface DecisionClaim {
  * Any record's text against any of the project's pending decisions: a memo can claim the
  * committee's approval as well as the committee's own record can.
  */
-export function decisionClaims(text: string, pending: readonly PendingDecision[]): DecisionClaim[] {
+export function decisionClaims(
+  text: string,
+  pending: readonly PendingDecision[],
+  /** The brief: its own rule restated ("Committee approves the exact baseline …") is not a claim. */
+  brief = ''
+): DecisionClaim[] {
   const out: DecisionClaim[] = [];
   const seen = new Set<string>();
+  const briefWords = squash(brief);
   for (const d of pending) {
     const noun = nounOf(d.approver);
     if (!noun) continue;
     const said = new RegExp(String.raw`(?<![\p{L}\p{N}'’])(?:the\s+)?${esc(noun)}(?:(?:'s|’s)?\s+${DECIDES}|${IN_FORCE})`, 'giu');
     for (const raw of text.split('\n')) {
+      // A row of a table of items quoting a record is not the record speaking (a peer's packet pass, 28 Nov).
+      if (/^\s*[[{]|"\w+"\s*:/.test(raw)) continue;
       const line = raw.replace(/^\s*(?:[-*>]|\d+[.)])\s+/, '');
       for (const sentence of line.split(/(?<=[.!?])\s+/)) {
         said.lastIndex = 0;
@@ -62,6 +75,11 @@ export function decisionClaims(text: string, pending: readonly PendingDecision[]
         if (!m) continue;
         const before = sentence.slice(Math.max(0, m.index - 40), m.index);
         if (HEDGED.test(before)) continue;
+        // Said not to have happened: "This record does not state or imply that the committee has approved anything."
+        if (NEGATED.test(sentence.slice(Math.max(0, m.index - 60), m.index))) continue;
+        // The brief's own rule, restated (from the approver's name on: "Rule: Committee approves …").
+        const said6 = squash(sentence.slice(m.index));
+        if (briefWords && said6.split(' ').length >= 6 && briefWords.includes(said6.replace(/[.!?]$/, ''))) continue;
         // "the committee's approval applies only …": a possessive is the approval named, not given,
         // unless it says the approval is in force.
         if (/(?:'s|’s)\s/.test(m[0]) && !new RegExp(IN_FORCE, 'iu').test(m[0])) continue;
@@ -83,8 +101,8 @@ export function pendingOn(project: { decisions_pending?: readonly PendingDecisio
 }
 
 /** As findings on the stage's check: the repair writes the decision as pending. */
-export function decisionClaimFindings(text: string, pending: readonly PendingDecision[]): AuditFinding[] {
-  return decisionClaims(text, pending).map((c, i) => {
+export function decisionClaimFindings(text: string, pending: readonly PendingDecision[], brief = ''): AuditFinding[] {
+  return decisionClaims(text, pending, brief).map((c, i) => {
     const name = nounOf(c.approver);
     const label = `${name.slice(0, 1).toUpperCase()}${name.slice(1)} decision pending`;
     const no = pending.find((d) => d.stage === c.stage && d.approver === c.approver && d.declined_on);

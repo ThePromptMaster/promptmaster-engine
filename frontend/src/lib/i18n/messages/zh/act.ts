@@ -140,6 +140,7 @@ export const zh: Record<keyof typeof en, string> = {
   'cl.notApplicable': '不适用于此版本：“{quote}”',
   'cl.doesApply': '确有提出',
   'cl.decline': '拒绝',
+  'cl.approveVersion': '批准 v{version}',
   'cl.declineBy': '由谁决定',
   'cl.declineNote': '原因（可选）',
   'cl.declineSave': '在 v{version} 上记录拒绝',
