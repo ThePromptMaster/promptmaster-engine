@@ -91,6 +91,8 @@ export function ReviewRequests({
           <button
             type="button"
             data-review-send
+            // Not "v2" in the accessible name: the version pill is found by that name (E2E, 29 Nov).
+            aria-label={t('rv.sendAria', { version: head.version_number })}
             onClick={() => setForm({ ask: approvals.length ? 'decide' : 'comment', criterionId: approvals[0]?.id ?? null, reviewerName: '', reviewerEmail: null, message: '' })}
             className="ms-auto rounded-lg bg-[var(--surface-container)] px-3 py-1.5 text-label text-[var(--on-surface)]"
           >

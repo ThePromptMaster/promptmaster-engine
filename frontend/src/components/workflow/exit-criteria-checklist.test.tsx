@@ -199,7 +199,7 @@ describe('declining a reserved approval (28 Nov, Sean’s Northline; L-347)', ()
     await user.click(screen.getByRole('button', { name: 'Decline' }));
     expect(screen.getByDisplayValue('the committee')).toBeInTheDocument();
     await user.type(screen.getByRole('textbox', { name: /Why/ }), 'No headroom');
-    await user.click(screen.getByRole('button', { name: 'Record the decline on v5' }));
+    await user.click(screen.getByRole('button', { name: 'Record the decline on version 5' }));
     expect(onDecline).toHaveBeenCalledWith('c', 'the committee', 'No headroom');
   });
   it('is offered on a re-approval too: approved on v3, now v5', () => {
@@ -236,11 +236,26 @@ describe('a re-approval while the stage is only viewed (a peer\u2019s acceptance
       />
     );
     expect(screen.getByRole('button', { name: 'Decline' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Approve v5' }));
+    await user.click(screen.getByRole('button', { name: 'Approve version 5' }));
     expect(onToggleManual).toHaveBeenCalledWith('c', true);
   });
   it('offers nothing on a viewed stage that is not awaiting re-approval', () => {
     render(<ExitCriteriaChecklist criteria={[{ id: 'c', label: 'I approve', satisfied: false, blocking: true, manual: true }]} onToggleManual={() => {}} onDecline={async () => {}} readOnly reapprovable />);
     expect(screen.queryByRole('button', { name: 'Decline' })).not.toBeInTheDocument();
+  });
+});
+
+describe('no button but the version pill is named by a bare version (E2E, 29 Nov)', () => {
+  it('the re-approval and decline buttons are named "version N", not "vN"', async () => {
+    const user = userEvent.setup();
+    render(
+      <ExitCriteriaChecklist
+        criteria={[{ id: 'c', label: 'I approve', satisfied: true, blocking: true, manual: true }]}
+        onToggleManual={() => {}} onDecline={async () => {}} readOnly reapprovable headVersion={2}
+        approvedVersions={{ c: { approved: 1, current: 2 } }}
+      />
+    );
+    await user.click(screen.getByRole('button', { name: 'Decline' }));
+    expect(screen.queryAllByRole('button', { name: /\bv2\b/ })).toHaveLength(0);
   });
 });

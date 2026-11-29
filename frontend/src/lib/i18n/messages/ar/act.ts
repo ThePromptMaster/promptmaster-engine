@@ -141,6 +141,8 @@ export const ar: Record<keyof typeof en, string> = {
   'cl.doesApply': 'بل يقترح التزامًا',
   'cl.decline': 'رفض',
   'cl.approveVersion': 'وافق على الإصدار {version}',
+  'cl.approveVersionAria': 'وافق على الإصدار {version}',
+  'cl.declineSaveAria': 'سجّل الرفض على الإصدار {version}',
   'cl.declineBy': 'من قرّر',
   'cl.declineNote': 'السبب (اختياري)',
   'cl.declineSave': 'سجّل الرفض على الإصدار {version}',

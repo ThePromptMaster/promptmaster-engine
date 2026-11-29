@@ -141,6 +141,8 @@ export const zh: Record<keyof typeof en, string> = {
   'cl.doesApply': '确有提出',
   'cl.decline': '拒绝',
   'cl.approveVersion': '批准 v{version}',
+  'cl.approveVersionAria': '批准第 {version} 版',
+  'cl.declineSaveAria': '在第 {version} 版上记录拒绝',
   'cl.declineBy': '由谁决定',
   'cl.declineNote': '原因（可选）',
   'cl.declineSave': '在 v{version} 上记录拒绝',

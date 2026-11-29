@@ -93,6 +93,7 @@ export const ar: Record<keyof typeof en, string> = {
   'lu.state.kept': 'فُحص وأُبقي',
   'rv.title': 'المراجعات',
   'rv.send': 'أرسل الإصدار {version} للمراجعة',
+  'rv.sendAria': 'أرسل الإصدار {version} للمراجعة',
   'rv.reviewer': 'اسم المراجع',
   'rv.email': 'بريده الإلكتروني (اختياري؛ إن أُدخل فلا يجيب إلا ذلك الحساب)',
   'rv.ask': 'ما تطلبه',

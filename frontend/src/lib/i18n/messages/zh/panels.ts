@@ -93,6 +93,7 @@ export const zh: Record<keyof typeof en, string> = {
   'lu.state.kept': '已检查并保留',
   'rv.title': '审阅',
   'rv.send': '将 v{version} 发送审阅',
+  'rv.sendAria': '将第 {version} 版发送审阅',
   'rv.reviewer': '审阅人姓名',
   'rv.email': '对方邮箱（可选；填写后只有该账户能回复）',
   'rv.ask': '请求内容',

@@ -141,6 +141,8 @@ export const hi: Record<keyof typeof en, string> = {
   "cl.doesApply": "यह एक प्रस्तावित करता है",
   "cl.decline": "अस्वीकार करें",
   "cl.approveVersion": "v{version} स्वीकृत करें",
+  "cl.approveVersionAria": "संस्करण {version} स्वीकृत करें",
+  "cl.declineSaveAria": "संस्करण {version} पर अस्वीकृति दर्ज करें",
   "cl.declineBy": "किसने निर्णय लिया",
   "cl.declineNote": "क्यों (वैकल्पिक)",
   "cl.declineSave": "v{version} पर अस्वीकृति दर्ज करें",
