@@ -201,7 +201,7 @@ import type { Artifact, ArtifactVersion, Evaluation, Project, ProjectPatch, Rout
 import { useExperience } from '@/lib/projects/experience';
 import { freshOrPage } from '@/lib/workflow/fresh-manuscript';
 import { addedSignature, designAddedStage, effectiveTemplate } from '@/lib/workflow/added-stages';
-import { approvalsToRead, leavesChoiceToGo, leftToGoSignature, withApprovalsLeftToGo, LEFT_TO_GO } from '@/lib/workflow/left-to-go-approvals';
+import { approvalsToRead, leavesChoiceToGo, leftToGoSignature, reservedApprovalAsked, withApprovalsLeftToGo, LEFT_TO_GO } from '@/lib/workflow/left-to-go-approvals';
 import { answeredText, answersReplacedBy, approvalsOnEarlierVersion, chosenFor, earlierDecision, replacedReason, withApprovals } from '@/lib/workflow/approvals';
 import {
   asksForDecision, choosesAnOption, ChoiceRefused, decisionCandidates, decisionForAnswer, decisionTargets, decisionText, failingChoice, recordDecisionReason, unstopped,
@@ -2348,6 +2348,12 @@ export function WorkflowWorkspace({
       decline: declineApproval,
       reviewWaiting: (criterionId: string) => {
         const r = waitingReview(reviews, criterionId);
+        return r ? { who: reviewerLabel(r), version: r.version_number, date: new Date(r.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) } : null;
+      },
+      // Go mostly asks for an approval as a question of its own, not at the approval stop (29 Nov pass).
+      reviewWaitingFor: (question: string) => {
+        const asked = reservedApprovalAsked(template, question);
+        const r = asked ? waitingReview(reviews, asked.criterion.id) : null;
         return r ? { who: reviewerLabel(r), version: r.version_number, date: new Date(r.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) } : null;
       },
       approverOf: (criterionId: string, onStageId: string) => {

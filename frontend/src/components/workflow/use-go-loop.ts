@@ -2192,7 +2192,7 @@ export function useGoLoop(opts: Options) {
           // And one that gives it is that approval, on the version Go asked about (Cobalt hand pass,
           // 29 Nov: "I approve the Launch Sign-off" stayed an answer, and Go asked again).
           let approved = false;
-          if (approvalAsked && !declined && !o.project.manual_checks?.[approvalAsked.criterion.id] && approvesApproval(text, approvalAsked.criterion.label) && o.approveApproval) {
+          if (approvalAsked && !declined && !opts?.decided && !o.project.manual_checks?.[approvalAsked.criterion.id] && approvesApproval(text, approvalAsked.criterion.label) && o.approveApproval) {
             await o.approveApproval(approvalAsked.criterion.id, approvalAsked.stage.id, text.trim());
             approved = true;
           }
