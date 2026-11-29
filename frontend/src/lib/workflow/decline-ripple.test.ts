@@ -53,3 +53,20 @@ describe('not claims (the peer’s packet pass)', () => {
     expect(decisionClaims('{"id":"i3","text":"Valuation says the committee approved the baseline"}', pending)).toEqual([]);
   });
 });
+
+describe('history and conditions are not claims (Northline review pass, 29 Nov)', () => {
+  const pending = [{ stage: 'Committee Recommendation', approval: '', approver: 'the committee', given_on: 3, current: 6 }];
+  it('an approval of an earlier text, said as history', () => {
+    expect(decisionClaims('The committee approved an earlier text of the Committee Recommendation for internal planning only.', pending)).toEqual([]);
+  });
+  it('a condition on the approval', () => {
+    expect(decisionClaims("The committee's internal-planning approval holds only while implied equity value covers the bid.", pending)).toEqual([]);
+  });
+  it('the brief\u2019s rule, typos and all, and reported speech', () => {
+    expect(decisionClaims('Committee approves the exact baseline recomendation for internal planning only while implied euity value covers the bid.', pending)).toEqual([]);
+    expect(decisionClaims('The memo recommended that the committee approve the exact baseline recommendation.', pending)).toEqual([]);
+  });
+  it('still a claim: the approval said to be in force now', () => {
+    expect(decisionClaims("The committee's approval holds and the condition is met.", pending)).toHaveLength(1);
+  });
+});

@@ -32,7 +32,7 @@ const DECIDES = String.raw`(?:has\s+|have\s+|formally\s+|unanimously\s+|now\s+)?
 const IN_FORCE = String.raw`(?:'s|’s)\s+(?:[\w-]+\s+){0,3}?(?:approval|sign-?off|decision)\s+(?:still\s+|now\s+)?(?:holds|stands|remains\s+in\s+(?:place|force)|is\s+in\s+(?:place|force)|still\s+covers|covers\s+(?:this|the\s+(?:new|current|revised)))\b`;
 
 /** Words just before the name that make it a condition, a question or a future, not a statement of fact. */
-const HEDGED = /\b(?:if|until|once|when|whether|unless|before|after|for|to|asks?|asked|ask|awaits?|awaiting|pending|would|will|may|might|must|should|can|could|whom|which|that\s+the)\s+(?:the\s+)?$/i;
+const HEDGED = /\b(?:if|until|once|when|whether|unless|before|after|for|to|asks?|asked|ask|awaits?|awaiting|pending|would|will|may|might|must|should|can|could|whom|which|that)\s+(?:the\s+)?$/i;
 
 /** A negation shortly before the name: what follows is said not to have happened. */
 const NEGATED = /\b(?:not|never|no|nor|neither|without|n['’]t)\b[^.;:]{0,55}$/i;
@@ -83,8 +83,13 @@ export function decisionClaims(
         // "the committee's approval applies only …": a possessive is the approval named, not given,
         // unless it says the approval is in force.
         if (/(?:'s|’s)\s/.test(m[0]) && !new RegExp(IN_FORCE, 'iu').test(m[0])) continue;
-        // History, true as said: "Committee approved v3 (28 Nov)." when the approval was given on v3.
+        // History, true as said: "Committee approved v3 (28 Nov)." when the approval was given on v3, or
+        // "approved an earlier text of this recommendation" (Northline review pass, 29 Nov).
         if (d.given_on && new RegExp(`\\bv(?:ersion\\s+)?${d.given_on}\\b`, 'i').test(sentence)) continue;
+        if (d.given_on && /\b(?:an?\s+|the\s+)?(?:earlier|previous|prior|first|original)\s+(?:text|version|draft)\b/i.test(sentence.slice(m.index))) continue;
+        // A condition or the brief's rule, not a claim it is given: "the approval holds only while … covers the
+        // bid", "Committee approves the exact baseline recommendation … only while …" (Northline, 29 Nov).
+        if (/\b(?:only\s+(?:while|if|when)|as\s+long\s+as|provided\s+that)\b/i.test(sentence.slice(m.index))) continue;
         const quote = sentence.replace(/\*\*/g, '').trim().slice(0, 300);
         if (seen.has(quote)) continue;
         seen.add(quote);
