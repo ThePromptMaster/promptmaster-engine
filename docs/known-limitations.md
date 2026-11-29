@@ -7020,6 +7020,24 @@ Second follow-up (28 Nov, a peer's acceptance pass on a Northline rebuild):
 - The claim check no longer reads a negation ("does not state … that the committee has approved"), the
   brief's own rule restated, or a row of a table of items as a claim.
 
+Third follow-up (29 Nov, our hand pass on Northline, Juniper and Cobalt rebuilds):
+- **An answer to Go's approval question is the decision.** Go mostly asks for a reserved approval as a question
+  it writes ("Does the investment committee approve the current Committee Recommendation …?"), not through the
+  approval stop. A typed decline of a question that named the approver rather than "you" stayed a plain answer
+  (the reading knew only "do you approve"), and an approval chosen there was never recorded, so Go asked again
+  ("I asked this before — …"). The question is now read with a named approver too, and an answer that gives the
+  approval with no condition (`approvesApproval`) is recorded as the checklist's Approve records it, on the
+  stage's current version with its status line; a decline as the decline. A conditional answer stays an answer.
+- **Where one approver signs off several records** (the operations director approves the Launch Plan and the
+  Sign-off), a decline of one reopens another only for a sentence that names the declined record: "Operations
+  director approved v3 (28 Nov)." on the plan is the plan's own approval.
+- **The status-only version a decision writes reopens nothing after it** (Juniper: declining Shipping Schedule
+  reopened Label Artwork through it); what relied on the decision is reopened by the decline's own ripple.
+- Seen working by hand: a decline from the checklist rewriting "Operations director decision pending." to
+  "declined v4"; "Approve v5" while a finished stage is only viewed; a writer told the decision is pending
+  replacing a planted "The operations lead has approved the Monday 2 p.m. pickup" with "Operations lead decision
+  pending." and saying so in its note; Go after a reviewer's decline asking for the current version only.
+
 ### L-348 — One version sent to one reviewer, and their decision back on that version (2026-11-28)
 Sean, 28 Nov, emails 4 and 5: "From a stage, a team member could send a specific version to a colleague
 or an outside client for review … A client should only see the material and comments we deliberately
@@ -7147,6 +7165,11 @@ Limits:
   provenance first.
 - Which fact it replaces is a reading of words (the record id, the field or the old value); a fact that
   states the old date without the record id or field is not superseded and both stay current.
+
+Hand pass (29 Nov, Cobalt rebuild): a second read of the same line (10 Dec → 14 Dec) replaced the first, which
+is kept as superseded; the same read entered again is refused ("This change is already recorded."); the four
+records that used the date reopened and the Latest update led with it. The replacement no longer keeps the
+replaced fact's subject ("Supplier delivery date: ERP PO-4471: Supplier delivery date changed …").
 
 ### L-360 — A stage a brief or fact change named is rewritten, even when earlier stages also changed (2026-11-28)
 Production hand pass of L-358 (Northline rebuild): "Legal counsel has verified the entity names against the signed
