@@ -60,7 +60,7 @@ export function decisionClaims(
 ): DecisionClaim[] {
   const out: DecisionClaim[] = [];
   const seen = new Set<string>();
-  const briefWords = squash(brief);
+  const briefWords = new Set(squash(brief).replace(/\./g, ' ').split(' ').filter((w) => w.length >= 3));
   for (const d of pending) {
     const noun = nounOf(d.approver);
     if (!noun) continue;
@@ -77,9 +77,12 @@ export function decisionClaims(
         if (HEDGED.test(before)) continue;
         // Said not to have happened: "This record does not state or imply that the committee has approved anything."
         if (NEGATED.test(sentence.slice(Math.max(0, m.index - 60), m.index))) continue;
-        // The brief's own rule, restated (from the approver's name on: "Rule: Committee approves …").
-        const said6 = squash(sentence.slice(m.index));
-        if (briefWords && said6.split(' ').length >= 6 && briefWords.includes(said6.replace(/[.!?]$/, ''))) continue;
+        // The brief's own rule, restated (from the approver's name on: "Rule: Committee approves …"): nearly every
+        // word of it is the brief's, even reworded or mistyped (Juniper, 29 Nov: "operaions lead … nternal planning").
+        const words = squash(sentence.slice(m.index)).replace(/\./g, ' ').split(' ').filter((w) => w.length >= 3);
+        // Only with the brief's own verb: "approves" restates the rule, "has approved" says it happened.
+        const verb = squash(m[0]).split(' ').filter((w) => w.length >= 3 && !squash(d.approver).split(' ').includes(w));
+        if (briefWords.size && words.length >= 6 && verb.every((w) => briefWords.has(w)) && words.filter((w) => briefWords.has(w)).length / words.length >= 0.75) continue;
         // "the committee's approval applies only …": a possessive is the approval named, not given,
         // unless it says the approval is in force.
         if (/(?:'s|’s)\s/.test(m[0]) && !new RegExp(IN_FORCE, 'iu').test(m[0])) continue;

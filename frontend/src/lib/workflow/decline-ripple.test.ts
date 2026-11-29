@@ -73,3 +73,14 @@ describe('history and conditions are not claims (Northline review pass, 29 Nov)'
     expect(decisionClaims("The committee's approval holds and the condition is met.", pending)).toHaveLength(1);
   });
 });
+
+describe('the brief restated, reworded or mistyped, is not a claim (Juniper, 29 Nov)', () => {
+  const pending = [{ stage: 'Shipping Schedule', approval: '', approver: 'the operations lead', given_on: 1, current: 2 }];
+  const brief = 'The operaions lead approves both exact baseline versions for nternal planning. Any change to a fact on which a reord depends requires a fresh approval of that record.';
+  it('a restatement of the brief\u2019s rule', () => {
+    expect(decisionClaims('The operations lead approves both exact baseline versions for internal planning.', pending, brief)).toEqual([]);
+  });
+  it('a claim with figures the brief does not have is still a claim', () => {
+    expect(decisionClaims('The operations lead approves the Monday 2 p.m. pickup at Dock 4 for planning.', pending, brief)).toHaveLength(1);
+  });
+});

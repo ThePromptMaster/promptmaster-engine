@@ -37,7 +37,8 @@ export function declineRipple(input: RippleInput): { stage_id: string; reason: s
   const { template, bundles, state, decline, approver, givenOn, brief } = input;
   const declinedStage = template.stages.find((s) => s.id === decline.stageId);
   const who = decline.by || approver || 'The approver';
-  const what = `${declinedStage?.label ?? 'the record'} v${decline.versionNumber}`;
+  // "Shipping Schedule v1 v2": a name that carries its own number is said without it.
+  const what = `${(declinedStage?.label ?? 'the record').replace(/\s+v\d+$/i, '')} v${decline.versionNumber}`;
   const pending = [{ stage: declinedStage?.label ?? '', approval: '', approver, given_on: givenOn, current: 0 }];
   const out: { stage_id: string; reason: string }[] = [];
   for (const stage of template.stages) {
