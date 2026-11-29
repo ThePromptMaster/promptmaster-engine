@@ -66,6 +66,9 @@ describe('history and conditions are not claims (Northline review pass, 29 Nov)'
     expect(decisionClaims('Committee approves the exact baseline recomendation for internal planning only while implied euity value covers the bid.', pending)).toEqual([]);
     expect(decisionClaims('The memo recommended that the committee approve the exact baseline recommendation.', pending)).toEqual([]);
   });
+  it('still a claim: a condition said to be met (Sean\u2019s Memo v3)', () => {
+    expect(decisionClaims("The committee's internal-planning approval holds only while implied equity value covers the bid, and that condition is met.", pending)).toHaveLength(1);
+  });
   it('still a claim: the approval said to be in force now', () => {
     expect(decisionClaims("The committee's approval holds and the condition is met.", pending)).toHaveLength(1);
   });

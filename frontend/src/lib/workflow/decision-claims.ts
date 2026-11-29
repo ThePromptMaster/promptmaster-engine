@@ -89,7 +89,9 @@ export function decisionClaims(
         if (d.given_on && /\b(?:an?\s+|the\s+)?(?:earlier|previous|prior|first|original)\s+(?:text|version|draft)\b/i.test(sentence.slice(m.index))) continue;
         // A condition or the brief's rule, not a claim it is given: "the approval holds only while … covers the
         // bid", "Committee approves the exact baseline recommendation … only while …" (Northline, 29 Nov).
-        if (/\b(?:only\s+(?:while|if|when)|as\s+long\s+as|provided\s+that)\b/i.test(sentence.slice(m.index))) continue;
+        // Unless it goes on to say the condition is met: "… only while … covers the bid, and that condition is met."
+        const rest = sentence.slice(m.index);
+        if (/\b(?:only\s+(?:while|if|when)|as\s+long\s+as|provided\s+that)\b/i.test(rest) && !/\b(?:is|are|remains?|stays?)\s+(?:met|satisfied|true|in\s+place|in\s+force)\b/i.test(rest)) continue;
         const quote = sentence.replace(/\*\*/g, '').trim().slice(0, 300);
         if (seen.has(quote)) continue;
         seen.add(quote);
