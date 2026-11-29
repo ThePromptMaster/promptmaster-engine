@@ -254,7 +254,9 @@ export function ProjectFacts({
                         if (alreadyRecorded(project.facts, change)) throw new Error(t('sc.repeat'));
                         const earlier = factReplaced(project.facts, change);
                         const fact = sourceChangeFact(change);
-                        if (earlier) await supersedeFact(project, earlier, fact.statement, fact.source_ref ?? {}, 'user_edit');
+                        // The statement names the field: the replaced fact's subject is not kept (Cobalt pass,
+                        // 29 Nov: "Supplier delivery date: ERP PO-4471: Supplier delivery date changed …").
+                        if (earlier) await supersedeFact(project, { ...earlier, subject: null }, fact.statement, fact.source_ref ?? {}, 'user_edit');
                         else await recordFacts(project, [fact]);
                         setChange(null);
                       })}
