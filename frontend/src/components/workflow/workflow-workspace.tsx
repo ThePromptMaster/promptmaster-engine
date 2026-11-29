@@ -1370,7 +1370,10 @@ export function WorkflowWorkspace({
         model: project.model,
         mode: modeForStage(project, target),
         change_summary: `Decision status written from your ${outcome === 'approved' ? 'approval' : 'decline'} of v${head.version_number}; nothing else changed.`,
-      });
+      // The status line is all that changed: it reopens nothing after it (Juniper hand pass, 29 Nov:
+      // declining Shipping reopened Label Artwork through this save). What relied on the decision
+      // itself is reopened by the decline's own ripple.
+      }, undefined, { keepLaterStages: true });
       const newId = (created as { id?: unknown } | null)?.id;
       return typeof newId === 'string' ? newId : null;
     },
