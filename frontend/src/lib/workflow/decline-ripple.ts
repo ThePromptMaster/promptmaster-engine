@@ -26,6 +26,12 @@ export interface RippleInput {
   /** The version the approval was given on before, 0 when never: "approved v3" said of it is history. */
   givenOn: number;
   brief: string;
+  /**
+   * The same approver signs off other records too (Cobalt, 29 Nov: the operations director approves the
+   * Launch Plan and the Sign-off). Then only a sentence that names the declined record is about it:
+   * "Operations director approved v3" on the Launch Plan is the plan's own approval.
+   */
+  approverSignsOthers?: boolean;
 }
 
 /** The key a ripple is recorded under, so it is written once per decline. */
@@ -34,10 +40,11 @@ export function rippleKey(d: Pick<Decline, 'criterionId' | 'versionId'>): string
 }
 
 export function declineRipple(input: RippleInput): { stage_id: string; reason: string }[] {
-  const { template, bundles, state, decline, approver, givenOn, brief } = input;
+  const { template, bundles, state, decline, approver, givenOn, brief, approverSignsOthers = false } = input;
   const declinedStage = template.stages.find((s) => s.id === decline.stageId);
   const who = decline.by || approver || 'The approver';
-  const what = `${declinedStage?.label ?? 'the record'} v${decline.versionNumber}`;
+  // "Shipping Schedule v1 v2": a name that carries its own number is said without it.
+  const what = `${(declinedStage?.label ?? 'the record').replace(/\s+v\d+$/i, '')} v${decline.versionNumber}`;
   const pending = [{ stage: declinedStage?.label ?? '', approval: '', approver, given_on: givenOn, current: 0 }];
   const out: { stage_id: string; reason: string }[] = [];
   for (const stage of template.stages) {
@@ -45,7 +52,11 @@ export function declineRipple(input: RippleInput): { stage_id: string; reason: s
     if (status === 'stale' || status === 'not_started' || status === 'skipped') continue;
     const head = bundles?.[stage.id]?.versions.at(-1)?.content ?? '';
     if (!head.trim()) continue;
-    const claim = decisionClaims(head, pending, brief)[0];
+    const names = [declinedStage?.label, (declinedStage as { short_label?: string } | undefined)?.short_label]
+      .filter((n): n is string => typeof n === 'string' && n.trim().length > 2)
+      .map((n) => n.replace(/\s+v\d+$/i, '').toLowerCase());
+    const aboutIt = (q: string) => stage.id === decline.stageId || !approverSignsOthers || names.some((n) => q.toLowerCase().includes(n));
+    const claim = decisionClaims(head, pending, brief).find((c) => aboutIt(c.quote));
     if (claim) {
       out.push({ stage_id: stage.id, reason: `It says "${claim.quote.slice(0, 200)}", but ${who} declined ${what}.`.slice(0, 600) });
       continue;

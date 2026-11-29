@@ -103,3 +103,18 @@ describe('an answer is sent once (12 Nov, production: a choice pressed twice end
     expect(onAnswer).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('a review waiting on the approval the question asks for is said beside it (L-348, 29 Nov pass)', () => {
+  it('names who has it, which version and since when', () => {
+    render(
+      <QuestionPrompt
+        question="Does the investment committee approve the current Committee Recommendation for internal planning only?"
+        onAnswer={vi.fn()}
+        reviewWaiting={{ who: 'Investment committee chair', version: 6, date: '29 Nov' }}
+      />
+    );
+    const line = document.querySelector('[data-review-waiting]');
+    expect(line?.textContent).toContain('Investment committee chair');
+    expect(line?.textContent).toContain('6');
+  });
+});

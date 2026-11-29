@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { planFromScreen, type QuestionScreen } from '@/lib/agent/question-screen';
 import { decisionClaimFindings, decisionClaims, pendingOn } from './decision-claims';
 import { reservedApprovalAsked, reservedApprovalLabels } from './left-to-go-approvals';
+import { declinesApproval } from './declines';
 import { approverFor, decisionsPending } from './pending-decisions';
 import { withApprovals } from './approvals';
 import type { WorkflowTemplate } from './types';
@@ -56,6 +57,12 @@ describe('Go never answers its own approval question (L-345)', () => {
     expect(reservedApprovalAsked(NORTHLINE, 'Should the checklist list the entity names in a table or as bullets?')).toBeNull();
     const left = { ...NORTHLINE, stages: NORTHLINE.stages.map((s) => ({ ...s, exit_criteria: s.exit_criteria.map((c) => ({ ...c, authority: 'delegable' as const })) })) } as WorkflowTemplate;
     expect(reservedApprovalAsked(left, ASKED)).toBeNull();
+  });
+  it('a question naming the approver is one too (Northline hand pass, 29 Nov)', () => {
+    const goAsked = 'Does the investment committee approve the current Committee Recommendation for internal planning only? It shows implied equity value of $64m ($10m EBITDA × 8, less $16m net debt) covering the $62m bid. Approving records it as approved for internal planning only and completes the handoff. Declining records it as declined, and the recommendation is not used for planning.';
+    expect(reservedApprovalAsked(NORTHLINE, goAsked)?.criterion.id).toBe('committee_recommendation.approved');
+    expect(declinesApproval('The investment committee declines the $62M bid: no headroom left for diligence risk.')).toBe(true);
+    expect(reservedApprovalAsked(NORTHLINE, 'Does the memo need a table of the committee approval history for internal planning?')).toBeNull();
   });
   it('the screen is told every stage’s reserved approvals, named with the stage', () => {
     expect(reservedApprovalLabels(NORTHLINE)).toEqual([`Committee Recommendation: ${APPROVAL}`]);

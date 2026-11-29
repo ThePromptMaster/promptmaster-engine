@@ -201,7 +201,7 @@ import type { Artifact, ArtifactVersion, Evaluation, Project, ProjectPatch, Rout
 import { useExperience } from '@/lib/projects/experience';
 import { freshOrPage } from '@/lib/workflow/fresh-manuscript';
 import { addedSignature, designAddedStage, effectiveTemplate } from '@/lib/workflow/added-stages';
-import { approvalsToRead, leavesChoiceToGo, leftToGoSignature, withApprovalsLeftToGo, LEFT_TO_GO } from '@/lib/workflow/left-to-go-approvals';
+import { approvalsToRead, leavesChoiceToGo, leftToGoSignature, reservedApprovalAsked, withApprovalsLeftToGo, LEFT_TO_GO } from '@/lib/workflow/left-to-go-approvals';
 import { answeredText, answersReplacedBy, approvalsOnEarlierVersion, chosenFor, earlierDecision, replacedReason, withApprovals } from '@/lib/workflow/approvals';
 import {
   asksForDecision, choosesAnOption, ChoiceRefused, decisionCandidates, decisionForAnswer, decisionTargets, decisionText, failingChoice, recordDecisionReason, unstopped,
@@ -1370,7 +1370,10 @@ export function WorkflowWorkspace({
         model: project.model,
         mode: modeForStage(project, target),
         change_summary: `Decision status written from your ${outcome === 'approved' ? 'approval' : 'decline'} of v${head.version_number}; nothing else changed.`,
-      });
+      // The status line is all that changed: it reopens nothing after it (Juniper hand pass, 29 Nov:
+      // declining Shipping reopened Label Artwork through this save). What relied on the decision
+      // itself is reopened by the decline's own ripple.
+      }, undefined, { keepLaterStages: true });
       const newId = (created as { id?: unknown } | null)?.id;
       return typeof newId === 'string' ? newId : null;
     },
@@ -1952,11 +1955,14 @@ export function WorkflowWorkspace({
 
   // Go's answer path records a decline the way the stage's Decline does (L-347); defined below.
   const declineRef = useRef<((criterionId: string, stageId: string, by: string, note: string) => Promise<void>) | null>(null);
+  // And an approval given there, as the checklist's Approve gives it (Cobalt hand pass, 29 Nov).
+  const approveRef = useRef<((criterionId: string, stageId: string, note: string) => Promise<void>) | null>(null);
   const go = useGoLoop({
     project,
     template,
     state,
     declineApproval: (criterionId, onStageId, by, note) => declineRef.current?.(criterionId, onStageId, by, note) ?? Promise.resolve(),
+    approveApproval: (criterionId, onStageId, note) => approveRef.current?.(criterionId, onStageId, note) ?? Promise.resolve(),
     // Go works the stage the project is on, never one the user is browsing.
     stage: getStage(template, state.current_stage_id),
     unsavedRows: stage && stage.renderer === 'review' && dirtyState?.dirty ? { stageId: stage.id, save: dirtyState.save } : null,
@@ -2163,6 +2169,9 @@ export function WorkflowWorkspace({
   useEffect(() => {
     declineRef.current = declineApproval;
   }, [declineApproval]);
+  useEffect(() => {
+    approveRef.current = (criterionId, onStageId, note) => handleToggleManual(criterionId, true, `Approved at Go's question: ${note}`.slice(0, 300), onStageId);
+  }, [handleToggleManual]);
   // What a decline makes untrue is reopened in code, once per decline (L-347 follow-up): a record that
   // still claims the approval, and, for a reviewer's decline written by the database, the declined
   // record's own "… decision pending".
@@ -2181,7 +2190,9 @@ export function WorkflowWorkspace({
       if (!target || !criterion) continue;
       const approver = approverFor(target, criterion, brief);
       const givenOn = stageBundles[d.stageId]?.versions.find((v) => v.id === project.manual_check_versions?.[d.criterionId])?.version_number ?? 0;
-      const affected = declineRipple({ template, bundles: stageBundles, state, decline: d, approver, givenOn, brief });
+      // Does the same approver sign off another record? Then a sentence must name this one to be about it.
+      const approverSignsOthers = template.stages.some((s) => s.id !== d.stageId && s.exit_criteria.some((c) => c.check === 'manual' && c.authority === 'reserved' && approverFor(s, c, brief) === approver));
+      const affected = declineRipple({ template, bundles: stageBundles, state, decline: d, approver, givenOn, brief, approverSignsOthers });
       if (!affected.length) continue;
       void appendEvent({
         type: 'brief_changed', stage_id: d.stageId, actor: 'user', reason: declineLine(d).slice(0, 300),
@@ -2337,6 +2348,12 @@ export function WorkflowWorkspace({
       decline: declineApproval,
       reviewWaiting: (criterionId: string) => {
         const r = waitingReview(reviews, criterionId);
+        return r ? { who: reviewerLabel(r), version: r.version_number, date: new Date(r.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) } : null;
+      },
+      // Go mostly asks for an approval as a question of its own, not at the approval stop (29 Nov pass).
+      reviewWaitingFor: (question: string) => {
+        const asked = reservedApprovalAsked(template, question);
+        const r = asked ? waitingReview(reviews, asked.criterion.id) : null;
         return r ? { who: reviewerLabel(r), version: r.version_number, date: new Date(r.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) } : null;
       },
       approverOf: (criterionId: string, onStageId: string) => {

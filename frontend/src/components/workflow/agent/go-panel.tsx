@@ -53,6 +53,8 @@ export interface NeedsActions {
   approverOf?: (criterionId: string, stageId: string) => string;
   /** A review link still waiting on this approval (L-348): said on Go's stop. */
   reviewWaiting?: (criterionId: string) => { who: string; version: number; date: string } | null;
+  /** The same, for a question of Go's that asks for a reserved approval (Cobalt/Northline pass, 29 Nov). */
+  reviewWaitingFor?: (question: string) => { who: string; version: number; date: string } | null;
   /**
    * Say a row carried forward as unmet is settled (12 Nov), with the answer
    * that settles it when one was typed: the answer is recorded as a fact and
@@ -580,6 +582,7 @@ export function GoPanel({
                 [...Object.values(decisionOffers ?? {}), ...Object.values(queue?.offers ?? {})].filter((o) => !o.loading).map((o) => o.options)
               )}
               canLeaveToGo={!(go.run.needs?.kind === 'answer_question' && go.run.needs.repeat) && !asksForApproval(go.run.stop_reason)}
+              reviewWaiting={needsActions?.reviewWaitingFor?.(go.run.needs?.kind === 'answer_question' ? go.run.needs.question : go.run.stop_reason) ?? null}
               change={latestChange ?? undefined}
               onAnswer={async (t, contradicted) => {
                 // The answer may be the choice a waiting approval asks for: then it gives that approval.

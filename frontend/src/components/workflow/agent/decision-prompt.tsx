@@ -83,8 +83,11 @@ export function QuestionPrompt({
   blocked = {},
   change,
   canLeaveToGo = true,
+  reviewWaiting = null,
 }: {
   question: string;
+  /** A review link still waiting on the approval the question asks for (L-348), said beside it. */
+  reviewWaiting?: { who: string; version: number; date: string } | null;
   /** "Do whatever is best" is no answer to an approval, or to a question it already did not settle (5 Nov). */
   canLeaveToGo?: boolean;
   /**
@@ -192,6 +195,11 @@ export function QuestionPrompt({
             </button>
           )}
         </div>
+      {reviewWaiting && (
+        <p data-review-waiting className="mt-2 text-label text-[var(--on-surface-variant)]">
+          {t('nyc.reviewWaiting', { who: reviewWaiting.who, version: reviewWaiting.version, date: reviewWaiting.date })}
+        </p>
+      )}
       {onTick && approvals.length > 0 && (
         <div className="mt-3 flex flex-col items-start gap-2">
           {approvals.map((a) => (

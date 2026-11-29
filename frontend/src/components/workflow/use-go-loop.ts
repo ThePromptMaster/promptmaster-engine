@@ -70,7 +70,7 @@ import { needsExpert, packageMarkdown, recordDocuments } from '@/lib/agent/exper
 import { creditStop, isOutOfCredits } from '@/lib/agent/credit-stop';
 import { findingAsQuestion, MAX_FINDINGS_SCREENED, planFromScreen, shouldScreen, type ScreenPlan } from '@/lib/agent/question-screen';
 import { approvalTheQuestionIsAbout, LEFT_TO_GO, reservedApprovalAsked, reservedApprovalLabels } from '@/lib/workflow/left-to-go-approvals';
-import { declinesApproval } from '@/lib/workflow/declines';
+import { approvesApproval, declinesApproval } from '@/lib/workflow/declines';
 import { approverFor } from '@/lib/workflow/pending-decisions';
 import { createTask, listTasks } from '@/lib/supabase/tasks';
 import { hasSameTask, taskWords } from '@/lib/workflow/task-reconcile';
@@ -227,6 +227,8 @@ interface Options {
   onRefresh?: () => unknown;
   /** Record a decline of a reserved approval (28 Nov, L-347), as the stage's own Decline does. */
   declineApproval?: (criterionId: string, stageId: string, by: string, note: string) => Promise<void>;
+  /** Record the user's approval given at Go's question, on the stage's current version, as the checklist's Approve does. */
+  approveApproval?: (criterionId: string, stageId: string, note: string) => Promise<void>;
   /** The buttons on the current stage's page now; null while another stage is on show. */
   getControls?: () => StageControl[] | null;
 }
@@ -2180,16 +2182,23 @@ export function useGoLoop(opts: Options) {
           // An answer that declines an approval Go asked for is that decline (28 Nov, Sean's Northline:
           // "decline the $62m bid for internal planning" stayed a line in the facts, and the rail kept
           // saying Re-approve; L-347). It is recorded once, as the decline, not again as an answer.
-          const approvalAsked = !decidesRows && declinesApproval(text) ? reservedApprovalAsked(o.template, asked) : null;
+          const approvalAsked = !decidesRows ? reservedApprovalAsked(o.template, asked) : null;
           let declined = false;
-          if (approvalAsked && o.declineApproval) {
+          if (approvalAsked && declinesApproval(text) && o.declineApproval) {
             const brief = [o.project.objective, o.project.constraints].filter(Boolean).join('\n');
             await o.declineApproval(approvalAsked.criterion.id, approvalAsked.stage.id, approverFor(approvalAsked.stage, approvalAsked.criterion, brief), text.trim());
             declined = true;
           }
+          // And one that gives it is that approval, on the version Go asked about (Cobalt hand pass,
+          // 29 Nov: "I approve the Launch Sign-off" stayed an answer, and Go asked again).
+          let approved = false;
+          if (approvalAsked && !declined && !opts?.decided && !o.project.manual_checks?.[approvalAsked.criterion.id] && approvesApproval(text, approvalAsked.criterion.label) && o.approveApproval) {
+            await o.approveApproval(approvalAsked.criterion.id, approvalAsked.stage.id, text.trim());
+            approved = true;
+          }
           // An answer that made a waiting decision is on record as that decision already
           // (`decideApproval`): a second fact saying the same would outlive a change of mind.
-          const fact = opts?.decided || declined || (chosen && !byOption) ? null : answerAsFact(asked, text, {
+          const fact = opts?.decided || declined || approved || (chosen && !byOption) ? null : answerAsFact(asked, text, {
             run_id: current.id, step_id: step.id, stage_id: stage.id,
             // Recorded knowing the record says otherwise: kept with the fact.
             ...(contradicted ? { contradicted: { document: contradicted.document, quote: contradicted.quote } } : {}),

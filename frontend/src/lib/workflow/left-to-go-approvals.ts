@@ -148,9 +148,13 @@ export function leavesChoiceToGo(
   return routine === 'handle' && isDelegatedAnswer(text) && mayBeLeftToGo(template, stage, criterion);
 }
 
-/** A question that asks the user to approve or sign off something (28 Nov, L-345). */
+/**
+ * A question that asks the user to approve or sign off something (28 Nov, L-345), or asks for an
+ * approver's decision by name: "Does the investment committee approve the current Committee
+ * Recommendation …?" (Northline hand pass, 29 Nov: a typed decline of it stayed a plain answer).
+ */
 const ASKS_APPROVAL =
-  /\b(?:do|will|would|can|could|shall)\s+you\s+(?:re-?)?(?:approve|sign\s+off|give\s+(?:your\s+)?(?:re-?)?approval)\b|\b(?:re-?)?approve\s+(?:version|v)\s*\d+\b|\b(?:keep|move|give|record|put)\s+(?:my|your|the)\s+approval\b|\b(?:your|the)\s+(?:re-?)?approval\s+(?:of|on|for)\s+(?:version|v)\s*\d+\b/i;
+  /\b(?:do|does|will|would|can|could|shall|should)\s+(?:you|(?:the\s+)?[\w'’-]+(?:\s+[\w'’-]+){0,3})\s+(?:re-?)?(?:approve|sign\s+off|give\s+(?:your\s+|its\s+|their\s+)?(?:re-?)?approval)\b|\b(?:re-?)?approve\s+(?:version|v)\s*\d+\b|\b(?:keep|move|give|record|put)\s+(?:my|your|the)\s+approval\b|\b(?:your|the)\s+(?:re-?)?approval\s+(?:of|on|for)\s+(?:version|v)\s*\d+\b/i;
 
 /**
  * The reserved approval, on any stage, that a question asks the user to give (28 Nov, Sean's
