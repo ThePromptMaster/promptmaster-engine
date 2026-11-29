@@ -93,6 +93,7 @@ export const sw: Record<keyof typeof en, string> = {
   'lu.state.kept': 'imekaguliwa na kubakizwa',
   'rv.title': 'Mapitio',
   'rv.send': 'Tuma toleo {version} kwa mapitio',
+  'rv.sendAria': 'Tuma toleo {version} kwa mapitio',
   'rv.reviewer': 'Jina la mkaguzi',
   'rv.email': 'Barua pepe yao (si lazima; ikitolewa, akaunti hiyo tu inaweza kujibu)',
   'rv.ask': 'Unachoomba',

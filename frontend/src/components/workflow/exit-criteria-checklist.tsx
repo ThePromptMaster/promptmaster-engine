@@ -321,6 +321,7 @@ export function ExitCriteriaChecklist({
               <button
                 type="button"
                 data-reapprove-now
+                aria-label={t('cl.approveVersionAria', { version: olderApprovals[c.id].current })}
                 onClick={(e) => {
                   e.preventDefault();
                   onToggleManual(c.id, true);
@@ -452,6 +453,7 @@ export function ExitCriteriaChecklist({
               <button
                 type="button"
                 data-decline-save
+                aria-label={t('cl.declineSaveAria', { version: headVersion ?? '' })}
                 onClick={() => {
                   setDeclineError(null);
                   void onDecline(c.id, declineBy.trim(), declineNote.trim())

@@ -141,6 +141,8 @@ export const sw: Record<keyof typeof en, string> = {
   'cl.doesApply': 'Linapendekeza moja',
   'cl.decline': 'Kataa',
   'cl.approveVersion': 'Idhinisha toleo {version}',
+  'cl.approveVersionAria': 'Idhinisha toleo {version}',
+  'cl.declineSaveAria': 'Rekodi kukataa kwenye toleo {version}',
   'cl.declineBy': 'Nani aliamua',
   'cl.declineNote': 'Kwa nini (si lazima)',
   'cl.declineSave': 'Rekodi kukataa kwenye toleo {version}',
