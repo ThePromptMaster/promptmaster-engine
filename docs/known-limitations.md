@@ -7028,6 +7028,10 @@ Third follow-up (29 Nov, our hand pass on Northline, Juniper and Cobalt rebuilds
   ("I asked this before — …"). The question is now read with a named approver too, and an answer that gives the
   approval with no condition (`approvesApproval`) is recorded as the checklist's Approve records it, on the
   stage's current version with its status line; a decline as the decline. A conditional answer stays an answer.
+  A re-approval (ticked on an earlier version) is given on the current one, and an answer naming another
+  record ("I approve the Launch Sign-off" to a question about the Launch Plan) gives the one asked nothing.
+  Seen on production after the fix: Northline's typed decline of "Does the investment committee approve …?"
+  recorded on v8 with its status line in v9, and nothing after it reopened.
 - **Where one approver signs off several records** (the operations director approves the Launch Plan and the
   Sign-off), a decline of one reopens another only for a sentence that names the declined record: "Operations
   director approved v3 (28 Nov)." on the plan is the plan's own approval.
