@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { approvesApproval, declinedNow, declineFact, declinePayload, declinesApproval, declinesOf, declineLine } from './declines';
+import { answerNamesOtherRecord, approvesApproval, declinedNow, declineFact, declinePayload, declinesApproval, declinesOf, declineLine } from './declines';
 import { decisionsPending } from './pending-decisions';
 import { evaluateStage } from './engine';
 import { recordStatus } from './record-status';
@@ -62,6 +62,12 @@ describe('a decline is the decision of record on its version', () => {
     expect(approvesApproval('I decline the Launch Sign-off: the 12 Dec launch is not achievable')).toBe(false);
     expect(approvesApproval('Do I need to approve it?')).toBe(false);
     expect(approvesApproval('You choose')).toBe(false);
+  });
+  it('an answer naming another record gives the asked one nothing', () => {
+    const stages = [{ id: 'plan', label: 'Launch Plan' }, { id: 'signoff', label: 'Launch Sign-off', short_label: 'Sign-off' }];
+    expect(answerNamesOtherRecord('Yes, as operations director I approve the Launch Sign-off for internal planning.', { id: 'plan' }, stages)).toBe(true);
+    expect(answerNamesOtherRecord('Yes, I approve the Launch Plan for internal planning.', { id: 'plan' }, stages)).toBe(false);
+    expect(answerNamesOtherRecord('Yes, approved.', { id: 'plan' }, stages)).toBe(false);
   });
   it('as a fact, it says the earlier approval stays where it was given', () => {
     const f = declineFact({ stage: 'Committee Recommendation', approval: LABEL, versionNumber: 3, by: 'Investment committee', note: 'No headroom', criterionId: CRITERION, versionId: 'v3', stageId: STAGE.id });

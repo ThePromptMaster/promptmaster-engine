@@ -141,6 +141,17 @@ const words = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').r
  * approval's own words, or approving words with no condition, give it; anything conditional,
  * a decline, or a question does not.
  */
+/**
+ * The approval an answer gives is the one the question asked about: an answer that names another record
+ * gives nothing (Cobalt hand pass, 29 Nov: "I approve the Launch Sign-off" typed at a question about the
+ * Launch Plan). Names are the stages' labels.
+ */
+export function answerNamesOtherRecord(answer: string, asked: { id: string }, stages: readonly { id: string; label: string; short_label?: string }[]): boolean {
+  const a = ` ${words(answer)} `;
+  const named = stages.filter((s) => [s.label, s.short_label].some((n) => typeof n === 'string' && words(n).length > 2 && a.includes(` ${words(n)} `)));
+  return named.length > 0 && !named.some((s) => s.id === asked.id);
+}
+
 export function approvesApproval(text: string, label = ''): boolean {
   const t = text.trim();
   if (!t || declinesApproval(t)) return false;
