@@ -139,7 +139,7 @@ export function VersionBar({
 
       {lostFrom && (
         <div data-lost-ending role="status" className="basis-full flex flex-wrap items-center gap-2 rounded-lg bg-[var(--surface-container-low)] px-3 py-2 text-label text-[var(--on-surface)]">
-          <span aria-hidden className="material-symbols-outlined text-[16px] text-[var(--pm-error)]">content_cut</span>
+          <span aria-hidden className="material-symbols-outlined text-[16px] text-[var(--pm-error)]">{'content_cut'}</span>
           {t('stage.lostEnding', { n: head!.version_number, prev: lostFrom.version_number })}
           <button
             type="button"
