@@ -98,3 +98,19 @@ describe('a separate section of this document is not a separate project (30 Nov 
     expect(choosesSeparateProject('Make it its own project, after the approval')).toBe(true);
   });
 });
+
+describe('one fact that names what it replaces (30 Nov production pass, Cedar Span rebuild)', () => {
+  it('the new date is current, so a bare Monday beside another date passes; the old pairing still fails', async () => {
+    const { supersededFactValues } = await import('./facts');
+    const fact = { id: 'f1', statement: 'Confirmed Cedar Span update: crate delivery moves to Thursday, March 4, 2027, replacing Monday, March 1. All other schedule rules, the four-person crew and fixed $4,800 cost still apply.', kind: 'fact', retired_at: null, supersedes: null, created_at: '2026-11-30T21:05:00Z' } as never;
+    const s = supersededFactValues([fact]);
+    expect(s.map((v) => v.value)).toContain('monday');
+    const rows = [
+      '| 3 | Installation, day 2 | March 8, 2027 | Monday | 1 | Installation takes two working days. |',
+      '| March 6–7 is a weekend, so the second working day is Monday | Reasoned |',
+      'The Monday-to-Friday rule therefore moves installation day 2, validation and cutover each by two calendar days (Reasoned).',
+    ].join('\n\n');
+    expect(leftoverMentions(rows, s).filter((l) => l.value.kind === 'weekdays')).toEqual([]);
+    expect(leftoverMentions('Crate delivery is Monday, March 1, 2027.', s).map((l) => l.value.kind)).toContain('weekdays');
+  });
+});

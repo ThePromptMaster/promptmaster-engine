@@ -188,6 +188,12 @@ export interface SupersededValue {
   was: string;
   /** The new fact's statement. */
   now: string;
+  /**
+   * What the new fact states now, without the value it names as replaced: "Thursday, March 4, 2027" of
+   * "moves to Thursday, March 4, 2027, replacing Monday, March 1" (30 Nov production pass, Cedar Span).
+   * `now` keeps the whole statement for messages; this is what is current.
+   */
+  stated?: string;
   value: string;
   /**
    * The one person or thing the replacement is limited to ("for Alex Rivera only",
@@ -746,7 +752,7 @@ function rowSetsAside(lines: readonly string[], sentence: string, s: SupersededV
 }
 
 /** "Monday to Friday", "Mon–Fri", "Monday through Friday": a run of days, not a day. */
-const WEEKDAY_RANGE = /\b(?:monday|tuesday|tues|wednesday|weds|thursday|thurs|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun)s?\.?\s*(?:to|through|thru|until|till|–|—|-)\s*(?:monday|tuesday|tues|wednesday|weds|thursday|thurs|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun)s?\b\.?/gi;
+const WEEKDAY_RANGE = /\b(?:monday|tuesday|tues|wednesday|weds|thursday|thurs|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun)s?\.?\s*[-–—]?\s*(?:to|through|thru|until|till|–|—|-)\s*[-–—]?\s*(?:monday|tuesday|tues|wednesday|weds|thursday|thurs|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun)s?\b\.?/gi;
 /** A weekday with the date it names: "Monday March 8", "Monday, 8 March". */
 const WEEKDAY_DATE = new RegExp(`\\b(monday|tuesday|tues|wednesday|weds|thursday|thurs|friday|saturday|sunday)s?,?\\s+(?:the\\s+)?(?:${MONTH}\\s+${DAY}|${DAY}\\s+(?:of\\s+)?${MONTH})\\b`, 'gi');
 
@@ -760,7 +766,9 @@ const WEEKDAY_DATE = new RegExp(`\\b(monday|tuesday|tues|wednesday|weds|thursday
 function weekdayLeftBehind(sentence: string, s: SupersededValue): boolean {
   const text = sentence.replace(WEEKDAY_RANGE, ' ');
   if (!factValues(text).weekdays.includes(s.value)) return false;
-  const nowDates = factValues(s.now).dates;
+  // The date the fact now gives, not the one it names as replaced: "replacing Monday, March 1" kept
+  // March 1 current and refused every bare Monday (30 Nov production pass, Cedar Span).
+  const nowDates = factValues(s.stated ?? s.now).dates;
   const oldDates = factValues(s.was).dates.filter((d) => !nowDates.includes(d));
   const dated: { day: string; date: string }[] = [];
   for (const m of text.matchAll(WEEKDAY_DATE)) {

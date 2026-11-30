@@ -259,7 +259,7 @@ export function supersededFactValues(
     const clause = replacedClause(f.statement);
     if (!clause) return [];
     return supersededValues(withoutPlaces(clause.was), clause.now)
-      .map((v) => ({ ...v, now: f.statement, ...(clause.scope ? { scope: clause.scope } : {}) }))
+      .map((v) => ({ ...v, now: f.statement, stated: clause.now, ...(clause.scope ? { scope: clause.scope } : {}) }))
       // A scoped replacement leaves the old value true for everyone else; it is checked only where the text is
       // about the one person. An earlier fact about the same thing is what the clause replaces: "Studio A holds
       // 24 people" does not keep 24 alive beside "superseding the earlier Studio A limit of 24" (27 Nov). One
