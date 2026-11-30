@@ -619,6 +619,8 @@ def test_the_planner_is_told_where_it_may_go_back_and_to_choose_by_the_problem()
     assert "GO BACK TO (stages this one may return to, for return_to_stage — by stage_id): experiment (Experiment or investigation); method (Method)" in user
     assert "a different approach → the method stage" in user
     assert "not a reflex" in user
+    # 30 Nov production pass, Alder Dock: a check whose routine approval was refused fixes the records.
+    assert "the earliest record those findings are about" in user
     _, none = build_next_action_prompt(INPUTS, STATE, RESEARCH, "autonomous")
     assert "GO BACK TO" not in none
 
