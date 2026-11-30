@@ -7259,3 +7259,38 @@ one-stage workflow, which has no approval to give. A request that requires an ap
 (`request_size.requires_approval`, `requiresApproval`).
 
 Limits: the approver is read from the instruction's words; an approval given in a document the user attached is not.
+
+### L-367 — A linked project is supplied material for every check (2026-11-30)
+Sean, 29 Nov, Pine Bell: the next-shift checklist cited the handoff as [R1]; "Check this stage" recognised it in its
+alignment review, and the same check's five findings ("Says more than the supplied facts") called Bay 3's Friday
+clearance unsupported. Those come from the claim-support check, which was never sent the linked projects; nor were the
+approver check and the dependent-claims check. Now each is sent them (`linkedMaterial` in `suppliedMaterial`,
+`approverSources`, `dependentClaimsFor`), the claim check is told a linked project's statements are supplied, and a
+reference's facts are kept when the prompt cuts its text to a gist (`project_context.references_block`).
+
+Limits: each linked project's text is read up to 12,000 characters by the claim check.
+
+### L-368 — A linked copy says which version it is, and What this used lists it (2026-11-30)
+Sean, 29 Nov, Pine Bell: "What this used omits the linked snapshot and says 'No documents' … I couldn't tell which exact
+version the snapshot captured or whether the side pane was showing the snapshot or the live source." A copy now keeps
+the deliverable's version and its approval when it is taken; the card says "Copy of Final handoff v3 · approved";
+"Open beside" shows that copy first, said as such, with "Show the live original"; and every version records the
+linked copies it used (`inputs_used.linked`), shown under What this used. Copies taken before 30 Nov have no version.
+
+### L-369 — A separate deliverable the user chose is made by Go as its own project (2026-11-30)
+Sean, 29 Nov, Pine Bell: he chose "Write the checklist as a separate page, and leave the approved handoff untouched";
+Go saved an identical handoff revision and recorded "A person must create … the separate internal project" as a task.
+Now, when the user's answer chooses a separate page or project, Go makes it (`lib/agent/linked-project.ts`): the
+one-stage workflow, a brief from the question, the answer and the requirement, this project linked as its [R1] (a copy
+of the approved text), and its first draft saved. This project records a fact naming it (which reopens nothing here)
+and lists it under "Made from this project".
+
+Limits: the deliverable's name is read from the question, the requirement or a name the answer gives; a choice that
+names none is recorded as an answer only. Go does not make a project the user did not choose.
+
+### L-370 — Checks that refused correct updates (2026-11-30)
+Sean, 29 Nov, Cedar Span: delivery moved from Monday March 1 to Thursday March 4, and every repair was refused for
+"still giving Monday" in "Working days are Monday to Friday" and "the next working day … is Monday March 8". A replaced
+date's weekday is now left behind only beside that date, or in a sentence stating it; a run of days and another date's
+weekday are not it. And a minor finding that would change a supplied fact was stopped on as "major or unrated": the
+stop and the table now say it would change a fact or requirement the user supplied.

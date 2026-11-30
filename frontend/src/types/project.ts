@@ -270,6 +270,9 @@ export interface ReferenceSnapshot {
   facts: string[];
   /** When the original was last changed, at the time of the snapshot. */
   updatedAt: string;
+  /** The deliverable's version copied, and its approval then (L-368); absent on older snapshots. */
+  version?: number | null;
+  approval?: string | null;
 }
 
 /** One of a user's folders for projects (client, 21 Oct, email 5). */

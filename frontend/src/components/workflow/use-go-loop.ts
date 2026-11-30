@@ -1,5 +1,8 @@
 'use client';
 import { approvalsOnEarlierVersion } from '@/lib/workflow/approvals';
+import { choosesSeparateProject, CREATE_LINKED_STEP, createLinkedProject, LINKED_VIA, linkedBrief, linkedFactStatement } from '@/lib/agent/linked-project';
+import { recordStatus } from '@/lib/workflow/record-status';
+import { currentFacts } from '@/lib/workflow/facts';
 
 import { checkVerdict as checkVerdictOf } from '@/lib/workflow/check-verdict';
 import { carriedKeys, carryThisRun, fixesToCarry, returnWorkToCarry } from '@/lib/agent/manuscript-fixes';
@@ -2217,6 +2220,46 @@ export function useGoLoop(opts: Options) {
             ...(contradicted ? { contradicted: { document: contradicted.document, quote: contradicted.quote } } : {}),
           });
           if (fact) await recordFacts(o.project, [fact]);
+          // The user chose to make it its own project or page (L-369, 29 Nov, Sean's Pine Bell: Go then
+          // recorded "A person must create … the separate internal project" as a task for the real
+          // world, and revised the approved handoff instead). Go makes it now: the brief from the
+          // question and the answer, this project linked as its [R1], its first draft saved.
+          let linked = false;
+          if (!decidesRows && !approved && !declined && choosesSeparateProject(text)) {
+            const doc = deliverableDocument(o.template, o.bundles);
+            const source = doc?.version ? `${doc.stage.label} v${doc.version.version_number}` : doc?.stage.label ?? o.project.title;
+            const brief = linkedBrief({ project: o.project, question: asked, answer: text, facts: o.project.facts, source });
+            if (brief && doc) {
+              const step2 = await startAgentStep({
+                runId: current.id, userId: o.project.user_id, projectId: o.project.id, idx: stepsRef.current.length,
+                stageId: stage.id, mode: modeForStage(o.project, stage), actionKey: CREATE_LINKED_STEP, params: { title: brief.title },
+                rationale: 'You chose to keep it as its own project.', expectedOutcome: `${brief.title}, with its first draft, linked to this project.`, needsDecision: false, decisionQuestion: null,
+              });
+              try {
+                const versions = o.bundles[doc.stage.id]?.versions ?? [];
+                const status = recordStatus(doc.stage, versions, o.project);
+                const made = await createLinkedProject({
+                  from: o.project, brief,
+                  source: {
+                    referenceId: '', projectId: o.project.id, title: o.project.title, objective: o.project.objective ?? '', deliverable: doc.stage.label,
+                    text: doc.text, facts: currentFacts(o.project.facts).map((f) => f.statement), deleted: false, updatedAt: new Date().toISOString(),
+                    version: doc.version?.version_number ?? null, approval: status.kind === 'none' ? null : status.approval,
+                  },
+                });
+                await recordFacts(o.project, [{
+                  statement: linkedFactStatement(made, brief.deliverable, source), subject: brief.deliverable.slice(0, 80), kind: 'fact', source_kind: 'stage', origin: 'model_assumed',
+                  source_ref: { via: LINKED_VIA, project_id: made.projectId, run_id: current.id, step_id: step2.id, stage_id: stage.id },
+                }]);
+                upsertStep(await finishAgentStep(step2.id, {
+                  status: 'succeeded', label: 'designed',
+                  output: `Made "${made.title}" as its own project${made.versionNumber ? `, with its first draft saved (v${made.versionNumber})` : ''}, linked to this one as its [R1] (a copy of ${source}). ${source} is left as it is. Open it: /projects/${made.projectId}`,
+                }));
+                linked = true;
+              } catch (e) {
+                upsertStep(await finishAgentStep(step2.id, { status: 'failed', label: null, output: `Could not make the separate project: ${asError(e, 'unknown error').message}` }));
+              }
+            }
+          }
           // A question about a reserved choice on this stage, left to Go ("You choose, and
           // state the deciding factor clearly"): that approval is Go's to give now, on
           // the record as the user's word (19 Nov, Sean, Equipment Replacement).
@@ -2255,7 +2298,7 @@ export function useGoLoop(opts: Options) {
           const unmet = onObjective
             ? await reopenJudged(leftToGo ? FIX_OBJECTIVE_REASON : ANSWER_OBJECTIVE_REASON, `your answer to "${asked.slice(0, 240)}" was: ${text.trim().slice(0, 600)}`)
             : objectiveUnmet(o.events);
-          if (fact || opts?.decided || st?.status === 'blocked' || unmet || reopensForChoice || leftChoice) {
+          if (fact || linked || opts?.decided || st?.status === 'blocked' || unmet || reopensForChoice || leftChoice) {
             await Promise.all([o.onRefresh?.(), o.reloadEvents()]);
           }
           await go();

@@ -195,6 +195,7 @@ import { setRequestLanguage } from '@/lib/api/language';
 import type { NewEvaluation, NewVersion } from '@/lib/supabase/versions';
 import { EventRecordedError, useProjectStore, type StageBundle } from '@/stores/project-store';
 import { withRecordedDecision } from '@/lib/workflow/decision-status';
+import type { ReferenceMaterial } from '@/lib/workflow/references';
 import { withAppliedInstructions } from '@/lib/workflow/applied-instructions';
 import { commitOutlineVersion, approvedOutlineVersionId, ensureOutlineArtifact } from '@/lib/supabase/outline';
 import type { Artifact, ArtifactVersion, Evaluation, Project, ProjectPatch, RoutineDecisions } from '@/types/project';
@@ -460,7 +461,10 @@ export function WorkflowWorkspace({
       // Not remembering is fine.
     }
   }, [readerKey]);
-  const openBeside = useCallback((id: string | null) => {
+  // The copy a linked project is used as, shown first when the reader is opened from its card (L-368).
+  const [readerCopy, setReaderCopy] = useState<ReferenceMaterial | null>(null);
+  const openBeside = useCallback((id: string | null, copy?: ReferenceMaterial | null) => {
+    setReaderCopy(copy ?? null);
     setReader({ id, open: true, tab: 'reader' });
     setChatOpen(true);
   }, [setReader, setChatOpen]);
@@ -4350,6 +4354,7 @@ export function WorkflowWorkspace({
               <ProjectReaderPane
                 currentProjectId={project.id}
                 readingId={reader.id}
+                copy={readerCopy && readerCopy.projectId === reader.id ? readerCopy : null}
                 onChoose={(id) => setReader({ id, open: true, tab: 'reader' })}
                 onClose={() => setReader({ id: null, open: false, tab: 'chat' })}
                 onSendToChat={(text) => {

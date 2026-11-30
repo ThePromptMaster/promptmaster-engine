@@ -22,7 +22,8 @@
 
 import { isSuperseded } from '@/lib/workflow/superseded-rows';
 import { isSettled, unsettle } from '@/lib/workflow/settled-rows';
-import { findingRisk, isTriageTable } from '@/lib/workflow/triage';
+import { decidedWords, findingRisk, isTriageTable, quotedFact } from '@/lib/workflow/triage';
+import { useProjectStore } from '@/stores/project-store';
 import { useEffect, useMemo, useState, useRef } from 'react';
 
 import { CustomSelect } from '@/components/shared/custom-select';
@@ -600,6 +601,11 @@ function ReviewRow({ row, columns, statuses, schema, readOnly, onPatch, onKeepOp
   const needsReason = Boolean(option?.requiresReason);
   const reasonMissing = needsReason && !(row.reason ?? '').trim();
   const t = useT();
+  // Read with the project's facts and brief, as Go's stop reads it (30 Nov, Sean's Cedar Span: the
+  // table showed no "left for you" on a minor row Go stopped on because it changed a supplied fact).
+  const project = useProjectStore((st) => st.project);
+  const words = useMemo(() => (project ? decidedWords(project) : undefined), [project]);
+  const changesFact = Boolean(words && quotedFact(row.changes, words));
 
   return (
     <>
@@ -656,9 +662,9 @@ function ReviewRow({ row, columns, statuses, schema, readOnly, onPatch, onKeepOp
             <span className="mt-1 block text-label text-[var(--on-surface-variant)]">{t('stage.setByModel')}</span>
           )}
           {/* 13 Oct (Sean, 12.6): a finding "Handle them for me" left undecided says why. */}
-          {!row.status && isTriageTable(schema) && findingRisk(row, schema) === 'material' && (
+          {!row.status && isTriageTable(schema) && findingRisk(row, schema, words) === 'material' && (
             <span data-left-for-you className="mt-1 block text-label text-[var(--on-surface-variant)]">
-              {t('stage.leftForYou', { severity: (row.severity ?? '').trim() || t('stage.unrated') })}
+              {changesFact ? t('stage.leftForYouFact') : t('stage.leftForYou', { severity: (row.severity ?? '').trim() || t('stage.unrated') })}
             </span>
           )}
           {row.status_source === 'policy' && option && (

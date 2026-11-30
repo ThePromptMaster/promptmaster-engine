@@ -119,7 +119,21 @@ export function VersionInputs({ version }: { version: ArtifactVersion }) {
 
           <div>
             <h3 className={head}>{t('evid.documents')}</h3>
-            {used.documents.length === 0 && <p className="mt-1 text-label text-[var(--on-surface-variant)]">{t('evid.noDocuments')}</p>}
+            {used.documents.length === 0 && !used.linked?.length && <p className="mt-1 text-label text-[var(--on-surface-variant)]">{t('evid.noDocuments')}</p>}
+            {used.linked?.length ? (
+              <ul data-used-linked className="mt-1 space-y-0.5">
+                {used.linked.map((r) => (
+                  <li key={`${r.project_id}${r.n}`} className="flex flex-wrap items-center gap-2">
+                    <span aria-hidden className="material-symbols-outlined text-[16px] text-[var(--on-surface-variant)]">link</span>
+                    <a href={`/projects/${r.project_id}`} className="text-[var(--pm-primary)] underline">[R{r.n}] {r.title}</a>
+                    <span className="text-label text-[var(--on-surface-variant)]">
+                      {r.version ? t('refs.copyOf', { what: r.deliverable || t('refs.itsWork'), version: r.version, approval: r.approval ? t('refs.copyApproval', { approval: r.approval }) : '' }) : r.deliverable}
+                      {r.taken ? ` · ${t('refs.asOf', { date: new Date(r.taken).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) })}` : ''}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
             <ul className="mt-1 space-y-0.5">
               {used.documents.map((d, i) => (
                 <li key={`${d.name}${i}`} className="flex flex-wrap items-center gap-2">

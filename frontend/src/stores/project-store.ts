@@ -370,7 +370,7 @@ export function withoutModelSourcesList(version: NewVersion): NewVersion {
 /** What a stage version is being made with, from the store as it stands (L-281). Never throws. */
 function inputsUsedNow(state: ProjectState, stageId: string, model: string | undefined): InputsUsed | null {
   try {
-    const { project, template, facts, inheritedSource } = state;
+    const { project, template, facts, inheritedSource, referenceMaterial } = state;
     if (!project) return null;
     const stage = template?.stages.find((s) => s.id === stageId);
     const inherited = inheritedSource
@@ -384,6 +384,7 @@ function inputsUsedNow(state: ProjectState, stageId: string, model: string | und
       inherited,
       inFolder: Boolean(project.folder_id),
       context: project.context,
+      references: referenceMaterial,
     });
   } catch {
     return null;

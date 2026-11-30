@@ -136,6 +136,7 @@ export const sw: Record<keyof typeof en, string> = {
   'stage.awaitsRun': 'PromptMaster inaweza kutekeleza hili — Go inaliendesha kabla safu hii haijawa yako kuamua. Chagua hali ili uiamue sasa.',
   'stage.setByModel': 'Imewekwa na PromptMaster',
   'stage.leftForYou': 'Imeachiwa wewe: {severity} — inabadilisha kile kazi inachosema, kwa hiyo maamuzi ya kawaida hayaihusu.',
+  'stage.leftForYouFact': 'Imeachwa kwako: ingebadilisha ukweli au sharti ulilotoa, kwa hiyo maamuzi ya kawaida hayaigusi.',
   'stage.unrated': 'haijapimwa',
   'stage.byPolicy': 'Imethibitishwa chini ya sera yako ya maamuzi ya kawaida',
   'stage.runBlocked': 'Imerekodiwa na PromptMaster: uendeshaji haukuweza kufanyika',

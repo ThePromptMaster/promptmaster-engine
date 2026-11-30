@@ -13,6 +13,7 @@ vi.mock('@/lib/supabase/references', () => ({
   setReferenceFacts: (...a: unknown[]) => setReferenceFacts(...a),
   listReferences: vi.fn().mockResolvedValue([]),
   loadReferenceMaterial: vi.fn(),
+  listUsedBy: vi.fn().mockResolvedValue([]),
 }));
 vi.mock('@/lib/supabase/projects', () => ({
   listProjects: vi.fn().mockResolvedValue([

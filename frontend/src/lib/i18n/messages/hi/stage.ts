@@ -142,6 +142,7 @@ export const hi: Record<keyof typeof en, string> = {
   'stage.awaitsRun': 'PromptMaster इसे पूरा कर सकता है — यह पंक्ति आपके तय करने के लिए आने से पहले Go इसे चलाता है। इसे अभी तय करने के लिए एक स्थिति चुनें।',
   'stage.setByModel': 'PromptMaster द्वारा तय',
   'stage.leftForYou': 'आपके लिए छोड़ा गया: {severity} — यह बदलता है कि काम क्या कहता है, इसलिए सामान्य निर्णय इस पर लागू नहीं होते।',
+  'stage.leftForYouFact': 'आपके लिए छोड़ा गया: यह आपके दिए किसी तथ्य या आवश्यकता को बदल देगा, इसलिए सामान्य निर्णय इस पर लागू नहीं होते।',
   'stage.unrated': 'बिना रेटिंग',
   'stage.byPolicy': 'आपकी सामान्य-निर्णय नीति के तहत पुष्टि की गई',
   'stage.runBlocked': 'PromptMaster द्वारा दर्ज: रन नहीं हो सका',

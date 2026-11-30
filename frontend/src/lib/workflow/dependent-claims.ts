@@ -34,14 +34,16 @@ export function changedFacts(project: Pick<Project, 'facts'>): { statement: stri
 
 /** The sentences in `text` whose conclusion no longer follows; none when no fact changed, or the check fails. */
 export async function dependentClaimsFor(
-  project: Pick<Project, 'facts' | 'model'>,
+  project: Pick<Project, 'facts' | 'model'> & Partial<Pick<Project, 'references'>>,
   stageLabel: string,
   text: string,
   signal?: AbortSignal
 ): Promise<DependentClaim[]> {
   const changed = changedFacts(project);
   if (!changed.length || !text.trim()) return [];
-  const facts = factsForRequest(project.facts).map((f) => f.statement).filter((s) => !changed.some((c) => c.statement === s));
+  // The linked projects' facts stand too (L-367): a conclusion they support still follows.
+  const linked = (project.references ?? []).filter((r) => !r.deleted).flatMap((r) => r.facts.filter((f) => f.trim()).map((f) => `[${r.title}] ${f}`));
+  const facts = [...factsForRequest(project.facts).map((f) => f.statement).filter((s) => !changed.some((c) => c.statement === s)), ...linked].slice(0, 200);
   try {
     const res = await api.dependentClaims({ stage_label: stageLabel, text: text.slice(0, 120_000), changed, facts, model: project.model || undefined }, signal);
     return res.claims ?? [];

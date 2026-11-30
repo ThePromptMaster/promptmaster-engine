@@ -6,6 +6,7 @@ import { deliverableDocument } from '@/lib/workflow/deliverable';
 import { deliverableStage } from '@/lib/workflow/engine';
 import { formatManuscript } from '@/lib/workflow/digest';
 import { manuscriptArtifactFor } from '@/lib/workflow/context';
+import { recordStatus } from '@/lib/workflow/record-status';
 import { REFERENCE_MAX, type ReferenceMaterial } from '@/lib/workflow/references';
 import type { WorkflowTemplate } from '@/lib/workflow/types';
 import type { Artifact, ProjectReference, ReferenceSnapshot } from '@/types/project';
@@ -49,7 +50,7 @@ export async function addReference(userId: string, projectId: string, referenced
 
 /** What a live read is kept as: every current fact, whatever the switch says now. */
 function snapshotOf(m: ReferenceMaterial): ReferenceSnapshot {
-  return { title: m.title, objective: m.objective, deliverable: m.deliverable, text: m.text, facts: m.facts, updatedAt: m.updatedAt };
+  return { title: m.title, objective: m.objective, deliverable: m.deliverable, text: m.text, facts: m.facts, updatedAt: m.updatedAt, version: m.version ?? null, approval: m.approval ?? null };
 }
 
 /**
@@ -79,6 +80,8 @@ export function materialFromSnapshot(ref: ProjectReference & { snapshot: Referen
     deleted: false,
     updatedAt: s.updatedAt ?? '',
     snapshotAt: ref.snapshot_at ?? null,
+    version: s.version ?? null,
+    approval: s.approval ?? null,
   };
 }
 
@@ -138,7 +141,7 @@ export async function loadLiveMaterial(ref: ProjectReference): Promise<Reference
   const supabase = createClient();
   const { data: row, error } = await supabase
     .from('projects')
-    .select('id, title, objective, workflow, workflow_template_id, deleted_at, updated_at')
+    .select('id, title, objective, workflow, workflow_template_id, deleted_at, updated_at, manual_checks, manual_check_versions, routine_decisions')
     .eq('id', ref.referenced_project_id)
     .maybeSingle();
   if (error) throw error;
@@ -165,6 +168,8 @@ export async function loadLiveMaterial(ref: ProjectReference): Promise<Reference
     ref.include_facts ? listProjectFacts(ref.referenced_project_id).catch(() => []) : Promise.resolve([]),
   ]);
   let text = '';
+  let version: number | null = null;
+  let approval: string | null = null;
   if (template && stage) {
     const bundles = Object.fromEntries(
       ((artifacts ?? []) as unknown as Artifact[]).filter((a) => a.stage_id).map((a) => [a.stage_id!, { artifact: a, versions: [] }])
@@ -187,8 +192,21 @@ export async function loadLiveMaterial(ref: ProjectReference): Promise<Reference
       stage = doc?.stage ?? stage;
       text = doc && doc.stage.renderer !== 'long_form' ? doc.text : formatManuscript(artifact?.long_form?.outline ?? [], REFERENCE_MAX * 2);
     } else if (artifact?.current_version_id) {
-      const { data: head } = await supabase.from('artifact_versions').select('content').eq('id', artifact.current_version_id).maybeSingle();
-      text = (head?.content as string) ?? '';
+      // Every version of the deliverable, oldest first: the head is the text, and the approval is read
+      // as the rail reads it (L-368).
+      const { data: all } = await supabase
+        .from('artifact_versions')
+        .select('id, version_number, content, source_operation')
+        .eq('artifact_id', artifact.id)
+        .order('version_number', { ascending: true });
+      const versions = (all ?? []) as { id: string; version_number: number; content: string; source_operation: string }[];
+      const head = versions.find((v) => v.id === artifact.current_version_id) ?? versions.at(-1);
+      text = head?.content ?? '';
+      if (head) {
+        version = head.version_number;
+        const status = recordStatus(stage, versions.filter((v) => v.version_number <= head.version_number), row as never);
+        approval = status.kind === 'none' ? null : status.approval;
+      }
     }
     if (!text.trim() && artifact?.summary) text = artifact.summary;
   }
@@ -197,5 +215,22 @@ export async function loadLiveMaterial(ref: ProjectReference): Promise<Reference
     deliverable: stage?.label ?? '',
     text,
     facts: currentFacts(facts).map((f) => f.statement),
+    version,
+    approval,
   };
+}
+
+/**
+ * The projects that use this one as a source (L-369): a project Go made from this one, or one the user
+ * linked it into. Read so the project it came from links to what was made of it.
+ */
+export async function listUsedBy(projectId: string): Promise<{ id: string; title: string; deleted: boolean }[]> {
+  const supabase = createClient();
+  const { data, error } = await supabase.from('project_references').select('project_id').eq('referenced_project_id', projectId);
+  if (error) throw error;
+  const ids = [...new Set((data ?? []).map((r: { project_id: string }) => r.project_id))];
+  if (!ids.length) return [];
+  const { data: projects, error: e2 } = await supabase.from('projects').select('id, title, deleted_at').in('id', ids);
+  if (e2) throw e2;
+  return (projects ?? []).map((p: { id: string; title: string | null; deleted_at: string | null }) => ({ id: p.id, title: p.title || 'Untitled project', deleted: Boolean(p.deleted_at) }));
 }

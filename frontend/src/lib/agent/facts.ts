@@ -29,7 +29,7 @@ import { withFreshManuscript } from '@/lib/workflow/fresh-manuscript';
 import type { StageArtifactBundle } from '@/lib/workflow/digest';
 import { revisionBrief, type RevisionBrief } from '@/lib/workflow/revision';
 import { effectiveRenderer, itemSchemaFor, parseItems, rendererHoldsItems, stageDrafts, type StageItem, type StageItemSchema, isTriaged } from '@/lib/workflow/stage-artifact';
-import { decidedWords, isTriageTable, splitUntriaged } from '@/lib/workflow/triage';
+import { decidedWords, isTriageTable, quotedFact, splitUntriaged } from '@/lib/workflow/triage';
 import { projectState } from '@/lib/workflow/engine';
 import type { StageContext, StageDefinition, WorkflowEvent, WorkflowTemplate } from '@/lib/workflow/types';
 import type { OutlineSection } from '@/types';
@@ -145,8 +145,10 @@ export interface ReviewFacts {
   schema: StageItemSchema;
   /** Undecided rows Go may decide (minor / moderate). */
   routine: StageItem[];
-  /** Undecided rows only the user decides (major, or of unknown severity). */
+  /** Undecided rows only the user decides (major, of unknown severity, or changing a supplied fact). */
   material: StageItem[];
+  /** How many of those are the user's because they would change a fact or requirement the user supplied. */
+  changesFacts?: number;
   /**
    * An outcome table (claims, runs, alternatives, validation): every row is
    * the user's to decide, and revising the table cannot decide one. Found on
@@ -346,7 +348,10 @@ export async function readStageFacts(input: {
     const schema = itemSchemaFor(stage);
     const items = parseItems(bundles[stage.id]?.versions.at(-1)?.content) ?? [];
     if (isTriageTable(schema) && items.length) {
-      facts.review = { items, schema, ...splitUntriaged(items, schema, decidedWords(project)), outcome: false };
+      const words = decidedWords(project);
+      const split = splitUntriaged(items, schema, words);
+      const changesFacts = split.material.filter((i) => Boolean(quotedFact(i.changes, words))).length;
+      facts.review = { items, schema, ...split, outcome: false, ...(changesFacts ? { changesFacts } : {}) };
     } else if (items.length) {
       const undecided = items.filter((i) => !isTriaged(i, schema));
       facts.review = { items, schema, routine: [], material: undecided, outcome: true };

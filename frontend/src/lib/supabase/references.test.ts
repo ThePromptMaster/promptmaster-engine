@@ -21,7 +21,7 @@ describe('a reference is a copy', () => {
   it('brings what was taken, and says when', () => {
     expect(materialFromSnapshot(row(true))).toEqual({
       referenceId: 'r1', projectId: 'o', title: 'Pilot study', objective: 'Test it', deliverable: 'Report',
-      text: 'Findings v3.', facts: ['n = 40'], deleted: false, updatedAt: '2026-10-30T00:00:00Z', snapshotAt: '2026-10-31T09:00:00Z',
+      text: 'Findings v3.', facts: ['n = 40'], deleted: false, updatedAt: '2026-10-30T00:00:00Z', snapshotAt: '2026-10-31T09:00:00Z', version: null, approval: null,
     });
   });
 

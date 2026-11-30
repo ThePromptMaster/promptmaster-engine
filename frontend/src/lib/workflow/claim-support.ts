@@ -25,7 +25,26 @@ export interface UnsupportedClaim {
 }
 
 /** What the check is given of the project: the brief and what was supplied with it. */
-export type SuppliedProject = Pick<Project, 'context' | 'facts' | 'approvals' | 'inherited'> & Partial<Pick<Project, 'objective' | 'audience' | 'constraints' | 'output_format'>>;
+export type SuppliedProject = Pick<Project, 'context' | 'facts' | 'approvals' | 'inherited'> & Partial<Pick<Project, 'objective' | 'audience' | 'constraints' | 'output_format' | 'references'>>;
+
+/** Each linked project's text and facts, at most this much, as the check reads them. */
+const LINKED_MAX = 12_000;
+
+/**
+ * The projects the user linked as sources, as the checks read them ([R1]…; L-367, 29 Nov, Sean's
+ * Pine Bell: the alignment review saw the linked handoff, and the same check's claim support called
+ * Bay 3's Friday clearance unsupported, the handoff being the very source of it).
+ */
+export function linkedMaterial(references: SuppliedProject['references']): string {
+  const live = (references ?? []).filter((r) => !r.deleted);
+  if (!live.length) return '';
+  return `LINKED PROJECTS (the user's own work, linked as sources; what they state is supplied):\n${live
+    .map((r, i) => {
+      const facts = r.facts.filter((f) => f.trim()).map((f) => `- ${f}`).join('\n');
+      return `[R${i + 1}] ${r.title}${r.deliverable ? ` — ${r.deliverable}` : ''}\n${r.text.slice(0, LINKED_MAX)}${facts ? `\nIts facts:\n${facts}` : ''}`;
+    })
+    .join('\n\n')}`;
+}
 
 /**
  * What the user supplied, as the check reads it: their request (the brief's own fields too), the
@@ -60,10 +79,11 @@ export function suppliedMaterial(project: SuppliedProject): string {
     materialWithInherited(project.context ?? '', project.inherited).trim(),
     facts.length ? `ACCEPTED FACTS:\n${facts.join('\n')}` : '',
     approvals.length ? `APPROVED BY THE USER:\n${approvals.join('\n')}` : '',
+    linkedMaterial(project.references),
   ]
     .filter(Boolean)
     .join('\n\n')
-    .slice(0, 60_000);
+    .slice(0, 90_000);
 }
 
 /** The claims in `text` that say more than was supplied; none when nothing was supplied, or the check fails. */

@@ -13,6 +13,8 @@ import type { FolderLevel, Inherited } from './inheritance';
 import { attachedDocuments, currentFacts } from '@/lib/workflow/facts';
 import type { FolderKind, ProjectFact } from '@/types/project';
 
+import type { ReferenceMaterial } from '@/lib/workflow/references';
+
 export interface UsedLevel {
   id: string;
   name: string;
@@ -38,6 +40,12 @@ export interface InputsUsed {
   };
   /** The documents the material held: the project's own and its folders'. */
   documents: { name: string; level: UsedLevel | null; chars: number }[];
+  /**
+   * The projects linked as sources, as the copy used then ([R1]…; L-368, 29 Nov, Sean's Pine Bell:
+   * "Checklist v2 cites [R1], but What this used omits the linked snapshot and says 'No documents'").
+   * Absent on versions saved before it was recorded.
+   */
+  linked?: { n: number; project_id: string; title: string; deliverable: string; version: number | null; approval: string | null; taken: string | null }[];
 }
 
 const STATEMENT_MAX = 240;
@@ -78,6 +86,8 @@ export function buildInputsUsed(input: {
   /** Whether the project is filed in a folder at all. */
   inFolder: boolean;
   context: string | undefined;
+  /** The linked projects' material as it was sent. */
+  references?: readonly ReferenceMaterial[];
 }): InputsUsed {
   const inh = input.inherited;
   const own = currentFacts(input.facts).slice(-PROJECT_FACTS_MAX);
@@ -103,6 +113,12 @@ export function buildInputsUsed(input: {
       ...attachedDocuments(input.context).map((d) => ({ name: d.name, level: null, chars: d.text.length })),
       ...(inh?.documents ?? []).map(({ doc, level }) => ({ name: doc.name, level: levelOf(level), chars: doc.text.length })),
     ],
+    ...((() => {
+      const live = (input.references ?? []).filter((r) => !r.deleted);
+      return live.length
+        ? { linked: live.map((r, i) => ({ n: i + 1, project_id: r.projectId, title: cut(r.title), deliverable: r.deliverable, version: r.version ?? null, approval: r.approval ?? null, taken: r.snapshotAt ?? null })) }
+        : {};
+    })()),
   };
 }
 

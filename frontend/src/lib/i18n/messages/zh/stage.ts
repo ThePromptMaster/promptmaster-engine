@@ -138,6 +138,7 @@ export const zh: Record<keyof typeof en, string> = {
   'stage.awaitsRun': 'PromptMaster 可以执行此项——在交由你定夺这一行之前，Go 会先运行它。选择一个状态即可立即定夺。',
   'stage.setByModel': '由 PromptMaster 设定',
   'stage.leftForYou': '留给你处理：{severity}——它会改变工作的内容，因此不在常规决定范围之内。',
+  'stage.leftForYouFact': '留给你：它会改变你提供的事实或要求，因此常规决定不涵盖它。',
   'stage.unrated': '未评级',
   'stage.byPolicy': '已按你的常规决定策略确认',
   'stage.runBlocked': '由 PromptMaster 记录：无法进行运行',

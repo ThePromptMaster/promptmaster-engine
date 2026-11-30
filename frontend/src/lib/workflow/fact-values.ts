@@ -710,6 +710,7 @@ export function leftoverMentions(
       if (rowSetsAside(kept, raw, s)) continue;
       const found = factValues(s.kind === 'dates' && !spanned ? p.replace(RANGE, ' ') : p)[s.kind];
       if (!found.includes(s.value) || now.some((v) => found.includes(v))) continue;
+      if (s.kind === 'weekdays' && !weekdayLeftBehind(p, s)) continue;
       // A figure the document works out is its own; only beside the fact's
       // own words is it the replaced one. A fact naming nothing is read strictly.
       if (coincident && subject.length && !boundToSubject(p, s, subject)) continue;
@@ -742,6 +743,40 @@ function rowSetsAside(lines: readonly string[], sentence: string, s: SupersededV
     const c = withoutEmphasis(cell);
     return SETS_ASIDE.test(c) && factValues(c)[s.kind].includes(s.value);
   });
+}
+
+/** "Monday to Friday", "Mon–Fri", "Monday through Friday": a run of days, not a day. */
+const WEEKDAY_RANGE = /\b(?:monday|tuesday|tues|wednesday|weds|thursday|thurs|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun)s?\.?\s*(?:to|through|thru|until|till|–|—|-)\s*(?:monday|tuesday|tues|wednesday|weds|thursday|thurs|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun)s?\b\.?/gi;
+/** A weekday with the date it names: "Monday March 8", "Monday, 8 March". */
+const WEEKDAY_DATE = new RegExp(`\\b(monday|tuesday|tues|wednesday|weds|thursday|thurs|friday|saturday|sunday)s?,?\\s+(?:the\\s+)?(?:${MONTH}\\s+${DAY}|${DAY}\\s+(?:of\\s+)?${MONTH})\\b`, 'gi');
+
+/**
+ * Whether a sentence still gives the replaced weekday as the day it was (30 Nov, Sean's Cedar Span:
+ * delivery moved from Monday March 1 to Thursday March 4, and the repair was refused three times for
+ * "Working days are Monday to Friday" and "the next working day … is Monday March 8"). A weekday in a
+ * run of days is no day of its own; one beside another date is that date's. When the old fact gave a
+ * date with the day, the day is left behind only beside that date, or in a sentence stating it.
+ */
+function weekdayLeftBehind(sentence: string, s: SupersededValue): boolean {
+  const text = sentence.replace(WEEKDAY_RANGE, ' ');
+  if (!factValues(text).weekdays.includes(s.value)) return false;
+  const nowDates = factValues(s.now).dates;
+  const oldDates = factValues(s.was).dates.filter((d) => !nowDates.includes(d));
+  const dated: { day: string; date: string }[] = [];
+  for (const m of text.matchAll(WEEKDAY_DATE)) {
+    const day = weekday(m[1]);
+    const date = m[2] ? `${month(m[2])}-${Number(m[3])}` : `${month(m[5])}-${Number(m[4])}`;
+    dated.push({ day, date });
+  }
+  const mine = dated.filter((d) => d.day === s.value);
+  const bare = (text.match(WEEKDAY) ?? []).filter((w) => weekday(w.replace(/s$/i, '')) === s.value).length - mine.length;
+  if (oldDates.length) {
+    if (mine.some((d) => oldDates.includes(d.date))) return true;
+    // A bare day in a sentence that states the old date too.
+    return bare > 0 && factValues(text).dates.some((d) => oldDates.includes(d));
+  }
+  // The old fact named a day only: every mention tied to a date of its own is that date's.
+  return bare > 0;
 }
 
 /**

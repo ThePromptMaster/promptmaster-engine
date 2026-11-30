@@ -101,3 +101,15 @@ def test_the_prompt_asks_about_duties_given_to_named_people():
     assert "a title read as a task" in system
     assert "a person put into a role the material says is unfilled, not yet engaged or to be hired" in system
     assert 'A step marked "Proposed owner" or "Owner: to confirm" is not one.' in system
+
+
+def test_a_linked_project_is_supplied_material():
+    """L-367, 29 Nov, Sean's Pine Bell: Bay 3's Friday clearance, stated by the linked handoff [R1],
+    was reported as saying more than the supplied facts."""
+    from promptmaster.claim_support import ClaimSupportRequest, build_prompt
+
+    system, user = build_prompt(ClaimSupportRequest(
+        text="Bay 3: 3 crates, cleared under Friday's partial clearance.",
+        supplied="LINKED PROJECTS (the user's own work, linked as sources; what they state is supplied):\n[R1] Pine Bell handoff\nBay 3: 3 crates cleared by the inspector's written partial clearance of Friday.",
+    ))
+    assert "LINKED PROJECT" in system and "[R1]" in user

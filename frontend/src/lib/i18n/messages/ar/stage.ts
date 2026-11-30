@@ -142,6 +142,7 @@ export const ar: Record<keyof typeof en, string> = {
   'stage.awaitsRun': 'يستطيع PromptMaster تنفيذ هذا — يشغّله Go قبل أن يصبح حسم هذا الصف بيدك. اختر حالة لحسمه الآن.',
   'stage.setByModel': 'حدّده PromptMaster',
   'stage.leftForYou': 'متروك لك: {severity} — فهو يغيّر ما يقوله العمل، لذا لا تشمله القرارات الروتينية.',
+  'stage.leftForYouFact': 'متروك لك: سيغيّر حقيقة أو متطلبًا قدّمته، لذا لا تشمله القرارات الروتينية.',
   'stage.unrated': 'غير مصنّفة',
   'stage.byPolicy': 'أُكّد وفق سياستك للقرارات الروتينية',
   'stage.runBlocked': 'سجّله PromptMaster: تعذّر إجراء التشغيل',
