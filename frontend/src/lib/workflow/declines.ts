@@ -153,7 +153,8 @@ export function declinesApproval(text: string): boolean {
 }
 
 const APPROVES = /\b(?:approv(?:e|es|ed|ing)|sign(?:s|ed)?\s+(?:it\s+)?off|yes)\b/i;
-const ON_CONDITION = /\b(?:if|unless|once|when|provided|after|until|subject\s+to|but|except|pending|first|instead)\b|\?\s*$/i;
+// "… with the approval section corrected" (Cobalt pass, 30 Nov) asks for a change first: not this version as it stands.
+const ON_CONDITION = /\b(?:if|unless|once|when|provided|after|until|subject\s+to|but|except|pending|first|instead)\b|\bwith\b[^.]{0,80}?\b(?:correct|chang|fix|updat|remov|amend|edit|revis|add|delet)\w*|\?\s*$/i;
 const words = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
 
 /**
