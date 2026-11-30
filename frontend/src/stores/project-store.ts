@@ -370,7 +370,7 @@ export function withoutModelSourcesList(version: NewVersion): NewVersion {
 /** What a stage version is being made with, from the store as it stands (L-281). Never throws. */
 function inputsUsedNow(state: ProjectState, stageId: string, model: string | undefined): InputsUsed | null {
   try {
-    const { project, template, facts, inheritedSource, referenceMaterial } = state;
+    const { project, template, facts, inheritedSource, referenceMaterial, stages } = state;
     if (!project) return null;
     const stage = template?.stages.find((s) => s.id === stageId);
     const inherited = inheritedSource
@@ -385,6 +385,9 @@ function inputsUsedNow(state: ProjectState, stageId: string, model: string | und
       inFolder: Boolean(project.folder_id),
       context: project.context,
       references: referenceMaterial,
+      earlier: template
+        ? template.stages.slice(0, Math.max(0, template.stages.findIndex((x) => x.id === stageId))).map((x) => ({ stage: x.id, version: stages[x.id]?.versions.at(-1) }))
+        : [],
     });
   } catch {
     return null;
@@ -840,6 +843,7 @@ export const useProjectStore = create<ProjectState>()((set, get) => ({
       operation: version.source_operation,
       ...(version.base_content !== undefined ? { base: version.base_content } : {}),
       ...(head?.source_operation ? { beforeOperation: head.source_operation } : {}),
+      ...(version.instruction ? { instruction: version.instruction } : {}),
     });
     if (refused) {
       // The attempt stays in the history (5 Oct): what tried to save, and why

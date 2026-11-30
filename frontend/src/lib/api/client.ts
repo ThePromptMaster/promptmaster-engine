@@ -517,6 +517,14 @@ export const api = {
     return apiFetch('/api/suggest-actions', { method: 'POST', body: JSON.stringify(req), signal });
   },
 
+  /** A targeted change to a long text as exact edits, applied in code (L-372). */
+  async patchEdit(
+    req: { inputs: PMInput; text: string; instruction: string; stage_label?: string; model?: string },
+    signal?: AbortSignal
+  ): Promise<{ edits: { find: string; replace: string }[]; rewrite_needed: boolean; note: string }> {
+    return apiFetch('/api/patch-edit', { method: 'POST', body: JSON.stringify(req), signal });
+  },
+
   async applyToAnswer(req: ApplyToAnswerRequest): Promise<IterationFromConversationResponse> {
     return apiFetch('/api/apply-to-answer', {
       method: 'POST',
@@ -1105,6 +1113,14 @@ export const api = {
     signal?: AbortSignal
   ): Promise<{ stages: { stage_id: string; quote: string }[]; checked?: boolean }> {
     return apiFetch('/api/agent/stages-concerned', { method: 'POST', body: JSON.stringify(req), signal });
+  },
+
+  /** Which of a review's decided findings no longer apply to the text it reviews now (L-374). */
+  async findingsStillApply(
+    req: { stage_label: string; text: string; findings: { id: string; text: string }[]; model?: string },
+    signal?: AbortSignal
+  ): Promise<{ resolved: { id: string; quote: string }[] }> {
+    return apiFetch('/api/agent/findings-still-apply', { method: 'POST', body: JSON.stringify(req), signal });
   },
 
   /**

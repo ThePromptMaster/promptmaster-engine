@@ -7294,3 +7294,43 @@ Sean, 29 Nov, Cedar Span: delivery moved from Monday March 1 to Thursday March 4
 date's weekday is now left behind only beside that date, or in a sentence stating it; a run of days and another date's
 weekday are not it. And a minor finding that would change a supplied fact was stopped on as "major or unrated": the
 stop and the table now say it would change a fact or requirement the user supplied.
+
+### L-371 — Nothing cut off, or missing its ending, is saved as a version (2026-11-30)
+Sean, 28 Nov, Regge S2: a two-line repair asked in the side chat came back cut at the model's output limit,
+mid-bibliography, and was saved as Manuscript v4 ("PromptMaster … reported that the change had been applied"). The
+chat's endpoints now return `finish_reason`, and a cut rewrite is refused and never applied by itself; Go's revise,
+repair and go-back paths no longer save a cut revision over the version they revise (a first draft still is, so it
+can be continued). Every model-made version also passes `integrityLoss` (`lib/workflow/integrity.ts`, inside
+`checkCommit`): refused when it lost `\end{document}` or `\end{thebibliography}`, bibliography entries, or stops
+mid-sentence where the earlier text ended cleanly, unless the instruction names that part; and, for an instruction
+asking for one small change, when it lost more than two paragraphs it did not name. This is not a length rule (L-36):
+a cut-down that ends cleanly passes. The stage shows "v4 is missing the ending v3 had" with **Restore v3** beside it.
+
+### L-372 — A targeted change to a long text is made as exact edits (2026-11-30)
+For a text of 12,000 characters or more, the side chat's Instruct and Go's revise ask `POST /api/patch-edit` for
+find/replace pairs and apply each in code only where its text occurs exactly once (`applyEdits`); every other line is
+untouched. An instruction that needs the whole text rewritten says so, and the rewrite runs as before, under L-371.
+
+### L-373 — Restore is one press (2026-11-30)
+Reading an earlier version shows "Reading v3; v5 is current" with **Restore v3** as the primary button, the lost-ending
+note offers it, and "Restore vN" is among the controls Go and the chat may name.
+
+### L-374 — A review's findings are read again when the text they judged has changed (2026-11-30)
+Sean, 28 Nov, Regge S2: "the Referee stage remained tied to an older manuscript version and continued reporting that
+the ending was missing." A recheck put every decided row back word for word. Now, when the reviewed stage has a newer
+version than the review, its decided findings are sent with the current text to `POST /api/agent/findings-still-apply`;
+one that no longer applies is set aside with a quote from the text that shows it (checked in code). A review is given
+the text it reviews whole before other documents, and every version records the earlier versions it read with a hash
+(`inputs_used.read_versions`).
+
+Limits: a finding is re-read only on the review's recheck; rows carry no version of their own.
+
+### L-375 — The same way back, without anything new, is asked, not taken (2026-11-30)
+A second `return_to_stage` to the same stage for the same work (`sameWork`), with no event from the user since, read
+across runs, stops Go with the conflict and two choices: recheck the review against the current version, or go back
+again.
+
+### L-376 — Every Go step has a time limit; a cut text is not moved past (2026-11-30)
+Sean, 28 Nov: "Go can stall indefinitely while revising a stage." A step that writes is stopped after 20 minutes (30 on
+a text of 40,000 characters or more), any other after 12; nothing it was making is saved, and the run stops for the
+user. Go never marks a stage complete whose current version was cut off or lost the ending the one before it had.

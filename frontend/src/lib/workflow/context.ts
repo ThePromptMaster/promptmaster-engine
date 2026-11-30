@@ -89,6 +89,21 @@ export function manuscriptSourceFor(template: WorkflowTemplate, stage: StageDefi
 }
 
 /**
+ * The stage a review reads and judges (L-374): the chapters' stage when there are chapters, else the
+ * nearest earlier stage that writes text. Regge S2's Referee-style check reviews Revised manuscript.
+ */
+export function reviewedStage(template: WorkflowTemplate, stage: StageDefinition): StageDefinition | null {
+  const chapters = manuscriptSourceFor(template, stage);
+  if (chapters) return chapters;
+  const at = template.stages.findIndex((s) => s.id === stage.id);
+  for (let i = at - 1; i >= 0; i -= 1) {
+    const s = template.stages[i];
+    if (s.renderer === 'prose' || s.renderer === 'long_form') return s;
+  }
+  return null;
+}
+
+/**
  * The sign-offs recorded as not applying to their stage's current version (18
  * Nov, Sean, Executive Search). The latest record for a criterion decides, and
  * only while its version is still the stage's newest: a new version needs a

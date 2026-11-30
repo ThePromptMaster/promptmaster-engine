@@ -7,6 +7,8 @@ export const zh: Record<keyof typeof en, string> = {
   'stage.hideHistory': '隐藏历史',
   'stage.fullHistory': '完整历史（{count}）',
   'stage.restoreV': '恢复 v{n}',
+  'stage.lostEnding': 'v{n} 缺少 v{prev} 原有的结尾：内容被截断或缩短。',
+  'stage.readingOlder': '正在阅读 v{n}；当前版本为 v{current}。',
   'stage.colourOf': '此版本的颜色',
   'stage.colourAsMade': '恢复原色',
   'stage.colourHint': '按钮颜色是版本的边框；背景颜色填充版本按钮及其后面的阶段。',

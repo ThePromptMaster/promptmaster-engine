@@ -34,13 +34,14 @@ import { materialiseOutlineInto } from '@/lib/outline/actions';
 import { appendWorkflowEvent, listWorkflowEvents } from '@/lib/supabase/workflow';
 import { getArtifact } from '@/lib/supabase/versions';
 import { listRecentRunOutputs } from '@/lib/supabase/agent';
-import { eachPartMeasurements, manuscriptArtifactFor, manuscriptSourceFor, measureStageContent, measuredLines, projectRequirements, stageRequirements } from '@/lib/workflow/context';
+import { eachPartMeasurements, manuscriptArtifactFor, manuscriptSourceFor, measureStageContent, measuredLines, projectRequirements, stageRequirements, reviewedStage } from '@/lib/workflow/context';
 import { COUNTING_RULE, countWords, isPart, measure, replaceSection, sectionFor, type MeasurableRequirement, describeLengthTarget, wholeLengthTarget } from '@/lib/workflow/measurable';
 import { askedOfStage, describeLines, isChangeNote, keepUnasked, structureDropped } from '@/lib/workflow/preservation';
 import { notRemovedByUser } from '@/lib/workflow/removed-text';
 import { addedClaims, noInventedDetails, suppliedText } from '@/lib/workflow/fact-boundary';
 import { isDone } from '@/lib/workflow/types';
 import { approvalsLeftBehind, approvalsOnEarlierVersion } from '@/lib/workflow/approvals';
+import { applyEdits, integrityLoss, PATCH_FROM_CHARS } from '@/lib/workflow/integrity';
 import { reservedApprovalAsked } from '@/lib/workflow/left-to-go-approvals';
 import { decisionClaimFindings, pendingOn } from '@/lib/workflow/decision-claims';
 import { deliverableDocument } from '@/lib/workflow/deliverable';
@@ -49,7 +50,7 @@ import { findInstructionConflicts, recordConflictChoice } from '@/lib/workflow/c
 import { approverOf, choiceLabels, gist, isUnconfirmedApproval, type InstructionConflict } from '@/lib/workflow/instruction-conflicts';
 import { keepWithoutAsking, routinePrecedenceNote, type KeptConflicts } from '@/lib/workflow/routine-conflicts';
 import { defaultOutlineForm, deriveOutlineItems, sectionRecords } from '@/lib/workflow/derived-outline';
-import { confirmableProposals, effectiveRenderer, itemSchemaFor, parseItems, proposableStatuses, rendererHoldsItems, serializeItems } from '@/lib/workflow/stage-artifact';
+import { carriedText, confirmableProposals, effectiveRenderer, itemSchemaFor, parseItems, proposableStatuses, rendererHoldsItems, serializeItems } from '@/lib/workflow/stage-artifact';
 import { enoughWorksFound, lookupQueries, recordLine, rowsFromSearch } from '@/lib/workflow/lookup';
 import { lookupAndVerify } from '@/lib/workflow/verify';
 import { figuresFromOutput, readStageFigures, withRunFigures, type StageFigures } from '@/lib/workflow/figures';
@@ -1149,6 +1150,38 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
       const fresh = await readManuscript(ctx, ctx.stage);
       if (!fresh) return manuscriptMissing(key, ctx.stage, ctx.template);
       const stageVersions = ctx.bundles[ctx.stage.id]?.versions ?? [];
+      // A long text takes a targeted revision as exact edits applied in code (L-372, 28 Nov, Sean's
+      // Regge S2): nothing the instruction does not name can be lost. A revision the edits cannot
+      // carry is rewritten as before, under the integrity check.
+      if (revising && instruction && !rendererHoldsItems(ctx.stage.renderer) && head.length >= PATCH_FROM_CHARS && !removalOnly) {
+        const asked = routineKept?.instruction ?? withAnswer(instruction, ctx.conflictAnswer);
+        const patch = await api
+          .patchEdit({ inputs: generationRequest(ctx.project, ctx.template, ctx.state, fresh, ctx.stage, head, asked).inputs, text: head, instruction: asked, stage_label: ctx.stage.label, model: ctx.project.model || undefined }, ctx.signal)
+          .catch((e: unknown) => {
+            if ((e as Error)?.name === 'AbortError') throw e;
+            return null;
+          });
+        const applied = patch && !patch.rewrite_needed ? applyEdits(head, patch.edits) : null;
+        if (applied && patch) {
+          if (ctx.signal?.aborted) throw new DOMException('Stopped', 'AbortError');
+          const created = await ctx.appendStageVersion(ctx.stage.id, ctx.stage.label, {
+            content: applied,
+            source_operation: 'agent_revise',
+            base_content: head,
+            instruction,
+            model: ctx.project.model,
+            mode: modeForStage(ctx.project, ctx.stage),
+            change_summary: `Go mode: ${instruction} — edited in place (${patch.edits.length} exact edit${patch.edits.length === 1 ? '' : 's'}; nothing else changed)${patch.note ? `: ${patch.note}` : ''}`.slice(0, 1000),
+          });
+          const versionId = (created as { id?: unknown } | null)?.id;
+          const reconfirmed = typeof versionId === 'string' ? await reconfirmApprovals(ctx, ctx.stage, versionId, applied) : [];
+          return done(key, {
+            status: 'succeeded', toolsUsed: ['model'],
+            changes: typeof versionId === 'string' ? { version_ids: [versionId] } : {},
+            output: [`Revised ${ctx.stage.label} in place: ${patch.edits.length} exact edit${patch.edits.length === 1 ? '' : 's'}, every other line as it was${patch.note ? ` (${patch.note})` : ''}.`, ...reconfirmed].join(' '),
+          });
+        }
+      }
       const keepIds = revising && stageVersions.length ? idRule(stageVersions.at(-1)!.version_number, head, removedByUser(stageVersions)) : '';
       const res = await api.generateStageArtifact(
         generationRequest(ctx.project, ctx.template, ctx.state, fresh, ctx.stage, revising ? head : '', revising ? withDerivation((routineKept?.instruction ?? withAnswer(instruction, ctx.conflictAnswer)) + keepIds, ctx.derived) : ''),
@@ -1220,6 +1253,16 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
           output: `Not saved: this pass was only allowed to take text out of ${ctx.stage.label}, and the revision also added or reworded text. The current version stays as it is.`,
         });
       }
+      // A revision cut off at the length limit is never saved over the version it revised (L-371,
+      // 28 Nov, Sean's Regge S2: v7 was saved cut mid-table, then continued as v8). A first draft
+      // still is, so it can be continued.
+      if (revising && whole.cut) {
+        return done(key, {
+          status: 'failed', toolsUsed: ['model'], changes: {},
+          output: `The revision of ${ctx.stage.label} was cut off by the model's length limit, so it was not saved; v${headVersion?.version_number ?? '?'} stays as it is. Revise it in smaller steps, or name the part to change.`,
+        });
+      }
+      if (ctx.signal?.aborted) throw new DOMException('Stopped', 'AbortError');
       const created = await ctx.appendStageVersion(ctx.stage.id, ctx.stage.label, {
         content,
         source_operation: revising ? 'agent_revise' : 'agent_draft',
@@ -1834,6 +1877,41 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
       // the pack was read back as a 159-word draft competing with the 98-word one).
       const note = before ? { note: null, body: content } : splitChangeNote(honestChangeNote(content, measuredValues(ctx, target, content)));
       content = note.body;
+      // A review's decided findings about an earlier text of the stage it reviews are read again
+      // against that stage as it is now (L-374, 28 Nov, Sean's Regge S2: "The bibliography is cut after
+      // BahrDittrich2009" stood through the restored, complete manuscript, and Go went back for it).
+      // One that no longer applies is set aside with the words that show it; the rest stand as decided.
+      let noLongerApply = 0;
+      if (before && effectiveRenderer(target) === 'review') {
+        const reviewed = reviewedStage(ctx.template, target);
+        const reviewedHead = reviewed ? ctx.bundles[reviewed.id]?.versions.at(-1) : undefined;
+        const ownHead = ctx.bundles[target.id]?.versions.at(-1);
+        if (reviewed && reviewedHead?.content?.trim() && ownHead && reviewedHead.created_at > ownHead.created_at) {
+          const rows = parseItems(content) ?? [];
+          const decided = rows.filter((r) => r.status && !isSuperseded(r)).slice(0, 40);
+          if (decided.length) {
+            const res2 = await api
+              .findingsStillApply({ stage_label: reviewed.label, text: reviewedHead.content.slice(0, 400_000), findings: decided.map((r) => ({ id: r.id, text: carriedText(r).slice(0, 4_000) })), model: ctx.project.model || undefined }, ctx.signal)
+              .catch((e: unknown) => {
+                if ((e as Error)?.name === 'AbortError') throw e;
+                return null;
+              });
+            const resolved = new Map((res2?.resolved ?? []).map((r) => [r.id, r.quote]));
+            if (resolved.size) {
+              content = serializeItems(rows.map((r) => (resolved.has(r.id) ? { ...r, superseded_by: `No longer applies to ${reviewed.label} v${reviewedHead.version_number}: “${resolved.get(r.id)!.slice(0, 300)}”` } : r)));
+              noLongerApply = resolved.size;
+            }
+          }
+        }
+      }
+      // A repair cut off at the length limit is never saved over the version it repairs (L-371).
+      if (whole.cut && head.trim()) {
+        return done(key, {
+          status: 'failed', toolsUsed: ['model'], changes: {},
+          output: `The repair of ${target.label} was cut off by the model's length limit, so it was not saved; the current version stays, and ${target.label} stays reopened. Repair it in smaller steps, or name the part to change.`,
+        });
+      }
+      if (ctx.signal?.aborted) throw new DOMException('Stopped', 'AbortError');
       const created = await ctx.appendStageVersion(target.id, target.label, {
         content,
         source_operation: 'agent_revise',
@@ -1946,6 +2024,7 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
           ? `Repaired ${target.label} (${why}) — saved as a new version; the revision is finished, and your approval is asked on it: ${evaluation.unmet.filter((c) => c.blocking).map((c) => `"${c.label}"`).join('; ')}.`
           : `Repaired ${target.label} (${why}) — saved as a new version; it stays reopened until: ${evaluation.unmet.filter((c) => c.blocking).map((c) => c.label).join('; ')}.`),
           ...(chunks.length > 1 ? [`It was revised in ${chunks.length} parts, being too long for one pass.`] : []),
+          ...(noLongerApply ? [`${noLongerApply} finding${noLongerApply === 1 ? '' : 's'} about an earlier version no longer appl${noLongerApply === 1 ? 'ies' : 'y'} to the text as it is now, and ${noLongerApply === 1 ? 'is' : 'are'} set aside with the words that show it.`] : []),
           ...(checkedPartsNote ? [checkedPartsNote] : []),
           ...reconfirmed,
           ...(recheckNote ? [recheckNote] : [])].join(' '),
@@ -2190,6 +2269,21 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
           });
         }
       }
+      // A text that was cut off, or lost the ending the version before it had, is not finished work
+      // (L-376, 28 Nov, Sean's Regge S2: Go marked Revised manuscript complete on v4, cut
+      // mid-bibliography, and the referee then reviewed the cut text).
+      const ownVersions = ctx.bundles[ctx.stage.id]?.versions ?? [];
+      const ownHead = ownVersions.at(-1);
+      const ownBefore = ownHead ? [...ownVersions].reverse().find((v) => v.version_number < ownHead.version_number && v.content?.trim()) : undefined;
+      const lostNow = ownHead && !rendererHoldsItems(ctx.stage.renderer)
+        ? ownHead.finish_reason === 'length' ? 'it was cut off at the length limit' : ownBefore && integrityLoss(ownBefore.content, ownHead.content, ownHead.instruction ?? '') ? `it is missing the ending v${ownBefore.version_number} had` : ''
+        : '';
+      if (lostNow && ownHead) {
+        return done(key, {
+          status: 'failed', toolsUsed: [], changes: {},
+          output: `Not moving on: ${ctx.stage.label} v${ownHead.version_number} is not finished work, because ${lostNow}. Continue it, or restore ${ownBefore ? `v${ownBefore.version_number}` : 'an earlier version'} from its version history.`,
+        });
+      }
       const evaluation = evaluateStage(ctx.template, ctx.stage.id, ctx.context);
       // Sean, 7 Oct (TaskBoard): Output was marked complete while its own
       // check said "incomplete" and "needs realignment", and Realign was then
@@ -2374,6 +2468,28 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
       }
       // The user's own return, chosen in their answer, is recorded as theirs (13 Oct).
       const byUser = params.by_user === true;
+      // The same way back for the same work, with nothing new from the user since, is not taken again
+      // (L-375, 28 Nov, Sean's Regge S2: "The same stage transition should not execute repeatedly without
+      // new evidence. After one repeated backward transition, Go should stop and surface the state
+      // conflict."). Counted across runs, from the events: a stop and a resume is no new evidence.
+      if (!byUser && ctx.loadEvents) {
+        const events = await ctx.loadEvents();
+        const prior = [...events].reverse().find((e) => e.type === 'stage_returned' && e.stage_id === ctx.stage.id && e.to_stage_id === target.id);
+        const priorWork = String((prior?.payload as { work?: unknown } | undefined)?.work ?? '');
+        const userSince = prior ? events.some((e) => e.created_at > prior.created_at && e.actor === 'user' && e.type !== 'stage_returned') : false;
+        if (prior && !userSince && sameWork(priorWork, work)) {
+          const targetHead = ctx.bundles[target.id]?.versions.at(-1);
+          const n = targetHead?.version_number;
+          const when = new Date(prior.created_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+          const question = `I went back to ${target.label} for this once already (${when}): "${priorWork.slice(0, 300)}". ${target.label} is now v${n ?? '?'}, and ${ctx.stage.label} may be judging an earlier version. Should I recheck ${ctx.stage.label} against ${target.label} v${n ?? '?'} first, or go back to ${target.label} again?`;
+          return done(key, {
+            status: 'blocked', blockKind: 'needs_decision', toolsUsed: [], changes: {},
+            output: question,
+            stop: { status: 'awaiting_decision', reason: question },
+            needs: { kind: 'answer_question', question, choices: [`Recheck ${ctx.stage.label} against ${target.label} v${n ?? '?'} first`, `Go back to ${target.label} again`] },
+          });
+        }
+      }
       await appendWorkflowEvent(ctx.project.id, ctx.project.user_id, {
         type: 'stage_returned',
         stage_id: ctx.stage.id,
@@ -2415,6 +2531,12 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
           if (hasIdChanges(ids)) {
             throw new Error(idChangeQuestion(target.label, ctx.bundles[target.id]?.versions.at(-1)?.version_number ?? 1, ids).split(' Should ')[0]);
           }
+          // Cut off at the length limit: not saved over the work it went back to (L-371, 28 Nov,
+          // Sean's Regge S2: the return saved Manuscript v7 cut mid-table and called it added).
+          if (res.finish_reason === 'length' && !before) {
+            throw new Error(`the rewrite was cut off by the model's length limit, so it was not saved; v${ctx.bundles[target.id]?.versions.at(-1)?.version_number ?? '?'} stays as it is`);
+          }
+          if (ctx.signal?.aborted) throw new DOMException('Stopped', 'AbortError');
           if (content) {
             const created = await ctx.appendStageVersion(target.id, target.label, {
               content, source_operation: 'agent_revise', base_content: head, instruction,
@@ -2974,6 +3096,28 @@ export function withApprovalsOnVersion(
   const criteria = evaluation.criteria.map((c) => (behind.has(c.id) ? { ...c, satisfied: false } : c));
   const unmet = criteria.filter((c) => !c.satisfied);
   return { ...evaluation, criteria, unmet, canAdvance: unmet.every((c) => !c.blocking) };
+}
+
+/**
+ * How long one Go step may run before it is stopped (L-376): long enough for the slowest honest step
+ * (a long text revised in parts, each call bounded by the backend's 760 s), short enough that a stall
+ * ends. A step on a long text is given more.
+ */
+export function stepTimeLimitMs(actionKey: string, headChars: number): number {
+  const writes = ['revise_stage', 'recheck_stage', 'apply_findings', 'return_to_stage', 'draft_stage', 'continue_writing', 'draft_sections', 'revise_sections'].includes(actionKey);
+  if (!writes) return 12 * 60_000;
+  return headChars >= 40_000 ? 30 * 60_000 : 20 * 60_000;
+}
+
+/** Two descriptions of work to go back for say the same (L-375): most of their words are shared. */
+export function sameWork(a: string, b: string): boolean {
+  const words = (t: string) => new Set(t.toLowerCase().match(/[a-z0-9]{4,}/g) ?? []);
+  const x = words(a);
+  const y = words(b);
+  if (!x.size || !y.size) return false;
+  let shared = 0;
+  for (const w of x) if (y.has(w)) shared += 1;
+  return shared / Math.min(x.size, y.size) >= 0.6;
 }
 
 /** A stage's measured requirements that fail, as "Label — measured detail" (L-63). */

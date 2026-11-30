@@ -33,10 +33,18 @@ const SEPARATE =
   /\b(?:as\s+)?(?:a\s+)?separate\s+(?:internal\s+)?(?:page|project|document|record|checklist|file|deliverable)\b|\b(?:its|their)\s+own\s+(?:saved\s+)?(?:page|project|document|record)\b|\bnew[- ]project\b|\b(?:create|make|save|start)\s+(?:and\s+(?:save|link)\s+)?(?:a\s+)?(?:new|separate)\s+(?:internal\s+)?project\b/i;
 /** An answer that turns the separate route down. */
 const NOT_SEPARATE = /\b(?:don['’]?t|do\s+not|not|never|no)\s+(?:as\s+)?(?:a\s+)?(?:separate|new|its own)\b|\binstead of (?:a\s+)?(?:separate|new)\b/i;
+/**
+ * An answer that places the work in this document: "add it as a separate checklist after the handoff",
+ * "inside the handoff, right after the main table" (Go's own options, 30 Nov production pass). A
+ * section of the same record is not a project of its own.
+ */
+const IN_THIS_DOCUMENT = /\b(?:after|before|below|above|under|inside|within|into|at\s+the\s+(?:end|start|top|bottom)\s+of|to\s+the\s+end\s+of)\s+(?:the|this|that|it|its|my|our)\b(?!\s+(?:new|separate)\b)/i;
 
 /** The user's answer chose to make the work its own project or page. */
 export function choosesSeparateProject(answer: string): boolean {
-  return SEPARATE.test(answer) && !NOT_SEPARATE.test(answer);
+  // "Its own project" or "a new project" is a project wherever it is said to sit.
+  const ownProject = /\b(?:its|their)\s+own\s+(?:saved\s+)?project\b|\bnew[- ]project\b|\b(?:new|separate)\s+(?:internal\s+)?project\b/i.test(answer);
+  return SEPARATE.test(answer) && !NOT_SEPARATE.test(answer) && (ownProject || !IN_THIS_DOCUMENT.test(answer));
 }
 
 /** "The next-shift checklist for Jo still needs to be written…" → "next-shift checklist for Jo". */

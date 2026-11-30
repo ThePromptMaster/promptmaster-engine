@@ -7,6 +7,8 @@ export const sw: Record<keyof typeof en, string> = {
   'stage.hideHistory': 'Ficha historia',
   'stage.fullHistory': 'Historia kamili ({count})',
   'stage.restoreV': 'Rejesha v{n}',
+  'stage.lostEnding': 'v{n} imepoteza mwisho uliokuwa kwenye v{prev}: ilikatwa au kufupishwa.',
+  'stage.readingOlder': 'Unasoma v{n}; v{current} ndiyo ya sasa.',
   'stage.colourOf': 'Rangi ya toleo hili',
   'stage.colourAsMade': 'Kama ilivyotengenezwa',
   'stage.colourHint': 'Rangi ya kitufe ni mpaka wa toleo; rangi ya mandharinyuma inalijaza pamoja na hatua iliyo nyuma yake.',

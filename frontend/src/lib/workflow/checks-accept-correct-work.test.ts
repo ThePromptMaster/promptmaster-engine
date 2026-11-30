@@ -87,3 +87,30 @@ describe('the stop says why a minor finding is the user\'s (L-370, Cedar Span)',
     expect(describeNeed({ kind: 'triage_findings', stageId: 's', count: 2 } as never, () => 'Cross-check').message).toContain('major or unrated');
   });
 });
+
+describe('a separate section of this document is not a separate project (30 Nov production pass)', () => {
+  it("Go's own placement options stay in the document; Sean's answers still make a project", async () => {
+    const { choosesSeparateProject } = await import('@/lib/agent/linked-project');
+    expect(choosesSeparateProject('Yes, add it as a separate checklist after the handoff')).toBe(false);
+    expect(choosesSeparateProject('Yes, add it inside the handoff, right after the main table')).toBe(false);
+    expect(choosesSeparateProject('Write the checklist as a separate page, and leave the approved handoff untouched.')).toBe(true);
+    expect(choosesSeparateProject('Use the new-project option you suggested. Create and save a separate internal project named Pine Bell — Next-shift checklist for Jo. Link to the saved project from this project if possible.')).toBe(true);
+    expect(choosesSeparateProject('Make it its own project, after the approval')).toBe(true);
+  });
+});
+
+describe('one fact that names what it replaces (30 Nov production pass, Cedar Span rebuild)', () => {
+  it('the new date is current, so a bare Monday beside another date passes; the old pairing still fails', async () => {
+    const { supersededFactValues } = await import('./facts');
+    const fact = { id: 'f1', statement: 'Confirmed Cedar Span update: crate delivery moves to Thursday, March 4, 2027, replacing Monday, March 1. All other schedule rules, the four-person crew and fixed $4,800 cost still apply.', kind: 'fact', retired_at: null, supersedes: null, created_at: '2026-11-30T21:05:00Z' } as never;
+    const s = supersededFactValues([fact]);
+    expect(s.map((v) => v.value)).toContain('monday');
+    const rows = [
+      '| 3 | Installation, day 2 | March 8, 2027 | Monday | 1 | Installation takes two working days. |',
+      '| March 6–7 is a weekend, so the second working day is Monday | Reasoned |',
+      'The Monday-to-Friday rule therefore moves installation day 2, validation and cutover each by two calendar days (Reasoned).',
+    ].join('\n\n');
+    expect(leftoverMentions(rows, s).filter((l) => l.value.kind === 'weekdays')).toEqual([]);
+    expect(leftoverMentions('Crate delivery is Monday, March 1, 2027.', s).map((l) => l.value.kind)).toContain('weekdays');
+  });
+});

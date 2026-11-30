@@ -31,7 +31,7 @@ export function replacedValues(facts: readonly ProjectFact[] | undefined): Super
     const old = f.supersedes ? byId.get(f.supersedes) : undefined;
     if (old) out.push(...supersededValues(old.statement, f.statement));
     const clause = replacedClause(f.statement);
-    if (clause) out.push(...supersededValues(clause.was, clause.now).map((v) => ({ ...v, now: f.statement })));
+    if (clause) out.push(...supersededValues(clause.was, clause.now).map((v) => ({ ...v, now: f.statement, stated: clause.now })));
   }
   // Still true where another current fact states it.
   // An answer is read without the question it quotes (`answerOf`).

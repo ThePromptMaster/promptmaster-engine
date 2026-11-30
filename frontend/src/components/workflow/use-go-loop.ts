@@ -69,7 +69,7 @@ import { answerAsFact, answerDocuments, measuredDocument, delegatedWhy, isDelega
 import { authorizeRun, DEFAULT_AUTO_WINDOWS } from '@/lib/agent/authorize';
 import { buildAgentState } from '@/lib/agent/digest';
 import { delegationSentences } from '@/lib/agent/delegation';
-import { performStep, type PerformContext, type StepOutcome } from '@/lib/agent/perform';
+import { performStep, stepTimeLimitMs, type PerformContext, type StepOutcome } from '@/lib/agent/perform';
 import { needsExpert, packageMarkdown, recordDocuments } from '@/lib/agent/expert';
 import { creditStop, isOutOfCredits } from '@/lib/agent/credit-stop';
 import { findingAsQuestion, MAX_FINDINGS_SCREENED, planFromScreen, shouldScreen, type ScreenPlan } from '@/lib/agent/question-screen';
@@ -593,6 +593,19 @@ export function useGoLoop(opts: Options) {
         conflictAnswerRoutine: conflictAnswerIsRoutine(stepsRef.current, o.stage.id),
         derived: unsavedDerivation([...priorStepsRef.current, ...stepsRef.current], o.stage.id) ?? undefined,
       };
+      // Every step has a time limit of its own (L-376, 28 Nov, Sean's Regge S2: "Go can stall
+      // indefinitely while revising a stage"). Past it the step is stopped, nothing it was making is
+      // saved, and the run stops for the user rather than trying again.
+      const stepControl = new AbortController();
+      const relay = () => stepControl.abort();
+      signal.addEventListener('abort', relay, { once: true });
+      const limitMs = stepTimeLimitMs(step.action_key, (o.bundles[o.stage.id]?.versions.at(-1)?.content ?? '').length);
+      let timedOut = false;
+      const timer = setTimeout(() => {
+        timedOut = true;
+        stepControl.abort();
+      }, limitMs);
+      ctx.signal = stepControl.signal;
 
       let outcome: StepOutcome;
       // Every model call this move makes is attributed to it (E1).
@@ -600,7 +613,13 @@ export function useGoLoop(opts: Options) {
       try {
         // "Succeeded" means the project changed (SN-25).
         outcome = assertHonestOutcome(step.action_key, await performStep(ctx));
+        if (timedOut && !signal.aborted) throw new DOMException('Step time limit', 'AbortError');
       } catch (e) {
+        if (timedOut && !signal.aborted) {
+          const minutes = Math.round(limitMs / 60_000);
+          const reason = `${actionFor(step.action_key)?.label ?? 'This step'} on ${o.stage.label} was stopped after ${minutes} minutes without finishing. Nothing it was making was saved; the current version stays as it is.`;
+          outcome = { status: 'failed', label: null, toolsUsed: [], changes: {}, output: reason, stop: { status: 'awaiting_decision', reason: `${reason} Try again, or ask for a smaller change.` } };
+        } else {
         if (signal.aborted || (e as Error)?.name === 'AbortError') throw new Stopped();
         // A write the database refused because the run is over is not a failed
         // move to plan around: three refused approvals were retried (18 Nov).
@@ -613,6 +632,10 @@ export function useGoLoop(opts: Options) {
             ? `${e.message}. A retry must start from the current version and keep every row the user decided.`
             : asError(e, 'The step failed.').message,
         };
+        }
+      } finally {
+        clearTimeout(timer);
+        signal.removeEventListener('abort', relay);
       }
       if (signal.aborted) throw new Stopped();
       // Under "handle them for me" a guard's refusal is never a question: its
