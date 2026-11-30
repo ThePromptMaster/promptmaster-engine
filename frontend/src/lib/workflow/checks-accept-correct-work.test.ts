@@ -87,3 +87,14 @@ describe('the stop says why a minor finding is the user\'s (L-370, Cedar Span)',
     expect(describeNeed({ kind: 'triage_findings', stageId: 's', count: 2 } as never, () => 'Cross-check').message).toContain('major or unrated');
   });
 });
+
+describe('a separate section of this document is not a separate project (30 Nov production pass)', () => {
+  it("Go's own placement options stay in the document; Sean's answers still make a project", async () => {
+    const { choosesSeparateProject } = await import('@/lib/agent/linked-project');
+    expect(choosesSeparateProject('Yes, add it as a separate checklist after the handoff')).toBe(false);
+    expect(choosesSeparateProject('Yes, add it inside the handoff, right after the main table')).toBe(false);
+    expect(choosesSeparateProject('Write the checklist as a separate page, and leave the approved handoff untouched.')).toBe(true);
+    expect(choosesSeparateProject('Use the new-project option you suggested. Create and save a separate internal project named Pine Bell — Next-shift checklist for Jo. Link to the saved project from this project if possible.')).toBe(true);
+    expect(choosesSeparateProject('Make it its own project, after the approval')).toBe(true);
+  });
+});
