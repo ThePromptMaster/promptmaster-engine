@@ -34,6 +34,7 @@ from promptmaster.session_context import _label_trigger
 from promptmaster.reply_actions import ActionTable, ReplyAction, suggest_reply_actions
 from promptmaster.revision_facts import RevisionFactsRequest, RevisionFactsResponse, revision_facts
 from promptmaster.claim_check import NewClaimsRequest, NewClaimsResponse, check_new_claims
+from promptmaster.patch_edit import PatchEditRequest, PatchEditResponse, patch_edit
 from promptmaster.web_search import (
     WebSource,
     chat_web_line,
@@ -299,9 +300,20 @@ async def api_apply_to_answer(
             finish_reason=finish_reason,
         )
         iteration.output = cite_only_known(iteration.output, inputs, web)
-        return IterationFromConversationResponse(iteration=iteration, suggestions=suggestions, **dict(web))
+        return IterationFromConversationResponse(iteration=iteration, suggestions=suggestions, finish_reason=finish_reason, **dict(web))
     except OpenRouterError as e:
         raise llm_http_error(e, PRESERVED_NOTHING_WRITTEN)
+
+
+@router.post("/patch-edit")
+async def api_patch_edit(
+    req: PatchEditRequest,
+    client: OpenRouterClient = Depends(get_client),
+) -> PatchEditResponse:
+    """A targeted change to a long text, as exact find/replace edits the browser applies (L-372,
+    28 Nov, Sean's Regge S2: a two-line repair rewrote 38,000 characters and lost the ending).
+    One small call; commits nothing. A failure says rewrite_needed."""
+    return await patch_edit(client, req)
 
 
 @router.post("/save-as-new-version")
@@ -347,7 +359,7 @@ async def api_save_as_new_version(
             finish_reason=finish_reason,
         )
         iteration.output = cite_only_known(iteration.output, inputs, web)
-        return IterationFromConversationResponse(iteration=iteration, suggestions=suggestions, **dict(web))
+        return IterationFromConversationResponse(iteration=iteration, suggestions=suggestions, finish_reason=finish_reason, **dict(web))
     except OpenRouterError as e:
         raise llm_http_error(e, PRESERVED_NOTHING_WRITTEN)
 

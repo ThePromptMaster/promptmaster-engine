@@ -1,4 +1,5 @@
 import { ITEM_SCHEMAS, parseItems, type StageItem } from './stage-artifact';
+import { integrityLoss } from './integrity';
 
 /**
  * The one check every new stage version passes before it becomes current.
@@ -208,6 +209,8 @@ export function checkCommit(input: {
   base?: string | null;
   /** How the current version was made, to say what changed the stage. */
   beforeOperation?: string;
+  /** What the revision was asked to do: a rewrite may lose only what it names (L-371). */
+  instruction?: string;
 }): string | null {
   const { before, after, operation, base } = input;
   const byUser = USER_OPERATIONS.has(operation);
@@ -222,6 +225,12 @@ export function checkCommit(input: {
   }
 
   const beforeItems = tableRows(before);
+  // A rewrite of text that lost its ending, its references or what it was not asked to touch is not
+  // saved (L-371, 28 Nov, Sean's Regge S2: a two-line repair cut the bibliography and \end{document}).
+  if (!byUser && !beforeItems) {
+    const loss = integrityLoss(before, after, input.instruction ?? '');
+    if (loss) return loss.reason;
+  }
   if (beforeItems && !byUser) {
     const afterItems = parseItems(after);
     if (afterItems === null) {

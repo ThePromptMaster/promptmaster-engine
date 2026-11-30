@@ -8,6 +8,8 @@ export const ar: Record<keyof typeof en, string> = {
   'stage.hideHistory': 'إخفاء السجل',
   'stage.fullHistory': 'السجل الكامل ({count})',
   'stage.restoreV': 'استعادة v{n}',
+  'stage.lostEnding': 'تنقص v{n} الخاتمة التي كانت في v{prev}: قُطعت أو اختُصرت.',
+  'stage.readingOlder': 'تقرأ v{n}؛ النسخة الحالية v{current}.',
   'stage.colourOf': 'لون هذه النسخة',
   'stage.colourAsMade': 'كما أُنشئ',
   'stage.colourHint': 'لون الزر هو إطار النسخة؛ ولون الخلفية يملؤها ويملأ المرحلة خلفها.',

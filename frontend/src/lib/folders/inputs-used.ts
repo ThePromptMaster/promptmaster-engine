@@ -46,6 +46,12 @@ export interface InputsUsed {
    * Absent on versions saved before it was recorded.
    */
   linked?: { n: number; project_id: string; title: string; deliverable: string; version: number | null; approval: string | null; taken: string | null }[];
+  /**
+   * The earlier stages' versions this one was made from, each with a hash of its text (L-374, 28 Nov,
+   * Sean's Regge S2: "Every check must store the exact input artifact version ID and content hash").
+   * Absent on versions saved before it was recorded.
+   */
+  read_versions?: { stage: string; id: string; number: number; hash: string }[];
 }
 
 const STATEMENT_MAX = 240;
@@ -88,6 +94,8 @@ export function buildInputsUsed(input: {
   context: string | undefined;
   /** The linked projects' material as it was sent. */
   references?: readonly ReferenceMaterial[];
+  /** The earlier stages' current versions, in workflow order. */
+  earlier?: readonly { stage: string; version: { id: string; version_number: number; content: string } | undefined }[];
 }): InputsUsed {
   const inh = input.inherited;
   const own = currentFacts(input.facts).slice(-PROJECT_FACTS_MAX);
@@ -118,6 +126,10 @@ export function buildInputsUsed(input: {
       return live.length
         ? { linked: live.map((r, i) => ({ n: i + 1, project_id: r.projectId, title: cut(r.title), deliverable: r.deliverable, version: r.version ?? null, approval: r.approval ?? null, taken: r.snapshotAt ?? null })) }
         : {};
+    })()),
+    ...((() => {
+      const read = (input.earlier ?? []).flatMap((e) => (e.version?.content?.trim() ? [{ stage: e.stage, id: e.version.id, number: e.version.version_number, hash: fnv(e.version.content) }] : []));
+      return read.length ? { read_versions: read } : {};
     })()),
   };
 }

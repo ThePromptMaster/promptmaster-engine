@@ -1,4 +1,5 @@
 'use client';
+import { integrityLoss } from '@/lib/workflow/integrity';
 
 /**
  * The furniture every stage renderer shares: the version pill row and the
@@ -60,6 +61,12 @@ export function VersionBar({
   const shown = (v: ArtifactVersion) => v.id === headId || isSaved(v.source_operation) || v.id === active.id;
   const hidden = versions.filter((v) => !shown(v)).length;
   const visible = showAll || hidden === 0 ? versions : versions.filter(shown);
+  // The current version lost the ending the one before it had (L-373, 28 Nov, Sean's Regge S2: v4 was
+  // cut mid-bibliography and "I do not see an obvious one-click way to restore v3"). Said, with the
+  // restore beside it.
+  const head = versions.find((v) => v.id === headId);
+  const before = head ? [...versions].reverse().find((v) => v.version_number < head.version_number && v.content?.trim()) : undefined;
+  const lostFrom = isHead && !readOnly && head && before && integrityLoss(before.content, head.content ?? '', head.instruction ?? '') ? before : null;
 
   return (
     <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -130,15 +137,33 @@ export function VersionBar({
         {t('evid.title')}
       </button>
 
+      {lostFrom && (
+        <div data-lost-ending role="status" className="basis-full flex flex-wrap items-center gap-2 rounded-lg bg-[var(--surface-container-low)] px-3 py-2 text-label text-[var(--on-surface)]">
+          <span aria-hidden className="material-symbols-outlined text-[16px] text-[var(--pm-error)]">content_cut</span>
+          {t('stage.lostEnding', { n: head!.version_number, prev: lostFrom.version_number })}
+          <button
+            type="button"
+            onClick={() => void onRestore(lostFrom.id)}
+            className="rounded-lg bg-[var(--pm-primary)] px-3 py-1 text-label font-semibold text-[var(--on-primary)]"
+          >
+            {t('stage.restoreV', { n: lostFrom.version_number })}
+          </button>
+        </div>
+      )}
+
       {/* Restoring appends a new version rather than rewinding — reachable
           only while looking at an older one, so browsing stays free. */}
       {!isHead && !readOnly && (
-        <button
-          onClick={() => void onRestore(active.id)}
-          className="ms-auto rounded-lg bg-[var(--surface-container-high)] px-3 py-1.5 text-label text-[var(--on-surface)] hover:bg-[var(--surface-container-highest)]"
-        >
-          {t('stage.restoreV', { n: active.version_number })}
-        </button>
+        <span className="ms-auto flex flex-wrap items-center gap-2">
+          <span className="text-label text-[var(--on-surface-variant)]">{t('stage.readingOlder', { n: active.version_number, current: head?.version_number ?? versions.at(-1)!.version_number })}</span>
+          <button
+            data-restore-version
+            onClick={() => void onRestore(active.id)}
+            className="rounded-lg bg-[var(--pm-primary)] px-3 py-1.5 text-label font-semibold text-[var(--on-primary)] hover:opacity-90"
+          >
+            {t('stage.restoreV', { n: active.version_number })}
+          </button>
+        </span>
       )}
       {showInputs && (
         <div className="basis-full">

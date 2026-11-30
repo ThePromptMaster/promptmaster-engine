@@ -8,6 +8,8 @@ export const hi: Record<keyof typeof en, string> = {
   'stage.hideHistory': 'इतिहास छिपाएँ',
   'stage.fullHistory': 'पूरा इतिहास ({count})',
   'stage.restoreV': 'v{n} पुनर्स्थापित करें',
+  'stage.lostEnding': 'v{n} में वह अंत नहीं है जो v{prev} में था: यह कट गया या छोटा हो गया।',
+  'stage.readingOlder': 'आप v{n} पढ़ रहे हैं; v{current} वर्तमान है।',
   'stage.colourOf': 'इस संस्करण का रंग',
   'stage.colourAsMade': 'जैसा बना था',
   'stage.colourHint': 'बटन का रंग संस्करण की रूपरेखा है; पृष्ठभूमि का रंग उसे और उसके पीछे के चरण को भरता है।',

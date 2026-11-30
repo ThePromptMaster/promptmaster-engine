@@ -3019,6 +3019,7 @@ export function WorkflowWorkspace({
         proposeRows: rendererHoldsItems(stage.renderer) && proposeTargets(parseItems(stageBundles[stage.id]?.versions.at(-1)?.content) ?? [], itemSchemaFor(stage)).length > 0,
         nextStep: nextStep && nextStep.kind !== 'working' ? nextStep.label : null,
         addSections: Boolean(addSectionsFrom),
+        earlierVersions: isEditable ? (stageBundles[stage.id]?.versions ?? []).slice(0, -1).map((v) => v.version_number) : [],
         ...(stage.renderer === 'assess' && isEditable
           ? { assess: { sample: Boolean(batchAwaited(stage, stageBundles[stage.id]?.versions.at(-1)?.content)?.offered) } }
           : {}),

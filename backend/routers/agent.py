@@ -47,6 +47,7 @@ from promptmaster.decision_options import DecisionOptionsRequest, DecisionOption
 from promptmaster.commitments import CommitmentsRequest, CommitmentsResponse, check_commitments
 from promptmaster.delegated_approvals import ApprovalDelegatedRequest, ApprovalDelegatedResponse, approvals_delegated
 from promptmaster.settled_items import SettlesRequest, SettlesResponse, settled_items
+from promptmaster.findings_recheck import FindingsRecheckRequest, FindingsRecheckResponse, findings_recheck
 from promptmaster.task_outcomes import TaskOutcomesRequest, TaskOutcomesResponse, task_outcomes
 from promptmaster.stages_concerned import StagesConcernedRequest, StagesConcernedResponse, stages_concerned
 from promptmaster.section_targets import SectionsToRepairRequest, SectionsToRepairResponse, sections_to_repair
@@ -542,6 +543,14 @@ async def api_group_questions(req: GroupQuestionsRequest, client: OpenRouterClie
     except Exception:  # noqa: BLE001 - asking one by one is the safe answer to any failure here
         logger.warning("Question grouping failed; the items are asked one by one", exc_info=True)
         return GroupQuestionsResponse()
+
+
+@router.post("/findings-still-apply", response_model=FindingsRecheckResponse)
+async def api_findings_still_apply(req: FindingsRecheckRequest, client: OpenRouterClient = Depends(get_client)) -> FindingsRecheckResponse:
+    """Which of a review's decided findings no longer apply to the text it reviews now, each with
+    a quote from that text (L-374, 28 Nov, Sean's Regge S2). 1 small LLM call; commits nothing. A
+    failure resolves nothing."""
+    return await findings_recheck(client, req)
 
 
 @router.post("/settles", response_model=SettlesResponse)

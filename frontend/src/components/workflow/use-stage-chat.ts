@@ -41,6 +41,10 @@ import { RefusedRevision } from '@/lib/workflow/commit-check';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { api, ApiError } from '@/lib/api/client';
+import { applyEdits, integrityLoss, PATCH_FROM_CHARS } from '@/lib/workflow/integrity';
+
+/** Said when a rewrite came back cut off at the model's length limit (L-371). */
+const CUT_OFF_REFUSED = 'The rewrite stopped at the length limit before the end of the text, so nothing was saved. Ask for a smaller change, or name the part to revise.';
 import {
   loadStageChat,
   markStageChatApplied,
@@ -558,18 +562,36 @@ export function useStageChat({
           created_at: new Date().toISOString(),
         };
 
-        const response = await api.applyToAnswer({
-          inputs: { ...inputsFrom(current), mode: thinking },
-          active_iteration: asIteration(target.text, versionNumber, thinking),
-          chat_history: [...priorHistory, scoped],
-          iteration_number: headNumber + 1,
-          model: project.model,
-          web_access: webAccessOf(project),
-        });
+        // A long text takes a targeted change as exact edits applied in code, never a rewrite of the
+        // whole (L-372, 28 Nov, Sean's Regge S2: a two-line repair rewrote 38,000 characters, ran out
+        // of room mid-bibliography, and the cut text was saved). A change the edits cannot carry is
+        // rewritten as before, and the rewrite is refused if it was cut off or lost the text's ending.
+        let patched: { text: string; note: string } | null = null;
+        if (target.text.length >= PATCH_FROM_CHARS) {
+          const res = await api
+            .patchEdit({ inputs: { ...inputsFrom(current), mode: thinking }, text: target.text, instruction: [ask, ...(options.precedence ?? [])].join('\n\n'), stage_label: stageLabel, model: project.model })
+            .catch(() => null);
+          const applied = res && !res.rewrite_needed ? applyEdits(target.text, res.edits) : null;
+          if (applied) patched = { text: applied, note: res?.note ?? '' };
+        }
+        const response = patched
+          ? null
+          : await api.applyToAnswer({
+              inputs: { ...inputsFrom(current), mode: thinking },
+              active_iteration: asIteration(target.text, versionNumber, thinking),
+              chat_history: [...priorHistory, scoped],
+              iteration_number: headNumber + 1,
+              model: project.model,
+              web_access: webAccessOf(project),
+            });
         // Saved before the revision is offered, so what it cites is on record (22 Oct).
-        const web = await keepFound(project, response, { stageId });
+        const web = response ? await keepFound(project, response, { stageId }) : null;
 
-        const after = response.iteration.output.trim();
+        if (response?.finish_reason === 'length') {
+          if (live.current) setError(CUT_OFF_REFUSED);
+          return;
+        }
+        const after = (patched ? patched.text : response?.iteration.output ?? '').trim();
         if (!after) {
           if (live.current) setError('The revision came back empty. Try rewording it.');
           return;
@@ -579,6 +601,12 @@ export function useStageChat({
         const spliced = spliceScope(content, target, after);
         const checked = await checkedRevision(content, spliced, ask, [...inForce(messages).filter((m) => m.role === 'user').map((m) => m.content), ask]);
         if (!live.current) return;
+        // Nothing that lost its ending is offered, let alone saved by itself under "Handle them for me".
+        const loss = integrityLoss(content, checked.nextContent, ask);
+        if (loss) {
+          setError(`${loss.reason}. Nothing was changed: ask for a smaller change, or name the part to revise.`);
+          return;
+        }
         setProposal({
           // What the user decided travels with the instruction it answered.
           // Saved bare, "Write them as approved" was read by every later
@@ -600,7 +628,7 @@ export function useStageChat({
             (req) => api.revisionFacts(req)
           ),
           changeSummary: withWebLine(
-            response.iteration.summary?.trim() || `Revised ${scopeNoun(kind)} from the side chat: ${text}`,
+            (patched ? (patched.note ? `Edited in place: ${patched.note}` : '') : response?.iteration.summary?.trim()) || `Revised ${scopeNoun(kind)} from the side chat: ${text}`,
             web
           ),
           revisedFrom,
@@ -617,7 +645,7 @@ export function useStageChat({
         if (live.current) setBusy(false);
       }
     },
-    [busy, loading, content, messages, persist, project, versionNumber, headNumber, checkedRevision, instructionFor, stageId, thinking]
+    [busy, loading, content, messages, persist, project, versionNumber, headNumber, checkedRevision, instructionFor, stageId, stageLabel, thinking]
   );
 
   /**
@@ -646,6 +674,10 @@ export function useStageChat({
       });
       const web = await keepFound(project, response, { stageId });
       const after = response.iteration.output.trim();
+      if (response.finish_reason === 'length') {
+        if (live.current) setError(CUT_OFF_REFUSED);
+        return;
+      }
       if (!after) {
         if (live.current) setError('The new version came back empty. Try again in a moment.');
         return;
@@ -654,6 +686,11 @@ export function useStageChat({
       const said = messages.filter((m) => m.role === 'user').map((m) => m.content);
       const checked = await checkedRevision(content, after, said.join('\n'), said);
       if (!live.current) return;
+      const loss = integrityLoss(content, checked.nextContent, said.join('\n'));
+      if (loss) {
+        setError(`${loss.reason}. Nothing was changed.`);
+        return;
+      }
       setProposal({
         instruction: 'Save the discussion as a new version',
         target,

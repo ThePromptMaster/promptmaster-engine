@@ -22,7 +22,7 @@
 
 import type { Artifact, ArtifactVersion, Project } from '@/types/project';
 import type { OutlineSection } from '@/types';
-import { manuscriptSourceFor } from './context';
+import { manuscriptSourceFor, reviewedStage } from './context';
 
 /** Ids of stages added while a project runs begin with this (`added-stages.newStageId`). */
 export const ADDED_STAGE_PREFIX = 'added_';
@@ -433,8 +433,12 @@ export function buildStageDigest(
   // before the revised Output did (12 Oct, Meridian).
   let room = DOCUMENTS_MAX;
   const stale = (i: number) => prior_stages[i].label.includes('(awaiting a recheck');
+  // A review gets the text it reviews whole, before anything else is given room (L-374).
+  const judging = template.stages[cutoff];
+  const reviewedId = judging && judging.renderer === 'review' ? reviewedStage(template, judging)?.id : undefined;
   const order = prior_stages.map((_, i) => i).reverse();
-  for (const i of [...order.filter((i) => !stale(i)), ...order.filter(stale)]) {
+  const reviewedFirst = (list: number[]) => [...list.filter((i) => prior_stages[i].stage_id === reviewedId), ...list.filter((i) => prior_stages[i].stage_id !== reviewedId)];
+  for (const i of reviewedFirst([...order.filter((i) => !stale(i)), ...order.filter(stale)])) {
     const text = texts[i];
     if (!text) continue;
     if (text.length <= room) {

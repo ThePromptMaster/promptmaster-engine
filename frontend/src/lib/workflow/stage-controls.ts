@@ -176,6 +176,8 @@ export function stageControls(input: {
   addSections?: boolean;
   /** An Assess stage's box, and whether it offers a sample batch to fill it with. */
   assess?: { sample: boolean };
+  /** The earlier versions the stage has, by number: any can be made current again (L-373). */
+  earlierVersions?: readonly number[];
 }): StageControl[] {
   const controls: StageControl[] = [];
   if (input.primary && input.primary.kind !== 'none' && input.primary.label) {
@@ -195,6 +197,11 @@ export function stageControls(input: {
   }
   if (input.dataPanel) controls.push({ id: 'attach-data', label: tr('data.attachData'), place: 'data_panel' });
   if (input.addSections) controls.push({ id: 'add-sections', label: addSectionsLabel(), place: 'above_work' });
+  // Restoring an earlier version, named so Go and the chat can point to it (L-373, 28 Nov, Sean's Regge
+  // S2: "I do not see an obvious one-click way to restore v3"). Pick the version above the work.
+  for (const n of (input.earlierVersions ?? []).slice(-3)) {
+    controls.push({ id: `restore-v${n}`, label: tr('stage.restoreV', { n }), place: 'above_work', does: `makes v${n} the current version again, saved as a new version; nothing is lost (choose v${n} in the version list above the work, then press this)` });
+  }
   if (input.nextStep) controls.push({ id: 'next-step', label: input.nextStep, place: 'next_step' });
   for (const c of input.go ?? []) controls.push(c);
   // One label, one entry: the planner names a button by its words.
