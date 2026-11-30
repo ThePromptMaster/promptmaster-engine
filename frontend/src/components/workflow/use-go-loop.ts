@@ -1,4 +1,5 @@
 'use client';
+import { approvalsOnEarlierVersion } from '@/lib/workflow/approvals';
 
 import { checkVerdict as checkVerdictOf } from '@/lib/workflow/check-verdict';
 import { carriedKeys, carryThisRun, fixesToCarry, returnWorkToCarry } from '@/lib/agent/manuscript-fixes';
@@ -69,12 +70,11 @@ import { performStep, type PerformContext, type StepOutcome } from '@/lib/agent/
 import { needsExpert, packageMarkdown, recordDocuments } from '@/lib/agent/expert';
 import { creditStop, isOutOfCredits } from '@/lib/agent/credit-stop';
 import { findingAsQuestion, MAX_FINDINGS_SCREENED, planFromScreen, shouldScreen, type ScreenPlan } from '@/lib/agent/question-screen';
-import { approvalTheQuestionIsAbout, LEFT_TO_GO, reservedApprovalAsked, reservedApprovalLabels } from '@/lib/workflow/left-to-go-approvals';
+import { approvalTheQuestionIsAbout, LEFT_TO_GO, namedVersion, reservedApprovalAsked, reservedApprovalLabels } from '@/lib/workflow/left-to-go-approvals';
 import { answerNamesOtherRecord, approvesApproval, declinesApproval } from '@/lib/workflow/declines';
 import { approverFor } from '@/lib/workflow/pending-decisions';
 import { createTask, listTasks } from '@/lib/supabase/tasks';
 import { hasSameTask, taskWords } from '@/lib/workflow/task-reconcile';
-import { approvalStandsThroughRepairs } from '@/lib/workflow/approvals';
 import { describeLengthTarget, wholeLengthTarget } from '@/lib/workflow/measurable';
 import { latestObjectiveAssessment } from '@/lib/workflow/objective';
 import { auditStop, describeAudit, proposedDefault, touchesObjective } from '@/lib/agent/stop-audit';
@@ -228,7 +228,7 @@ interface Options {
   /** Record a decline of a reserved approval (28 Nov, L-347), as the stage's own Decline does. */
   declineApproval?: (criterionId: string, stageId: string, by: string, note: string) => Promise<void>;
   /** Record the user's approval given at Go's question, on the stage's current version, as the checklist's Approve does. */
-  approveApproval?: (criterionId: string, stageId: string, note: string) => Promise<void>;
+  approveApproval?: (criterionId: string, stageId: string, note: string, versionId?: string) => Promise<void>;
   /** The buttons on the current stage's page now; null while another stage is on show. */
   getControls?: () => StageControl[] | null;
 }
@@ -793,7 +793,6 @@ export function useGoLoop(opts: Options) {
         question, template: o.template, stage, allowed, returnsLeft: MAX_RETURNS - made,
         editsCapped: polished >= POLISH_WHEN_READY && !allowed.includes('revise_stage') && effectiveRenderer(stage) !== 'review',
         lastStage: o.template.stages.at(-1)?.id === stage.id,
-        approvalStands: approvalStandsThroughRepairs(o.project, stage, o.bundles[stage.id]?.versions ?? []),
         correctionsBeyondLimit: stepsRef.current.filter((st) => st.stage_id === stage.id && st.params?.correction_beyond_limit).length,
         removalsBeyondLimit: stepsRef.current.filter((st) => st.stage_id === stage.id && st.params?.removal_beyond_limit).length,
       });
@@ -1439,8 +1438,8 @@ export function useGoLoop(opts: Options) {
                   // What already waits on the user anywhere in the project (12 Nov): not asked one by one.
                   waitingOnUser: [
                     ...queueLines(userQueue({
-                      template: o.template, state: o.state, outstanding: outstandingWork(o.template, o.state, context),
-                      bundles: o.bundles, manualChecks: o.project.manual_checks, routine,
+                      template: o.template, state: o.state, outstanding: outstandingWork(o.template, o.state, context, { approvalsOnEarlier: approvalsOnEarlierVersion(o.project, o.template, o.bundles) }),
+                      bundles: o.bundles, manualChecks: context.manualChecks, routine,
                       kept: keptQuestions([...priorStepsRef.current, ...stepsRef.current], answeredKept(o.project.facts, [...priorStepsRef.current, ...stepsRef.current])),
                     })),
                     // A folder rule and a note the user has not chosen between (L-280): theirs, already on the page.
@@ -2182,7 +2181,9 @@ export function useGoLoop(opts: Options) {
           // An answer that declines an approval Go asked for is that decline (28 Nov, Sean's Northline:
           // "decline the $62m bid for internal planning" stayed a line in the facts, and the rail kept
           // saying Re-approve; L-347). It is recorded once, as the decline, not again as an answer.
-          const approvalAsked = !decidesRows ? reservedApprovalAsked(o.template, asked) : null;
+          const approvalAsked = !decidesRows
+            ? reservedApprovalAsked(o.template, asked, { stageId: stage.id, open: (id) => !o.context.manualChecks?.[id] })
+            : null;
           let declined = false;
           if (approvalAsked && declinesApproval(text) && o.declineApproval) {
             const brief = [o.project.objective, o.project.constraints].filter(Boolean).join('\n');
@@ -2194,10 +2195,18 @@ export function useGoLoop(opts: Options) {
           let approved = false;
           // Given already on the version now current: nothing to give. A re-approval (ticked on an earlier
           // version) is given on this one (Cobalt hand pass, 29 Nov).
-          const askedHead = o.bundles[approvalAsked?.stage.id ?? '']?.versions.at(-1)?.id;
-          const givenOnHead = approvalAsked ? Boolean(o.project.manual_checks?.[approvalAsked.criterion.id]) && o.project.manual_check_versions?.[approvalAsked.criterion.id] === askedHead : false;
+          const askedVersions = o.bundles[approvalAsked?.stage.id ?? '']?.versions ?? [];
+          const askedHead = askedVersions.at(-1);
+          // The version asked about (L-363): the one the question or the answer names, else the one
+          // checked when Go stopped, else the head. Never another version than the one approved.
+          const named = namedVersion(text) ?? namedVersion(asked);
+          const checkedId = current.needs?.kind === 'tick_criterion' ? current.needs.checkedVersionId : undefined;
+          const askedVersion = (named !== null ? askedVersions.find((v) => v.version_number === named) : undefined)
+            ?? (checkedId ? askedVersions.find((v) => v.id === checkedId) : undefined)
+            ?? askedHead;
+          const givenOnHead = approvalAsked ? Boolean(o.context.manualChecks?.[approvalAsked.criterion.id]) && o.project.manual_check_versions?.[approvalAsked.criterion.id] === askedHead?.id : false;
           if (approvalAsked && !declined && !opts?.decided && !givenOnHead && approvesApproval(text, approvalAsked.criterion.label) && !answerNamesOtherRecord(text, approvalAsked.stage, o.template.stages) && o.approveApproval) {
-            await o.approveApproval(approvalAsked.criterion.id, approvalAsked.stage.id, text.trim());
+            await o.approveApproval(approvalAsked.criterion.id, approvalAsked.stage.id, text.trim(), askedVersion?.id);
             approved = true;
           }
           // An answer that made a waiting decision is on record as that decision already

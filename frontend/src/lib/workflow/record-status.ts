@@ -34,6 +34,9 @@ export interface RecordStatus {
   line: string;
 }
 
+/** A status-only version, saved before L-364 stopped writing them. */
+const DECISION_STATUS = 'decision_status';
+
 /** How Go writes a version under the routine-decision policy (as `approvals.ts` reads it). */
 const GO_ROUTINE_OPERATIONS: ReadonlySet<string> = new Set(['agent_revise', 'agent_apply', 'continuation']);
 
@@ -85,20 +88,43 @@ export function recordStatus(
 
   const chosen = chosenFor(project.facts);
   const onHead: boolean[] = [];
+  // Given on another version with the head's exact text (29 Nov, Sean's Pine Bell: v3 approved, v4
+  // the same text, and the reader and print said "v4 current · approved"; L-365). Named, by number.
+  const sameText: number[] = [];
+  // Given on a status-only version saved before L-364: the version it was written from is the one
+  // the user approved, and a head that is that status version records the decision only.
+  const statusOnly: number[] = [];
   const earlier: number[] = [];
   for (const c of criteria) {
-    const on = versions.find((v) => v.id === project.manual_check_versions?.[c.id]);
+    let on = versions.find((v) => v.id === project.manual_check_versions?.[c.id]);
     if (!on) continue;
     const ticked = Boolean(project.manual_checks?.[c.id]);
-    // As the rail reads it: the same text is the version approved, and a decision made by
-    // choosing an option is not asked again for Go writing that decision in.
-    const later = versions.filter((v) => v.version_number > on.version_number);
-    const stands = ticked && (on.id === head.id || on.content === head.content || (chosen.has(c.id) && later.every((v) => GO_ROUTINE_OPERATIONS.has(v.source_operation))));
-    if (stands) onHead.push(true);
+    if (on.source_operation === DECISION_STATUS) {
+      const from = [...versions].reverse().find((v) => v.version_number < on!.version_number);
+      if (ticked && on.id === head.id && from) {
+        statusOnly.push(from.version_number);
+        continue;
+      }
+      if (from) on = from;
+    }
+    // As the rail reads it: a decision made by choosing an option is not asked again for Go
+    // writing that decision in.
+    const later = versions.filter((v) => v.version_number > on!.version_number);
+    if (ticked && on.id === head.id) onHead.push(true);
+    else if (ticked && on.content === head.content) sameText.push(on.version_number);
+    else if (ticked && chosen.has(c.id) && later.every((v) => GO_ROUTINE_OPERATIONS.has(v.source_operation))) onHead.push(true);
     else earlier.push(on.version_number);
   }
   if (onHead.length === criteria.length) {
     return status('approved', 'approved');
+  }
+  if (!earlier.length && onHead.length + sameText.length + statusOnly.length === criteria.length) {
+    if (statusOnly.length) {
+      const first = Math.min(...statusOnly);
+      return status('approved', `approved on v${first} · v${current} records the decision only`, first);
+    }
+    const first = Math.min(...sameText);
+    return status('approved', `approved on v${first} · v${current} has the same text`, first);
   }
   if (earlier.length) {
     const first = Math.min(...earlier);

@@ -41,6 +41,7 @@ export const sw: Record<keyof typeof en, string> = {
   'fnote.approvedBy': 'Imeidhinishwa na {by}, {from}',
   'fnote.approval': 'Imerekodiwa kama idhini, {from}',
   'fnote.request': 'Imerekodiwa kama ombi, si idhini {from}',
+  'fnote.noted': 'Hakuna aliyeidhinisha, toleo wala matumizi yaliyotajwa, kwa hiyo imehifadhiwa kama dokezo {from}',
   'fnote.newFact': 'Taarifa mpya ya hakika {from}',
   'fnote.newRequirement': 'Hitaji jipya {from}',
 };

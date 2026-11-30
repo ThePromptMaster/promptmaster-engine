@@ -44,6 +44,7 @@ export const en = {
   'fnote.approvedBy': 'Approved by {by}, {from}',
   'fnote.approval': 'Recorded as an approval, {from}',
   'fnote.request': 'Recorded as a request, not an approval {from}',
+  'fnote.noted': 'No approver, version or use named, so kept as a note {from}',
   'fnote.newFact': 'New fact {from}',
   'fnote.newRequirement': 'New requirement {from}',
 } as const;
@@ -90,6 +91,7 @@ export const es: Keys = {
   'fnote.approvedBy': 'Aprobado por {by}, {from}',
   'fnote.approval': 'Registrado como aprobación, {from}',
   'fnote.request': 'Registrado como petición, no como aprobación {from}',
+  'fnote.noted': 'No nombra quién aprueba, la versión ni el uso; se guarda como nota {from}',
   'fnote.newFact': 'Hecho nuevo {from}',
   'fnote.newRequirement': 'Requisito nuevo {from}',
 };
@@ -134,6 +136,7 @@ export const fr: Keys = {
   'fnote.approvedBy': 'Approuvé par {by}, {from}',
   'fnote.approval': 'Enregistré comme approbation, {from}',
   'fnote.request': 'Enregistré comme demande, pas comme approbation {from}',
+  'fnote.noted': 'Aucun approbateur, version ou usage nommé : gardé comme note {from}',
   'fnote.newFact': 'Nouveau fait {from}',
   'fnote.newRequirement': 'Nouvelle exigence {from}',
 };
@@ -178,6 +181,7 @@ export const pt: Keys = {
   'fnote.approvedBy': 'Aprovado por {by}, {from}',
   'fnote.approval': 'Registrado como aprovação, {from}',
   'fnote.request': 'Registrado como pedido, não como aprovação {from}',
+  'fnote.noted': 'Não nomeia quem aprova, a versão nem o uso; fica como nota {from}',
   'fnote.newFact': 'Fato novo {from}',
   'fnote.newRequirement': 'Requisito novo {from}',
 };

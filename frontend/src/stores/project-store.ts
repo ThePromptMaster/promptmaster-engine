@@ -37,7 +37,7 @@ import {
   type NewVersion,
 } from '@/lib/supabase/versions';
 import { OUTLINE_ARTIFACT_KIND } from '@/lib/supabase/outline';
-import { checkCommit, RefusedRevision } from '@/lib/workflow/commit-check';
+import { checkCommit, unchangedRevision, RefusedRevision } from '@/lib/workflow/commit-check';
 import { removedByUser, withoutRemoved } from '@/lib/workflow/removed-text';
 import { withoutSourcesList } from '@/lib/workflow/sources';
 import { listRecommendations, supersedePending, type Recommendation } from '@/lib/supabase/recommendations';
@@ -828,6 +828,10 @@ export const useProjectStore = create<ProjectState>()((set, get) => ({
     // A revision is a proposal until it passes the commit check: nothing
     // empty or wrong-shaped becomes the stage's current work (4 Oct, Options).
     const head = get().stages[stageId]?.versions.find((v) => v.id === current.current_version_id);
+    // No change, no new version (L-365): the version that stands is returned, and nothing is reopened.
+    if (head && unchangedRevision(head, version.content, version.source_operation) && (version.base_content === undefined || (version.base_content ?? '') === (head.content ?? ''))) {
+      return head;
+    }
     const refused = checkCommit({
       before: head?.content,
       after: version.content,

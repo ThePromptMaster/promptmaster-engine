@@ -180,6 +180,15 @@ export function changedBy(operation: string): string {
   return 'another save';
 }
 
+/**
+ * A model's revision that changes nothing is not a new version (L-365, 29 Nov, Sean's Pine Bell:
+ * Go saved Final handoff v4 word for word as approved v3, and the reader and print called v4
+ * approved). The current version stays current. A user's own save is theirs to make.
+ */
+export function unchangedRevision(head: { content?: string | null } | null | undefined, after: string, operation: string): boolean {
+  return Boolean(head) && !USER_OPERATIONS.has(operation) && (head!.content ?? '') === after;
+}
+
 export function checkCommit(input: {
   before: string | null | undefined;
   after: string;

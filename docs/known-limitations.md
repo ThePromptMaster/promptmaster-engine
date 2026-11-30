@@ -7211,3 +7211,51 @@ approved anything"), the brief's own rule restated word for word, and a review's
 
 Limits: the sentences `decisionClaims` reads (affirmative claims and "X's approval holds/stands"); a claim worded
 otherwise is not flagged.
+
+### L-362 — An approval stands only for the version it was given on (2026-11-30)
+Sean, 29 Nov, Oak Lantern, Maple Clock and Copper Fern: v1 approved, v3 current, and the stage header said Complete,
+the checklist said "This stage is done", and the timeline recorded "Stage marked complete". In Maple Clock Go set
+aside its own question asking for v3 approval ("it stands for the version you approved") and finished.
+
+Now: the gate reads `effectiveManualChecks` (`lib/workflow/approvals.ts`, through `buildStageContext`): a tick counts
+for its version, or a version with the same text. A done stage whose approval is on an earlier version shows
+**Awaiting approval** in its header, is listed in what waits on the user, holds the finish ("Finish anyway" asks a
+reason), and Go asks for it on the current version, never declares the objective met past it. A Go repair reads the
+approval against the version it has just saved (`withApprovalsOnVersion`). The 8 Nov concession that let an approval
+stand through Go's routine repairs (`approvalStandsThroughRepairs`) is removed.
+
+Kept: an approval Go may re-confirm under "Handle them for me" (it re-commits on the new version), a decision made
+by choosing an option that only Go's routine repairs have written in since, and a tick with no version on record.
+
+### L-363 — An approval answered at Go's question is saved on the version asked about (2026-11-30)
+Sean, 29 Nov, Copper Fern: "I approve this exact memo version (v6)" was kept as a note, the approval stayed on v3,
+and Go's log said v6 was approved. The question shared one word with the approval's label.
+
+Now: a question asking for an approval on a stage with exactly one approval open is about that one
+(`reservedApprovalAsked(…, here)`), and its card offers the Approve button (`approvalsAskedFor`). The approval is
+written on the version the question or answer names ("v6", `namedVersion`), else the one Go checked, else the
+current one.
+
+### L-364 — A decision is shown from the record, never written into a new version (2026-11-30)
+Sean, 29 Nov, Silver Fen: he approved memo v1; a status-only v2 ("Decision status written from your approval of v1")
+was saved and the approval moved onto it, so the checklist and the memo said v2 was approved. That write (28 Nov,
+#863) is removed for approvals and declines. The saved text stays exactly as approved; the stage view and every
+export show "Committee approved v1." in place of the writers' "Committee decision pending." when the decision was
+made on that text (`withRecordedDecision`). An approval already on a status-only version is read as on the version
+it was written from.
+
+### L-365 — A record names the exact version approved; no change is no version (2026-11-30)
+Sean, 29 Nov, Pine Bell: v3 approved, Go saved v4 word for word the same, and the reader and print said "v4 current ·
+approved". Now Go's identical revision is not saved (the current version is returned), and `recordStatus` says
+"v4 current · approved on v3 · v4 has the same text".
+
+### L-366 — An approval needs its approver in the user's words; a required approval is never the quick route (2026-11-30)
+Sean, 28 Nov, Sable Transit: a chat note "approved for publishing" was put under "Approvals recorded" and ticked.
+Now an approval with no approver named in the user's own words is offered under "Noted — not recorded as an
+approval", unticked, and recorded, if ticked, as a plain fact (`approverInWords`; backend `revision_facts._named_in`,
+and `fact_filters.approver` no longer reads a passive subject, "the poster is approved", as an approver).
+Sean, 29 Nov, Copper Fern: "Require my explicit approval of the exact memo version at the final checkpoint" got the
+one-stage workflow, which has no approval to give. A request that requires an approval is now at least standard
+(`request_size.requires_approval`, `requiresApproval`).
+
+Limits: the approver is read from the instruction's words; an approval given in a document the user attached is not.

@@ -164,7 +164,18 @@ const ASKS_APPROVAL =
  * has not left to Go (`withApprovalsLeftToGo` makes those delegable) is never Go's to answer.
  * Null when the question asks for no approval, or names none of the reserved ones.
  */
-export function reservedApprovalAsked(template: Pick<WorkflowTemplate, 'stages'>, question: string): { stage: StageDefinition; criterion: ExitCriterion } | null {
+export function reservedApprovalAsked(
+  template: Pick<WorkflowTemplate, 'stages'>,
+  question: string,
+  /**
+   * The stage the question was asked on, and which of its approvals are still to be given (L-363).
+   * When no approval is named, a question asking for one on a stage with exactly one reserved
+   * approval open is about that one (29 Nov, Sean's Copper Fern: "Do you approve this exact version
+   * of the Copper Fern memo (v6 …)?" shared one word with "I approve the final memo", the answer
+   * "I approve this exact memo version (v6)" was kept as a note, and v3 stayed the approved one).
+   */
+  here?: { stageId?: string; open?: (criterionId: string) => boolean }
+): { stage: StageDefinition; criterion: ExitCriterion } | null {
   if (!ASKS_APPROVAL.test(question)) return null;
   const asked = stems(question);
   const lower = question.toLowerCase();
@@ -178,7 +189,16 @@ export function reservedApprovalAsked(template: Pick<WorkflowTemplate, 'stages'>
       if (score >= 2 && (!best || score > best.score)) best = { stage, criterion: c, score };
     }
   }
-  return best ? { stage: best.stage, criterion: best.criterion } : null;
+  if (best) return { stage: best.stage, criterion: best.criterion };
+  const stage = here?.stageId ? template.stages.find((x) => x.id === here.stageId) : undefined;
+  const open = (stage?.exit_criteria ?? []).filter((c) => c.check === 'manual' && c.authority !== 'delegable' && (!here?.open || here.open(c.id)));
+  return stage && open.length === 1 ? { stage, criterion: open[0] } : null;
+}
+
+/** The version a question or an answer names ("v6", "version 6"), or null. */
+export function namedVersion(text: string): number | null {
+  const all = [...text.matchAll(/\b(?:v|version\s+)(\d{1,3})\b/gi)].map((m) => Number(m[1]));
+  return all.length && all.every((n) => n === all[0]) ? all[0] : null;
 }
 
 /** Every reserved approval in the workflow, named with its stage: what the question screen is told. */

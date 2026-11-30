@@ -182,3 +182,18 @@ def test_the_endpoint_returns_the_ridgeway_approval_and_request():
         assert "approval" in kwargs["system"]
     finally:
         app.dependency_overrides.pop(get_client, None)
+
+
+def test_an_approval_with_no_approver_in_the_users_words_names_nobody():
+    """L-366, 28 Nov, Sean's Sable Transit: "approved for publishing" was offered as an approval."""
+    req = RevisionFactsRequest(
+        instruction="Add a line: the poster is approved for publishing. Blair approved P1 for lobby display.",
+        before="Poster P1.", after="Poster P1. Approved for publishing.", facts=[],
+    )
+    out = parse({"changes": [], "additions": [
+        {"statement": "The poster is approved for publishing.", "kind": "fact", "quote": "the poster is approved for publishing", "status": "approval", "authority": ""},
+        {"statement": "Blair approved P1 for lobby display.", "kind": "fact", "quote": "Blair approved P1 for lobby display", "status": "approval", "authority": "Blair"},
+    ]}, req)
+    by = {a.statement: (a.approval, a.approved_by) for a in out.additions}
+    assert by["The poster is approved for publishing."] == (True, "")
+    assert by["Blair approved P1 for lobby display."] == (True, "Blair")

@@ -73,8 +73,6 @@ export function planFromScreen(
     stage: Pick<StageDefinition, 'transitions'>;
     allowed: readonly string[];
     returnsLeft: number;
-    /** The approval was given on an earlier version, and only Go's routine repairs came since. */
-    approvalStands?: boolean;
     /** Corrections this run already made on this stage beyond its edit limit (17 Nov). */
     correctionsBeyondLimit?: number;
     /** Passes this run already made on this stage beyond its edit limit to take out a note to the user (20 Nov). */
@@ -88,8 +86,11 @@ export function planFromScreen(
   // A question asking for a reserved approval, on any stage, is the user's whatever the screen
   // said (28 Nov, Sean's Northline: "Do you approve version 3 of the Committee Recommendation?",
   // asked on Legal, was read as a routine choice and Go approved it itself; L-345).
+  // An approval stands only for the version it was given on (L-362, 29 Nov, Sean's Maple Clock: Go
+  // set aside its question asking for v3 approval, "it stands for the version you approved", and
+  // marked the stage complete; he never approved v3). Asked, whatever came since.
   const approval = reservedApprovalAsked(input.template, input.question);
-  if (approval && !(screen.verdict === 'reserved_approval' && input.approvalStands)) return { kind: 'ask' };
+  if (approval || screen.verdict === 'reserved_approval') return { kind: 'ask' };
   if (screen.verdict === 'real_world_action') return { kind: 'record', action: screen.action, reason: screen.reason };
   if (screen.verdict === 'optional_suggestion') return { kind: 'leave_out', suggestion: screen.suggestion || input.question, reason: screen.reason };
   // 19 Nov (Sean, packaging vendors): no vendor met his eight-week deadline, and Go
@@ -123,16 +124,6 @@ export function planFromScreen(
       };
     }
     return { kind: 'ask' };
-  }
-  if (screen.verdict === 'reserved_approval' && input.approvalStands && input.allowed.includes('declare_objective_complete')) {
-    return {
-      kind: 'repair',
-      move: {
-        action_key: 'declare_objective_complete', params: {},
-        rationale: 'Not asking for your approval again: it stands for the version you approved, and every version since is one of my routine repairs.',
-        expected_outcome: 'The objective judged on the current version, with your approval shown against the version it was given on.',
-      },
-    };
   }
   // 20 Nov (Sean, warehouse rerun): "Go stopped to ask whether it should remove an
   // internal editing note from the final package … routine cleanup Go should handle

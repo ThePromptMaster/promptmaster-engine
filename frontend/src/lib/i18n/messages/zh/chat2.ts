@@ -222,6 +222,7 @@ export const zh: Record<keyof typeof en, string> = {
   'fcl.group.new': '新事实',
   'fcl.group.approval': '已记录的批准',
   'fcl.group.request': '已记录的请求（未批准）',
+  'fcl.group.noted': '已记录——未记作批准',
   'fcl.keptNote': '未勾选的事实保留原值，未勾选的新事实不会被记录。Go 将已接受的事实视为权威依据，因此可能会把草稿改回与之一致。',
   'fcl.was': '原为',
   'cfu.review_one': '逐条查看这个要点',

@@ -160,6 +160,10 @@ _APPROVER = re.compile(
 )
 
 
+#: A form of "to be" before the participle: the sentence is passive.
+_PASSIVE = frozenset({"is", "was", "are", "were", "be", "been", "being", "remains", "remain", "stays", "stay", "gets", "got", "now"})
+
+
 def approver(statement: str) -> str:
     """The authority an approval names, as written: "CEO", "Elena", "board"; "" when none is named.
     "The exact approved version" names nobody: "exact" describes the version."""
@@ -167,6 +171,10 @@ def approver(statement: str) -> str:
         name = " ".join(m.group(1).split())
         words = name.lower().split()
         if not words or words[-1] in _DESCRIBING or words[0] in _NOT_AN_APPROVER:
+            continue
+        # "The poster is approved for publishing": the passive names the thing approved, never
+        # who approved it (L-366, 28 Nov, Sean's Sable Transit: "poster is" was given as approver).
+        if words[-1] in _PASSIVE:
             continue
         return name
     return ""

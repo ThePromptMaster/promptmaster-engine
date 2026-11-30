@@ -18,6 +18,7 @@ import { isDone } from '@/lib/workflow/types';
 import { asksForDecision } from '@/lib/workflow/decision-options';
 import type { RoutineDecisions } from '@/types/project';
 import { USER_ANSWER_STEP } from './actions';
+import { asksForApproval } from './repeat-question';
 import type { StageFacts } from './facts';
 import type { InputsChange } from '@/lib/workflow/stage-inputs';
 import { awaitsAttempt, confirmableProposals } from '@/lib/workflow/stage-artifact';
@@ -1308,10 +1309,15 @@ export function approvalsAskedFor(
   approvals: readonly { id: string; label: string }[] = []
 ): { id: string; label: string }[] {
   const q = norm(question);
-  return approvals.filter((a) => {
+  const named = approvals.filter((a) => {
     const label = norm(a.label);
     return label.length >= 12 && q.includes(label);
   });
+  if (named.length) return named;
+  // A question asking for the stage's one open approval in its own words is asking for that one
+  // (L-363, 29 Nov, Sean's Copper Fern: "Do you approve this exact version of the Copper Fern memo
+  // (v6 …)?" offered no Approve button, and the typed answer was kept as a note).
+  return approvals.length === 1 && asksForApproval(question) ? [...approvals] : [];
 }
 
 /**

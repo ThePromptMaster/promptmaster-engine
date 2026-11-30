@@ -52,9 +52,21 @@ const MADE_SEVERAL = new RegExp(
 const SEPARATELY_APPROVED =
   /\bindependently\s+(?:[\w-]+,?\s+){0,2}?(?:versioned|viewable|openable|approved|saved|kept)\b|\bseparate(?:ly)?\s+(?:[\w-]+\s+){0,2}?(?:approv\w*|version(?:s|ed)?|sign-?offs?)\b|\beach\s+with\s+(?:its|their)\s+own\s+(?:[\w-]+\s+){0,2}?(?:approval|version(?:s|ing)?|sign-?off)\b|\bapproves?\s+(?:both|each)\b|\bfresh\s+approval\s+of\s+(?:that|the|each)\s+record\b/i;
 
-/** The one-stage workflow serves this start: concise, and not a brief of several deliverables. */
+/**
+ * The request requires someone's approval of the work (L-366, 29 Nov, Sean's Copper Fern: "Require
+ * my explicit approval of the exact memo version at the final checkpoint" got the one-stage
+ * workflow, which has no approval to give). As `request_size.requires_approval` reads it.
+ */
+const REQUIRES_APPROVAL =
+  /\b(?:require|requires|required|need|needs|needed|get|obtain|wait\s+for|stop\s+for|pause\s+for)\s+(?:(?:my|our|the|an?|his|her|their|[A-Za-z][\w-]*(?:'s|’s))\s+){0,2}(?:explicit\s+|written\s+|formal\s+|final\s+)?(?:approval|sign-?off)\b|\b(?:approval|sign-?off)\s+(?:is|are)\s+(?:required|needed|mandatory)\b|\bapproval\s+of\s+(?:the\s+)?exact\b|\bexact[- ]version\s+approval\b|\b(?:approval|sign-?off)\s+(?:at|before)\s+(?:the\s+)?(?:final\s+)?checkpoint\b/i;
+
+export function requiresApproval(material: string): boolean {
+  return REQUIRES_APPROVAL.test(material);
+}
+
+/** The one-stage workflow serves this start: concise, not a brief of several deliverables, and no approval required. */
 export function oneStageFor(size: Pick<RequestSize, 'depth'> | null | undefined, material: string): boolean {
-  return isConcise(size) && !listsSeveralDeliverables(material);
+  return isConcise(size) && !listsSeveralDeliverables(material) && !requiresApproval(material);
 }
 
 /**

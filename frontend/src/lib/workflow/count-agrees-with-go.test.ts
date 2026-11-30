@@ -26,7 +26,7 @@ describe('an approval given on an earlier text than the stage holds now', () => 
 
   it('is named, with the two versions', () => {
     expect(approvalsOnEarlierVersion(ticked, template, bundles([v(3, 'old'), v(9, 'new')]))).toEqual([
-      { stageId: 'pack', label: 'Pack', approval: 'I approve this pack', version: 3, current: 9 },
+      { stageId: 'pack', criterionId: 'pack.mine', label: 'Pack', approval: 'I approve this pack', version: 3, current: 9 },
     ]);
   });
 
@@ -93,9 +93,9 @@ describe('the caption', () => {
     expect(progressCaptionText(progress, false, work({ approvalsOnEarlier: [earlier, { ...earlier, approval: 'Another' }] }))).toBe('6 done · 0 to go · 2 approvals to re-confirm');
   });
 
-  it('a stale approval is listed but holds nothing up; a check overtaken by a change does', () => {
+  it('an approval on an earlier version holds the finish (L-362), and so does a check overtaken by a change', () => {
     const [approval] = work({ approvalsOnEarlier: [earlier] });
-    expect(blocksCompletion(approval)).toBe(false);
+    expect(blocksCompletion(approval)).toBe(true);
     expect(describeOutstanding(approval)).toBe('Pack: your approval “I approve this pack” was given on v3; the current version is v9');
     const [check] = work({ objectiveNotRechecked: true });
     expect(blocksCompletion(check)).toBe(true);

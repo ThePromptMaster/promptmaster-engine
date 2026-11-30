@@ -41,6 +41,7 @@ export const hi: Record<keyof typeof en, string> = {
   'fnote.approvedBy': '{by} द्वारा स्वीकृत, {from}',
   'fnote.approval': 'स्वीकृति के रूप में दर्ज, {from}',
   'fnote.request': 'अनुरोध के रूप में दर्ज, स्वीकृति के रूप में नहीं {from}',
+  'fnote.noted': 'न स्वीकृति देने वाला, न संस्करण, न उपयोग बताया गया, इसलिए नोट के रूप में रखा {from}',
   'fnote.newFact': 'नया तथ्य {from}',
   'fnote.newRequirement': 'नई आवश्यकता {from}',
 };

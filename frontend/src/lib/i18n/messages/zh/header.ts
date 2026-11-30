@@ -6,6 +6,8 @@ export const zh: Record<keyof typeof en, string> = {
   'stageHead.stuck': '受阻',
   'stageHead.skipped': '已跳过',
   'stageHead.stale': '待重新检查',
+  'stageHead.awaitingApproval': '等待批准',
+  'stageHead.awaitingApprovalWhy': '批准是在 v{version} 上给出的；当前版本 v{current} 需要单独批准。',
   'stageHead.leftOpen': '未完成即离开',
   'stageHead.reopened': '已重新打开',
   'stageHead.draftApproval': '草稿已完成 · 待你批准',
