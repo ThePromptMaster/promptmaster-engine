@@ -7305,6 +7305,9 @@ can be continued). Every model-made version also passes `integrityLoss` (`lib/wo
 mid-sentence where the earlier text ended cleanly, unless the instruction names that part; and, for an instruction
 asking for one small change, when it lost more than two paragraphs it did not name. This is not a length rule (L-36):
 a cut-down that ends cleanly passes. The stage shows "v4 is missing the ending v3 had" with **Restore v3** beside it.
+A paragraph counts as lost only when the new text keeps neither its opening nor most of its word pairs: one whose
+dates or figures changed is still there (30 Nov production pass, Cedar Span: a Final pack repair moving every date
+from March 1 to March 4 was refused twice as having lost 8 paragraphs).
 
 ### L-372 — A targeted change to a long text is made as exact edits (2026-11-30)
 For a text of 12,000 characters or more, the side chat's Instruct and Go's revise ask `POST /api/patch-edit` for

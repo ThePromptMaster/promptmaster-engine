@@ -74,3 +74,18 @@ describe('a review is pinned to what it reads, and Go does not loop (L-374–L-3
     expect(controls.map((c) => c.id)).toEqual(expect.arrayContaining(['restore-v3']));
   });
 });
+
+describe('a changed paragraph is not a lost one (30 Nov production pass, Cedar Span Final pack)', () => {
+  const ask = 'Only change what the delivery move requires; leave every other line unchanged.';
+  const para = (i: number, date: string) => `Step ${i}: on ${date} the crew of four completes the work planned for this step, records the readings in the shift log, and hands the line to the next step without any external contact or dispatch of finished goods.`;
+  const before = [1, 2, 3, 4, 5, 6].map((i) => para(i, `Tuesday, March ${i + 1}, 2027`)).join('\n\n');
+  it('a repair that moves every date keeps every paragraph', () => {
+    const after = [1, 2, 3, 4, 5, 6].map((i) => para(i, `Friday, March ${i + 4}, 2027`)).join('\n\n');
+    expect(integrityLoss(before, after, ask)).toBeNull();
+  });
+  it('dropping paragraphs under a targeted instruction is still refused', () => {
+    const notes = ['The forklift charger in Bay 2 needs its quarterly inspection signed before Friday.', 'Visitors must sign in at the north gate and wear the orange vests kept in the cabinet.', 'Spare label rolls are stored on the top shelf of the packing room, left of the printer.'];
+    const full = `${before}\n\n${notes.join('\n\n')}`;
+    expect(integrityLoss(full, before, ask)?.reason).toContain('3 paragraphs the instruction did not name');
+  });
+});
