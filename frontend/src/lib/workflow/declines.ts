@@ -69,15 +69,37 @@ const GO_OPERATIONS: ReadonlySet<string> = new Set(['agent_revise', 'agent_apply
  * every version after it is Go's own (writing the decline into the record, a routine repair). A
  * version the user wrote or restored afterwards is new text, and its decision is open again.
  */
+/** The project's approvals, as `projects.manual_checks` and `manual_check_versions` hold them. */
+export interface ApprovalsHeld {
+  manual_checks?: Record<string, boolean> | null;
+  manual_check_versions?: Record<string, string> | null;
+}
+
+/**
+ * An approval given on the declined version or a newer one outranks the decline; one given on an
+ * older version does not (Northline hand pass, 29 Nov: the committee declined v8, then a reviewer
+ * approved v6 through a link sent earlier, and the page said both "approved v6" and "Declined on v8").
+ * An approval with no version on record outranks it, as it always did.
+ */
+export function approvalOutranks(d: Pick<Decline, 'criterionId' | 'versionId'>, approvals: ApprovalsHeld | null | undefined, versions: readonly { id: string }[]): boolean {
+  if (!approvals?.manual_checks?.[d.criterionId]) return false;
+  const on = approvals.manual_check_versions?.[d.criterionId];
+  const at = versions.findIndex((v) => v.id === d.versionId);
+  const given = on ? versions.findIndex((v) => v.id === on) : -1;
+  return given < 0 || at < 0 || given >= at;
+}
+
 export function declinedNow(
   events: readonly EventLike[] | null | undefined,
-  bundles: Record<string, StageArtifactBundle> | null | undefined
+  bundles: Record<string, StageArtifactBundle> | null | undefined,
+  approvals?: ApprovalsHeld | null
 ): Record<string, Decline> {
   const out: Record<string, Decline> = {};
   for (const [id, d] of declinesOf(events)) {
     const versions = bundles?.[d.stageId]?.versions ?? [];
     const at = versions.findIndex((v) => v.id === d.versionId);
     if (at < 0) continue;
+    if (approvals && approvalOutranks(d, approvals, versions)) continue;
     const later = versions.slice(at + 1);
     if (later.every((v) => GO_OPERATIONS.has(String((v as { source_operation?: unknown }).source_operation ?? '')))) out[id] = d;
   }
@@ -141,6 +163,17 @@ const words = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').r
  * approval's own words, or approving words with no condition, give it; anything conditional,
  * a decline, or a question does not.
  */
+/**
+ * The approval an answer gives is the one the question asked about: an answer that names another record
+ * gives nothing (Cobalt hand pass, 29 Nov: "I approve the Launch Sign-off" typed at a question about the
+ * Launch Plan). Names are the stages' labels.
+ */
+export function answerNamesOtherRecord(answer: string, asked: { id: string }, stages: readonly { id: string; label: string; short_label?: string }[]): boolean {
+  const a = ` ${words(answer)} `;
+  const named = stages.filter((s) => [s.label, s.short_label].some((n) => typeof n === 'string' && words(n).length > 2 && a.includes(` ${words(n)} `)));
+  return named.length > 0 && !named.some((s) => s.id === asked.id);
+}
+
 export function approvesApproval(text: string, label = ''): boolean {
   const t = text.trim();
   if (!t || declinesApproval(t)) return false;

@@ -267,7 +267,7 @@ export function withApprovals<P extends Project>(
 ): P {
   const approvals = approvalsGiven(project, template, bundles, events);
   // And the decisions still to be made, so no writer states one as made (L-346).
-  const pending = decisionsPending(project, template, bundles, declinedNow((events ?? []) as never, bundles));
+  const pending = decisionsPending(project, template, bundles, declinedNow((events ?? []) as never, bundles, project));
   if (!approvals.length && !pending.length) return project;
   return { ...project, ...(approvals.length ? { approvals } : {}), ...(pending.length ? { decisions_pending: pending } : {}) };
 }

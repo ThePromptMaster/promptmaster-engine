@@ -70,7 +70,7 @@ import { needsExpert, packageMarkdown, recordDocuments } from '@/lib/agent/exper
 import { creditStop, isOutOfCredits } from '@/lib/agent/credit-stop';
 import { findingAsQuestion, MAX_FINDINGS_SCREENED, planFromScreen, shouldScreen, type ScreenPlan } from '@/lib/agent/question-screen';
 import { approvalTheQuestionIsAbout, LEFT_TO_GO, reservedApprovalAsked, reservedApprovalLabels } from '@/lib/workflow/left-to-go-approvals';
-import { approvesApproval, declinesApproval } from '@/lib/workflow/declines';
+import { answerNamesOtherRecord, approvesApproval, declinesApproval } from '@/lib/workflow/declines';
 import { approverFor } from '@/lib/workflow/pending-decisions';
 import { createTask, listTasks } from '@/lib/supabase/tasks';
 import { hasSameTask, taskWords } from '@/lib/workflow/task-reconcile';
@@ -2192,7 +2192,11 @@ export function useGoLoop(opts: Options) {
           // And one that gives it is that approval, on the version Go asked about (Cobalt hand pass,
           // 29 Nov: "I approve the Launch Sign-off" stayed an answer, and Go asked again).
           let approved = false;
-          if (approvalAsked && !declined && !opts?.decided && !o.project.manual_checks?.[approvalAsked.criterion.id] && approvesApproval(text, approvalAsked.criterion.label) && o.approveApproval) {
+          // Given already on the version now current: nothing to give. A re-approval (ticked on an earlier
+          // version) is given on this one (Cobalt hand pass, 29 Nov).
+          const askedHead = o.bundles[approvalAsked?.stage.id ?? '']?.versions.at(-1)?.id;
+          const givenOnHead = approvalAsked ? Boolean(o.project.manual_checks?.[approvalAsked.criterion.id]) && o.project.manual_check_versions?.[approvalAsked.criterion.id] === askedHead : false;
+          if (approvalAsked && !declined && !opts?.decided && !givenOnHead && approvesApproval(text, approvalAsked.criterion.label) && !answerNamesOtherRecord(text, approvalAsked.stage, o.template.stages) && o.approveApproval) {
             await o.approveApproval(approvalAsked.criterion.id, approvalAsked.stage.id, text.trim());
             approved = true;
           }

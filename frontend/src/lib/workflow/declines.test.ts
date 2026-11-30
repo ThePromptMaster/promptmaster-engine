@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { approvesApproval, declinedNow, declineFact, declinePayload, declinesApproval, declinesOf, declineLine } from './declines';
+import { answerNamesOtherRecord, approvesApproval, declinedNow, declineFact, declinePayload, declinesApproval, declinesOf, declineLine } from './declines';
 import { decisionsPending } from './pending-decisions';
 import { evaluateStage } from './engine';
 import { recordStatus } from './record-status';
@@ -63,6 +63,12 @@ describe('a decline is the decision of record on its version', () => {
     expect(approvesApproval('Do I need to approve it?')).toBe(false);
     expect(approvesApproval('You choose')).toBe(false);
   });
+  it('an answer naming another record gives the asked one nothing', () => {
+    const stages = [{ id: 'plan', label: 'Launch Plan' }, { id: 'signoff', label: 'Launch Sign-off', short_label: 'Sign-off' }];
+    expect(answerNamesOtherRecord('Yes, as operations director I approve the Launch Sign-off for internal planning.', { id: 'plan' }, stages)).toBe(true);
+    expect(answerNamesOtherRecord('Yes, I approve the Launch Plan for internal planning.', { id: 'plan' }, stages)).toBe(false);
+    expect(answerNamesOtherRecord('Yes, approved.', { id: 'plan' }, stages)).toBe(false);
+  });
   it('as a fact, it says the earlier approval stays where it was given', () => {
     const f = declineFact({ stage: 'Committee Recommendation', approval: LABEL, versionNumber: 3, by: 'Investment committee', note: 'No headroom', criterionId: CRITERION, versionId: 'v3', stageId: STAGE.id });
     expect(f.statement).toContain('Investment committee declined Committee Recommendation v3');
@@ -85,9 +91,24 @@ describe('what reads a decline', () => {
     const result = evaluateStage(TEMPLATE, STAGE.id, ctx).criteria.find((c) => c.id === CRITERION)!;
     expect(result.satisfied).toBe(true);
     expect(result.declined).toMatchObject({ versionNumber: 3, by: 'Investment committee' });
-    // Approving afterwards outranks it.
-    const approved = evaluateStage(TEMPLATE, STAGE.id, { ...ctx, manualChecks: { [CRITERION]: true } }).criteria.find((c) => c.id === CRITERION)!;
+    // Approving that version or a newer one afterwards outranks it.
+    const outranked = declinedNow([declineEvent()], bundles, { manual_checks: { [CRITERION]: true }, manual_check_versions: { [CRITERION]: 'v4' } });
+    const approved = evaluateStage(TEMPLATE, STAGE.id, { ...ctx, manualChecks: { [CRITERION]: true }, declined: outranked }).criteria.find((c) => c.id === CRITERION)!;
     expect(approved.declined).toBeUndefined();
+  });
+  it('an approval given later on an older version does not outrank a decline of a newer one (Northline pass, 29 Nov)', () => {
+    // Declined on v3; a review link sent on v1 is then approved.
+    const held = { manual_checks: { [CRITERION]: true }, manual_check_versions: { [CRITERION]: 'v1' } };
+    const standing = declinedNow([declineEvent()], bundles, held);
+    expect(standing[CRITERION]?.versionNumber).toBe(3);
+    const ctx = { fields: {}, itemCounts: {}, itemsMissingStatus: {}, artifactNonEmpty: { [STAGE.id]: true }, manualChecks: { [CRITERION]: true }, declined: standing } as unknown as StageContext;
+    expect(evaluateStage(TEMPLATE, STAGE.id, ctx).criteria.find((c) => c.id === CRITERION)!.declined).toMatchObject({ versionNumber: 3 });
+    // The status line names the approval once, after the decline.
+    const line = stageStatusSummary({
+      stage: STAGE, versions: [v('v1', 1, 'x'), v('v3', 3, 'x'), v('v4', 4, 'x')], checkedVersionIds: new Set(), events: [],
+      manualChecks: { [CRITERION]: true }, manualCheckVersions: { [CRITERION]: 'v1' }, actionable: [], declined: [standing[CRITERION]],
+    });
+    expect(line).toMatchObject({ approved: null, declined: { version: 3 }, approvedBefore: 1 });
   });
   it('writers are told it was declined, and on which version', () => {
     expect(decisionsPending(project, TEMPLATE, bundles, declined)[0]).toMatchObject({ given_on: 1, current: 4, declined_on: 3, declined_by: 'Investment committee' });

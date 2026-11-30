@@ -70,7 +70,8 @@ function evaluateCriterion(
   const na = ctx.manualChecks[criterion.id] ? undefined : ctx.notApplicable?.[criterion.id];
   // A reserved approval declined on this text is decided, not approved (28 Nov, L-347): nothing
   // asks for it again, and the page says Declined, by whom and on which version.
-  const no = ctx.manualChecks[criterion.id] || na ? undefined : ctx.declined?.[criterion.id];
+  // `declined` holds only the declines no approval on that version or a newer one outranks (29 Nov).
+  const no = na ? undefined : ctx.declined?.[criterion.id];
   const manual = {
     ...base, manual: true, satisfied: Boolean(ctx.manualChecks[criterion.id]) || Boolean(na) || Boolean(no),
     ...(na ? { notApplicable: na.quote } : {}),

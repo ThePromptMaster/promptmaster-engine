@@ -150,8 +150,8 @@ export function nestHeadings(text: string, top = 3): string {
 }
 
 /** The declines that stand, read from the bundle's events (L-347). */
-function declinesIn(bundle: { stages: ExportBundle['stages']; events?: ExportBundle['events'] }) {
-  return declinedNow(bundle.events ?? [], bundle.stages as unknown as Parameters<typeof declinedNow>[1]);
+function declinesIn(bundle: { stages: ExportBundle['stages']; events?: ExportBundle['events']; project?: ExportBundle['project'] }) {
+  return declinedNow(bundle.events ?? [], bundle.stages as unknown as Parameters<typeof declinedNow>[1], bundle.project);
 }
 
 /** The reserved decisions not on record for their stage's current text, declines included (L-346/L-347). */
