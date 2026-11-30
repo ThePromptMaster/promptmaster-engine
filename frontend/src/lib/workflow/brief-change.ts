@@ -86,6 +86,10 @@ export function finishedConclusions(
       const st = state.stages[s.id];
       if (drafts && st?.status === 'in_progress' && bundles[s.id]?.versions.at(-1)?.content?.trim()) return true;
       if (waiting && st?.status === 'stale' && bundles[s.id]?.versions.at(-1)?.content?.trim()) return true;
+      // A record moved past with its approval held is written work, judged like a finished one (30 Nov
+      // production pass, Alder Dock: a delivery-time correction reopened only the objective, and the
+      // Loading Schedule and Crew Roster Go had left open for their approvals kept 09:00 and 08:00).
+      if (st?.status === 'in_progress' && st.left_open && bundles[s.id]?.versions.at(-1)?.content?.trim()) return true;
       return isDone(st?.status) && (!changedAt || !st?.completed_at || st.completed_at <= changedAt);
     })
     .map((s) => {
