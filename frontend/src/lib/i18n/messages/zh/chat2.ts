@@ -154,6 +154,7 @@ export const zh: Record<keyof typeof en, string> = {
   'bcn.checking': '正在检查其影响范围…',
   'bcn.updatedChecked': '已更新并检查',
   'bcn.namesUpdated': '{names}已更新',
+  'bcn.namesKept': '{names} 已检查，保持原样',
   'bcn.checkedAgain': '已重新检查',
   'bcn.outcomeLine': '{stage}：{what} — {check}',
   'bcn.outcomeLineShort': '{stage}：{what}',

@@ -7337,3 +7337,29 @@ again.
 Sean, 28 Nov: "Go can stall indefinitely while revising a stage." A step that writes is stopped after 20 minutes (30 on
 a text of 40,000 characters or more), any other after 12; nothing it was making is saved, and the run stops for the
 user. Go never marks a stage complete whose current version was cut off or lost the ending the one before it had.
+
+### L-377 — Who approved which version is kept for good, and every way to it lands on it (2026-11-30)
+Sean, 29 Nov, Copper Fern and Pine Bell: "no dedicated entry for the v1 or v3 approval … Opening historical v1 showed
+the v1 text beside the stage's v3 approval status"; "Needs you → Open left the approval control below the fold"; "The
+project card gave no indication approval was pending."
+
+Now:
+- Every approval the user gives writes an `approval_given` event (migration 20261229000000: actor user, never a run,
+  with the criterion and the version). The timeline has an "Approved vN" entry that opens that version, and each version
+  row says who approved it and when, the user or Go under the routine policy.
+- Reading an earlier version shows its own approval line ("Reading v1 · approved by you, 29 Nov · v3 is current,
+  awaiting approval").
+- **Approve vN** shows on the stage being worked too, so a re-approval is one press, never untick-and-tick.
+- Needs you → Open, the change notices and the rail's Re-approve open the stage scrolled to its approval, focused
+  (`showApproval`).
+- Finishing with approvals still to give records them (`project_finalized.payload.open_approvals`). The project
+  card says **Closed with approval pending**, and an open project whose last Go run stopped for the user or got stuck
+  says **Needs attention**, with why on hover (`projectAttention`).
+- The timeline lists Go's stops. A settled change says "checked, kept as it was" for a stage closed without a new
+  version, not "updated" (Cedar Ridge). Opening a version of the stage already on the page works however the stage was
+  reached.
+
+Limits:
+- Approvals given before 30 Nov have no event; a version row shows them only from the tick on the project.
+- "Approved vN" is shown in English in other languages.
+- Go's approval card does not yet link to the "What changed since vN" comparison; the stage's checklist shows it.

@@ -354,3 +354,33 @@ export async function pausedProjectIds(projectIds: readonly string[]): Promise<S
   }
   return new Set([...byProject].filter(([, events]) => objectiveUnmet(events)).map(([id]) => id));
 }
+
+/**
+ * What the project list says needs someone (L-377, 29 Nov, Sean's Copper Fern and Cedar Span: "The
+ * project card gave no indication approval was pending"; "A Needs attention label on the project card
+ * would make the blocker discoverable before opening it"). A finished project closed with approvals
+ * still to give; an open one whose latest Go run stopped for the user or got stuck, with why.
+ */
+export async function projectAttention(projectIds: readonly string[]): Promise<Map<string, { kind: 'closed_pending' | 'needs_attention'; why: string }>> {
+  const out = new Map<string, { kind: 'closed_pending' | 'needs_attention'; why: string }>();
+  if (!projectIds.length) return out;
+  const supabase = createClient();
+  const [{ data: events }, { data: runs }] = await Promise.all([
+    supabase.from('workflow_events').select('project_id, type, payload, seq').in('type', ['project_finalized', 'project_reopened']).in('project_id', projectIds as string[]).order('seq', { ascending: true }),
+    supabase.from('agent_runs').select('project_id, status, stop_reason, created_at').in('project_id', projectIds as string[]).order('created_at', { ascending: false }).limit(400),
+  ]);
+  const last = new Map<string, { type: string; payload: Record<string, unknown> | null }>();
+  for (const e of (events ?? []) as { project_id: string; type: string; payload: Record<string, unknown> | null }[]) last.set(e.project_id, e);
+  for (const [id, e] of last) {
+    const open = Array.isArray(e.payload?.open_approvals) ? (e.payload!.open_approvals as unknown[]).filter((x): x is string => typeof x === 'string') : [];
+    if (e.type === 'project_finalized' && open.length) out.set(id, { kind: 'closed_pending', why: open.join('; ') });
+  }
+  const seen = new Set<string>();
+  for (const r of (runs ?? []) as { project_id: string; status: string; stop_reason: string | null }[]) {
+    if (seen.has(r.project_id)) continue;
+    seen.add(r.project_id);
+    if (out.has(r.project_id) || last.get(r.project_id)?.type === 'project_finalized') continue;
+    if ((r.status === 'awaiting_decision' || r.status === 'blocked') && (r.stop_reason ?? '').trim()) out.set(r.project_id, { kind: 'needs_attention', why: (r.stop_reason ?? '').slice(0, 300) });
+  }
+  return out;
+}

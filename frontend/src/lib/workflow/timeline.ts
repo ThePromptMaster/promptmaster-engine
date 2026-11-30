@@ -105,6 +105,8 @@ export interface TimelineEntry {
   change?: ChangeDetail;
   /** Stages a saved version reopened, or that a check kept, by id. */
   reopenedStages?: string[];
+  /** Who approved this version, and when (L-377). */
+  approved?: string;
 }
 
 /** Events that say something to a reader; the rest (jobs, cursor moves) are bookkeeping. */
@@ -127,15 +129,66 @@ export const DECISIONS: Partial<Record<WorkflowEvent['type'], string>> = {
   approval_declined: 'Declined an approval',
   review_answered: 'A reviewer answered',
   version_predates_change: 'Saved from the project before a change; reopened',
+  approval_given: 'Approved',
+  stage_returned: 'Went back to an earlier stage',
+  stage_blocked: 'Marked stuck',
 };
+
+/** A Go run that ended waiting on the user or stuck, as the timeline says it (L-377). */
+export interface RunStop {
+  at: string;
+  status: string;
+  reason: string;
+}
+
+/**
+ * Who approved each version, and when, by version id (L-377, 29 Nov, Sean's Copper Fern: "Show who
+ * approved each version and when, and display the approval for the version being viewed").
+ */
+export function approvalsByVersion(events: readonly Pick<WorkflowEvent, 'type' | 'payload' | 'created_at'>[]): Map<string, string[]> {
+  const approvedBy = new Map<string, string[]>();
+  for (const e of events) {
+    const p = (e.payload ?? {}) as { version_id?: unknown; evidence_version_id?: unknown; by?: unknown; policy?: unknown };
+    const when = new Date(e.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+    if (e.type === 'approval_given' && typeof p.version_id === 'string') {
+      approvedBy.set(p.version_id, [...(approvedBy.get(p.version_id) ?? []), `approved by ${typeof p.by === 'string' && p.by.trim() ? p.by.trim() : 'you'}, ${when}`]);
+    }
+    if (e.type === 'criterion_committed' && p.policy === 'routine_decisions' && typeof p.evidence_version_id === 'string') {
+      approvedBy.set(p.evidence_version_id, [...(approvedBy.get(p.evidence_version_id) ?? []), `approved by Go under your routine policy, ${when}`]);
+    }
+  }
+  for (const [k, v] of approvedBy) approvedBy.set(k, [...new Set(v)]);
+  return approvedBy;
+}
+
+/**
+ * The line over a version being read that is not the current one (L-377): "Reading v1 · approved by
+ * you, 29 Nov · v3 is current, awaiting approval". The approval said is the one given on this version.
+ */
+export function viewedVersionLine(input: {
+  viewed: { id: string; version_number: number };
+  current: { id: string; version_number: number };
+  events: readonly Pick<WorkflowEvent, 'type' | 'payload' | 'created_at'>[];
+  /** Approvals given on this version that the tick on the project still records, but no event does (before L-377). */
+  tickedOn?: readonly string[];
+  /** The current version waits for an approval of its own. */
+  currentAwaits?: boolean;
+}): string {
+  const said = approvalsByVersion(input.events).get(input.viewed.id) ?? [];
+  const approval = said.length ? said.join('; ') : input.tickedOn?.includes(input.viewed.id) ? 'approved' : 'not approved';
+  return `Reading v${input.viewed.version_number} · ${approval} · v${input.current.version_number} is current${input.currentAwaits ? ', awaiting approval' : ''}`;
+}
 
 export function projectTimeline(
   template: Pick<WorkflowTemplate, 'stages'>,
   events: readonly WorkflowEvent[],
-  stages: Record<string, { versions: readonly { id: string; version_number: number; source_operation: string; change_summary: string | null; created_at: string; colour_scheme?: string | null; colour?: string | null }[] } | undefined>
+  stages: Record<string, { versions: readonly { id: string; version_number: number; source_operation: string; change_summary: string | null; created_at: string; colour_scheme?: string | null; colour?: string | null }[] } | undefined>,
+  /** Where Go's runs stopped for the user, newest last (L-377). */
+  stops: readonly RunStop[] = []
 ): TimelineEntry[] {
   const label = (id: string) => template.stages.find((s) => s.id === id)?.label ?? id;
   const out: TimelineEntry[] = [];
+  const approvedBy = approvalsByVersion(events);
   for (const s of template.stages) {
     const versions = stages[s.id]?.versions ?? [];
     const head = versions.at(-1)?.id;
@@ -154,8 +207,13 @@ export function projectTimeline(
         colourScheme: v.colour_scheme ?? null,
         colour: v.colour ?? null,
         current: v.id === head,
+        ...(approvedBy.has(v.id) ? { approved: [...new Set(approvedBy.get(v.id))].join('; ') } : {}),
       });
     }
+  }
+  for (const st of stops) {
+    if (!st.reason.trim()) continue;
+    out.push({ key: `stop-${st.at}`, at: st.at, stageId: '', stageLabel: '', kind: 'decision', title: st.status === 'blocked' ? 'Go stopped: stuck' : 'Go stopped for you', detail: st.reason.slice(0, 600) });
   }
   events.forEach((e, i) => {
     let title = DECISIONS[e.type];
@@ -183,6 +241,11 @@ export function projectTimeline(
       const p = e.payload ?? {};
       reason = `${typeof p.by === 'string' ? p.by : ''}: ${p.decision} v${p.version_number}${typeof p.note === 'string' && p.note ? ` — ${p.note}` : ''}`;
     }
+    if (e.type === 'approval_given') {
+      const p = e.payload ?? {};
+      title = `Approved v${p.version_number}`;
+      reason = `${typeof p.label === 'string' ? `“${p.label}”` : ''}${typeof p.by === 'string' && p.by.trim() ? ` — ${p.by.trim()}` : ' — you'}${typeof p.note === 'string' && p.note ? `: ${p.note}` : ''}`;
+    }
     if (e.type === 'approval_declined') {
       const p = e.payload ?? {};
       if (p.undone === true) title = 'Took back a decline';
@@ -200,6 +263,8 @@ export function projectTimeline(
       ...(reason ? { detail: reason } : {}),
       ...(change ? { change } : {}),
       ...(reopenedStages?.length ? { reopenedStages } : {}),
+      // An approval opens the very version it was given on.
+      ...(e.type === 'approval_given' && typeof e.payload?.version_id === 'string' ? { versionId: e.payload.version_id as string, ...(typeof e.payload.version_number === 'number' ? { versionNumber: e.payload.version_number } : {}) } : {}),
     });
   });
   // Newest first; a version and the event it caused share a moment, and the version reads first.

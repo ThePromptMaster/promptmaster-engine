@@ -23,6 +23,8 @@ export const ar: Record<keyof typeof en, string> = {
   'list.untitled': 'مشروع بلا عنوان',
   'list.noObjective': 'لا يوجد هدف بعد',
   'list.paused': 'متوقف مؤقتًا',
+  'list.closedPending': 'أُغلق والموافقة معلّقة',
+  'list.needsAttention': 'يحتاج إلى انتباه',
   'list.pausedWhy': 'لم يتحقق الهدف؛ بانتظار مدخلات ناقصة',
   'list.delete': 'حذف',
   'list.keep': 'إبقاء',

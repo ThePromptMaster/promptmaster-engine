@@ -154,6 +154,7 @@ export const hi: Record<keyof typeof en, string> = {
   'bcn.checking': 'जाँचा जा रहा है कि यह किसे प्रभावित करता है…',
   'bcn.updatedChecked': 'अपडेट और जाँचा गया',
   'bcn.namesUpdated': '{names} अपडेट किया गया',
+  'bcn.namesKept': '{names} जाँचा गया, जैसा था वैसा रखा',
   'bcn.checkedAgain': 'फिर से जाँचा गया',
   'bcn.outcomeLine': '{stage}: {what} — {check}',
   'bcn.outcomeLineShort': '{stage}: {what}',

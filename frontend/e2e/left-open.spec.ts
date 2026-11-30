@@ -57,7 +57,9 @@ test('ticking the last required box on a stage you moved past closes it, and the
   // On the record: the user's own event, after the advance, cursor unmoved.
   const log = await eventsOf(projectId);
   const positioning = log.filter((e: { stage_id: string }) => e.stage_id === 'positioning');
-  expect(positioning.map((e: { type: string }) => e.type)).toEqual(['stage_advanced', 'stage_marked_complete']);
+  // The tick is also recorded as the approval of that version (L-377), beside the stage events.
+  expect(positioning.map((e: { type: string }) => e.type).filter((t: string) => t !== 'approval_given')).toEqual(['stage_advanced', 'stage_marked_complete']);
+  expect(positioning.some((e: { type: string }) => e.type === 'approval_given')).toBe(true);
   expect(positioning.at(-1).actor).toBe('user');
 
   // A stage that is done is viewed, not edited: the box is shown but not live.

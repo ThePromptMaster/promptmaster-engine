@@ -154,6 +154,7 @@ export const sw: Record<keyof typeof en, string> = {
   'bcn.checking': 'Inakagua kinachoathiriwa…',
   'bcn.updatedChecked': 'Imesasishwa na kukaguliwa',
   'bcn.namesUpdated': '{names} imesasishwa',
+  'bcn.namesKept': '{names} imekaguliwa, imebaki ilivyo',
   'bcn.checkedAgain': 'Imekaguliwa tena',
   'bcn.outcomeLine': '{stage}: {what} — {check}',
   'bcn.outcomeLineShort': '{stage}: {what}',

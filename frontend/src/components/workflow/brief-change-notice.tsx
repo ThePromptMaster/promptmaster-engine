@@ -74,10 +74,18 @@ export function BriefChangeNotice({
       );
     }
     if (!settled) return null;
-    const names = settled.stageIds.map(stageLabel);
+    // Updated means a new version; a stage checked and closed as it was is said so (L-377, 28 Nov,
+    // Sean's Cedar Ridge: "Timeline already said the new memo and risk versions had been added" before
+    // they were).
+    const kept = settled.stageIds.filter((id) => outcomes.some((o) => o.stageId === id && o.version === null));
+    const updatedNames = settled.stageIds.filter((id) => !kept.includes(id)).map(stageLabel);
+    const second = [
+      updatedNames.length ? t('bcn.namesUpdated', { names: listOf(updatedNames) }) : '',
+      kept.length ? t('bcn.namesKept', { names: listOf(kept.map(stageLabel)) }) : '',
+    ].filter(Boolean).join(' ');
     return (
       <div role="status" aria-label={t('bcn.label')} className="mb-6 flex flex-wrap items-center gap-3 rounded-xl bg-[var(--surface-container-low)] px-5 py-3 text-body text-[var(--on-surface-variant)]">
-        <Steps first={firstStep(settled.event)} second={t('bcn.namesUpdated', { names: listOf(names) })} third={t('bcn.checkedAgain')} at={3} />
+        <Steps first={firstStep(settled.event)} second={second} third={t('bcn.checkedAgain')} at={3} />
         {onDismissSettled && (
           <button onClick={onDismissSettled} className="ms-auto text-label text-[var(--pm-primary)] hover:underline">
             {t('bcn.dismiss')}

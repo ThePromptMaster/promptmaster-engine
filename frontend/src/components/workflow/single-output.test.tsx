@@ -327,7 +327,9 @@ describe('the single-output workflow walks its five stages in the workspace', ()
     // PM-13: stages whose requirements were met are marked complete (with
     // their version as evidence where they have one); finishing the project is
     // its own event.
-    expect(events.map((e) => [e.type, e.stage_id])).toEqual([
+    // Each approval ticked on the way is recorded on its version too (L-377).
+    expect(events.filter((e) => e.type === 'approval_given').length).toBeGreaterThan(0);
+    expect(events.filter((e) => e.type !== 'approval_given').map((e) => [e.type, e.stage_id])).toEqual([
       ['stage_marked_complete', 'input'],
       ['stage_marked_complete', 'review'],
       ['stage_marked_complete', 'output'],

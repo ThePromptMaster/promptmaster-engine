@@ -21,6 +21,8 @@ export const zh: Record<keyof typeof en, string> = {
   'list.untitled': '未命名项目',
   'list.noObjective': '尚无目标',
   'list.paused': '已暂停',
+  'list.closedPending': '已关闭，批准待定',
+  'list.needsAttention': '需要处理',
   'list.pausedWhy': '目标尚未达成；正在等待缺失的输入',
   'list.delete': '删除',
   'list.keep': '保留',

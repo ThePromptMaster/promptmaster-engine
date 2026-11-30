@@ -215,7 +215,7 @@ export function ExitCriteriaChecklist({
     const offer = manual && !c.satisfied && !readOnly && c.authority !== 'delegable' && onDecide ? offers[c.id] : undefined;
     const choosing = Boolean(offer && !offer.loading && offer.options.length);
     return (
-      <li key={c.id}>
+      <li key={c.id} id={manual ? `approval-${c.id}` : undefined} data-approval-target={manual ? c.id : undefined} tabIndex={manual ? -1 : undefined}>
         <Row className={`flex items-start gap-2.5 text-body ${manual && !readOnly ? 'cursor-pointer' : ''}`}>
           {manual && c.declined ? (
             <span aria-hidden className="material-symbols-outlined mt-px text-[18px] text-[var(--pm-tertiary)]">{'cancel'}</span>
@@ -317,7 +317,9 @@ export function ExitCriteriaChecklist({
               </span>
             )}
             {/* Also on a re-approval (28 Nov, Northline: approved v3, now v5): the new text can be declined. */}
-            {manual && olderApprovals[c.id] && readOnly && reapprovable && !c.declined && c.authority !== 'delegable' && declining !== c.id && (
+            {/* On the stage being worked too (L-377, 29 Nov, Sean's Copper Fern: "I had to uncheck the earlier
+                approval before ticking it again"): one press approves the version now current. */}
+            {manual && olderApprovals[c.id] && (readOnly ? reapprovable : !c.satisfied) && !c.declined && c.authority !== 'delegable' && declining !== c.id && (
               <button
                 type="button"
                 data-reapprove-now

@@ -454,6 +454,12 @@ export type WorkflowEventType =
    */
   | 'review_answered'
   /**
+   * The user approved a version (30 Nov, L-377). payload: criterion_id, version_id, version_number,
+   * label, by? (who, when the user named someone), note?. Actor user, never a run. The tick on the
+   * project says what stands now; this says who approved which version, and when, for good.
+   */
+  | 'approval_given'
+  /**
    * The brief changed (5 Oct). payload: field, kind ('fact' | 'intent' |
    * 'wording'), presentation_only, affected [{stage_id, reason}]. Marks only
    * the affected done stages for recheck.
