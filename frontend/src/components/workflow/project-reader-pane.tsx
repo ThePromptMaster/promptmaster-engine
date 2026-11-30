@@ -12,6 +12,7 @@ import { isDone } from '@/lib/workflow/types';
 import { readingSections, sideChatQuote, stageReadingText } from '@/lib/workflow/reading';
 import type { ProjectFolder, ProjectSummary } from '@/types/project';
 import { ProjectPicker } from './project-references';
+import type { ReferenceMaterial } from '@/lib/workflow/references';
 
 /**
  * Another project, read beside this one (client feedback, 21 Oct, email 4:
@@ -30,9 +31,16 @@ export function ProjectReaderPane({
   onUseAsReference,
   referenced = false,
   referencesFull = false,
+  copy = null,
 }: {
   currentProjectId: string;
   readingId: string | null;
+  /**
+   * The copy this project uses of the project read, when opened from its reference card (L-368, 29 Nov,
+   * Sean's Pine Bell: "I couldn't tell … whether the side pane was showing the snapshot or the live
+   * source"). Shown first, said as such; the live original is one press away.
+   */
+  copy?: ReferenceMaterial | null;
   onChoose: (projectId: string) => void;
   onClose: () => void;
   onSendToChat: (text: string) => void;
@@ -50,6 +58,13 @@ export function ProjectReaderPane({
   const [picking, setPicking] = useState(false);
   const [adding, setAdding] = useState(false);
   const [sent, setSent] = useState<number | null>(null);
+  const [showLive, setShowLive] = useState(false);
+  const copyAt = copy?.snapshotAt ? new Date(copy.snapshotAt).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  const copyLine = copy
+    ? copy.version
+      ? t('reader.snapshot', { what: copy.deliverable || copy.title, version: copy.version, approval: copy.approval ? t('refs.copyApproval', { approval: copy.approval }) : '', date: copyAt })
+      : t('reader.snapshotNoVersion', { date: copyAt })
+    : '';
 
   useEffect(() => {
     if (!readingId) return;
@@ -118,6 +133,19 @@ export function ProjectReaderPane({
           ) : (
             !error && <p className="text-label text-[var(--on-surface-variant)]">{t('refs.loading')}</p>
           )
+        ) : copy && !showLive ? (
+          <div data-reader-copy>
+            <p className="mb-2 text-label text-[var(--on-surface-variant)]">{copyLine}</p>
+            <button type="button" onClick={() => setShowLive(true)} className={`${quiet} mb-3`}>
+              {t('reader.showLive')}
+            </button>
+            {readingSections(copy.text).map((sec, i) => (
+              <div key={i} className="mb-3 rounded-xl bg-[var(--surface-container-lowest)] px-4 py-3">
+                {sec.heading && <p className="mb-1 text-title text-[var(--on-surface)]">{sec.heading}</p>}
+                {sec.body && <MarkdownOutput content={sec.body} />}
+              </div>
+            ))}
+          </div>
         ) : loaded && loaded.id === readingId && !data ? (
           <p className="text-body text-[var(--on-surface-variant)]">{t('reader.gone')}</p>
         ) : data && stage ? (
@@ -139,6 +167,11 @@ export function ProjectReaderPane({
               </button>
             )}
 
+            {copy && (
+              <button type="button" onClick={() => setShowLive(false)} className={`${quiet} mb-3 block`}>
+                {t('reader.showCopy')}
+              </button>
+            )}
             <nav aria-label={t('reader.stages')} className="mb-3 flex flex-wrap gap-1">
               {data.template.stages.map((s) => {
                 const status = data.state.stages[s.id]?.status;

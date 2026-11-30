@@ -33,6 +33,12 @@ export interface ReferenceMaterial {
   updatedAt: string;
   /** When this material was taken from the original (31 Oct); absent when read live. */
   snapshotAt?: string | null;
+  /**
+   * The deliverable's version this material is, and its approval then (L-368, 29 Nov, Sean's Pine
+   * Bell: "I couldn't tell which exact version the snapshot captured"). Absent on older snapshots.
+   */
+  version?: number | null;
+  approval?: string | null;
 }
 
 function cut(text: string, max: number): string {

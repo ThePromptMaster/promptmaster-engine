@@ -31,7 +31,7 @@ class ClaimSupportRequest(BaseModel):
     stage_label: str = Field(default="", max_length=200)
     text: str = Field(min_length=1, max_length=200_000)
     #: What the user supplied: their request and the accepted facts.
-    supplied: str = Field(min_length=1, max_length=60_000)
+    supplied: str = Field(min_length=1, max_length=100_000)
     model: str = ""
 
 
@@ -70,7 +70,8 @@ _INSTRUCTION = (
     "not yet engaged or to be hired. A step marked \"Proposed owner\" or \"Owner: to confirm\" is not "
     "one.\n"
     "Do NOT report: a figure or calculation (only the term attached to it); a term the supplied material "
-    "gives for exactly that item; a statement marked as an assumption, an estimate, unknown or to be "
+    "gives for exactly that item, including in a LINKED PROJECT the user linked as a source ([R1]…: what "
+    "it states is supplied, so a clearance or status it gives is supported); a statement marked as an assumption, an estimate, unknown or to be "
     "confirmed; a recommendation or next step; or wording that says the same thing in other words. When in "
     "doubt, report nothing.\n"
     "For each, quote the shortest span of the TEXT that makes the claim, copied verbatim (one sentence or "

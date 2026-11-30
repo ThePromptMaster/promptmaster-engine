@@ -4,6 +4,8 @@ import type { en } from '../areas/refs';
 export const hi: Record<keyof typeof en, string> = {
   'refs.label': 'वे दूसरे प्रोजेक्ट जिनका यह उपयोग करता है',
   'refs.title': 'दूसरे प्रोजेक्ट',
+  'refs.usedBy': '{count} में उपयोग',
+  'refs.madeFrom': 'इस प्रोजेक्ट से बनाया गया',
   'refs.used': '{count} उपयोग में',
   'refs.noneUsed': 'कोई उपयोग में नहीं',
   'refs.explain':
@@ -41,6 +43,10 @@ export const hi: Record<keyof typeof en, string> = {
   'reader.change': 'बदलें',
   'reader.close': 'दूसरा प्रोजेक्ट बंद करें',
   'reader.note': 'केवल पढ़ने के लिए। किसी खंड को साइड चैट में उद्धृत करें, या पूरे प्रोजेक्ट को संदर्भ के रूप में उपयोग करें।',
+  'reader.snapshot': 'यह प्रोजेक्ट जो प्रति उपयोग करता है वह दिखाई जा रही है: {what} v{version}{approval}, {date} को ली गई।',
+  'reader.snapshotNoVersion': 'यह प्रोजेक्ट जो प्रति उपयोग करता है वह दिखाई जा रही है, {date} को ली गई।',
+  'reader.showLive': 'मौजूदा मूल दिखाएँ',
+  'reader.showCopy': 'इस प्रोजेक्ट वाली प्रति दिखाएँ',
   'reader.readError': 'प्रोजेक्ट पढ़ा नहीं जा सका।',
   'reader.gone': 'वह प्रोजेक्ट ट्रैश में है या अब मौजूद नहीं है।',
   'reader.used': 'यहाँ संदर्भ के रूप में उपयोग हो रहा है',
@@ -55,6 +61,8 @@ export const hi: Record<keyof typeof en, string> = {
   'reader.sent': 'साइड चैट में — भेजा नहीं गया',
   'reader.send': 'यह खंड साइड चैट में भेजें',
   'refs.asOf': "{date} की प्रति; उसके बाद मूल में हुए बदलाव तब तक उपयोग नहीं होते जब तक आप इसे अपडेट न करें।",
+  'refs.copyOf': '{what} v{version} की प्रति{approval}',
+  'refs.copyApproval': ' · {approval}',
   'refs.update': "मूल से अपडेट करें",
   'refs.updateGone': "मूल ट्रैश में है या अब नहीं है, इसलिए आपकी मौजूदा प्रति रखी गई है।",
   'refs.updateError': "मूल से अपडेट नहीं हो सका।",

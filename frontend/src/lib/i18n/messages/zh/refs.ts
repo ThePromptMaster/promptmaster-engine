@@ -4,6 +4,8 @@ import type { en } from '../areas/refs';
 export const zh: Record<keyof typeof en, string> = {
   'refs.label': '此项目使用的其他项目',
   'refs.title': '其他项目',
+  'refs.usedBy': '被 {count} 个项目使用',
+  'refs.madeFrom': '由本项目生成',
   'refs.used': '已使用 {count} 个',
   'refs.noneUsed': '未使用',
   'refs.explain':
@@ -41,6 +43,10 @@ export const zh: Record<keyof typeof en, string> = {
   'reader.change': '更换',
   'reader.close': '关闭另一个项目',
   'reader.note': '只读。可将某一部分引用到侧边对话中，或将整个项目用作参考。',
+  'reader.snapshot': '显示本项目使用的副本：{what} v{version}{approval}，取于 {date}。',
+  'reader.snapshotNoVersion': '显示本项目使用的副本，取于 {date}。',
+  'reader.showLive': '显示当前原件',
+  'reader.showCopy': '显示本项目使用的副本',
   'reader.readError': '无法读取该项目。',
   'reader.gone': '该项目在回收站中或已不存在。',
   'reader.used': '已在此处用作参考',
@@ -55,6 +61,8 @@ export const zh: Record<keyof typeof en, string> = {
   'reader.sent': '已在侧边对话中——尚未发送',
   'reader.send': '将此部分发送到侧边对话',
   'refs.asOf': "截至 {date} 的副本；此后原项目的更改在你更新之前不会被使用。",
+  'refs.copyOf': '{what} v{version} 的副本{approval}',
+  'refs.copyApproval': ' · {approval}',
   'refs.update': "从原项目更新",
   'refs.updateGone': "原项目已在回收站或已不存在，因此保留你现有的副本。",
   'refs.updateError': "无法从原项目更新。",

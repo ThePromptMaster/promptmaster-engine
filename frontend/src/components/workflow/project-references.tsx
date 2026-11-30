@@ -1,9 +1,9 @@
 'use client';
 
 import { useLocale, useT } from '@/lib/i18n/i18n-provider';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
-import { addReference, removeReference, setReferenceFacts, takeSnapshot } from '@/lib/supabase/references';
+import { addReference, listUsedBy, removeReference, setReferenceFacts, takeSnapshot } from '@/lib/supabase/references';
 import { listFolders } from '@/lib/supabase/folders';
 import { listProjects } from '@/lib/supabase/projects';
 import { MAX_REFERENCES, type ReferenceMaterial } from '@/lib/workflow/references';
@@ -26,7 +26,7 @@ export function ProjectReferences({
   project: Pick<Project, 'id' | 'user_id' | 'references'>;
   readOnly?: boolean;
   /** Open a referenced project beside this one (the split view, when it exists). */
-  onOpenBeside?: (projectId: string) => void;
+  onOpenBeside?: (projectId: string, copy?: ReferenceMaterial | null) => void;
   /**
    * A reference was updated from its original: the copy before and after, so
    * the work that used the old one can be marked for a recheck (L-326).
@@ -43,6 +43,15 @@ export function ProjectReferences({
   const [choices, setChoices] = useState<{ projects: ProjectSummary[]; folders: ProjectFolder[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // What was made from this project (L-369): the checklist Go saved as its own project is one press away.
+  const [usedBy, setUsedBy] = useState<{ id: string; title: string; deleted: boolean }[]>([]);
+  useEffect(() => {
+    let live = true;
+    listUsedBy(project.id).then((r) => live && setUsedBy(r.filter((x) => !x.deleted)), () => undefined);
+    return () => {
+      live = false;
+    };
+  }, [project.id]);
 
   const fail = (e: unknown, fallback: string) => setError(e instanceof Error ? e.message : ((e as { message?: string })?.message ?? fallback));
 
@@ -85,7 +94,7 @@ export function ProjectReferences({
       >
         <span aria-hidden className="material-symbols-outlined text-[18px]">link</span>
         {t('refs.title')}
-        <span className="text-label text-[var(--on-surface-variant)]">{rows.length ? t('refs.used', { count: rows.length }) : t('refs.noneUsed')}</span>
+        <span className="text-label text-[var(--on-surface-variant)]">{rows.length ? t('refs.used', { count: rows.length }) : usedBy.length ? t('refs.usedBy', { count: usedBy.length }) : t('refs.noneUsed')}</span>
         <span aria-hidden className="material-symbols-outlined ms-auto text-[18px]">{open ? 'expand_less' : 'expand_more'}</span>
       </button>
 
@@ -120,6 +129,19 @@ export function ProjectReferences({
                 />
               ))}
             </ol>
+          )}
+
+          {usedBy.length > 0 && (
+            <div data-used-by className="mt-3">
+              <p className="text-label font-semibold text-[var(--on-surface)]">{t('refs.madeFrom')}</p>
+              <ul className="mt-1 space-y-1">
+                {usedBy.map((u) => (
+                  <li key={u.id} className="text-body">
+                    <a href={`/projects/${u.id}`} className="text-[var(--pm-primary)] underline">{u.title}</a>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
 
           {!readOnly && !picking && (
@@ -178,7 +200,7 @@ function ReferenceRow({
   onRemove: () => void;
   /** Take the original's material again (31 Oct). */
   onUpdate: () => void;
-  onOpenBeside?: (projectId: string) => void;
+  onOpenBeside?: (projectId: string, copy?: ReferenceMaterial | null) => void;
 }) {
   const t = useT();
   const locale = useLocale();
@@ -199,6 +221,11 @@ function ReferenceRow({
         {material?.title ?? t('refs.aProject')}
       </a>
       <span className="block text-label text-[var(--on-surface-variant)]">{what}</span>
+      {material?.version ? (
+        <span data-reference-version className="block text-label text-[var(--on-surface-variant)]">
+          {t('refs.copyOf', { what: material.deliverable || t('refs.itsWork'), version: material.version, approval: material.approval ? t('refs.copyApproval', { approval: material.approval }) : '' })}
+        </span>
+      ) : null}
       {asOf && <span className="block text-label text-[var(--on-surface-variant)]">{t('refs.asOf', { date: asOf })}</span>}
       <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
         <label className="inline-flex items-center gap-1.5 text-label text-[var(--on-surface-variant)]">
@@ -212,7 +239,7 @@ function ReferenceRow({
           {t('refs.includeFacts')}
         </label>
         {onOpenBeside && !material?.deleted && (
-          <button type="button" onClick={() => onOpenBeside(row.referenced_project_id)} className={`${quiet} hidden md:inline`}>
+          <button type="button" onClick={() => onOpenBeside(row.referenced_project_id, material ?? null)} className={`${quiet} hidden md:inline`}>
             {t('refs.openBeside')}
           </button>
         )}

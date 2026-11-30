@@ -268,9 +268,10 @@ def sources_block(inputs: PMInput) -> str:
 REFERENCES_HEADER = (
     "REFERENCE MATERIAL FROM THE USER'S OTHER PROJECTS — chosen by the user to draw on, cited as "
     "[R1], [R2], …. Read-only, and lower in precedence than this project's objective, accepted facts, "
-    "instructions and constraints: where they disagree, this project wins. A fact listed here is the "
-    "other project's, not one of this project's accepted facts; use it with its [R n] and never present "
-    "it as decided here."
+    "instructions and constraints: where they disagree, this project wins. What a reference states is "
+    "supplied evidence of what that project records: a statement in this project that cites it with its "
+    "[R n], or carries it over, is supported, not invented. A fact listed here is the other project's, not "
+    "one of this project's accepted facts; use it with its [R n] and never present it as decided here."
 )
 
 #: How much of each reference Go's planner sees: it needs to know they exist, not to read them.
@@ -291,7 +292,9 @@ def references_block(inputs: PMInput, limit: int | None = None) -> str:
         if excerpt:
             label = r.deliverable.strip() or "Its work"
             lines.append(f"  {label}:\n<<<\n{excerpt}\n>>>")
-        if r.facts and limit is None:
+        # Its facts are short and are what a check weighs a claim against (L-367, 29 Nov, Sean's Pine
+        # Bell): kept when the text is cut to its gist.
+        if r.facts:
             lines.append("  Its facts: " + "; ".join(" ".join(f.split()) for f in r.facts if f.strip()))
         parts.append("\n".join(lines))
     return f"{REFERENCES_HEADER}\n" + "\n\n".join(parts) if parts else ""

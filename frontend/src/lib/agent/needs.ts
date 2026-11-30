@@ -98,7 +98,7 @@ type Need =
   | { kind: 'paste_batch'; stageId: string; noun: string | null }
   /** An outreach list with no contacts: only the user can bring the list (27 Nov). */
   | { kind: 'import_contacts'; stageId: string }
-  | { kind: 'triage_findings'; stageId: string; count: number }
+  | { kind: 'triage_findings'; stageId: string; count: number; changesFacts?: number }
   /**
    * A repair that did not settle (13 Oct, Sean: "The recovery should identify
    * the unresolved requirement, explain why the repair didn't resolve it, and
@@ -1118,7 +1118,12 @@ export function needsUser(input: {
           // Rows PromptMaster already proposed a status for: one click confirms them (3 Oct).
           ...(proposed > 0 ? { proposed } : {}),
         }
-      : { kind: 'triage_findings', stageId: stage.id, count: facts.review.material.length };
+      : {
+          kind: 'triage_findings', stageId: stage.id, count: facts.review.material.length,
+          // Why each is the user's, said as it is (30 Nov, Sean's Cedar Span: a minor finding that
+          // changed a supplied fact was stopped on as "major or unrated").
+          ...(facts.review.changesFacts ? { changesFacts: facts.review.changesFacts } : {}),
+        };
   }
 
   // Everything left to do here is a box only the user ticks. A revise move
@@ -1492,7 +1497,9 @@ export function describeNeed(
       // Why these were not handled under "Handle them for me" (Sean, 10 Oct,
       // email 7.1): the setting covers minor and moderate findings; these are
       // major, or have no severity, and change what the work says.
-      return { message: t('need.triage', { count: need.count }), action: t('need.showTable') };
+      // Every one is the user's because it would change a fact or requirement they supplied.
+      if (need.changesFacts && need.changesFacts >= need.count) return { message: t('need.triageFacts', { count: need.count }), action: t('need.showTable') };
+      return { message: t(need.changesFacts ? 'need.triageMixed' : 'need.triage', { count: need.count }), action: t('need.showTable') };
   }
 }
 

@@ -32,6 +32,7 @@
 import type { AuditFinding } from '@/types';
 import type { Project } from '@/types/project';
 import { currentFacts } from './facts';
+import { referenceText } from './references';
 
 const NAME = String.raw`([A-Z][a-z]{2,})`;
 /** Approving bodies and officers, as the material names them. */
@@ -174,9 +175,10 @@ export function missedApprovals(content: string, sources: readonly string[]): { 
 
 /** The project's own material: never another stage, which a model wrote. */
 export function approverSources(
-  project: Pick<Project, 'objective' | 'constraints' | 'audience' | 'output_format' | 'context' | 'facts'>
+  project: Pick<Project, 'objective' | 'constraints' | 'audience' | 'output_format' | 'context' | 'facts'> & Partial<Pick<Project, 'references'>>
 ): string[] {
-  return [project.objective, project.constraints, project.audience, project.output_format, project.context ?? '', ...currentFacts(project.facts).map((f) => f.statement)].filter(Boolean);
+  // A linked project is the user's own material too (L-367): an approver it names is on record.
+  return [project.objective, project.constraints, project.audience, project.output_format, project.context ?? '', ...currentFacts(project.facts).map((f) => f.statement), ...referenceText(project.references)].filter(Boolean);
 }
 
 export const UNSUPPORTED_APPROVERS = 'Unsupported approver';

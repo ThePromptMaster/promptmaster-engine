@@ -56,7 +56,8 @@ def test_the_planner_sees_the_gist_only():
     assert "[R1] Harbor survey" in block
     assert "[…]" in block
     assert len(block) < len(context_block(PMInput(references=[REF])))
-    assert "Its facts" not in block
+    # Its facts are kept: they are what a check weighs a claim against (L-367, Pine Bell).
+    assert "Its facts: Survey ran 1–14 Oct; 312 responses" in block
 
 
 def test_bounds_are_enforced_before_a_handler_runs():

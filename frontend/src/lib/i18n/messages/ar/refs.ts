@@ -4,6 +4,8 @@ import type { en } from '../areas/refs';
 export const ar: Record<keyof typeof en, string> = {
   'refs.label': 'مشاريع أخرى يستخدمها هذا المشروع',
   'refs.title': 'مشاريع أخرى',
+  'refs.usedBy': 'يستخدمه {count}',
+  'refs.madeFrom': 'أُنشئ من هذا المشروع',
   'refs.used': 'المستخدمة: {count}',
   'refs.noneUsed': 'لا شيء مستخدم',
   'refs.explain':
@@ -41,6 +43,10 @@ export const ar: Record<keyof typeof en, string> = {
   'reader.change': 'تغيير',
   'reader.close': 'إغلاق المشروع الآخر',
   'reader.note': 'للقراءة فقط. اقتبس قسمًا في المحادثة الجانبية، أو استخدم المشروع كله مرجعًا.',
+  'reader.snapshot': 'تُعرض النسخة التي يستخدمها هذا المشروع: {what} v{version}{approval}، أُخذت في {date}.',
+  'reader.snapshotNoVersion': 'تُعرض النسخة التي يستخدمها هذا المشروع، أُخذت في {date}.',
+  'reader.showLive': 'اعرض الأصل الحالي',
+  'reader.showCopy': 'اعرض النسخة التي يستخدمها هذا المشروع',
   'reader.readError': 'تعذّرت قراءة المشروع.',
   'reader.gone': 'ذلك المشروع في سلة المهملات أو لم يعد موجودًا.',
   'reader.used': 'مستخدم مرجعًا هنا',
@@ -55,6 +61,8 @@ export const ar: Record<keyof typeof en, string> = {
   'reader.sent': 'في المحادثة الجانبية — لم يُرسل',
   'reader.send': 'إرسال هذا القسم إلى المحادثة الجانبية',
   'refs.asOf': "نسخة بتاريخ {date}؛ لا تُستخدم تغييرات الأصل منذ ذلك الحين حتى تحدّثها.",
+  'refs.copyOf': 'نسخة من {what} v{version}{approval}',
+  'refs.copyApproval': ' · {approval}',
   'refs.update': "تحديث من الأصل",
   'refs.updateGone': "الأصل في سلة المهملات أو لم يعد موجودًا، لذا تُحفظ النسخة التي لديك.",
   'refs.updateError': "تعذّر التحديث من الأصل.",

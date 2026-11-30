@@ -4,6 +4,7 @@ import { changeWindow } from '@/lib/data/context-for-request';
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 
 import { api } from '@/lib/api/client';
+import { recordsWorkElsewhere } from '@/lib/agent/linked-project';
 import { BRIEF_FIELDS, answeredOnStages, finishedConclusions, leftToGo, onlyFromTheChat, presentationOnly, withGoFacts, type WatchedField } from '@/lib/workflow/brief-change';
 import { decisionsSetAside, setAsideLater, setAsideReason, type SetAsideDecision } from '@/lib/workflow/approvals';
 import { factLine, factsText } from '@/lib/workflow/facts';
@@ -25,7 +26,8 @@ const WATCHED: readonly WatchedField[] = [...BRIEF_FIELDS, 'facts'];
 function watched(project: Project): Record<WatchedField, string> {
   return {
     ...(Object.fromEntries(BRIEF_FIELDS.map((f) => [f, project[f] ?? ''])) as Record<(typeof BRIEF_FIELDS)[number], string>),
-    facts: factsText(project.facts),
+    // A record of work Go saved as its own project changes nothing here (L-369): not a change to judge.
+    facts: factsText((project.facts ?? []).filter((f) => !recordsWorkElsewhere(f))),
   };
 }
 
