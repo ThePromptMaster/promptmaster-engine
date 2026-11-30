@@ -90,9 +90,23 @@ describe('approval pending reads the same everywhere (2 Oct, item 3)', () => {
     expect(screen.getByText('Your approval pending')).toBeInTheDocument();
     rerender(<StageHeader stage={stage} status="in_progress" />);
     expect(screen.queryByText(/approval pending/i)).not.toBeInTheDocument();
-    // A finished stage is not waiting for anything.
+    // A finished stage whose required approval is not on its current version waits for it (30 Nov
+    // production pass, Alder Dock: a repaired Loading Schedule never approved read "Complete").
     rerender(<StageHeader stage={stage} status="complete" approvalPending hasDraft />);
     expect(screen.queryByText(/approval pending/i)).not.toBeInTheDocument();
+    expect(screen.getByText('Awaiting approval')).toBeInTheDocument();
+    rerender(<StageHeader stage={stage} status="complete" hasDraft />);
+    expect(screen.queryByText('Awaiting approval')).not.toBeInTheDocument();
+  });
+
+  it('says so on the rail for a finished stage never approved on its current version (30 Nov, Alder Dock)', () => {
+    const state = projectState(SINGLE_OUTPUT_V1, []);
+    state.stages.input = { ...state.stages.input, status: 'complete' } as never;
+    state.current_stage_id = 'review';
+    render(<StageRail template={SINGLE_OUTPUT_V1} state={state} nextSuggestedId={null} onSelect={vi.fn()} approvalPendingIds={new Set(['input'])} />);
+    const input = screen.getByRole('button', { name: /Input/ });
+    expect(input).toHaveTextContent('your approval');
+    expect(input.querySelector('.material-symbols-outlined')?.textContent).toBe('approval');
   });
 
   it('says so on the rail for the stage the project is on', () => {

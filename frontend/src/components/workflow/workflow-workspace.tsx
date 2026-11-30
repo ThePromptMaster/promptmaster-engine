@@ -778,7 +778,10 @@ export function WorkflowWorkspace({
   const approvalPendingIds = useMemo(() => {
     const ids = new Set<string>();
     for (const s of template.stages) {
-      if (state.stages[s.id]?.status !== 'in_progress') continue;
+      // A finished stage whose required approval is not on its current version waits for it too (30 Nov
+      // production pass, Alder Dock: a repaired Loading Schedule never approved read "Complete").
+      const status = state.stages[s.id]?.status;
+      if (status !== 'in_progress' && !isDone(status)) continue;
       if (approvalPending(evaluateStage(template, s.id, context).criteria)) ids.add(s.id);
     }
     return ids;

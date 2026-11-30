@@ -123,14 +123,15 @@ export function StageRail({ template, state, nextSuggestedId, onSelect, approval
     // looked current at once (1 Oct, item 1).
     const openElsewhere = status === 'in_progress' && !isCurrent;
     const leftOpen = openElsewhere && Boolean(state.stages[stage.id]?.left_open);
-    const awaitingApproval = status === 'in_progress' && Boolean(approvalPendingIds?.has(stage.id));
+    // In progress, or finished with its required approval still to give on the current version (30 Nov).
+    const awaitingApproval = (status === 'in_progress' || isDone(status)) && Boolean(approvalPendingIds?.has(stage.id));
     const projectOpen = projectOpenOn === stage.id;
     const openCount = isDone(status) && !projectOpen ? openFindings?.[stage.id] ?? 0 : 0;
     const toReapprove = isDone(status) && !projectOpen ? reapprove?.[stage.id] ?? null : null;
     // Declined is a decision, shown whatever else the stage is doing: the record is still there to read.
     const declinedHere = declined?.[stage.id]?.length ? declined[stage.id] : null;
-    const icon = projectOpen ? 'pending_actions' : openElsewhere ? OPEN_ELSEWHERE_ICON : toReapprove ? REAPPROVE_ICON : declinedHere && isDone(status) ? 'cancel' : STATUS_ICON[status];
-    const iconColour = openElsewhere || projectOpen || ((openCount || toReapprove) && !isCurrent) ? 'text-[var(--pm-tertiary)]' : statusColor(status, isCurrent);
+    const icon = projectOpen ? 'pending_actions' : openElsewhere ? OPEN_ELSEWHERE_ICON : toReapprove || (awaitingApproval && isDone(status)) ? REAPPROVE_ICON : declinedHere && isDone(status) ? 'cancel' : STATUS_ICON[status];
+    const iconColour = openElsewhere || projectOpen || ((openCount || toReapprove || (awaitingApproval && isDone(status))) && !isCurrent) ? 'text-[var(--pm-tertiary)]' : statusColor(status, isCurrent);
     return { status, isCurrent, isNext, openElsewhere, leftOpen, awaitingApproval, projectOpen, openCount, toReapprove, declinedHere, icon, iconColour };
   };
 
@@ -152,7 +153,7 @@ export function StageRail({ template, state, nextSuggestedId, onSelect, approval
                       ? t('rail.declined')
                     : m.openCount > 0
                       ? t('rail.doneOpen', { count: m.openCount })
-                      : m.awaitingApproval && m.isCurrent
+                      : m.awaitingApproval && (m.isCurrent || isDone(m.status))
                         ? t('rail.yourApproval')
                         : m.leftOpen
                           ? t('rail.leftOpen')
@@ -256,7 +257,7 @@ export function StageRail({ template, state, nextSuggestedId, onSelect, approval
                         {t('rail.leftOpen')}
                       </span>
                     )}
-                    {awaitingApproval && isCurrent && (
+                    {awaitingApproval && (isCurrent || (isDone(status) && !toReapprove)) && (
                       <span
                         title={t('rail.yourApprovalWhy')}
                         className="shrink-0 text-label uppercase tracking-wide text-[var(--pm-tertiary)]"

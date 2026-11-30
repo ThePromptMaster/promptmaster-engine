@@ -69,7 +69,7 @@ export function StageHeader({ stage, status, skippedReason, position, onPickMode
   // the only place a left-open stage was named (1 Oct, item 1).
   const done = status === 'complete' || status === 'completed_with_artifact';
   const statusLabel =
-    done && awaitingApproval
+    done && (awaitingApproval || approvalPending)
       ? t('stageHead.awaitingApproval')
       : status === 'in_progress' && !isCurrent ? t(leftOpen ? 'stageHead.leftOpen' : 'stageHead.reopened') : STATUS_LABEL[status] ? t(STATUS_LABEL[status]!) : undefined;
   const statusWhy = done && awaitingApproval ? t('stageHead.awaitingApprovalWhy', { version: awaitingApproval.version, current: awaitingApproval.current }) : undefined;
