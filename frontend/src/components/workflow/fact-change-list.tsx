@@ -72,6 +72,7 @@ export function toggled(prev: ReadonlySet<string>, factId: string, update: boole
  * states values the facts do not: the facts it changes, to update or keep.
  */
 export function FactReconcileNotice({
+  onRevise,
   project,
   stageLabel,
   stageTitle,
@@ -90,6 +91,12 @@ export function FactReconcileNotice({
   changes: readonly FactChange[];
   onDone: (outcome: 'updated' | 'kept') => void;
   onChanged?: () => Promise<unknown> | void;
+  /**
+   * Keep the facts and revise the text to use them (L-383, 29 Nov, Sean's Copper Fern: restoring v1 offered
+   * only "Update the fact", which would have changed the accepted EBITDA from $3.8M back to $4.0M). The
+   * instruction, for the side chat to send.
+   */
+  onRevise?: (instruction: string) => void;
 }) {
   const t = useT();
   const [kept, setKept] = useState<ReadonlySet<string>>(() => initiallyKept(changes));
@@ -127,8 +134,23 @@ export function FactReconcileNotice({
           disabled={busy || updating.length === 0}
           className="rounded-lg bg-[var(--pm-primary)] px-4 py-1.5 text-label text-[var(--on-primary)] disabled:opacity-40"
         >
-          {updating.length === 1 ? t('fcl.updateOne') : t('fcl.updateMany', { count: updating.length })}
+          {updating.length === 1 && !isNewFact(updating[0]) && updating[0].changes.length
+            ? t('fcl.updateTo', { change: describeFactChange(updating[0]) })
+            : updating.length === 1 ? t('fcl.updateOne') : t('fcl.updateMany', { count: updating.length })}
         </button>
+        {onRevise && changes.some((c) => !isNewFact(c)) && (
+          <button
+            data-revise-to-facts
+            onClick={() => {
+              onRevise(t('fcl.reviseInstruction', { facts: changes.filter((c) => !isNewFact(c)).map((c) => c.fact.statement).join(' ') }));
+              onDone('kept');
+            }}
+            disabled={busy}
+            className="rounded-lg bg-[var(--surface-container-highest)] px-3 py-1.5 text-label text-[var(--on-surface)]"
+          >
+            {t('fcl.reviseToFacts', { stage: stageTitle ?? stageLabel })}
+          </button>
+        )}
         <button
           onClick={() => onDone('kept')}
           disabled={busy}

@@ -858,6 +858,19 @@ export function WorkflowWorkspace({
     [stage, stageBundles]
   );
   const headVersion = useMemo(() => stageVersionList.at(-1) ?? null, [stageVersionList]);
+  // The reader and the exports read the version chosen on the page, when it is an earlier one (L-382).
+  const selectedForReader = useMemo(() => {
+    const chosen = stageVersionList.find((v) => v.id === activeVersionId);
+    if (!stage || !chosen || !headVersion || chosen.id === headVersion.id) return null;
+    return { stageLabel: stage.label, version: chosen.version_number, current: headVersion.version_number, stageId: stage.id };
+  }, [stage, stageVersionList, activeVersionId, headVersion]);
+  const readerBundle = useMemo(() => {
+    const base = { project, template, state, events: events ?? [], stages: bundles ?? {}, evaluations: evaluations ?? {} };
+    if (!selectedForReader || !stage) return base;
+    const own = base.stages[stage.id];
+    if (!own) return base;
+    return { ...base, stages: { ...base.stages, [stage.id]: { ...own, versions: own.versions.filter((v) => v.version_number <= selectedForReader.version) } } };
+  }, [project, template, state, events, bundles, evaluations, selectedForReader, stage]);
   // Each stage's current version number, for links to saved versions (L-381).
   const currentVersions = useMemo(
     () => Object.fromEntries(Object.entries(stageBundles).flatMap(([id, b]) => (b?.versions.length ? [[id, b.versions.at(-1)!.version_number]] : []))) as Record<string, number>,
@@ -3544,9 +3557,7 @@ export function WorkflowWorkspace({
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
             />
-            <FullDocumentReader
-              bundle={{ project, template, state, events: events ?? [], stages: bundles ?? {}, evaluations: evaluations ?? {} }}
-            />
+            <FullDocumentReader bundle={readerBundle} selected={selectedForReader} />
             <ExportMenu
               onExported={() => {
                 // The document goes out from the stage that writes it: offer to record that it went.
@@ -3555,14 +3566,8 @@ export function WorkflowWorkspace({
                 if (from.id !== stage.id) setViewingStageId(from.id === state.current_stage_id ? null : from.id);
                 setAskSentOn(from.id);
               }}
-              bundle={{
-                project,
-                template,
-                state,
-                events: events ?? [],
-                stages: bundles ?? {},
-                evaluations: evaluations ?? {},
-              }}
+              bundle={readerBundle}
+              selected={selectedForReader}
             />
           </div>
 
@@ -3850,6 +3855,10 @@ export function WorkflowWorkspace({
                 changes={factReconcile.changes}
                 onChanged={() => onReload?.()}
                 onDone={() => setFactReconcile(null)}
+                onRevise={(text) => {
+                  setChatPrefill({ text, nonce: Date.now() });
+                  setChatOpen(true);
+                }}
               />
             )}
             <FiguresOnRecord template={template} state={state} bundles={stageBundles} />

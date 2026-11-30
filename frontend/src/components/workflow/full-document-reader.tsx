@@ -18,7 +18,18 @@ import { readerLag } from '@/lib/workflow/reader-lag';
  * I am just not finding?" was a fair one (1 Oct, item 26 and question 12).
  * This shows what is written so far, as one document, and changes nothing.
  */
-export function FullDocumentReader({ bundle }: { bundle: ExportBundle }) {
+export function FullDocumentReader({
+  bundle,
+  selected = null,
+}: {
+  bundle: ExportBundle;
+  /**
+   * An earlier version chosen on the page: the bundle holds the stage up to it, and the reader says so
+   * (L-382, 29 Nov, Sean's Copper Fern and Pine Bell: "With v4 selected, the full reader, Word, and
+   * Markdown used current v6"; "Read the full shift handoff opens current v4 and labels it approved").
+   */
+  selected?: { stageLabel: string; version: number; current: number } | null;
+}) {
   const t = useT();
   const locale = useLocale();
   const [open, setOpen] = useState(false);
@@ -45,6 +56,7 @@ export function FullDocumentReader({ bundle }: { bundle: ExportBundle }) {
       >
         <span aria-hidden className="material-symbols-outlined text-[16px]">menu_book</span>
         {t('fullwork.full', { noun })}
+        {selected ? <span data-reader-version className="text-[var(--pm-tertiary)]">{` (${t('fullwork.selectedShort', { version: selected.version })})`}</span> : null}
       </button>
 
       {open && (
@@ -58,7 +70,9 @@ export function FullDocumentReader({ bundle }: { bundle: ExportBundle }) {
           <div className="h-fit w-full max-w-[780px] rounded-2xl bg-[var(--surface-container-lowest)] px-8 py-6">
             <div className="mb-4 flex flex-wrap items-center gap-3">
               <p className="me-auto text-label text-[var(--on-surface-variant)]">
-                {t('fullwork.asItStands', { noun, words: words.toLocaleString(locale) })}
+                {selected
+                  ? t('fullwork.selected', { stage: selected.stageLabel, version: selected.version, current: selected.current })
+                  : t('fullwork.asItStands', { noun, words: words.toLocaleString(locale) })}
               </p>
               <button
                 onClick={() => {

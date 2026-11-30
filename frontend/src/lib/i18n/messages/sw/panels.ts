@@ -63,6 +63,7 @@ export const sw: Record<keyof typeof en, string> = {
   'pnl.discard': 'Tupa',
   'pnl.tasksLabel': 'Kazi zilizo wazi',
   'pnl.carried': 'Zimehamishwa mbele',
+  'pnl.assignOwner': 'Mteue mhusika wa kazi hii',
   'pnl.openTasks_one': 'Kazi {count} iliyo wazi',
   'pnl.openTasks_other': 'Kazi {count} zilizo wazi',
   'pnl.from': 'Kutoka {stage}',

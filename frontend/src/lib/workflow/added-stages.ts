@@ -166,3 +166,22 @@ export function addedSignature(events: readonly Pick<WorkflowEvent, 'type' | 'pa
 export function mayAddStages(template: Pick<WorkflowTemplate, 'key' | 'inquiry' | 'fixed_stages'>): boolean {
   return (template.key === 'research' || Boolean(template.inquiry)) && !template.fixed_stages;
 }
+
+/** "Insert a separate Lender clearance stage after Draft labels", "add a stage for lender clearance". */
+const ASKS_FOR_STAGE = /\b(?:[Ii]nsert|[Aa]dd|[Cc]reate|[Pp]ut in)\s+(?:a\s+|an\s+)?(?:separate\s+|new\s+)?(?:stage\s+(?:for|called|named)\s+["“']?([^"”'.\n]{3,60})|["“']?([A-Z][\w'’ -]{2,60}?)["”']?\s+stage)\b/;
+
+/**
+ * The stage the user asked, in their own words, to be added to the running project, when the workflow has
+ * no stage of that name yet (L-385, 29 Nov, Sean's Oak Hall: "Insert a separate Lender clearance stage
+ * after Draft labels and before Final handoff" — Go offered a document section instead, because only an
+ * investigation could gain a stage). Null when none is asked for.
+ */
+export function stageAskedFor(texts: readonly string[], template: Pick<WorkflowTemplate, 'stages'>): string | null {
+  const have = new Set(template.stages.map((s) => s.label.trim().toLowerCase()));
+  for (const text of texts) {
+    const m = ASKS_FOR_STAGE.exec(text);
+    const title = (m?.[1] ?? m?.[2] ?? '').trim();
+    if (title && !have.has(title.toLowerCase()) && !/^(?:the|a|an|this|that|new|separate)$/i.test(title)) return title;
+  }
+  return null;
+}

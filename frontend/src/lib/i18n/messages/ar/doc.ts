@@ -17,6 +17,8 @@ export const ar: Record<keyof typeof en, string> = {
   'fullwork.full': 'اقرأ {noun} كاملًا',
   'fullwork.fullLabel': '{noun} كاملًا',
   'fullwork.asItStands': '{noun} بوضعه الحالي · {words} كلمة · للقراءة فقط، لا شيء هنا يغيّره',
+  'fullwork.selected': 'تقرأ {stage} v{version}، النسخة التي اخترتها؛ v{current} هي الحالية.',
+  'fullwork.selectedShort': 'v{version}، المختارة',
   'fullwork.copy': 'نسخ',
   'fullwork.copied': 'تم النسخ',
   'fullwork.closeFull': 'إغلاق',

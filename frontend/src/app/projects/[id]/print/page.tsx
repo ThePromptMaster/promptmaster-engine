@@ -49,7 +49,19 @@ export default function PrintPage({ params }: { params: Promise<{ id: string }> 
     } catch {
       // The status lines read approvals, not stage states: the initial state prints the same text.
     }
-    return toManuscriptMarkdown({ project, template, state, events, stages, evaluations: {} });
+    // A version chosen on the page prints in place of the current one, and the print says so (L-382).
+    const q = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search);
+    const chosenStage = q?.get('stage') ?? '';
+    const chosenV = Number(q?.get('v'));
+    const own = chosenStage ? stages[chosenStage] : undefined;
+    const printed = own && chosenV && own.versions.some((v) => v.version_number === chosenV)
+      ? { ...stages, [chosenStage]: { ...own, versions: own.versions.filter((v) => v.version_number <= chosenV) } }
+      : stages;
+    const note = printed !== stages && own
+      ? `_Printed: ${template.stages.find((x) => x.id === chosenStage)?.label ?? chosenStage} v${chosenV}, the version chosen; v${own.versions.at(-1)?.version_number} is current._\n\n`
+      : '';
+    const doc = toManuscriptMarkdown({ project, template, state, events, stages: printed, evaluations: {} });
+    return doc && note ? doc.replace(/^(# [^\n]*\n\n)/, `$1${note}`) : doc;
   }, [project, template, stages, events]);
 
   if (loading || (!project && !error)) return <p className="p-8 text-body">{t('print.loading')}</p>;

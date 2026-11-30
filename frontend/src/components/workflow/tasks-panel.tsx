@@ -41,7 +41,7 @@
 
 import { useT } from '@/lib/i18n/i18n-provider';
 import type { ProjectTask } from '@/lib/supabase/tasks';
-import { currentTasks, taskWords, type CurrentTasks } from '@/lib/workflow/task-reconcile';
+import { currentTasks, ownerToAssign, taskWords, type CurrentTasks } from '@/lib/workflow/task-reconcile';
 
 interface Props {
   /** The list as every view reads it (`currentTasks`); built from `tasks` when not given. */
@@ -108,6 +108,9 @@ export function TasksPanel({ view, tasks = [], onResolve, busy = false, readOnly
             >
               <div className="min-w-0 flex-1">
                 <p className="text-body text-[var(--on-surface)]">{taskWords(task.title)}</p>
+                {ownerToAssign(task.title) && (
+                  <p data-task-owner className="mt-0.5 text-label text-[var(--pm-tertiary)]">{t('pnl.assignOwner')}</p>
+                )}
                 {task.detail && (
                   <p className="mt-0.5 text-label text-[var(--on-surface-variant)]">{task.detail}</p>
                 )}
