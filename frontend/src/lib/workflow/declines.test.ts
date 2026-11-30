@@ -62,6 +62,10 @@ describe('a decline is the decision of record on its version', () => {
     expect(approvesApproval('I decline the Launch Sign-off: the 12 Dec launch is not achievable')).toBe(false);
     expect(approvesApproval('Do I need to approve it?')).toBe(false);
     expect(approvesApproval('You choose')).toBe(false);
+    // Cobalt pass, 30 Nov: Go offered both; only the second approves the version as it stands.
+    expect(approvesApproval('As operations director, I approve the Launch Plan for internal planning, with the approval section corrected')).toBe(false);
+    expect(approvesApproval('As operations director, I approve the Launch Plan as it stands')).toBe(true);
+    expect(approvesApproval('I approve it with the 14 Dec date')).toBe(true);
   });
   it('an answer naming another record gives the asked one nothing', () => {
     const stages = [{ id: 'plan', label: 'Launch Plan' }, { id: 'signoff', label: 'Launch Sign-off', short_label: 'Sign-off' }];
