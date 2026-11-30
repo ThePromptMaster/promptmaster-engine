@@ -138,3 +138,13 @@ describe('Go\'s question offers the Approve button for the one open approval (L-
     expect(approvalsAskedFor('Do you approve v6?', [...open, { id: 'x', label: 'I approve the appendix' }])).toEqual([]);
   });
 });
+
+describe('a repair with only the approval left is finished, approval pending (L-362 follow-up)', () => {
+  it('the timeline says so, never "Stage marked complete"', async () => {
+    const { projectTimeline } = await import('./timeline');
+    const entries = projectTimeline({ stages: [{ id: 'memo', label: 'Final memo' }] } as never, [
+      { type: 'stage_marked_complete', stage_id: 'memo', actor: 'system', created_at: '2026-11-30T20:10:00Z', payload: { evidence_version_id: 'v6', awaiting_approval: true } } as never,
+    ], { memo: { versions: [] } });
+    expect(entries[0].title).toBe('Revision saved; approval pending');
+  });
+});
