@@ -221,3 +221,14 @@ describe('items one answer settles are asked as one question', () => {
     expect(showsQueue({ ...paused, entries: 0 })).toBe(false);
   });
 });
+
+describe('a finished record never approved on its current version waits on the user (30 Nov production pass, Alder Dock)', () => {
+  it('is listed; one approved, or delegable under Handle, is not', () => {
+    const base = { template, outstanding: [] as OutstandingItem[], bundles: written('baseline', 'check', 'options', 'final'), routine: 'handle' as const };
+    const done = state({ baseline: 'complete', check: 'complete', options: 'complete', final: 'in_progress' });
+    const queue = userQueue({ ...base, state: done, manualChecks: {} });
+    expect(queue.filter((q) => q.kind === 'approval').map((q) => q.criterionId).sort()).toEqual(['final.accept', 'options.choice']);
+    const approved = userQueue({ ...base, state: done, manualChecks: { 'options.choice': true } });
+    expect(approved.filter((q) => q.kind === 'approval').map((q) => q.criterionId)).toEqual(['final.accept']);
+  });
+});
