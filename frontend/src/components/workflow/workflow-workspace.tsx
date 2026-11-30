@@ -115,7 +115,7 @@ import { assessKey, assessRunFor, claimAssess, releaseAssess, reportAssess, stop
 import { keepFound, webAccessOf } from '@/lib/workflow/web-found';
 import { goWaitingLine, latestObjectiveAssessment, objectiveNotRechecked, objectiveUnmet, executableNext } from '@/lib/workflow/objective';
 import { listProjectFacts, recordFacts, retireFact, supersedeFact } from '@/lib/supabase/facts';
-import { DECLINED, declinedByStage, declineFact, declineLine, declinePayload, declinesApproval, declinesOf } from '@/lib/workflow/declines';
+import { approvalOutranks, DECLINED, declinedByStage, declineFact, declineLine, declinePayload, declinesApproval, declinesOf } from '@/lib/workflow/declines';
 import { approverFor } from '@/lib/workflow/pending-decisions';
 import { dbErrorTechnical } from '@/lib/supabase/errors';
 import { writeDecision } from '@/lib/workflow/record-decision';
@@ -1544,7 +1544,7 @@ export function WorkflowWorkspace({
               return ids.length ? sectionsSinceApproval(stageVersionList, ids) : undefined;
             })(),
             // Every decline on record, also one a newer version has since moved past: "declined v5 · written v6" (L-348).
-            declined: [...declinesOf(events ?? []).values()].filter((d) => d.stageId === stage.id),
+            declined: [...declinesOf(events ?? []).values()].filter((d) => d.stageId === stage.id && !approvalOutranks(d, project, stageVersionList)),
           })
         : null,
     [stage, stageVersionList, evaluations, events, project.manual_checks, project.manual_check_versions, taskView.actionable, context.declined]
@@ -2537,7 +2537,7 @@ export function WorkflowWorkspace({
       steps: [...(go.priorSteps ?? []), ...go.steps], tasks: recommendations.tasks, onHold: taskView.onHold.length,
       versions: (id) => stageBundles[id]?.versions ?? [],
       outdated: (id) => outdatedRecord({ template, state, bundles: stageBundles, facts: project.facts, stageId: id }),
-      declines: [...declinesOf(events ?? []).values()],
+      declines: [...declinesOf(events ?? []).values()].filter((d) => !approvalOutranks(d, project, stageBundles[d.stageId]?.versions ?? [])),
     });
   }, [events, state, summariseSince, go.priorSteps, go.steps, recommendations.tasks, taskView.onHold.length, stageBundles, template, project.facts, context.declined]);
   const waitingQueue = useMemo(() => {

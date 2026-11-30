@@ -66,6 +66,8 @@ export function stageStatusSummary(input: {
   const no = input.declined?.[0];
   if (no) {
     line.declined = { version: no.versionNumber, by: no.by };
+    // The approval is named once, after the decline, as the earlier one it is (29 Nov pass).
+    line.approved = null;
     const before = numberOf(input.manualCheckVersions?.[no.criterionId]);
     if (typeof before === 'number' && before !== no.versionNumber) line.approvedBefore = before;
   }

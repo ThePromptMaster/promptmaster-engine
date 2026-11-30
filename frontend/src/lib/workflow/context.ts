@@ -249,7 +249,7 @@ export function buildStageContext(input: BuildContextInput): StageContext {
     // Approval is an event, not a mode the long-form machine happens to be in.
     outlineApproved: approvedOutlineVersionId(events) !== null,
     notApplicable: notApplicableNow(events, bundles),
-    declined: declinedNow(events, bundles),
+    declined: declinedNow(events, bundles, project),
     sections,
     findings,
     manualChecks: project.manual_checks ?? {},
