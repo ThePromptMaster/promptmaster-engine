@@ -190,6 +190,12 @@ def _setup_changes(raw: dict, req: RevisionFactsRequest) -> list[SetupChange]:
     return out
 
 
+def _named_in(by: str, instruction: str) -> bool:
+    """Whether the approver is named in the (normalised) instruction, "the" aside."""
+    who = _norm(re.sub(r"^\s*the\s+", "", by or "", flags=re.I))
+    return bool(who) and who in instruction
+
+
 def _additions(raw: dict, req: RevisionFactsRequest) -> list[NewStandingFact]:
     items = raw.get("additions")
     if not isinstance(items, list):
@@ -211,6 +217,12 @@ def _additions(raw: dict, req: RevisionFactsRequest) -> list[NewStandingFact]:
         # The verb decides first (an authority granting it is an approval, a
         # request word a request); the model's status only where the words don't.
         status, by = classify(statement, item.get("status"), item.get("authority"))
+        # An approval is someone's, in the user's own words (L-366, 28 Nov, Sean's Sable Transit:
+        # "approved for publishing" named no approver and was offered as an approval). With nobody
+        # named there, it goes back as an approval with no approver, which the review offers as a
+        # note, unticked, never recorded as an approval.
+        if status == "approval" and not _named_in(by, instruction):
+            by = ""
         request = status == "request"
         kind = "fact" if request else record_kind(str(item.get("kind") or "").strip().lower(), statement)
         if _norm(statement) in known or any(_norm(a.statement) == _norm(statement) for a in out):

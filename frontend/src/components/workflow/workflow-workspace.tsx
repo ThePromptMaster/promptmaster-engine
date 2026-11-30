@@ -1,7 +1,6 @@
 'use client';
 
 import { declineRipple, rippleKey } from '@/lib/workflow/decline-ripple';
-import { decisionWritten, DECISION_STATUS_OPERATION } from '@/lib/workflow/decision-status';
 import { ReviewRequests } from './review-requests';
 import { createReviewRequest, listReviewRequests, revokeReviewRequest, type ReviewRequest } from '@/lib/supabase/reviews';
 import { reviewerLabel, reviewsForStage, waitingReview } from '@/lib/workflow/reviews';
@@ -195,6 +194,7 @@ import { setRequestThinking } from '@/lib/api/thinking';
 import { setRequestLanguage } from '@/lib/api/language';
 import type { NewEvaluation, NewVersion } from '@/lib/supabase/versions';
 import { EventRecordedError, useProjectStore, type StageBundle } from '@/stores/project-store';
+import { withRecordedDecision } from '@/lib/workflow/decision-status';
 import { withAppliedInstructions } from '@/lib/workflow/applied-instructions';
 import { commitOutlineVersion, approvedOutlineVersionId, ensureOutlineArtifact } from '@/lib/supabase/outline';
 import type { Artifact, ArtifactVersion, Evaluation, Project, ProjectPatch, RoutineDecisions } from '@/types/project';
@@ -1348,40 +1348,8 @@ export function WorkflowWorkspace({
     elsewhere: outstandingOther,
   });
 
-  /**
-   * The record's "… decision pending." written as the decision now made, in a status-only version
-   * (L-346 follow-up). Its id, or null when the record states no pending decision for this approval.
-   */
-  const writeDecisionStatus = useCallback(
-    async (onStageId: string, criterionId: string, outcome: 'approved' | 'declined'): Promise<string | null> => {
-      const target = getStage(template, onStageId);
-      const criterion = target?.exit_criteria.find((c) => c.id === criterionId);
-      const head = stageBundles[onStageId]?.versions.at(-1);
-      if (!appendStageVersion || !target || !criterion || criterion.check !== 'manual' || criterion.authority === 'delegable' || !head?.content) return null;
-      const approver = approverFor(target, criterion, [project.objective, project.constraints].filter(Boolean).join('\n'));
-      const date = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-      const { content, changed } = decisionWritten(head.content, approver, outcome, head.version_number, date);
-      if (!changed) return null;
-      const created = await appendStageVersion(onStageId, target.label, {
-        content,
-        source_operation: DECISION_STATUS_OPERATION,
-        base_content: head.content,
-        instruction: `Decision status written from your ${outcome === 'approved' ? 'approval' : 'decline'} of v${head.version_number}.`,
-        model: project.model,
-        mode: modeForStage(project, target),
-        change_summary: `Decision status written from your ${outcome === 'approved' ? 'approval' : 'decline'} of v${head.version_number}; nothing else changed.`,
-      // The status line is all that changed: it reopens nothing after it (Juniper hand pass, 29 Nov:
-      // declining Shipping reopened Label Artwork through this save). What relied on the decision
-      // itself is reopened by the decline's own ripple.
-      }, undefined, { keepLaterStages: true });
-      const newId = (created as { id?: unknown } | null)?.id;
-      return typeof newId === 'string' ? newId : null;
-    },
-    [template, stageBundles, appendStageVersion, project]
-  );
-
   const handleToggleManual = useCallback(
-    async (id: string, checked: boolean, reason?: string, onStageId?: string) => {
+    async (id: string, checked: boolean, reason?: string, onStageId?: string, versionId?: string) => {
       // The stage the approval belongs to. Go's card can ask for one while
       // another stage is on the page, and the tick used to be stamped with the
       // viewed stage's version (12 Nov).
@@ -1392,15 +1360,12 @@ export function WorkflowWorkspace({
       // later ticks, and Requirements could never close again).
       const latest = useProjectStore.getState().project ?? project;
       const manual_checks = { ...(latest.manual_checks ?? {}), [id]: checked };
-      // Which version the approval was given on (19 Oct).
-      let head = stageBundles[at]?.versions.at(-1)?.id;
-      // "Committee decision pending." written from the approval itself, in a status-only version the
-      // approval is given on (28 Nov, L-346 follow-up): otherwise the approved text still says pending,
-      // and rewording it would ask for the approval again.
-      if (checked && head) {
-        const written = await writeDecisionStatus(at, id, 'approved').catch(() => null);
-        if (written) head = written;
-      }
+      // Which version the approval was given on (19 Oct): the one asked about when Go's question named
+      // it (L-363), else the current one. The text is left exactly as approved (L-364, 29 Nov, Sean's
+      // Silver Fen: a status-only version moved his v1 approval onto v2); views show the decision
+      // from the record where the record says it is pending (`withRecordedDecision`).
+      const versions = stageBundles[at]?.versions ?? [];
+      const head = (versionId ? versions.find((v) => v.id === versionId)?.id : undefined) ?? versions.at(-1)?.id;
       const others = Object.fromEntries(Object.entries(latest.manual_check_versions ?? {}).filter(([k]) => k !== id));
       onPatchProject({ manual_checks, manual_check_versions: checked && head ? { ...others, [id]: head } : others });
       // Approved with a major finding open: the reason goes on the decision trail.
@@ -1434,7 +1399,7 @@ export function WorkflowWorkspace({
         setTransitionError(e instanceof Error && e.message ? t('wsa.notClosedWhy', { message: e.message }) : t('wsa.notClosed'));
       }
     },
-    [project, onPatchProject, template, state, stageId, stage, context, flushProject, stageBundles, appendEvent, appendStageVersion, t, outstanding, writeDecisionStatus]
+    [project, onPatchProject, template, state, stageId, stage, context, flushProject, stageBundles, appendEvent, appendStageVersion, t, outstanding]
   );
 
   // "Routine decisions" (5 Oct). Written through before the event, because the
@@ -1956,13 +1921,13 @@ export function WorkflowWorkspace({
   // Go's answer path records a decline the way the stage's Decline does (L-347); defined below.
   const declineRef = useRef<((criterionId: string, stageId: string, by: string, note: string) => Promise<void>) | null>(null);
   // And an approval given there, as the checklist's Approve gives it (Cobalt hand pass, 29 Nov).
-  const approveRef = useRef<((criterionId: string, stageId: string, note: string) => Promise<void>) | null>(null);
+  const approveRef = useRef<((criterionId: string, stageId: string, note: string, versionId?: string) => Promise<void>) | null>(null);
   const go = useGoLoop({
     project,
     template,
     state,
     declineApproval: (criterionId, onStageId, by, note) => declineRef.current?.(criterionId, onStageId, by, note) ?? Promise.resolve(),
-    approveApproval: (criterionId, onStageId, note) => approveRef.current?.(criterionId, onStageId, note) ?? Promise.resolve(),
+    approveApproval: (criterionId, onStageId, note, versionId) => approveRef.current?.(criterionId, onStageId, note, versionId) ?? Promise.resolve(),
     // Go works the stage the project is on, never one the user is browsing.
     stage: getStage(template, state.current_stage_id),
     unsavedRows: stage && stage.renderer === 'review' && dirtyState?.dirty ? { stageId: stage.id, save: dirtyState.save } : null,
@@ -2160,17 +2125,16 @@ export function WorkflowWorkspace({
         payload: declinePayload({ criterionId, versionId: version.id, versionNumber: version.version_number, by, note }),
       });
       await recordFacts(project, [declineFact({ stage: target.label, approval: criterion.label, versionNumber: version.version_number, by, note, criterionId, versionId: version.id, stageId: onStageId })]);
-      // "Committee decision pending." written as declined, when it is the version declined (L-346 follow-up).
-      if (version.id === versions.at(-1)?.id) await writeDecisionStatus(onStageId, criterionId, 'declined').catch(() => null);
+      // The declined text is left as it was (L-364): views show the decline from the record.
       await onReload?.();
     },
-    [template, stageBundles, project, onPatchProject, flushProject, appendEvent, onReload, writeDecisionStatus]
+    [template, stageBundles, project, onPatchProject, flushProject, appendEvent, onReload]
   );
   useEffect(() => {
     declineRef.current = declineApproval;
   }, [declineApproval]);
   useEffect(() => {
-    approveRef.current = (criterionId, onStageId, note) => handleToggleManual(criterionId, true, `Approved at Go's question: ${note}`.slice(0, 300), onStageId);
+    approveRef.current = (criterionId, onStageId, note, versionId) => handleToggleManual(criterionId, true, `Approved at Go's question: ${note}`.slice(0, 300), onStageId, versionId);
   }, [handleToggleManual]);
   // What a decline makes untrue is reopened in code, once per decline (L-347 follow-up): a record that
   // still claims the approval, and, for a reviewer's decline written by the database, the declined
@@ -2500,11 +2464,11 @@ export function WorkflowWorkspace({
         );
     return changeSummary({
       template, state, events: events ?? [], since: shown.since, touched: shown.touched, outcomes, reapprove,
-      queue: project.status === 'finalized' ? [] : userQueue({ template, state, outstanding, bundles: stageBundles, manualChecks: project.manual_checks, routine: project.routine_decisions, kept: keptNow }),
-      manualChecks: project.manual_checks,
+      queue: project.status === 'finalized' ? [] : userQueue({ template, state, outstanding, bundles: stageBundles, manualChecks: context.manualChecks, routine: project.routine_decisions, kept: keptNow }),
+      manualChecks: context.manualChecks,
       sentBehind,
     });
-  }, [briefChange, settled, awaitedDecision, settledOutcomes, template, state, events, stageBundles, evaluations, context, reapprove, outstanding, project.manual_checks, project.routine_decisions, project.status, keptNow, sentBehind]);
+  }, [briefChange, settled, awaitedDecision, settledOutcomes, template, state, events, stageBundles, evaluations, context, reapprove, outstanding, project.routine_decisions, project.status, keptNow, sentBehind]);
   // Each stage's versions in stage order, for "since your last visit" to read what was redone.
   const sinceVersions = useMemo(
     () => Object.fromEntries(template.stages.map((st) => [st.id, (stageBundles[st.id]?.versions ?? []).map((v) => ({ version_number: v.version_number, created_at: v.created_at, source_operation: v.source_operation }))])),
@@ -2520,13 +2484,13 @@ export function WorkflowWorkspace({
       return changeSummary({
         template, state, events: events ?? [], since, touched, reapprove,
         outcomes: changeOutcomes(done, since, template.stages, (id) => stageBundles[id]?.versions ?? [], evaluations, (id) => context.openRows?.[id]?.length ?? 0, systemEvidence),
-        queue: project.status === 'finalized' ? [] : userQueue({ template, state, outstanding, bundles: stageBundles, manualChecks: project.manual_checks, routine: project.routine_decisions, kept: keptNow }),
-        manualChecks: project.manual_checks,
+        queue: project.status === 'finalized' ? [] : userQueue({ template, state, outstanding, bundles: stageBundles, manualChecks: context.manualChecks, routine: project.routine_decisions, kept: keptNow }),
+        manualChecks: context.manualChecks,
         sentBehind,
         writtenSince,
       });
     },
-    [template, state, events, reapprove, stageBundles, evaluations, context, project.status, project.manual_checks, project.routine_decisions, outstanding, keptNow, sentBehind]
+    [template, state, events, reapprove, stageBundles, evaluations, context, project.status, project.routine_decisions, outstanding, keptNow, sentBehind]
   );
   // The latest update, in the Go panel (L-321): what it touched, the tasks since, any blocked check.
   const latestUpdateNow = useMemo(() => {
@@ -2551,10 +2515,10 @@ export function WorkflowWorkspace({
     // A stop on a stage's own table is about its rows already.
     const ownTable = goNeed?.kind === 'decide_rows' || goNeed?.kind === 'triage_findings' ? goNeed.stageId : null;
     return restOfQueue(
-      userQueue({ template, state, outstanding, bundles: stageBundles, manualChecks: project.manual_checks, routine: project.routine_decisions, kept: keptNow }),
+      userQueue({ template, state, outstanding, bundles: stageBundles, manualChecks: context.manualChecks, routine: project.routine_decisions, kept: keptNow }),
       asking
     ).filter((q) => !(ownTable && q.kind === 'finding' && q.stageId === ownTable));
-  }, [queueStopHere, goNeed, goStopReason, template, state, outstanding, stageBundles, project.manual_checks, project.routine_decisions, project.status, keptNow]);
+  }, [queueStopHere, goNeed, goStopReason, template, state, outstanding, stageBundles, context.manualChecks, project.routine_decisions, project.status, keptNow]);
   const questionGroups = useQuestionGroups(project, waitingQueue, queueStopHere);
   const queueEntries = useMemo(() => mergeQueue(waitingQueue, questionGroups), [waitingQueue, questionGroups]);
   const goLeftForGo = useMemo(() => leftForGo(template, state), [template, state]);
@@ -2656,8 +2620,9 @@ export function WorkflowWorkspace({
       ? inputsChanged(blockedNow.inputs, stageInputs(project, stageBundles[state.current_stage_id]?.versions.at(-1)?.id))
       : null,
     canSkip: Boolean(currentStageDef?.transitions.allow_skip && currentStageDef.transitions.default_next),
+    // An approval given on an earlier version is open again (L-362): Go's question offers it.
     openApprovals: (currentStageDef?.exit_criteria ?? [])
-      .filter((c) => c.check === 'manual' && !project.manual_checks?.[c.id])
+      .filter((c) => c.check === 'manual' && !context.manualChecks?.[c.id])
       .map((c) => ({ id: c.id, label: c.label })),
     versionOf: Object.fromEntries(Object.entries(stageBundles).flatMap(([id, b]) => (b?.versions.length ? [[id, b.versions.at(-1)!.version_number]] : []))),
   };
@@ -3549,6 +3514,7 @@ export function WorkflowWorkspace({
             isCurrent={isCurrent}
             approvalPending={approvalPendingIds.has(stage.id)}
             hasDraft={Boolean(context.artifactNonEmpty[stage.id])}
+            awaitingApproval={reapprove[stage.id] ? { version: reapprove[stage.id].version, current: reapprove[stage.id].current } : null}
           />
           <StageStatusLine line={stageStatus} />
           <OutdatedNote record={outdatedHere} stageName={(id) => stageNameShown(id, 'short')} onOpenStage={(id) => setViewingStageId(id === state.current_stage_id ? null : id)} />
@@ -3933,6 +3899,8 @@ export function WorkflowWorkspace({
               >
               <StageRenderer
                 templateKey={template.key}
+                // The decision on record where the record says it is pending (L-364), shown only.
+                shownText={(v) => withRecordedDecision(v.content, { stage, versions: stageVersions, shown: v, project, declines: context.declined })}
                 hideStageActions={isCurrent}
                 onDirtyChange={setDirtyState}
                 stage={stage}

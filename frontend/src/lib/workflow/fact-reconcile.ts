@@ -19,6 +19,7 @@ import type { ProjectFact } from '@/types/project';
 import { answered, describeValue, timeRanges, valueMentions, type FactValues, type ValueMention } from './fact-values';
 import { currentFacts, isDecisionRecord } from './facts';
 import { aboutAnotherItem } from './item-labels';
+import { approversNamed, rolesNamed } from './approver-support';
 import { getLocale, tr } from '@/lib/i18n/store';
 
 /** Kinds a revision can change; a bare number is too easily something else. */
@@ -48,6 +49,12 @@ export interface FactChange {
    * as a request). An empty string when the approval names nobody.
    */
   approvedBy?: string;
+  /**
+   * An approval the model read in the instruction that names no approver in the user's own words
+   * (L-366, 28 Nov, Sean's Sable Transit: a chat note "approved for publishing" was put under
+   * Approvals recorded and ticked). Offered as a plain note, unticked; never recorded as an approval.
+   */
+  noted?: boolean;
   /**
    * Not a fact: the project's stored objective or constraints, rewritten as
    * the user's instruction asks (1 Nov, Sean, tattoo memo: the scope and the
@@ -374,11 +381,12 @@ export function isNewFact(c: FactChange): boolean {
  * (17 Oct, Sean, HARBOR: "Apply and update 6 facts" mixed facts, instructions
  * and statements that other information remained unchanged).
  */
-export type FactChangeGroup = 'setup' | 'changed' | 'new' | 'approval' | 'request';
+export type FactChangeGroup = 'setup' | 'changed' | 'new' | 'approval' | 'request' | 'noted';
 
 export function factChangeGroup(c: FactChange): FactChangeGroup {
   if (c.setup) return 'setup';
   if (!isNewFact(c)) return 'changed';
+  if (c.noted) return 'noted';
   if (c.approvedBy !== undefined) return 'approval';
   return c.request ? 'request' : 'new';
 }
@@ -389,7 +397,26 @@ export const FACT_CHANGE_GROUPS: ReadonlyArray<{ group: FactChangeGroup; label: 
   { group: 'new', label: 'New facts' },
   { group: 'approval', label: 'Approvals recorded' },
   { group: 'request', label: 'Requests noted (not approved)' },
+  { group: 'noted', label: 'Noted — not recorded as an approval' },
 ];
+
+/**
+ * Whether the user's own words name `approvedBy` as approving something (L-366): a person or a role
+ * the instruction gives as an approver. "Preserve the exact approved Friday version" names nobody
+ * ("the exact"), and "approved for publishing" names no one at all.
+ */
+export function approverInWords(approvedBy: string, words: string): boolean {
+  const bare = (x: string) => x.toLowerCase().replace(/^the\s+/, '').replace(/\s+/g, ' ').trim();
+  const who = bare(approvedBy);
+  if (!who || !words.trim()) return false;
+  const named = [...approversNamed(words), ...rolesNamed(words)].map(bare).filter(Boolean);
+  return named.some((n) => n === who || who.includes(n) || n.includes(who));
+}
+
+/** The changes the review starts unticked (L-366): a note that is not an approval is the user's to add. */
+export function initiallyKept(changes: readonly FactChange[]): Set<string> {
+  return new Set(changes.filter((c) => c.noted).map((c) => c.fact.id));
+}
 
 /** "the CEO", "the board", "Elena": a role takes "the", a name does not. */
 function approverName(by: string): string {
@@ -408,6 +435,8 @@ export function newFactNote(c: FactChange): string {
         : tr('fnote.approval', { from });
     case 'request':
       return tr('fnote.request', { from });
+    case 'noted':
+      return tr('fnote.noted', { from });
     default:
       return tr(c.fact.kind === 'requirement' ? 'fnote.newRequirement' : 'fnote.newFact', { from });
   }
@@ -475,7 +504,9 @@ export async function withMeaningChanges(
           fact: { id: `${NEW_PREFIX}${i}`, statement: '', subject: null, kind: a.kind === 'requirement' ? 'requirement' : 'fact' },
           changes: [{ kind: 'new', was: '', now: `from your instruction — “${a.quote}”` }],
           proposed: a.statement,
-          ...(a.approval ? { approvedBy: a.approved_by ?? '' } : a.request ? { request: true } : {}),
+          ...(a.approval
+            ? approverInWords(a.approved_by ?? '', said) ? { approvedBy: (a.approved_by ?? '').trim() } : { noted: true }
+            : a.request ? { request: true } : {}),
         }))
       : [];
     // A new fact that says what a changed value already says is offered once

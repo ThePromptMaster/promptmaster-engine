@@ -200,6 +200,12 @@ export interface StageRendererProps {
   readOnly: boolean;
 
   /**
+   * The text as shown to read, never as saved or edited (L-364): "Committee decision pending." read
+   * as the decision on record when it was made on this text. Absent: the saved text as it is.
+   */
+  shownText?: (version: { id: string; content: string }) => string;
+
+  /**
    * A finished table whose proposed statuses the user may still confirm
    * without reopening it (L-66): confirming changes no row's text or status.
    */

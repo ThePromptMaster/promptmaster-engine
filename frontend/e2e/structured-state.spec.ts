@@ -219,6 +219,11 @@ test('once the stage has its works, Go looks up what is listed instead of search
   await prompt.getByRole('button', { name: 'Approve' }).click();
   await expect(panel).toContainText('3 works added to this stage as "Retrieved by PromptMaster"', { timeout: 30_000 });
 
+  // The lookup saved v2, and the approval given on v1 is asked again on it (L-362): given, and Go resumes.
+  const needs = page.getByRole('region', { name: 'Go mode needs you' });
+  await expect(needs).toContainText('Literature v2', { timeout: 30_000 });
+  await needs.getByRole('button', { name: 'Approve and resume' }).click();
+
   // The second Check literature, asked with a query again.
   await expect(prompt).toContainText('Check literature', { timeout: 30_000 });
   await prompt.getByRole('button', { name: 'Approve' }).click();

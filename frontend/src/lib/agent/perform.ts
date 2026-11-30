@@ -40,7 +40,7 @@ import { askedOfStage, describeLines, isChangeNote, keepUnasked, structureDroppe
 import { notRemovedByUser } from '@/lib/workflow/removed-text';
 import { addedClaims, noInventedDetails, suppliedText } from '@/lib/workflow/fact-boundary';
 import { isDone } from '@/lib/workflow/types';
-import { approvalsOnEarlierVersion } from '@/lib/workflow/approvals';
+import { approvalsLeftBehind, approvalsOnEarlierVersion } from '@/lib/workflow/approvals';
 import { reservedApprovalAsked } from '@/lib/workflow/left-to-go-approvals';
 import { decisionClaimFindings, pendingOn } from '@/lib/workflow/decision-claims';
 import { deliverableDocument } from '@/lib/workflow/deliverable';
@@ -68,7 +68,7 @@ import type { StageArtifactBundle } from '@/lib/workflow/digest';
 import { buildStageDigest, dataFileBriefs, formatManuscript, summariseStageContent } from '@/lib/workflow/digest';
 import { parseAssessment, scaleForRequest, scaleFromSpec, serializeAssessment } from '@/lib/workflow/assess';
 import { stageContentForSummary, stageEvidence } from '@/lib/workflow/evidence';
-import { blocksCompletion, deliverableStage, describeOutstanding, evaluateStage, outstandingWork, projectState, remainingStages } from '@/lib/workflow/engine';
+import { blocksCompletion, deliverableStage, describeOutstanding, evaluateStage, outstandingWork, projectState, remainingStages, type OutstandingItem } from '@/lib/workflow/engine';
 import { describeBasis, executableNext, openWithNextLine, pausedLine, stillMet, type ObjectiveAssessment, type ObjectiveBasis } from '@/lib/workflow/objective';
 import { addedByRun, designAddedStage, mayAddStages, MAX_ADDED_PER_RUN, type AddedStage } from '@/lib/workflow/added-stages';
 import { creditStop, OUT_OF_CREDITS } from './credit-stop';
@@ -1862,6 +1862,8 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
       // The context was read before this save, so its measurements are of the
       // old text: they are taken from the new one (L-63).
       let evaluation = withFreshMeasurements(evaluateStage(ctx.template, target.id, ctx.context), measureStageContent(ctx.project, ctx.template, target, content).length > 0, stillUnmet);
+      // Approvals are read against the version just saved: one given on the old text no longer stands (L-362).
+      if (typeof versionId === 'string') evaluation = withApprovalsOnVersion(evaluation, ctx.project, target, ctx.bundles[target.id]?.versions ?? [], { id: versionId, content, source_operation: 'agent_revise' });
       const actor = stageMoveActor(ctx.run.policy, ctx.approvedByUser);
       if (staleClaims.length && !leftover.length) {
         return done(key, {
@@ -2597,11 +2599,33 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
       // is unmet does (C2).
       // A folder rule and a note the user has not chosen between hold the finish too (L-280).
       const label = (id: string) => ctx.template.stages.find((s) => s.id === id)?.label ?? id;
+      // An approval given on an earlier text is open work too (L-362, 29 Nov, Sean's Copper Fern: Go's
+      // log said v6 was explicitly approved and nothing was outstanding, while the approval was on v3).
+      const reapprovals = approvalsOnEarlierVersion(ctx.project, ctx.template, ctx.bundles);
       const open = outstandingWork(ctx.template, ctx.state, ctx.context, {
         inheritedMismatches: mismatchOutstanding(ctx.project.inherited, ctx.loadEvents ? await ctx.loadEvents() : [], label),
+        approvalsOnEarlier: reapprovals,
       }).filter(
         (i) => !(i.kind === 'unmet_blocking' && i.stageId === ctx.stage.id) && blocksCompletion(i)
       );
+      // All that is left is approvals given on an earlier version: the user is asked to give one on the
+      // version now current, by name and number, never told the objective is met.
+      const again = open.filter((i): i is Extract<OutstandingItem, { kind: 'approval_on_earlier_version' }> => i.kind === 'approval_on_earlier_version');
+      const firstAgain = again[0];
+      const againId = firstAgain?.criterionId;
+      if (ctx.deliverableDone && firstAgain && againId && again.length === open.length) {
+        const a = firstAgain;
+        const head = ctx.bundles[a.stageId]?.versions.at(-1);
+        const stageName = ctx.template.stages.find((x) => x.id === a.stageId)?.label ?? a.label;
+        const others = again.length > 1 ? ` Also awaiting approval: ${again.slice(1).map((x) => `${x.label} v${x.current}`).join(', ')}.` : '';
+        const reason = `Awaiting your approval of ${stageName} v${a.current}: "${a.approval}" was given on v${a.version}, and v${a.current} is the version now current.${others}`;
+        return done(key, {
+          status: 'succeeded', toolsUsed: [], changes: {},
+          output: `${reason} I will not call the objective met until it is given on the current version.`,
+          stop: { status: 'awaiting_decision', reason },
+          needs: { kind: 'tick_criterion', stageId: a.stageId, criterionId: againId, label: a.approval, authority: 'reserved', ...(head ? { checkedVersionId: head.id } : {}) },
+        });
+      }
       if (ctx.deliverableDone && open.length > 0) {
         // Each item without its own full stop: "…after this stage used it.." (27 Nov pass).
         const list = open.map((i) => describeOutstanding(i).replace(/\.+$/, '')).join('; ');
@@ -2919,6 +2943,29 @@ export function withFreshMeasurements(evaluation: StageEvaluation, measured: boo
   const fresh = stillUnmet.map((line, i) => ({ id: `measured.fresh.${i}`, label: line, satisfied: false, blocking: true, detail: line }));
   const unmet = [...others, ...fresh];
   return { ...evaluation, unmet, canAdvance: !unmet.some((c) => c.blocking) };
+}
+
+/**
+ * The evaluation with the stage's approvals read against the version just saved (L-362). The
+ * context was built before the save, when the approval was on the head: Go's repair of Copper
+ * Fern's memo then marked it complete on the v1 approval (29 Nov). An approval that does not stand
+ * for the new text is unmet, so the stage stays open, awaiting approval.
+ */
+export function withApprovalsOnVersion(
+  evaluation: StageEvaluation,
+  project: Parameters<typeof approvalsLeftBehind>[0],
+  stage: StageDefinition,
+  versions: Parameters<typeof approvalsLeftBehind>[2],
+  version: { id: string; content: string; source_operation?: string }
+): StageEvaluation {
+  const all = versions.some((v) => v.id === version.id)
+    ? versions
+    : [...versions, { id: version.id, content: version.content, version_number: (versions.at(-1)?.version_number ?? 0) + 1, source_operation: version.source_operation ?? 'agent_revise' }];
+  const behind = new Set(approvalsLeftBehind(project, stage, all, version));
+  if (!behind.size) return evaluation;
+  const criteria = evaluation.criteria.map((c) => (behind.has(c.id) ? { ...c, satisfied: false } : c));
+  const unmet = criteria.filter((c) => !c.satisfied);
+  return { ...evaluation, criteria, unmet, canAdvance: unmet.every((c) => !c.blocking) };
 }
 
 /** A stage's measured requirements that fail, as "Label — measured detail" (L-63). */

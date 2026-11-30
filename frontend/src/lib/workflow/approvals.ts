@@ -181,6 +181,8 @@ export function approvalsGiven(
 
 export interface ApprovalOnEarlierVersion {
   stageId: string;
+  /** The approval's criterion: what the gate leaves unmet until it is given again (L-362). */
+  criterionId: string;
   /** The stage's short name. */
   label: string;
   approval: string;
@@ -194,27 +196,6 @@ export interface ApprovalOnEarlierVersion {
 
 /** How Go writes a version under the routine-decision policy. */
 const GO_ROUTINE_OPERATIONS: ReadonlySet<string> = new Set(['agent_revise', 'agent_apply', 'continuation']);
-
-/**
- * The user's approval on this stage was given on an earlier version, and every
- * version since is Go's own routine repair (8 Nov; "without requiring me to …
- * repeatedly approve routine repairs"). It stays tied to the version it was
- * given on and is shown as such; it is not asked for again.
- */
-export function approvalStandsThroughRepairs(
-  project: Pick<Project, 'manual_checks' | 'manual_check_versions'>,
-  stage: Pick<WorkflowTemplate['stages'][number], 'exit_criteria'>,
-  versions: readonly Pick<ArtifactVersion, 'id' | 'source_operation'>[]
-): boolean {
-  const reserved = stage.exit_criteria.filter((c) => c.check === 'manual' && c.authority !== 'delegable');
-  if (!reserved.length) return false;
-  return reserved.every((c) => {
-    if (!project.manual_checks?.[c.id]) return false;
-    const at = versions.findIndex((v) => v.id === project.manual_check_versions?.[c.id]);
-    if (at < 0 || at === versions.length - 1) return false;
-    return versions.slice(at + 1).every((v) => GO_ROUTINE_OPERATIONS.has(v.source_operation));
-  });
-}
 
 /**
  * Approvals the user gave on an earlier text than the stage holds now (5 Nov:
@@ -250,10 +231,57 @@ export function approvalsOnEarlierVersion(
       const since = versions.filter((v) => v.version_number > on.version_number).map((v) => (v.change_summary ?? '').split('\n')[0].slice(0, 160)).filter(Boolean);
       const sections = sectionsSinceApproval(versions, [on.id]);
       out.push({
-        stageId: stage.id, label: stage.short_label || stage.label, approval: c.label, version: on.version_number, current: head.version_number,
+        stageId: stage.id, criterionId: c.id, label: stage.short_label || stage.label, approval: c.label, version: on.version_number, current: head.version_number,
         ...(since.length ? { since } : {}), ...(sections ? { sections: { changed: sections.changed, unchanged: sections.unchanged } } : {}),
       });
     }
+  }
+  return out;
+}
+
+/**
+ * The approvals that stand for the text each stage holds now (L-362, 29 Nov, Sean's Oak Lantern,
+ * Maple Clock and Copper Fern: v1 approved, v3 current, and the stage still said Complete). A tick
+ * counts for the version it was given on: the head, or a version with the head's exact text.
+ * An approval given on an earlier text is left unmet until it is given again, so the gate, Go and
+ * the checklist ask for it. The exceptions are `approvalsOnEarlierVersion`'s own: an approval Go
+ * may re-confirm under "handle them for me", and a decision made by choosing an option that only
+ * Go's routine repairs have written in since. A tick with no version on record is not guessed at.
+ */
+export function effectiveManualChecks(
+  project: Pick<Project, 'manual_checks' | 'manual_check_versions' | 'routine_decisions' | 'facts'>,
+  template: Pick<WorkflowTemplate, 'stages'>,
+  bundles: Record<string, StageArtifactBundle> | null | undefined
+): Record<string, boolean> {
+  const ticks = project.manual_checks ?? {};
+  const earlier = approvalsOnEarlierVersion(project, template, bundles);
+  if (!earlier.length) return ticks;
+  const out = { ...ticks };
+  for (const a of earlier) delete out[a.criterionId];
+  return out;
+}
+
+/**
+ * The stage's approvals that no longer stand once `version` is saved: what a step that has just
+ * saved a version reads, its context having been built before the save (L-362: Go's repair of
+ * Copper Fern's memo marked it complete on the v1 approval).
+ */
+export function approvalsLeftBehind(
+  project: Pick<Project, 'manual_checks' | 'manual_check_versions' | 'routine_decisions' | 'facts'>,
+  stage: Pick<WorkflowTemplate['stages'][number], 'exit_criteria'>,
+  versions: readonly Pick<ArtifactVersion, 'id' | 'version_number' | 'content' | 'source_operation'>[],
+  version: Pick<ArtifactVersion, 'id' | 'content'>
+): string[] {
+  const chosen = chosenFor(project.facts);
+  const out: string[] = [];
+  for (const c of stage.exit_criteria) {
+    if (c.check !== 'manual' || !project.manual_checks?.[c.id]) continue;
+    if (project.routine_decisions === 'handle' && c.authority === 'delegable') continue;
+    const on = versions.find((v) => v.id === project.manual_check_versions?.[c.id]);
+    if (!on || on.id === version.id || on.content === version.content) continue;
+    const since = versions.filter((v) => v.version_number > on.version_number);
+    if (chosen.has(c.id) && since.every((v) => GO_ROUTINE_OPERATIONS.has(v.source_operation))) continue;
+    out.push(c.id);
   }
   return out;
 }

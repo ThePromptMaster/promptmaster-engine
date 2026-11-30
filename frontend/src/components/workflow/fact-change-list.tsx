@@ -10,7 +10,7 @@ import { useT } from '@/lib/i18n/i18n-provider';
 import { useState } from 'react';
 
 import { recordFacts, supersedeFact } from '@/lib/supabase/facts';
-import { describeFactChange, FACT_CHANGE_GROUPS, factChangeGroup, isNewFact, newFactNote, newFactSource, type FactChange } from '@/lib/workflow/fact-reconcile';
+import { describeFactChange, FACT_CHANGE_GROUPS, factChangeGroup, initiallyKept, isNewFact, newFactNote, newFactSource, type FactChange } from '@/lib/workflow/fact-reconcile';
 import type { Project } from '@/types/project';
 
 export function FactChangeList({
@@ -92,7 +92,7 @@ export function FactReconcileNotice({
   onChanged?: () => Promise<unknown> | void;
 }) {
   const t = useT();
-  const [kept, setKept] = useState<ReadonlySet<string>>(() => new Set());
+  const [kept, setKept] = useState<ReadonlySet<string>>(() => initiallyKept(changes));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const updating = changes.filter((c) => !kept.has(c.fact.id));

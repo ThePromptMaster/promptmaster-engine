@@ -30,6 +30,7 @@ import { isCutSection } from '@/lib/jobs/continuation';
 import { deliverableDocument } from '@/lib/workflow/deliverable';
 import { recordStages } from '@/lib/workflow/record-set';
 import { recordStatus, type RecordStatus } from '@/lib/workflow/record-status';
+import { withRecordedDecision } from '@/lib/workflow/decision-status';
 import { recordFlags } from '@/lib/workflow/record-flags';
 import { decisionsPending } from '@/lib/workflow/pending-decisions';
 import { formatManuscript } from '@/lib/workflow/digest';
@@ -165,6 +166,11 @@ function flagLines(text: string, pending: ReturnType<typeof pendingIn>, project:
   return recordFlags(text, pending, brief).flatMap((f) => [`**${f.slice(0, 5)}**${f.slice(5)}`, '']);
 }
 
+/** The shown text with its "… decision pending." read as the decision on record, when made on it (L-364). */
+function decidedText(bundle: Pick<ExportBundle, 'project' | 'stages'> & Partial<Pick<ExportBundle, 'events'>>, stage: StageDefinition, shown: ArtifactVersion | null | undefined, content: string): string {
+  return withRecordedDecision(content, { stage, versions: bundle.stages[stage.id]?.versions ?? [], shown, project: bundle.project, declines: declinesIn(bundle) });
+}
+
 /** Each record's saved approval status, by stage id: what the packet prints under every record (L-355). */
 export function recordStatuses(bundle: Pick<ExportBundle, 'project' | 'template' | 'stages'> & Partial<Pick<ExportBundle, 'events'>>): Record<string, RecordStatus> {
   const out: Record<string, RecordStatus> = {};
@@ -187,7 +193,8 @@ function recordSetMarkdown(bundle: ExportBundle, records: readonly StageDefiniti
   let written = 0;
   for (const stage of records) {
     const status = statuses[stage.id];
-    const body = readerBody(project, head(stages[stage.id]?.versions)?.content ?? '').trim();
+    const shown = head(stages[stage.id]?.versions);
+    const body = readerBody(project, decidedText(bundle, stage, shown, shown?.content ?? '')).trim();
     if (body) written += 1;
     parts.push(`## ${stage.label}`, '', `_${status.line}_`, '', ...flagLines(body, pending, project), body ? nestHeadings(body) : '_Not written yet._', '');
   }
@@ -220,7 +227,7 @@ export function toManuscriptMarkdown(bundle: ExportBundle): string {
   const doc = deliverableDocument(template, stages as Parameters<typeof deliverableDocument>[1]);
   if (!doc) return '';
   const raw = doc.text;
-  const body = readerBody(project, raw);
+  const body = readerBody(project, doc.version ? decidedText(bundle, doc.stage, doc.version as ArtifactVersion, raw) : raw);
   if (!body.trim()) return '';
   // The sources the work cites, listed once at the end (31 Oct).
   const cited = /^\s*[{[]/.test(raw) ? '' : sourcesSection(body, project.sources);
@@ -341,7 +348,7 @@ export function toMarkdown(bundle: ExportBundle): string {
         ''
       );
     } else {
-      lines.push(current.content.trim(), '');
+      lines.push(decidedText(bundle, stage, current, current.content).trim(), '');
     }
 
     // Provenance sits under the content, not above it: the reader came for the

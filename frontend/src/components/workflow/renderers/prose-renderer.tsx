@@ -51,6 +51,7 @@ export function ProseRenderer({
   evaluating,
   evaluationError,
   readOnly,
+  shownText,
 }: StageRendererProps) {
   const active = useMemo(
     () => versions.find((v) => v.id === activeVersionId) ?? versions.at(-1) ?? null,
@@ -312,7 +313,7 @@ export function ProseRenderer({
             </>
           ) : (
             <>
-              <MarkdownOutput content={editing ? draft : content} />
+              <MarkdownOutput content={editing ? draft : active && shownText ? shownText({ id: active.id, content }) : content} />
               <SourcesCited content={editing ? draft : content} />
             </>
           )}

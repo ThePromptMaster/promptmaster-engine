@@ -289,7 +289,7 @@ export function ExitCriteriaChecklist({
                 {t('cl.approvedVersion', { approved: olderApprovals[c.id].approved, current: olderApprovals[c.id].current })}
               </span>
             )}
-            {c.satisfied && olderApprovals[c.id] && <ApprovalChanges v={olderApprovals[c.id]} />}
+            {manual && olderApprovals[c.id] && <ApprovalChanges v={olderApprovals[c.id]} />}
             {c.satisfied && decided[c.id] && (
               <span data-decided className="mt-0.5 block text-label leading-snug text-[var(--on-surface-variant)]">
                 {t('cl.decided', { choice: decided[c.id] })}

@@ -178,6 +178,27 @@ def separately_approved(text: str) -> bool:
     return bool(_SEPARATELY_APPROVED.search(text or ""))
 
 
+#: An approval the request requires of a version (L-366, 29 Nov, Sean's Copper Fern: "Require my
+#: explicit approval of the exact memo version at the final checkpoint" was sized concise, and the
+#: one-stage workflow has no approval to give).
+_REQUIRES_APPROVAL = re.compile(
+    r"\b(?:require|requires|required|need|needs|needed|get|obtain|wait\s+for|stop\s+for|pause\s+for)\s+"
+    r"(?:(?:my|our|the|an?|his|her|their|[A-Za-z][\w-]*(?:'s|’s))\s+){0,2}"
+    r"(?:explicit\s+|written\s+|formal\s+|final\s+)?(?:approval|sign-?off)\b"
+    r"|\b(?:approval|sign-?off)\s+(?:is|are)\s+(?:required|needed|mandatory)\b"
+    r"|\bapproval\s+of\s+(?:the\s+)?exact\b"
+    r"|\bexact[- ]version\s+approval\b"
+    r"|\b(?:approval|sign-?off)\s+(?:at|before)\s+(?:the\s+)?(?:final\s+)?checkpoint\b",
+    re.I,
+)
+
+
+def requires_approval(text: str) -> bool:
+    """The request requires someone's approval of the work before it is done (L-366)."""
+    return bool(_REQUIRES_APPROVAL.search(text or ""))
+
+
+APPROVAL_REASON = "The request requires an approval of the version, which the one-step answer cannot record."
 OUTREACH_REASON = "The request is emails to a list, each found, approved and sent."
 SEVERAL_REASON = "The request asks for several records, each written, kept and approved on its own."
 
@@ -215,6 +236,8 @@ def at_least_standard(size: SizeResponse, description: str) -> SizeResponse:
     # own, went into one document, L-344).
     if size.depth == "concise" and several_deliverables(description):
         return SizeResponse(depth="standard", reason=SEVERAL_REASON, by="rule")
+    if size.depth == "concise" and requires_approval(description):
+        return SizeResponse(depth="standard", reason=APPROVAL_REASON, by="rule")
     return size
 
 

@@ -222,6 +222,7 @@ export const sw: Record<keyof typeof en, string> = {
   'fcl.group.new': 'Taarifa mpya za hakika',
   'fcl.group.approval': 'Idhini zilizorekodiwa',
   'fcl.group.request': 'Maombi yaliyobainishwa (hayajaidhinishwa)',
+  'fcl.group.noted': 'Imeandikwa — haijarekodiwa kama idhini',
   'fcl.keptNote': 'Taarifa ya hakika isiyowekewa alama inabaki na thamani yake ya zamani, na mpya isiyowekewa alama hairekodiwi. Go inachukulia taarifa za hakika zilizokubaliwa kuwa za mamlaka, kwa hiyo inaweza kubadilisha rasimu irudi kulingana nazo.',
   'fcl.was': 'ilikuwa',
   'cfu.review_one': 'Kagua hoja moja baada ya nyingine',

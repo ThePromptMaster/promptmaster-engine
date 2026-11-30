@@ -41,6 +41,7 @@ export const ar: Record<keyof typeof en, string> = {
   'fnote.approvedBy': 'وافق عليه {by}، {from}',
   'fnote.approval': 'سُجّل موافقةً، {from}',
   'fnote.request': 'سُجّل طلبًا لا موافقة {from}',
+  'fnote.noted': 'لم يُذكر من وافق ولا النسخة ولا الاستخدام، فحُفظ كملاحظة {from}',
   'fnote.newFact': 'حقيقة جديدة {from}',
   'fnote.newRequirement': 'متطلب جديد {from}',
 };

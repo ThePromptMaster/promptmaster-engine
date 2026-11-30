@@ -15,6 +15,7 @@
  */
 
 import { declinedNow } from './declines';
+import { effectiveManualChecks } from './approvals';
 import { cutSections } from '@/lib/jobs/continuation';
 import { countNamedSections, parseOutlineDocument } from '@/lib/outline/model';
 import { approvedOutlineVersionId } from '@/lib/supabase/outline';
@@ -32,7 +33,7 @@ import { listedAmongParts, measure, parseRequirements, requirementLabel, require
 
 export interface BuildContextInput {
   template: WorkflowTemplate;
-  project: Pick<Project, 'objective' | 'audience' | 'constraints' | 'manual_checks'> & Partial<Pick<Project, 'output_format' | 'facts' | 'code_runs'>>;
+  project: Pick<Project, 'objective' | 'audience' | 'constraints' | 'manual_checks'> & Partial<Pick<Project, 'output_format' | 'facts' | 'code_runs' | 'manual_check_versions' | 'routine_decisions'>>;
   /** Per stage id: that stage's artifact and its versions. */
   bundles: Record<string, StageArtifactBundle>;
   /**
@@ -252,7 +253,13 @@ export function buildStageContext(input: BuildContextInput): StageContext {
     declined: declinedNow(events, bundles, project),
     sections,
     findings,
-    manualChecks: project.manual_checks ?? {},
+    // An approval counts for the version it was given on (L-362): given on an earlier text, it is
+    // left unmet until it is given again, so the stage reads Awaiting approval and Go asks for it.
+    manualChecks: effectiveManualChecks(
+      { manual_checks: project.manual_checks, manual_check_versions: project.manual_check_versions ?? {}, routine_decisions: project.routine_decisions ?? 'ask', facts: project.facts ?? [] } as Parameters<typeof effectiveManualChecks>[0],
+      template,
+      bundles
+    ),
   };
 }
 

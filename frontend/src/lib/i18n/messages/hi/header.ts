@@ -6,6 +6,8 @@ export const hi: Record<keyof typeof en, string> = {
   'stageHead.stuck': 'अटका हुआ',
   'stageHead.skipped': 'छोड़ा गया',
   'stageHead.stale': 'पुनर्जाँच की प्रतीक्षा',
+  'stageHead.awaitingApproval': 'स्वीकृति की प्रतीक्षा',
+  'stageHead.awaitingApprovalWhy': 'स्वीकृति v{version} पर दी गई थी; v{current} वर्तमान है और उसे अपनी स्वीकृति चाहिए।',
   'stageHead.leftOpen': 'खुला छोड़ा गया',
   'stageHead.reopened': 'फिर से खोला गया',
   'stageHead.draftApproval': 'ड्राफ़्ट पूरा · आपकी स्वीकृति बाकी',

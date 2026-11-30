@@ -67,8 +67,11 @@ describe('a version its own check faults is not ready (28 Nov, Sean, Harborlight
 
   it('with no verdict, only what holds finishing counts', () => {
     expect(readinessBlocking([stale], null)).toEqual([stale]);
-    const optional = { kind: 'approval_on_earlier_version', stageId: 'x', label: 'X', version: 1, current: 2 } as unknown as OutstandingItem;
+    const optional = { kind: 'pending_research', stageId: 'x', label: 'X', rows: [] } as unknown as OutstandingItem;
     expect(readinessBlocking([optional], null)).toEqual([]);
+    // An approval given on an earlier version holds Ready: the current one is not approved (L-362).
+    const reapprove = { kind: 'approval_on_earlier_version', stageId: 'x', label: 'X', version: 1, current: 2 } as unknown as OutstandingItem;
+    expect(readinessBlocking([reapprove], null)).toEqual([reapprove]);
   });
 });
 

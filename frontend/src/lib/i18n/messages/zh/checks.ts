@@ -41,6 +41,7 @@ export const zh: Record<keyof typeof en, string> = {
   'fnote.approvedBy': '由{by}批准，{from}',
   'fnote.approval': '记录为批准，{from}',
   'fnote.request': '记录为请求，而非批准 {from}',
+  'fnote.noted': '未写明批准人、版本或用途，因此记为备注 {from}',
   'fnote.newFact': '新事实 {from}',
   'fnote.newRequirement': '新要求 {from}',
 };

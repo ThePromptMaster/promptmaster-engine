@@ -65,7 +65,7 @@ import { documentSections, type ScopeKind } from './chat-scope';
 import type { StageChatMessage } from '@/lib/supabase/conversation';
 import type { NewVersion } from '@/lib/supabase/versions';
 import type { ArtifactVersion, Project } from '@/types/project';
-import { factChangeGroup, type FactChange } from '@/lib/workflow/fact-reconcile';
+import { factChangeGroup, initiallyKept, type FactChange } from '@/lib/workflow/fact-reconcile';
 import { FactChangeList, toggled } from './fact-change-list';
 import { LimitCounter } from '@/components/shared/limit-counter';
 import { INPUT_LIMITS } from '@/lib/projects/input-limits';
@@ -1275,7 +1275,7 @@ export function ProposalCard({
   onDiscard: () => void;
 }) {
   const t = useT();
-  const [kept, setKept] = useState<ReadonlySet<string>>(() => new Set());
+  const [kept, setKept] = useState<ReadonlySet<string>>(() => initiallyKept(factChanges ?? []));
   const updating = factChanges.filter((c) => !kept.has(c.fact.id)).map((c) => c.fact.id);
   return (
     <section

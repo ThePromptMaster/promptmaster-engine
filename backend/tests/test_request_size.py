@@ -284,3 +284,15 @@ def test_a_designed_stage_carries_no_version_number_in_its_name_or_sign_off():
     approvals = [s.approval for s in out.stages]
     assert "As operations lead, I approve Shipping Schedule exactly as written for internal planning" in approvals
     assert "I approve Label Artwork." in approvals
+
+
+def test_a_request_that_requires_an_approval_is_never_the_one_stage_workflow():
+    """L-366, 29 Nov, Sean's Copper Fern: an exact-version approval at the final checkpoint."""
+    from promptmaster.request_size import SizeResponse, at_least_standard, requires_approval
+
+    brief = ("Copper Fern — draft a short internal investment committee memo. Require my explicit approval "
+             "of the exact memo version at the final checkpoint.")
+    assert requires_approval(brief)
+    assert at_least_standard(SizeResponse(depth="concise", reason="short memo", by="model"), brief).depth == "standard"
+    assert not requires_approval("Show the approved budget in a short memo.")
+    assert at_least_standard(SizeResponse(depth="concise", reason="short memo", by="model"), "Draft a short memo.").depth == "concise"

@@ -742,7 +742,8 @@ export function progressCaptionText(
 ): string {
   const waiting = outstanding.some((o) => o.kind === 'go_waiting');
   // A stale stage is already counted "to go"; the rest is open on top of the stages.
-  const open = outstanding.filter((o) => blocksCompletion(o) && o.kind !== 'stale_stage' && o.kind !== 'go_waiting' && o.kind !== 'objective_not_rechecked').length;
+  // A re-approval is counted once, as one (L-362): it holds the finish but is not "still open" too.
+  const open = outstanding.filter((o) => blocksCompletion(o) && o.kind !== 'stale_stage' && o.kind !== 'go_waiting' && o.kind !== 'objective_not_rechecked' && o.kind !== 'approval_on_earlier_version').length;
   // A done stage to re-approve is counted as a stage (L-273); an approval on a stage not done is listed apart.
   const counted = new Set(progress.reapproveIds ?? []);
   const reconfirm = outstanding.filter((o) => o.kind === 'approval_on_earlier_version' && !counted.has(o.stageId)).length;
@@ -953,7 +954,7 @@ export type OutstandingItem =
   /** The check said not met and the work has changed since: it has to be checked again (5 Nov). */
   | { kind: 'objective_not_rechecked'; label: string }
   /** The user approved an earlier text than the stage holds now (5 Nov). Listed; it holds nothing up. */
-  | { kind: 'approval_on_earlier_version'; stageId: string; label: string; approval: string; version: number; current: number; sections?: { changed: string[]; unchanged: string[] } }
+  | { kind: 'approval_on_earlier_version'; stageId: string; criterionId?: string; label: string; approval: string; version: number; current: number; sections?: { changed: string[]; unchanged: string[] } }
   /**
    * A folder's rule and something said lower down disagree, and the user has
    * not chosen (24 Nov, L-280). It holds the finish, and the stages named in `held`.
@@ -977,7 +978,7 @@ export interface OutstandingExtras {
   /** The latest assessment said not met and the work has changed since (`objectiveNotRechecked`). */
   objectiveNotRechecked?: boolean;
   /** Approvals given on an earlier text than the stage holds now (`approvalsOnEarlierVersion`). */
-  approvalsOnEarlier?: readonly { stageId: string; label: string; approval: string; version: number; current: number }[];
+  approvalsOnEarlier?: readonly { stageId: string; criterionId?: string; label: string; approval: string; version: number; current: number }[];
   /** Mismatches between a folder's rule and something said lower down, not chosen yet (`mismatchOutstanding`). */
   inheritedMismatches?: readonly { conflictId: string; upper: MismatchLevel; rule: string; lower: MismatchLevel | null; note: string; held: string[] }[];
 }
@@ -1041,7 +1042,9 @@ export function outstandingWork(
     // stage moved past with something left open.
     const onIt = stage.id === state.current_stage_id && status !== 'stale';
     if ((onIt || (status === 'in_progress' && st?.left_open)) && ctx.artifactNonEmpty && ctx.manualChecks) {
-      const unmet = evaluateStage(template, stage.id, ctx as StageContext).unmet.filter((c) => c.blocking);
+      // An approval given on an earlier text is listed once, with its versions, below (L-362).
+      const again = new Set((extras.approvalsOnEarlier ?? []).filter((a) => a.stageId === stage.id && a.criterionId).map((a) => a.criterionId as string));
+      const unmet = evaluateStage(template, stage.id, ctx as StageContext).unmet.filter((c) => c.blocking && !again.has(c.id));
       if (unmet.length) out.push({ kind: 'unmet_blocking', stageId: stage.id, label, criteria: unmet.map((c) => c.label) });
     } else if (isDone(status)) {
       // A finished stage whose saved text fails a measured requirement is not
@@ -1180,8 +1183,9 @@ export function shownOutstanding(raw: OutstandingItem, locale: Locale, show: Out
 
 /** Whether an outstanding item holds up "Objective met" and plain "Finish project". Optional rows do not. */
 export function blocksCompletion(item: OutstandingItem): boolean {
-  // A repair after an approval is routine: said, but no reason asked to finish past it.
-  if (item.kind === 'check_says' || item.kind === 'approval_on_earlier_version' || item.kind === 'pending_research') return false;
+  // An approval stands for the version it was given on (L-362, 29 Nov, Sean's Copper Fern: "keep the
+  // stage awaiting approval until the current version is approved"): finishing past one asks why.
+  if (item.kind === 'check_says' || item.kind === 'pending_research') return false;
   return !('optional' in item && item.optional);
 }
 
@@ -1203,7 +1207,8 @@ export function openMajorFindings(items: readonly OutstandingItem[]): OpenFindin
  */
 export function outstandingBeyondCriteria(items: readonly OutstandingItem[], stageId: string): OutstandingItem[] {
   // The check's verdict on this stage is the bar's own status line, not "elsewhere".
-  return items.filter((i) => !((i.kind === 'unmet_blocking' || i.kind === 'check_says') && i.stageId === stageId));
+  // So is an approval given on its earlier text (L-362): it is one of its unmet criteria now.
+  return items.filter((i) => !((i.kind === 'unmet_blocking' || i.kind === 'check_says' || i.kind === 'approval_on_earlier_version') && i.stageId === stageId));
 }
 
 /** Items that are not on the given stage at all. */

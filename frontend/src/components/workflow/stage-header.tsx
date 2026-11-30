@@ -38,6 +38,11 @@ interface Props {
    */
   approvalPending?: boolean;
   hasDraft?: boolean;
+  /**
+   * A done stage whose approval was given on an earlier version (L-362, 29 Nov, Sean's Oak Lantern:
+   * "the stage header says Complete" with v1 approved and v3 current): the versions it is between.
+   */
+  awaitingApproval?: { version: number; current: number } | null;
   /** How this stage is worked, and where that came from (26 Nov). */
   thinking?: Thinking;
   /** The select's value for the project: 'auto' when PromptMaster chooses. */
@@ -46,7 +51,7 @@ interface Props {
   onPickThinking?: (value: string) => void;
 }
 
-export function StageHeader({ stage, status, skippedReason, position, onPickMode, currentMode, leftOpen, isCurrent = true, approvalPending = false, hasDraft = false, thinking, thinkingChoice, onPickThinking }: Props) {
+export function StageHeader({ stage, status, skippedReason, position, onPickMode, currentMode, leftOpen, isCurrent = true, approvalPending = false, hasDraft = false, awaitingApproval = null, thinking, thinkingChoice, onPickThinking }: Props) {
   const t = useT();
   const [showGuidance, setShowGuidance] = useState(true);
   const [changingThinking, setChangingThinking] = useState(false);
@@ -62,8 +67,12 @@ export function StageHeader({ stage, status, skippedReason, position, onPickMode
           : t('think.default', { mode: modeName });
   // The header said nothing for an open stage, so the rail's "open" tag was
   // the only place a left-open stage was named (1 Oct, item 1).
+  const done = status === 'complete' || status === 'completed_with_artifact';
   const statusLabel =
-    status === 'in_progress' && !isCurrent ? t(leftOpen ? 'stageHead.leftOpen' : 'stageHead.reopened') : STATUS_LABEL[status] ? t(STATUS_LABEL[status]!) : undefined;
+    done && awaitingApproval
+      ? t('stageHead.awaitingApproval')
+      : status === 'in_progress' && !isCurrent ? t(leftOpen ? 'stageHead.leftOpen' : 'stageHead.reopened') : STATUS_LABEL[status] ? t(STATUS_LABEL[status]!) : undefined;
+  const statusWhy = done && awaitingApproval ? t('stageHead.awaitingApprovalWhy', { version: awaitingApproval.version, current: awaitingApproval.current }) : undefined;
 
   // The check said "Draft completeness: complete" while the stage stayed open,
   // and only the checklist's caption said why (2 Oct, item 3).
@@ -81,7 +90,11 @@ export function StageHeader({ stage, status, skippedReason, position, onPickMode
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h2 className="text-headline text-[var(--on-surface)]">{stage.label}</h2>
         {statusLabel && (
-          <span className="rounded-full bg-[var(--surface-container-high)] px-2.5 py-0.5 text-label uppercase tracking-wide text-[var(--on-surface-variant)]">
+          <span
+            title={statusWhy}
+            data-awaiting-approval={statusWhy ? 'true' : undefined}
+            className={`rounded-full bg-[var(--surface-container-high)] px-2.5 py-0.5 text-label uppercase tracking-wide ${statusWhy ? 'text-[var(--pm-tertiary)]' : 'text-[var(--on-surface-variant)]'}`}
+          >
             {statusLabel}
           </span>
         )}

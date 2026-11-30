@@ -96,11 +96,16 @@ export function userQueue(input: {
   const outOfDate = input.outstanding.filter((o) => o.kind === 'stale_stage').map((o) => order.indexOf(o.stageId)).filter((at) => at >= 0);
   const firstOutOfDate = outOfDate.length ? Math.min(...outOfDate) : Infinity;
 
+  // A done stage whose approval was given on an earlier text waits on the user too (L-362, 29 Nov,
+  // Sean's Copper Fern: "keep the stage awaiting approval until the current version is approved").
+  const again = new Set(input.outstanding.flatMap((o) => (o.kind === 'approval_on_earlier_version' && o.criterionId ? [o.criterionId] : [])));
   for (const stage of template.stages) {
     const written = Boolean((input.bundles?.[stage.id]?.versions.at(-1)?.content ?? '').trim());
-    if (!written || !open(stage.id) || order.indexOf(stage.id) >= firstOutOfDate) continue;
+    const reapprove = stage.exit_criteria.some((c) => again.has(c.id));
+    if (!written || (!open(stage.id) && !reapprove) || order.indexOf(stage.id) >= firstOutOfDate) continue;
     for (const c of stage.exit_criteria) {
-      if (c.check !== 'manual' || input.manualChecks?.[c.id]) continue;
+      if (c.check !== 'manual' || (input.manualChecks?.[c.id] && !again.has(c.id))) continue;
+      if (!open(stage.id) && !again.has(c.id)) continue;
       if (c.authority === 'delegable' && input.routine === 'handle') continue;
       out.push({
         id: idOf('approval', stage.id, c.id), kind: 'approval', stageId: stage.id, stageLabel: label(stage.id),
