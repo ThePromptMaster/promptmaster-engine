@@ -3596,7 +3596,7 @@ export function WorkflowWorkspace({
           />
           <StageStatusLine line={stageStatus} />
           {viewedLine && (
-            <p data-viewed-version className="-mt-4 mb-4 text-label text-[var(--on-surface-variant)]">{viewedLine}</p>
+            <p data-viewed-version className="mt-1 mb-4 text-label text-[var(--on-surface-variant)]">{viewedLine}</p>
           )}
           <OutdatedNote record={outdatedHere} stageName={(id) => stageNameShown(id, 'short')} onOpenStage={(id) => (reapprove[id] || approvalPendingIds.has(id) ? showApproval(id) : openStage(id))} />
           <VersionConflictsNote conflicts={conflictsNow} stageName={(id) => stageNameShown(id, 'short')} onOpenStage={(id) => (reapprove[id] || approvalPendingIds.has(id) ? showApproval(id) : openStage(id))} />
