@@ -51,6 +51,33 @@ function endsCleanly(text: string): boolean {
 /** The start of a paragraph, as a key to find it again. */
 const keyOf = (p: string) => norm(p).slice(0, 60);
 
+/** A paragraph's word pairs: a changed date or figure touches a few; another paragraph shares few. */
+const pairsOf = (p: string) => {
+  const w = norm(p).match(/[\p{L}\p{N}]+/gu) ?? [];
+  return new Set(w.slice(1).map((x, i) => `${w[i]} ${x}`));
+};
+
+/**
+ * A paragraph is lost when nothing in the new text keeps it: not its opening, and no paragraph holding
+ * most of its word pairs. One whose dates or figures were changed is still there (30 Nov production pass,
+ * Cedar Span: a Final pack repair moving every date from March 1 to March 4 was refused twice as
+ * having "lost 8 paragraphs").
+ */
+function lostParagraphs(was: string, after: string): string[] {
+  const now = norm(after);
+  const kept = paragraphs(after).map(pairsOf);
+  return paragraphs(was).filter((p) => {
+    if (now.includes(keyOf(p))) return false;
+    const mine = pairsOf(p);
+    if (!mine.size) return false;
+    return !kept.some((k) => {
+      let shared = 0;
+      for (const w of mine) if (k.has(w)) shared += 1;
+      return shared / mine.size >= 0.6;
+    });
+  });
+}
+
 export interface IntegrityLoss {
   /** One line, in words: what the rewrite lost. */
   reason: string;
@@ -76,10 +103,8 @@ export function integrityLoss(before: string | null | undefined, after: string, 
     lost.push('its ending (the text stops mid-sentence)');
   }
 
-  const now = norm(after);
-
   if (TARGETED.test(said)) {
-    const gone = paragraphs(was).filter((p) => !now.includes(keyOf(p)));
+    const gone = lostParagraphs(was, after);
     if (gone.length > 2) lost.push(`${gone.length} paragraphs the instruction did not name`);
   }
 
