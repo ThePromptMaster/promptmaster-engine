@@ -146,10 +146,18 @@ export function returnTargets(input: {
   /** The stage's saved text: a return is offered only when it asks for more work. */
   stageText: string;
   steps: readonly { action_key: string; status: string }[];
+  /**
+   * Go's check of this stage's routine approval was refused on the current version, and the stage cannot
+   * revise itself: a check whose own accepted findings need changes in the records it checks (30 Nov
+   * production pass, Alder Dock: Go asked the user to confirm "the three documents are consistent" after
+   * its check said they were not, and the handoff was never written). It goes back to the records.
+   */
+  refusedApproval?: boolean;
 }): { id: string; label: string }[] {
   const { template, stage } = input;
-  if (template.key !== 'research' && !template.inquiry) return [];
-  if (input.policy !== 'autonomous' || input.routine !== 'handle' || !asksForMoreWork(input.stageText)) return [];
+  if (input.policy !== 'autonomous' || input.routine !== 'handle') return [];
+  const investigation = template.key === 'research' || Boolean(template.inquiry);
+  if (!(investigation && asksForMoreWork(input.stageText)) && !input.refusedApproval) return [];
   const made = input.steps.filter((s) => s.action_key === 'return_to_stage' && s.status === 'succeeded').length;
   if (made >= MAX_RETURNS) return [];
   return (stage.transitions.allow_return_to ?? [])

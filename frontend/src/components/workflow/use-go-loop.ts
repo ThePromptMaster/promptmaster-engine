@@ -1200,6 +1200,8 @@ export function useGoLoop(opts: Options) {
           template: o.template, stage: o.stage, policy: current.policy, routine,
           stageText: hasDraft ? (o.bundles[o.stage.id]?.versions.at(-1)?.content ?? '') : '',
           steps: [...priorStepsRef.current, ...stepsRef.current],
+          // A refused routine approval the stage cannot revise toward is fixed in the records it checks.
+          refusedApproval: commitRefused.length > 0 && !allowed.includes('revise_stage'),
         });
         // An answer that names going back is the user's return; Go carries it out (13 Oct).
         const userReturn = answeredReturn(o.template, o.stage, [...priorStepsRef.current, ...stepsRef.current]);

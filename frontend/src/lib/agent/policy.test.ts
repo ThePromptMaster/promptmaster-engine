@@ -1040,3 +1040,21 @@ describe('a setup stage gets one check (18 Nov, Sean, Executive Search: 4 checks
     expect(withoutPolish(['evaluate_stage', 'apply_findings', 'advance_stage'], 1, true, false, true)).toEqual(['advance_stage']);
   });
 });
+
+describe('a check whose routine approval was refused goes back to the records (30 Nov production pass, Alder Dock)', () => {
+  const stage = (id: string, back: string[]) => ({ id, label: id, transitions: { allow_return_to: back } });
+  const template = { key: 'custom_alder', stages: [stage('schedule', []), stage('roster', ['schedule']), stage('check', ['schedule', 'roster'])] } as never;
+  const check = (template as { stages: unknown[] }).stages[2] as never;
+  const base = { template, stage: check, policy: 'autonomous' as const, routine: 'handle' as const, stageText: 'i2: the roster labels the report location Supplied.', steps: [] };
+
+  it('outside an investigation, a refused approval offers the records the check may return to', () => {
+    expect(returnTargets(base)).toEqual([]);
+    expect(returnTargets({ ...base, refusedApproval: true }).map((t) => t.id)).toEqual(['schedule', 'roster']);
+  });
+  it('still only under Autonomous with routine decisions handed to Go, and within MAX_RETURNS', () => {
+    expect(returnTargets({ ...base, refusedApproval: true, policy: 'guided' })).toEqual([]);
+    expect(returnTargets({ ...base, refusedApproval: true, routine: 'ask' })).toEqual([]);
+    const steps = Array.from({ length: MAX_RETURNS }, () => ({ action_key: 'return_to_stage', status: 'succeeded' }));
+    expect(returnTargets({ ...base, refusedApproval: true, steps })).toEqual([]);
+  });
+});

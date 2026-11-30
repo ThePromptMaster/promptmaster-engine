@@ -440,7 +440,10 @@ def _format_state(inputs: PMInput, state: AgentState) -> str:
             + "; ".join(f"{t.id} ({t.label or t.id})" for t in state.return_targets)
             + ". Choose by what the saved work asks for. In an investigation: more runs or cases → the experiment "
             "stage; a different approach → the method stage; a missing source → the literature stage; another "
-            "explanation → the alternatives stage. Going back is one response among others, not a reflex."
+            "explanation → the alternatives stage. After a check whose routine approval was refused because its "
+            "own accepted findings need changes in the records it checks → the earliest record those findings are "
+            "about, with the findings for that record as the reason; the check is redone once the records are. "
+            "Going back is one response among others, not a reflex."
         )
     if state.answer_return is not None and state.answer_return.stages:
         # 6 Nov, production pass: on Final review the answer was "keep every word
