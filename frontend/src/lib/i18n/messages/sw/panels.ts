@@ -84,6 +84,7 @@ export const sw: Record<keyof typeof en, string> = {
   'lu.label': 'Sasisho la karibuni',
   'lu.title': 'Sasisho la karibuni',
   'lu.recorded': 'Imerekodiwa: {what}',
+  'lu.approvalsSaved': 'Idhini imehifadhiwa: {list}.',
   'lu.more_one': 'na {count} zaidi',
   'lu.more_other': 'na {count} zaidi',
   'lu.blocked': '{stage}: ukaguzi umezuiwa. Thibitisha {stage} ya sasa kabla ya kuitumia.',

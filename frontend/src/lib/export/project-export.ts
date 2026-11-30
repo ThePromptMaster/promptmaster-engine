@@ -29,8 +29,9 @@ import { parseAssessment, sortByVerdict } from '@/lib/workflow/assess';
 import { isCutSection } from '@/lib/jobs/continuation';
 import { deliverableDocument } from '@/lib/workflow/deliverable';
 import { recordStages } from '@/lib/workflow/record-set';
-import { recordStatus, type RecordStatus } from '@/lib/workflow/record-status';
+import { recordReady, recordStatus, type RecordStatus } from '@/lib/workflow/record-status';
 import { withRecordedDecision } from '@/lib/workflow/decision-status';
+import { versionHref, withVersionLinks } from '@/lib/workflow/version-refs';
 import { recordFlags } from '@/lib/workflow/record-flags';
 import { decisionsPending } from '@/lib/workflow/pending-decisions';
 import { formatManuscript } from '@/lib/workflow/digest';
@@ -171,11 +172,25 @@ function decidedText(bundle: Pick<ExportBundle, 'project' | 'stages'> & Partial<
   return withRecordedDecision(content, { stage, versions: bundle.stages[stage.id]?.versions ?? [], shown, project: bundle.project, declines: declinesIn(bundle) });
 }
 
+/** The text with each other record's "vN" a link to that saved version, and "(now vM)" when newer (L-381). */
+function linkedText(bundle: Pick<ExportBundle, 'project' | 'template' | 'stages'>, stageId: string, text: string): string {
+  const current = Object.fromEntries(bundle.template.stages.flatMap((s) => {
+    const n = bundle.stages[s.id]?.versions.at(-1)?.version_number;
+    return n ? [[s.id, n]] : [];
+  }));
+  return withVersionLinks(text, { projectId: bundle.project.id, template: bundle.template, current, ownStageId: stageId });
+}
+
+/** The stage waits for a recheck in the state the bundle carries (L-378). */
+function isStaleIn(bundle: Partial<Pick<ExportBundle, 'state'>>, stageId: string): boolean {
+  return bundle.state?.stages?.[stageId]?.status === 'stale';
+}
+
 /** Each record's saved approval status, by stage id: what the packet prints under every record (L-355). */
-export function recordStatuses(bundle: Pick<ExportBundle, 'project' | 'template' | 'stages'> & Partial<Pick<ExportBundle, 'events'>>): Record<string, RecordStatus> {
+export function recordStatuses(bundle: Pick<ExportBundle, 'project' | 'template' | 'stages'> & Partial<Pick<ExportBundle, 'events' | 'state'>>): Record<string, RecordStatus> {
   const out: Record<string, RecordStatus> = {};
   const declines = declinesIn(bundle);
-  for (const stage of bundle.template.stages) out[stage.id] = recordStatus(stage, bundle.stages[stage.id]?.versions ?? [], bundle.project, declines);
+  for (const stage of bundle.template.stages) out[stage.id] = recordStatus(stage, bundle.stages[stage.id]?.versions ?? [], bundle.project, declines, isStaleIn(bundle, stage.id));
   return out;
 }
 
@@ -194,15 +209,22 @@ function recordSetMarkdown(bundle: ExportBundle, records: readonly StageDefiniti
   for (const stage of records) {
     const status = statuses[stage.id];
     const shown = head(stages[stage.id]?.versions);
-    const body = readerBody(project, decidedText(bundle, stage, shown, shown?.content ?? '')).trim();
+    const body = readerBody(project, linkedText(bundle, stage.id, decidedText(bundle, stage, shown, shown?.content ?? ''))).trim();
     if (body) written += 1;
     parts.push(`## ${stage.label}`, '', `_${status.line}_`, '', ...flagLines(body, pending, project), body ? nestHeadings(body) : '_Not written yet._', '');
   }
   if (!written) return '';
+  // Ready to use, or what holds it (L-378): approved where approval is asked, and not awaiting a recheck.
   const table = [
-    '| Record | Current version | Approval |',
-    '|---|---|---|',
-    ...records.map((s) => `| ${cell(s.label)} | ${statuses[s.id].current ? `v${statuses[s.id].current}` : 'not written yet'} | ${cell(statuses[s.id].approval || '—')} |`),
+    '| Record | Current version | Approval | Ready |',
+    '|---|---|---|---|',
+    // Each version a link to the saved version itself (L-381): the current one, and the one approved.
+    ...records.map((s) => {
+      const st = statuses[s.id];
+      const current = st.current ? `[v${st.current}](${versionHref(project.id, s.id, st.current)})` : 'not written yet';
+      const approved = st.approvedOn && st.approvedOn !== st.current ? ` ([open v${st.approvedOn}](${versionHref(project.id, s.id, st.approvedOn)}))` : '';
+      return `| ${cell(s.label)} | ${current} | ${cell(st.approval || '—')}${approved} | ${recordReady(st) ? 'Ready' : st.stale ? 'Not yet: awaiting recheck' : 'Not yet: awaiting approval'} |`;
+    }),
   ];
   const all = parts.join('\n');
   const cited = sourcesSection(all, project.sources);
@@ -232,7 +254,7 @@ export function toManuscriptMarkdown(bundle: ExportBundle): string {
   // The sources the work cites, listed once at the end (31 Oct).
   const cited = /^\s*[{[]/.test(raw) ? '' : sourcesSection(body, project.sources);
   // The approval the deliverable asks for, as saved, when it asks for one (L-355).
-  const status = doc.stage.renderer === 'prose' || doc.stage.renderer === 'list' ? recordStatus(doc.stage, stages[doc.stage.id]?.versions ?? [], project, declinesIn(bundle)) : null;
+  const status = doc.stage.renderer === 'prose' || doc.stage.renderer === 'list' ? recordStatus(doc.stage, stages[doc.stage.id]?.versions ?? [], project, declinesIn(bundle), isStaleIn(bundle, doc.stage.id)) : null;
   const line = status && status.kind !== 'none' ? `_${status.line}_\n\n` : '';
   const flags = /^\s*[{[]/.test(raw) ? [] : flagLines(body, pendingIn(bundle), project);
   return `# ${project.title || 'Untitled project'}
@@ -360,7 +382,7 @@ export function toMarkdown(bundle: ExportBundle): string {
     ].filter(Boolean);
     lines.push(`_${provenance.join(' · ')}_`, '', `_${stampFor(stage.id, current)}_`, '');
     // The approval as saved, the line every export prints (L-355).
-    const approval = recordStatus(stage, versions, project, declinesIn(bundle));
+    const approval = recordStatus(stage, versions, project, declinesIn(bundle), isStaleIn(bundle, stage.id));
     if (approval.kind !== 'none') lines.push(`_Approval: ${approval.approval}_`, '');
     // A record's own words, not a review's table quoting them.
     if (stage.renderer === 'prose' || stage.renderer === 'list') lines.push(...flagLines(current.content, pending, project));

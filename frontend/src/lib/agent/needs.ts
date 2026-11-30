@@ -1046,6 +1046,8 @@ export function needsUser(input: {
   openElsewhere?: readonly OpenRow[];
   /** A choice an earlier stage still waits for (`earlierChoiceWaiting`): asked before this stage's own sign-off. */
   earlierChoice?: EarlierChoice | null;
+  /** Records approved one by one: an approval left is held while later records are drafted (L-379). */
+  holdApprovals?: boolean;
 }): NeedsUser | null {
   const { state, stage, facts, stageEvaluation, allowed, policy, outlineStageId } = input;
 
@@ -1147,6 +1149,9 @@ export function needsUser(input: {
     input.routine === 'handle' &&
     allowed.includes('revise_stage') &&
     blockingUnmet.some((c) => (input.commitTried ?? []).includes(c.id) && authorityOf(stage, c.id) === 'delegable');
+  // A record whose only open item is its approval is held, not stopped at, while the records after it are
+  // still to draft (L-379): the approval waits in the list of what waits on the user.
+  if (input.holdApprovals && blockingUnmet.length > 0 && blockingUnmet.every((c) => c.manual) && allowed.includes('advance_stage')) return null;
   if (blockingUnmet.length > 0 && blockingUnmet.every((c) => c.manual) && !workLeft && !repairable) {
     // The user's own decisions first; a routine one is asked only when the policy says ask.
     const c = [...blockingUnmet].sort((a, b) => Number(authorityOf(stage, a.id) === 'delegable') - Number(authorityOf(stage, b.id) === 'delegable'))[0];

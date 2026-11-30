@@ -2190,7 +2190,9 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
       const e = res.evaluation;
       return done(key, {
         status: 'succeeded', toolsUsed: ['model'], changes: { version_ids: [version.id] },
-        output: `Alignment ${e.alignment.score} · Clarity ${e.clarity.score} · Drift ${e.drift.score}` +
+        // The version checked, so a result read later says which one it was about (L-380, 29 Nov, Sean's
+        // Copper Fern: "With v5 current and v3 approved, Go's summary still called v3 current").
+        output: `Checked ${ctx.stage.label} v${version.version_number}: Alignment ${e.alignment.score} · Clarity ${e.clarity.score} · Drift ${e.drift.score}` +
           (e.findings?.length ? ` · ${e.findings.length} finding(s)` : '') +
           (e.interpretation?.bullets.length ? `\n\n${e.interpretation.label}:\n${e.interpretation.bullets.map((l) => `- ${l}`).join('\n')}` : ''),
       });

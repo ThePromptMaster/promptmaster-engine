@@ -132,6 +132,7 @@ export const ar: Record<keyof typeof en, string> = {
   'cl.routine': 'روتيني',
   'cl.approvedVersion': 'الموافق عليها v{approved} · الحالية v{current}',
   'cl.whatChanged': 'ما تغيّر منذ v{approved}، النسخة التي وافقت عليها',
+  'cl.whatChangedGo': 'ما الذي تغيّر منذ v{approved}، النسخة التي وافق عليها Go وفق سياستك للقرارات الروتينية',
   'cl.committed': 'اعتُمد وفق سياستك للقرارات الروتينية، بعد التحقق من: {what}',
   'cl.committedOn': '(أُعطيت على v{given}؛ الإصدار الحالي هو v{current}.)',
   'cl.title': 'لإنهاء هذه المرحلة',

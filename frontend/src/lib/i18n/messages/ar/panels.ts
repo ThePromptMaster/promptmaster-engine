@@ -84,6 +84,7 @@ export const ar: Record<keyof typeof en, string> = {
   'lu.label': 'آخر تحديث',
   'lu.title': 'آخر تحديث',
   'lu.recorded': 'سُجّل: {what}',
+  'lu.approvalsSaved': 'حُفظت الموافقة: {list}.',
   'lu.more_one': 'و{count} أخرى',
   'lu.more_other': 'و{count} أخرى',
   'lu.blocked': '{stage}: الفحص متوقف. أكّد {stage} الحالي قبل العمل به.',

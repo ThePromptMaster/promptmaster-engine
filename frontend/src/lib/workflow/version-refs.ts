@@ -188,3 +188,45 @@ export function refreshVersionRefs(text: string, conflicts: readonly VersionConf
   }
   return { text: lines.join('\n'), changed };
 }
+
+/** A link to one saved version of a stage: opens the project on that stage, at that version (L-381). */
+export function versionHref(projectId: string, stageId: string, version: number): string {
+  return `/projects/${projectId}?stage=${encodeURIComponent(stageId)}&v=${version}`;
+}
+
+/**
+ * The text as read, with each "<Record> vN" another record of the project names turned into a link to that
+ * saved version, and "(now vM)" after it when a newer version exists (L-381, 29 Nov, Sean's Cedar Ridge:
+ * "Could the handoff link straight to the saved current records and the exact approved version? I'd also
+ * like the brief to use the saved version reference so it stays in sync."). Display only: the saved text
+ * is never changed. LaTeX and code are left as they are.
+ */
+export function withVersionLinks(
+  text: string,
+  input: {
+    projectId: string;
+    template: Pick<WorkflowTemplate, 'stages'>;
+    /** Each stage's current version number. */
+    current: Readonly<Record<string, number>>;
+    /** The stage whose text this is: its own version label is its own. */
+    ownStageId?: string;
+  }
+): string {
+  if (!text || /\\(?:documentclass|begin\{)|```/.test(text)) return text;
+  const targets = input.template.stages
+    .filter((s) => s.id !== input.ownStageId && input.current[s.id])
+    .flatMap((s) => namesOf(s).map((name) => ({ id: s.id, name })))
+    .sort((a, b) => b.name.length - a.name.length);
+  if (!targets.length) return text;
+  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = new RegExp(`(?<![\\[\\w])(${targets.map((t) => esc(t.name)).join('|')})(\\s+|\\s*\\|\\s*)(v|version\\s+)(\\d{1,3})\\b(?!\\])`, 'g');
+  return text.replace(pattern, (whole, name: string, gap: string, prefix: string, num: string) => {
+    const target = targets.find((t) => t.name.toLowerCase() === name.toLowerCase());
+    if (!target) return whole;
+    const n = Number(num);
+    const now = input.current[target.id];
+    if (!now || n > now) return whole;
+    const link = `[${name}${gap}${prefix}${num}](${versionHref(input.projectId, target.id, n)})`;
+    return n < now ? `${link} (now [v${now}](${versionHref(input.projectId, target.id, now)}))` : link;
+  });
+}

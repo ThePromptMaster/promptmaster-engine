@@ -367,7 +367,7 @@ export async function projectAttention(projectIds: readonly string[]): Promise<M
   const supabase = createClient();
   const [{ data: events }, { data: runs }] = await Promise.all([
     supabase.from('workflow_events').select('project_id, type, payload, seq').in('type', ['project_finalized', 'project_reopened']).in('project_id', projectIds as string[]).order('seq', { ascending: true }),
-    supabase.from('agent_runs').select('project_id, status, stop_reason, created_at').in('project_id', projectIds as string[]).order('created_at', { ascending: false }).limit(400),
+    supabase.from('agent_runs').select('project_id, status, stop_reason, needs, created_at').in('project_id', projectIds as string[]).order('created_at', { ascending: false }).limit(400),
   ]);
   const last = new Map<string, { type: string; payload: Record<string, unknown> | null }>();
   for (const e of (events ?? []) as { project_id: string; type: string; payload: Record<string, unknown> | null }[]) last.set(e.project_id, e);
@@ -375,12 +375,27 @@ export async function projectAttention(projectIds: readonly string[]): Promise<M
     const open = Array.isArray(e.payload?.open_approvals) ? (e.payload!.open_approvals as unknown[]).filter((x): x is string => typeof x === 'string') : [];
     if (e.type === 'project_finalized' && open.length) out.set(id, { kind: 'closed_pending', why: open.join('; ') });
   }
+  type Run = { project_id: string; status: string; stop_reason: string | null; needs: Record<string, unknown> | null };
+  const latest: Run[] = [];
   const seen = new Set<string>();
-  for (const r of (runs ?? []) as { project_id: string; status: string; stop_reason: string | null }[]) {
+  for (const r of (runs ?? []) as Run[]) {
     if (seen.has(r.project_id)) continue;
     seen.add(r.project_id);
     if (out.has(r.project_id) || last.get(r.project_id)?.type === 'project_finalized') continue;
-    if ((r.status === 'awaiting_decision' || r.status === 'blocked') && (r.stop_reason ?? '').trim()) out.set(r.project_id, { kind: 'needs_attention', why: (r.stop_reason ?? '').slice(0, 300) });
+    if ((r.status === 'awaiting_decision' || r.status === 'blocked') && (r.stop_reason ?? '').trim()) latest.push(r);
+  }
+  // A stop for an approval the user has since given on the version Go asked about is answered: the
+  // project waits only for Resume (30 Nov production pass: Copper Fern, approved on v8 by a tick, still
+  // read "Needs attention").
+  const asked = latest.filter((r) => r.needs?.kind === 'tick_criterion' && typeof r.needs.criterionId === 'string' && typeof r.needs.checkedVersionId === 'string');
+  const given = new Map<string, Record<string, string>>();
+  if (asked.length) {
+    const { data: rows } = await supabase.from('projects').select('id, manual_check_versions').in('id', asked.map((r) => r.project_id));
+    for (const p of (rows ?? []) as { id: string; manual_check_versions: Record<string, string> | null }[]) given.set(p.id, p.manual_check_versions ?? {});
+  }
+  for (const r of latest) {
+    const answered = r.needs?.kind === 'tick_criterion' && given.get(r.project_id)?.[String(r.needs.criterionId)] === r.needs.checkedVersionId;
+    if (!answered) out.set(r.project_id, { kind: 'needs_attention', why: (r.stop_reason ?? '').slice(0, 300) });
   }
   return out;
 }
