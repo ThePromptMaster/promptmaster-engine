@@ -10,6 +10,7 @@ export const sw: Record<keyof typeof en, string> = {
   "tw:A reviewer answered": "Mkaguzi amejibu",
   "tw:Your change reopened later stages": "Badiliko lako limefungua tena hatua zinazofuata",
   "tw:Checked after a change and kept": "Imekaguliwa baada ya badiliko na kubaki",
+  "tw:Revision saved; approval pending": "Marekebisho yamehifadhiwa; idhini inasubiriwa",
   'tw:Objective is stated': 'Lengo limeelezwa',
   'tw:I am satisfied it says what success looks like': 'Nimeridhika kwamba linaeleza mafanikio yanavyoonekana',
   'tw:I am satisfied it says what is out of scope': 'Nimeridhika kwamba linaeleza kilicho nje ya wigo',

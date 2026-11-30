@@ -10,6 +10,7 @@ export const ar: Record<keyof typeof en, string> = {
   "tw:A reviewer answered": "ردّ المراجع",
   "tw:Your change reopened later stages": "أعاد تغييرك فتح مراحل لاحقة",
   "tw:Checked after a change and kept": "رُوجع بعد تغيير وأُبقي",
+  "tw:Revision saved; approval pending": "حُفظت المراجعة؛ الموافقة معلّقة",
   'tw:Objective is stated': 'الهدف مذكور',
   'tw:I am satisfied it says what success looks like': 'أنا مقتنع بأنه يذكر كيف يبدو النجاح',
   'tw:I am satisfied it says what is out of scope': 'أنا مقتنع بأنه يذكر ما هو خارج النطاق',

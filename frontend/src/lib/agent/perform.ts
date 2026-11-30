@@ -1912,7 +1912,12 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
         const unmet = evaluation.unmet.filter((c) => !recommitted.includes(c.id));
         evaluation = { ...evaluation, unmet, canAdvance: unmet.every((c) => !c.blocking) };
       }
-      if (evaluation.canAdvance && typeof versionId === 'string') {
+      // Repaired, with only the user's approval of the new version left (L-362 follow-up, 30 Nov production
+      // pass on Copper Fern: the stage stayed "awaiting recheck", Go repaired it again and stopped as a failed
+      // repair). The revision is finished and recorded as such, with the approval pending on it, as Sean
+      // asked: "The timeline can record that the revision finished while approval is still pending."
+      const onlyApprovalLeft = !evaluation.canAdvance && evaluation.unmet.filter((c) => c.blocking).every((c) => c.manual && target.exit_criteria.find((x) => x.id === c.id)?.authority !== 'delegable');
+      if ((evaluation.canAdvance || onlyApprovalLeft) && typeof versionId === 'string') {
         if (ctx.setStageSummary) {
           const summary = summariseStageContent(target, content);
           if (summary) await ctx.setStageSummary(target.id, summary).catch(() => undefined);
@@ -1926,6 +1931,7 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
           payload: {
             evidence_version_id: versionId,
             repaired_after: why,
+            ...(onlyApprovalLeft ? { awaiting_approval: true } : {}),
             ...(actor === 'user' && ctx.approvedByUser ? { via: 'go_approve' } : {}),
           },
         });
@@ -1933,9 +1939,11 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
       }
       return done(key, {
         status: 'succeeded', toolsUsed: ['model'],
-        changes: typeof versionId === 'string' ? { version_ids: [versionId], stage_closed: evaluation.canAdvance } : { stage_closed: false },
+        changes: typeof versionId === 'string' ? { version_ids: [versionId], stage_closed: evaluation.canAdvance || onlyApprovalLeft } : { stage_closed: false },
         output: [(triaged.length ? `Decided ${triaged.length} routine finding${triaged.length === 1 ? '' : 's'} it raised, under your routine-decision policy. ` : '') + (evaluation.canAdvance
           ? `Repaired ${target.label} (${why}) — saved as a new version and marked complete again; the earlier version is kept.`
+          : onlyApprovalLeft
+          ? `Repaired ${target.label} (${why}) — saved as a new version; the revision is finished, and your approval is asked on it: ${evaluation.unmet.filter((c) => c.blocking).map((c) => `"${c.label}"`).join('; ')}.`
           : `Repaired ${target.label} (${why}) — saved as a new version; it stays reopened until: ${evaluation.unmet.filter((c) => c.blocking).map((c) => c.label).join('; ')}.`),
           ...(chunks.length > 1 ? [`It was revised in ${chunks.length} parts, being too long for one pass.`] : []),
           ...(checkedPartsNote ? [checkedPartsNote] : []),
