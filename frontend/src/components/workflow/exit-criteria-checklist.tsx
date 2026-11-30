@@ -125,14 +125,16 @@ export interface ApprovedVersion {
 }
 
 /** What changed between the version approved and the current one, closed until opened. */
-function ApprovalChanges({ v }: { v: ApprovedVersion }) {
+function ApprovalChanges({ v, byGo = false }: { v: ApprovedVersion; byGo?: boolean }) {
   const t = useT();
   const changed = v.before !== undefined && v.after !== undefined && v.before !== v.after;
   const { parts, added, removed } = useWordDiff(changed ? v.before! : '', changed ? v.after! : '');
   if (!v.since?.length && !changed) return null;
   return (
     <details data-approval-changes className="mt-1 text-label text-[var(--on-surface-variant)]">
-      <summary className="cursor-pointer">{t('cl.whatChanged', { approved: v.approved })}{changed ? ` · +${added} −${removed}` : ''}</summary>
+      {/* Go's approval is never called the user's (L-378, 29 Nov, Sean's Cedar Span: "The comparison says
+          'the version you approved,' though Go made the approval under its routine policy"). */}
+      <summary className="cursor-pointer">{t(byGo ? 'cl.whatChangedGo' : 'cl.whatChanged', { approved: v.approved })}{changed ? ` · +${added} −${removed}` : ''}</summary>
       {v.since?.length ? (
         <ul className="mt-1 list-disc space-y-0.5 ps-5">
           {v.since.map((line) => <li key={line}>{line}</li>)}
@@ -289,7 +291,7 @@ export function ExitCriteriaChecklist({
                 {t('cl.approvedVersion', { approved: olderApprovals[c.id].approved, current: olderApprovals[c.id].current })}
               </span>
             )}
-            {manual && olderApprovals[c.id] && <ApprovalChanges v={olderApprovals[c.id]} />}
+            {manual && olderApprovals[c.id] && <ApprovalChanges v={olderApprovals[c.id]} byGo={Boolean(committedByPolicy[c.id])} />}
             {c.satisfied && decided[c.id] && (
               <span data-decided className="mt-0.5 block text-label leading-snug text-[var(--on-surface-variant)]">
                 {t('cl.decided', { choice: decided[c.id] })}

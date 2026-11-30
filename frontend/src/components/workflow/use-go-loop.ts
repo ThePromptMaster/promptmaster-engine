@@ -2,6 +2,7 @@
 import { approvalsOnEarlierVersion } from '@/lib/workflow/approvals';
 import { choosesSeparateProject, CREATE_LINKED_STEP, createLinkedProject, LINKED_VIA, linkedBrief, linkedFactStatement } from '@/lib/agent/linked-project';
 import { recordStatus } from '@/lib/workflow/record-status';
+import { recordStages } from '@/lib/workflow/record-set';
 import { currentFacts } from '@/lib/workflow/facts';
 
 import { checkVerdict as checkVerdictOf } from '@/lib/workflow/check-verdict';
@@ -1133,9 +1134,16 @@ export function useGoLoop(opts: Options) {
           (s) => s.action_key === 'propose_statuses' && s.stage_id === o.stage!.id
         ).length >= ((o.project.routine_decisions ?? 'ask') === 'handle' ? 2 : 1);
         const polishedHere = polishSinceDirection([...priorStepsRef.current, ...stepsRef.current], o.stage!.id);
+        // Records approved one by one: one waiting for its approval holds only itself (L-379, 29 Nov, Sean's
+        // Alder Dock: Go stopped at the Loading Schedule's sign-off with the roster and safety card not
+        // drafted). Go moves on and drafts the next, leaving the approval pending; the last stage's
+        // sign-off still stops it, and so does any approval once nothing else can be done.
+        const blockingLeft = stageEvaluation.unmet.filter((c) => c.blocking);
+        const holdApprovals = current.policy === 'autonomous' && Boolean(o.stage.transitions.default_next) && recordStages(o.template, o.project) !== null &&
+          blockingLeft.length > 0 && blockingLeft.every((c) => c.manual && o.stage!.exit_criteria.find((x) => x.id === c.id)?.authority !== 'delegable');
         // Every move the stage offers now, before the polishing cap takes any away.
         const offered = withoutOverride(
-          allowedActions(o.template, o.state, o.stage, hasDraft, toolsFor(o.project), facts, !o.deliverableDone && current.policy === 'autonomous' && o.project.routine_decisions === 'handle'), stageEvaluation.canAdvance, current.policy
+          allowedActions(o.template, o.state, o.stage, hasDraft, toolsFor(o.project), facts, !o.deliverableDone && current.policy === 'autonomous' && o.project.routine_decisions === 'handle'), stageEvaluation.canAdvance || holdApprovals, current.policy
         );
         // A stage whose latest check failed is not ready, whatever its own criteria say: Go may not move it
         // on (`checkVerdict` in perform), so it keeps the full allowance to revise it rather than the smaller
@@ -1364,6 +1372,7 @@ export function useGoLoop(opts: Options) {
           outlineStageId: outlineStageFor(o.template)?.id ?? null, largeJobAcknowledged: largeJobOkRef.current,
           runAttemptsLeft, lookupDue, routine, commitTried, commitRefused, asItStands, ...(openElsewhere.length ? { openElsewhere } : {}),
           earlierChoice: earlierChoiceWaiting(o.template, o.state, o.project.manual_checks, o.stage.id),
+          ...(holdApprovals ? { holdApprovals: true } : {}),
         };
         // A stage waiting on the user's choice of folder rule asks for nothing else first: not
         // its approval, not its findings (24 Nov pass: Go asked to approve a held report).

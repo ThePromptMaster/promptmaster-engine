@@ -32,6 +32,8 @@ export interface RecordStatus {
   approval: string;
   /** The line, in words: "v3 current · approved on v1 (an earlier version) · v3 pending approval". */
   line: string;
+  /** Awaiting a recheck (L-378). */
+  stale?: boolean;
 }
 
 /** A status-only version, saved before L-364 stopped writing them. */
@@ -45,11 +47,48 @@ export function usersApprovals(stage: Pick<StageDefinition, 'exit_criteria'>, ro
   return stage.exit_criteria.filter((c) => c.check === 'manual' && !(c.authority === 'delegable' && routine === 'handle'));
 }
 
+/**
+ * A record's status with what holds it up from being used (L-378, 29 Nov, Sean's Cedar Span: "Read the
+ * full… and the PDF preview show the old drafts as current and approved by Go, without that warning.
+ * Please show readiness next to each version label and distinguish wording approval from permission
+ * to send."). Awaiting recheck is said on the line; an approval to send, release or publish is said as
+ * permission to send, apart from the wording's approval.
+ */
 export function recordStatus(
   stage: Pick<StageDefinition, 'exit_criteria'>,
   versions: readonly Pick<ArtifactVersion, 'id' | 'version_number' | 'content' | 'source_operation'>[],
   project: Partial<Pick<Project, 'manual_checks' | 'manual_check_versions' | 'routine_decisions' | 'facts'>>,
   /** Standing declines by criterion (`declinedNow`): a declined record says so (L-347). */
+  declines: Readonly<Record<string, Decline>> = {},
+  /** The stage waits for a recheck because something it used changed (L-378). */
+  stale = false
+): RecordStatus {
+  const base = recordStatusOnly(stage, versions, project, declines);
+  const sends = usersApprovals(stage, project.routine_decisions).some((c) => SENDING.test(c.label));
+  let approval = base.approval;
+  if (sends) approval = approval.replace(/\bpending approval\b/, 'permission to send pending').replace(/^approved$/, 'approved to send');
+  // The wording approved by Go under the routine policy, said beside a permission still the user's.
+  const routine = stage.exit_criteria.filter((c) => c.check === 'manual' && c.authority === 'delegable' && project.routine_decisions === 'handle');
+  const head = versions.at(-1);
+  const wordingByGo = sends && routine.length && head && routine.every((c) => project.manual_checks?.[c.id] && versions.find((v) => v.id === project.manual_check_versions?.[c.id])?.content === head.content);
+  if (wordingByGo) approval = `wording approved by Go (routine) · ${approval}`;
+  if (stale) approval = `${approval ? `${approval} · ` : ''}awaiting recheck: something it used has changed`;
+  const here = base.current ? `v${base.current} current` : 'not written yet';
+  return { ...base, approval, line: [here, approval].filter(Boolean).join(' · '), ...(stale ? { stale: true } : {}) };
+}
+
+/** An approval that lets the work go out, not only says the wording is right. */
+const SENDING = /\b(?:send|sending|sent|release|publish|distribut\w*|issue|circulat\w*|go out)\b/i;
+
+/** Whether a record is ready to use: approved where it asks for approval, and not awaiting a recheck. */
+export function recordReady(status: RecordStatus): boolean {
+  return !status.stale && (status.kind === 'approved' || status.kind === 'none');
+}
+
+function recordStatusOnly(
+  stage: Pick<StageDefinition, 'exit_criteria'>,
+  versions: readonly Pick<ArtifactVersion, 'id' | 'version_number' | 'content' | 'source_operation'>[],
+  project: Partial<Pick<Project, 'manual_checks' | 'manual_check_versions' | 'routine_decisions' | 'facts'>>,
   declines: Readonly<Record<string, Decline>> = {}
 ): RecordStatus {
   const head = versions.at(-1);

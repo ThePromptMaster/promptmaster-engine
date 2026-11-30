@@ -31,6 +31,12 @@ export interface LatestUpdate {
   tasks: { done: number; retired: number; added: number; onHold: number };
   /** Go's checks or repairs that failed since the change and have not been done since: unsafe to act on. */
   blocked: { stageId: string; reason: string; fromThisChange: boolean }[];
+  /**
+   * Approvals saved since the change, on their versions (L-380, 29 Nov, Sean's Copper Fern: "Recording the
+   * v6 approval answer displaced the $3.8M EBITDA correction … Distinguish answer received from approval
+   * saved"). Said beside the change, never in its place.
+   */
+  approvalsSaved?: { stageId: string; version: number | null; at: string }[];
 }
 
 export interface LatestRecord {
@@ -185,5 +191,8 @@ export function latestUpdate(input: {
     added: input.tasks.filter((t) => t.origin === 'system' && after(t.created_at)).length,
     onHold: input.onHold,
   };
-  return { at, what: said.slice(0, 3), more: Math.max(0, said.length - 3), records, tasks, blocked };
+  const approvalsSaved = input.events
+    .filter((e) => e.type === 'approval_given' && e.created_at >= at && e.stage_id)
+    .map((e) => ({ stageId: e.stage_id as string, version: typeof e.payload?.version_number === 'number' ? (e.payload.version_number as number) : null, at: e.created_at }));
+  return { at, what: said.slice(0, 3), more: Math.max(0, said.length - 3), records, tasks, blocked, ...(approvalsSaved.length ? { approvalsSaved } : {}) };
 }

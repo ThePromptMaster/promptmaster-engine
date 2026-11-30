@@ -53,6 +53,12 @@ export function LatestUpdateCard({
         {update.more > 0 ? ` ${t('lu.more', { count: update.more })}` : ''}
       </p>
 
+      {update.approvalsSaved?.length ? (
+        <p data-latest-approvals className="mt-1 text-body text-[var(--on-surface)]">
+          {t('lu.approvalsSaved', { list: update.approvalsSaved.map((a) => `${stageName(a.stageId)}${a.version ? ` v${a.version}` : ''}`).join(', ') })}
+        </p>
+      ) : null}
+
       {mine.map((b) => (
         <div key={b.stageId} role="alert" data-latest-blocked={b.stageId} className="mt-2 rounded-lg bg-[var(--error-container)] px-3 py-2 text-body text-[var(--on-error-container)]">
           <p className="font-semibold">

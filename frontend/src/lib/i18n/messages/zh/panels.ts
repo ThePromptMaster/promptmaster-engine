@@ -84,6 +84,7 @@ export const zh: Record<keyof typeof en, string> = {
   'lu.label': '最新更新',
   'lu.title': '最新更新',
   'lu.recorded': '已记录：{what}',
+  'lu.approvalsSaved': '已保存批准：{list}。',
   'lu.more_one': '以及另外 {count} 项',
   'lu.more_other': '以及另外 {count} 项',
   'lu.blocked': '{stage}：检查受阻。在据此行动前，请先确认当前的 {stage}。',

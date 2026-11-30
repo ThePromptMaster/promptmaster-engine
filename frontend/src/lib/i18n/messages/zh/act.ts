@@ -132,6 +132,7 @@ export const zh: Record<keyof typeof en, string> = {
   'cl.routine': '常规',
   'cl.approvedVersion': '已批准 v{approved} · 当前 v{current}',
   'cl.whatChanged': '自你批准的 v{approved} 以来的改动',
+  'cl.whatChangedGo': '自 v{approved} 以来的变化，该版本由 Go 按你的常规决定政策批准',
   'cl.committed': '已按你的常规决定策略提交，提交前已检查：{what}',
   'cl.committedOn': '（在 v{given} 上给出；当前版本是 v{current}。）',
   'cl.title': '完成本阶段需要',

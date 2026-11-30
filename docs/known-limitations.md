@@ -7363,3 +7363,34 @@ Limits:
 - Approvals given before 30 Nov have no event; a version row shows them only from the tick on the project.
 - "Approved vN" is shown in English in other languages.
 - Go's approval card does not yet link to the "What changed since vN" comparison; the stage's checklist shows it.
+
+### L-378 — Every record says whether it is ready to use (2026-11-30)
+Sean, 29 Nov, Cedar Span: "Read the full… and the PDF preview show the old drafts as current and approved by Go,
+without that warning. Please show readiness next to each version label and distinguish wording approval from
+permission to send." The status line in the reader, print, Word, Markdown and JSON now says "awaiting recheck:
+something it used has changed" for a stage waiting on a recheck. An approval to send, release or publish reads
+"permission to send pending" beside "wording approved by Go (routine)". "Records in this set" has a Ready column, and
+the comparison with an earlier approval says "the version Go approved under your routine policy" when it was Go's.
+
+### L-379 — Records approved one by one: Go drafts the next while an approval waits (2026-11-30)
+Sean, 29 Nov, Alder Dock: Go stopped at the Loading Schedule's own sign-off with the roster and the safety card not
+drafted. Under Autonomous, in a project whose brief keeps several records (`recordStages`), a stage whose only open
+items are its reserved approvals is moved past (`stage_advanced`, left open, rail and header "Awaiting approval"), and Go
+drafts the next record. The approvals wait in the list of what waits on the user. The last stage's sign-off, and any
+approval once nothing else can be done, still stop Go.
+
+### L-380 — Latest update keeps the change and says the approvals saved (2026-11-30)
+Sean, 29 Nov, Copper Fern: recording the v6 approval answer displaced the $3.8M EBITDA correction from Latest update.
+An approval given at Go's question is now an approval, not a fact, so it is no new change (L-363). Latest update lists
+"Approval saved: Final memo v6" under the change. Go's check results name the version they checked ("Checked Final memo
+v5: Alignment …").
+
+### L-381 — Links to exact versions (2026-11-30)
+Sean, 29 Nov, Cedar Ridge: "Could the handoff link straight to the saved current records and the exact approved version?
+I'd also like the brief to use the saved version reference so it stays in sync." `/projects/<id>?stage=<stage>&v=<n>`
+opens that saved version. "Records in this set" links each record's current version and the approved one. In the stage
+view and the document exports, a record's mention of another record's version ("Risk Summary v4") is a link to that
+version, followed by "(now v5)" when a newer one exists. Display only; the saved text is not changed, so the link stays
+in sync without a new version.
+
+Limits: a mention is read only as the record's name followed by "vN" or "version N"; LaTeX and code are left alone.

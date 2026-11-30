@@ -84,6 +84,7 @@ export const hi: Record<keyof typeof en, string> = {
   'lu.label': 'नवीनतम अपडेट',
   'lu.title': 'नवीनतम अपडेट',
   'lu.recorded': 'दर्ज किया गया: {what}',
+  'lu.approvalsSaved': 'स्वीकृति सहेजी गई: {list}।',
   'lu.more_one': 'और {count}',
   'lu.more_other': 'और {count}',
   'lu.blocked': '{stage}: जाँच रुकी हुई है। इस पर काम करने से पहले मौजूदा {stage} की पुष्टि करें।',

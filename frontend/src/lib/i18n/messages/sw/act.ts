@@ -132,6 +132,7 @@ export const sw: Record<keyof typeof en, string> = {
   'cl.routine': 'cha kawaida',
   'cl.approvedVersion': 'imeidhinishwa v{approved} · ya sasa v{current}',
   'cl.whatChanged': 'Kilichobadilika tangu v{approved}, toleo ulilloidhinisha',
+  'cl.whatChangedGo': 'Kilichobadilika tangu v{approved}, toleo ambalo Go iliidhinisha chini ya sera yako ya maamuzi ya kawaida',
   'cl.committed': 'Imethibitishwa chini ya sera yako ya maamuzi ya kawaida, baada ya kukagua: {what}',
   'cl.committedOn': '(Ilitolewa kwenye v{given}; toleo la sasa ni v{current}.)',
   'cl.title': 'Ili kumaliza hatua hii',

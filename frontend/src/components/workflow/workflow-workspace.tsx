@@ -195,6 +195,7 @@ import { setRequestLanguage } from '@/lib/api/language';
 import type { NewEvaluation, NewVersion } from '@/lib/supabase/versions';
 import { EventRecordedError, useProjectStore, type StageBundle } from '@/stores/project-store';
 import { withRecordedDecision } from '@/lib/workflow/decision-status';
+import { withVersionLinks } from '@/lib/workflow/version-refs';
 import { viewedVersionLine } from '@/lib/workflow/timeline';
 import type { ReferenceMaterial } from '@/lib/workflow/references';
 import { withAppliedInstructions } from '@/lib/workflow/applied-instructions';
@@ -854,6 +855,28 @@ export function WorkflowWorkspace({
     [stage, stageBundles]
   );
   const headVersion = useMemo(() => stageVersionList.at(-1) ?? null, [stageVersionList]);
+  // Each stage's current version number, for links to saved versions (L-381).
+  const currentVersions = useMemo(
+    () => Object.fromEntries(Object.entries(stageBundles).flatMap(([id, b]) => (b?.versions.length ? [[id, b.versions.at(-1)!.version_number]] : []))) as Record<string, number>,
+    [stageBundles]
+  );
+  // A link to a saved version (`?stage=…&v=…`, L-381) opens that stage at that version, once.
+  const deepLinked = useRef(false);
+  useEffect(() => {
+    if (deepLinked.current || typeof window === 'undefined') return;
+    const q = new URLSearchParams(window.location.search);
+    const wantStage = q.get('stage');
+    const wantV = Number(q.get('v'));
+    if (!wantStage || !wantV) return;
+    const version = stageBundles[wantStage]?.versions.find((v) => v.version_number === wantV);
+    if (!version) return;
+    deepLinked.current = true;
+    if (wantStage === stageId) setActiveVersionId(version.id);
+    else {
+      openVersionRef.current = version.id;
+      setViewingStageId(wantStage === state.current_stage_id ? null : wantStage);
+    }
+  }, [stageBundles, stageId, state.current_stage_id]);
   // An earlier version on the page says its own approval, never the current one's (L-377, 29 Nov, Sean's
   // Copper Fern: "Opening historical v1 showed the v1 text beside the stage's v3 approval status").
   const viewedLine = useMemo(() => {
@@ -3958,7 +3981,7 @@ export function WorkflowWorkspace({
               <StageRenderer
                 templateKey={template.key}
                 // The decision on record where the record says it is pending (L-364), shown only.
-                shownText={(v) => withRecordedDecision(v.content, { stage, versions: stageVersions, shown: v, project, declines: context.declined })}
+                shownText={(v) => withVersionLinks(withRecordedDecision(v.content, { stage, versions: stageVersions, shown: v, project, declines: context.declined }), { projectId: project.id, template, current: currentVersions, ownStageId: stage.id })}
                 hideStageActions={isCurrent}
                 onDirtyChange={setDirtyState}
                 stage={stage}
