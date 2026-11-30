@@ -7246,8 +7246,8 @@ it was written from.
 
 ### L-365 — A record names the exact version approved; no change is no version (2026-11-30)
 Sean, 29 Nov, Pine Bell: v3 approved, Go saved v4 word for word the same, and the reader and print said "v4 current ·
-approved". Now Go's identical revision is not saved (the current version is returned), and `recordStatus` says
-"v4 current · approved on v3 · v4 has the same text".
+approved". Now Go's identical revision of an approved version is not saved (the approved version is returned), and
+`recordStatus` says "v4 current · approved on v3 · v4 has the same text" wherever one was saved before.
 
 ### L-366 — An approval needs its approver in the user's words; a required approval is never the quick route (2026-11-30)
 Sean, 28 Nov, Sable Transit: a chat note "approved for publishing" was put under "Approvals recorded" and ticked.

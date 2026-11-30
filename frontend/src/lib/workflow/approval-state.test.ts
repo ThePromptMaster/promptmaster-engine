@@ -97,10 +97,11 @@ describe('the decision is shown, never saved as a new version (L-364)', () => {
 });
 
 describe('a model revision that changes nothing is not a version (L-365)', () => {
-  it('identical text from Go is no change; a user\'s save is theirs', () => {
-    expect(unchangedRevision({ content: 'handoff' }, 'handoff', 'agent_revise')).toBe(true);
-    expect(unchangedRevision({ content: 'handoff' }, 'handoff', 'stage_edit')).toBe(false);
-    expect(unchangedRevision({ content: 'handoff' }, 'handoff v4', 'agent_revise')).toBe(false);
+  it('identical text from Go over an approved version is no change; a user\'s save is theirs', () => {
+    expect(unchangedRevision({ id: 'v3', content: 'handoff' }, 'handoff', 'agent_revise', ['v3'])).toBe(true);
+    expect(unchangedRevision({ id: 'v3', content: 'handoff' }, 'handoff', 'agent_revise', [])).toBe(false);
+    expect(unchangedRevision({ id: 'v3', content: 'handoff' }, 'handoff', 'stage_edit', ['v3'])).toBe(false);
+    expect(unchangedRevision({ id: 'v3', content: 'handoff' }, 'handoff v4', 'agent_revise', ['v3'])).toBe(false);
   });
 });
 

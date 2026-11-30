@@ -829,7 +829,8 @@ export const useProjectStore = create<ProjectState>()((set, get) => ({
     // empty or wrong-shaped becomes the stage's current work (4 Oct, Options).
     const head = get().stages[stageId]?.versions.find((v) => v.id === current.current_version_id);
     // No change, no new version (L-365): the version that stands is returned, and nothing is reopened.
-    if (head && unchangedRevision(head, version.content, version.source_operation) && (version.base_content === undefined || (version.base_content ?? '') === (head.content ?? ''))) {
+    const approvedOn = Object.entries(owner?.manual_check_versions ?? {}).filter(([id]) => owner?.manual_checks?.[id]).map(([, v]) => v as string);
+    if (head && unchangedRevision(head, version.content, version.source_operation, approvedOn) && (version.base_content === undefined || (version.base_content ?? '') === (head.content ?? ''))) {
       return head;
     }
     const refused = checkCommit({

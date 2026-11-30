@@ -181,12 +181,19 @@ export function changedBy(operation: string): string {
 }
 
 /**
- * A model's revision that changes nothing is not a new version (L-365, 29 Nov, Sean's Pine Bell:
- * Go saved Final handoff v4 word for word as approved v3, and the reader and print called v4
- * approved). The current version stays current. A user's own save is theirs to make.
+ * A model's revision of an approved version that changes nothing is not a new version (L-365, 29 Nov,
+ * Sean's Pine Bell: Go saved Final handoff v4 word for word as approved v3, and the reader and print
+ * called v4 approved). The approved version stays current. A user's own save is theirs to make, and an
+ * unapproved version saved again changes nothing anyone relies on.
  */
-export function unchangedRevision(head: { content?: string | null } | null | undefined, after: string, operation: string): boolean {
-  return Boolean(head) && !USER_OPERATIONS.has(operation) && (head!.content ?? '') === after;
+export function unchangedRevision(
+  head: { id?: string; content?: string | null } | null | undefined,
+  after: string,
+  operation: string,
+  /** The versions approvals were given on (`manual_check_versions`). */
+  approvedVersionIds: readonly string[] = []
+): boolean {
+  return Boolean(head) && !USER_OPERATIONS.has(operation) && (head!.content ?? '') === after && Boolean(head!.id && approvedVersionIds.includes(head!.id));
 }
 
 export function checkCommit(input: {
