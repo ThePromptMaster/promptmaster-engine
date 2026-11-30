@@ -23,6 +23,8 @@ export const hi: Record<keyof typeof en, string> = {
   'list.untitled': 'बिना शीर्षक का प्रोजेक्ट',
   'list.noObjective': 'अभी कोई उद्देश्य नहीं',
   'list.paused': 'रुका हुआ',
+  'list.closedPending': 'स्वीकृति बाकी रहते बंद किया गया',
+  'list.needsAttention': 'ध्यान चाहिए',
   'list.pausedWhy': 'उद्देश्य पूरा नहीं हुआ है; छूटे हुए इनपुट की प्रतीक्षा है',
   'list.delete': 'हटाएँ',
   'list.keep': 'रखें',

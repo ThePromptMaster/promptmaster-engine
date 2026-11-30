@@ -195,6 +195,7 @@ import { setRequestLanguage } from '@/lib/api/language';
 import type { NewEvaluation, NewVersion } from '@/lib/supabase/versions';
 import { EventRecordedError, useProjectStore, type StageBundle } from '@/stores/project-store';
 import { withRecordedDecision } from '@/lib/workflow/decision-status';
+import { viewedVersionLine } from '@/lib/workflow/timeline';
 import type { ReferenceMaterial } from '@/lib/workflow/references';
 import { withAppliedInstructions } from '@/lib/workflow/applied-instructions';
 import { commitOutlineVersion, approvedOutlineVersionId, ensureOutlineArtifact } from '@/lib/supabase/outline';
@@ -801,6 +802,29 @@ export function WorkflowWorkspace({
   // Done stages whose approval was given on an earlier text (L-273): the rail
   // marks them and the count keeps them apart from "done".
   const reapprove = useMemo(() => reapprovalByStage(outstanding), [outstanding]);
+  // A stage opened by its id; the one the project is on is the page's own (null).
+  const openStage = useCallback((id: string) => setViewingStageId(id === state.current_stage_id ? null : id), [state.current_stage_id]);
+  // A stage opened at its approval, scrolled to and focused (L-377, 29 Nov, Sean's Copper Fern and Oak
+  // Lantern: "Needs you → Open left the approval control below the fold. Scroll to and focus it.").
+  const [focusApprovalOn, setFocusApprovalOn] = useState<string | null>(null);
+  const showApproval = useCallback((id: string) => {
+    openStage(id);
+    setFocusApprovalOn(id);
+  }, [openStage]);
+  useEffect(() => {
+    if (!focusApprovalOn || focusApprovalOn !== stageId) return;
+    const timer = window.setTimeout(() => {
+      const targets = [...document.querySelectorAll<HTMLElement>('[data-approval-target]')];
+      const el = targets.find((x) => x.querySelector('[data-reapprove-now]') || x.querySelector('input[type="checkbox"]:not(:checked)')) ?? targets[0];
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const control = el.querySelector<HTMLElement>('[data-reapprove-now]') ?? el.querySelector<HTMLElement>('input[type="checkbox"]') ?? el;
+        control.focus({ preventScroll: true });
+      }
+      setFocusApprovalOn(null);
+    }, 200);
+    return () => window.clearTimeout(timer);
+  }, [focusApprovalOn, stageId]);
   // Stages whose approval was declined on their current text (L-347): drawn "declined" on the rail.
   const declinedStages = useMemo(() => declinedByStage(context.declined ?? {}), [context.declined]);
   // Review links sent from this project (28 Nov, L-348): read again whenever the log moves, since a
@@ -830,6 +854,14 @@ export function WorkflowWorkspace({
     [stage, stageBundles]
   );
   const headVersion = useMemo(() => stageVersionList.at(-1) ?? null, [stageVersionList]);
+  // An earlier version on the page says its own approval, never the current one's (L-377, 29 Nov, Sean's
+  // Copper Fern: "Opening historical v1 showed the v1 text beside the stage's v3 approval status").
+  const viewedLine = useMemo(() => {
+    const viewed = stageVersionList.find((v) => v.id === activeVersionId);
+    if (!viewed || !headVersion || viewed.id === headVersion.id) return null;
+    const ticked = Object.entries(project.manual_check_versions ?? {}).filter(([id]) => project.manual_checks?.[id]).map(([, v]) => v as string);
+    return viewedVersionLine({ viewed, current: headVersion, events: events ?? [], tickedOn: ticked, currentAwaits: Boolean(reapprove[stageId]) || approvalPendingIds.has(stageId) });
+  }, [stageVersionList, activeVersionId, headVersion, project.manual_check_versions, project.manual_checks, events, reapprove, stageId, approvalPendingIds]);
   // Which version people already received (26 Nov, L-289).
   const sharedByStage = useMemo(() => sharedVersions(events ?? []), [events]);
   const sentBehind = useMemo(
@@ -1021,6 +1053,11 @@ export function WorkflowWorkspace({
             payload: {
               // Which version of each stage the finished work is (26 Nov, L-289).
               versions: finishedVersions(),
+              // Approvals still to give, so the list can say it was closed with them pending (L-377).
+              ...((() => {
+                const open = userQueue({ template, state, outstanding, bundles: stageBundles, manualChecks: context.manualChecks, routine: project.routine_decisions }).filter((q) => q.kind === 'approval');
+                return open.length ? { open_approvals: open.map((q) => `${q.stageLabel}: ${q.text}`.slice(0, 300)) } : {};
+              })()),
               ...(checked
                 ? {
                     objective_check: {
@@ -1066,7 +1103,7 @@ export function WorkflowWorkspace({
         setBusy(false);
       }
     },
-    [stage, busy, project, template, onPatchProject, setStageSummary, setStageFigures, stageBundles, evaluation, appendEvent, appendStageVersion, onReload, t, finishedVersions]
+    [stage, busy, project, template, onPatchProject, setStageSummary, setStageFigures, stageBundles, evaluation, appendEvent, appendStageVersion, onReload, t, finishedVersions, context.manualChecks, outstanding, state]
   );
 
   /** PM-13: mark the current stage blocked, or lift the block. */
@@ -1372,6 +1409,16 @@ export function WorkflowWorkspace({
       const head = (versionId ? versions.find((v) => v.id === versionId)?.id : undefined) ?? versions.at(-1)?.id;
       const others = Object.fromEntries(Object.entries(latest.manual_check_versions ?? {}).filter(([k]) => k !== id));
       onPatchProject({ manual_checks, manual_check_versions: checked && head ? { ...others, [id]: head } : others });
+      // Who approved which version, and when, kept for good (L-377): the tick says only what stands now,
+      // and approving v3 overwrote the approval of v1 (29 Nov, Sean's Copper Fern).
+      if (checked && head) {
+        const on = versions.find((v) => v.id === head);
+        const criterion = getStage(template, at)?.exit_criteria.find((c) => c.id === id);
+        void appendEvent({
+          type: 'approval_given', stage_id: at, actor: 'user',
+          payload: { criterion_id: id, version_id: head, version_number: on?.version_number ?? null, label: (criterion?.label ?? '').slice(0, 300), ...(reason ? { note: reason.slice(0, 300) } : {}) },
+        }).catch(() => undefined);
+      }
       // Approved with a major finding open: the reason goes on the decision trail.
       if (checked && reason) {
         void recordDecision(project.id, project.user_id, {
@@ -3213,7 +3260,7 @@ export function WorkflowWorkspace({
             template={template}
             state={state}
             nextSuggestedId={nextSuggested}
-            onSelect={setViewingStageId}
+            onSelect={(id) => (reapprove[id] ? showApproval(id) : openStage(id))}
             approvalPendingIds={approvalPendingIds}
             projectOpenOn={projectOpenOn}
             openFindings={openFindings}
@@ -3451,12 +3498,15 @@ export function WorkflowWorkspace({
               open, and burying it in a stage would make it look like one. */}
           <div className="mb-3 flex flex-wrap justify-end gap-2">
             <ProjectTimeline
+              projectId={project.id}
               template={template}
               events={events ?? []}
               stages={stageBundles}
               onOpen={(id, versionId) => {
                 const target = id === state.current_stage_id ? null : id;
-                if (target === viewingStageId) setActiveVersionId(versionId);
+                // The stage on the page, however it was reached (L-377, Cedar Ridge: opening v1 of the stage in
+                // view did nothing after the rail had set it by its own id).
+                if (id === stageId) setActiveVersionId(versionId);
                 else {
                   openVersionRef.current = versionId;
                   setViewingStageId(target);
@@ -3522,8 +3572,11 @@ export function WorkflowWorkspace({
             awaitingApproval={reapprove[stage.id] ? { version: reapprove[stage.id].version, current: reapprove[stage.id].current } : null}
           />
           <StageStatusLine line={stageStatus} />
-          <OutdatedNote record={outdatedHere} stageName={(id) => stageNameShown(id, 'short')} onOpenStage={(id) => setViewingStageId(id === state.current_stage_id ? null : id)} />
-          <VersionConflictsNote conflicts={conflictsNow} stageName={(id) => stageNameShown(id, 'short')} onOpenStage={(id) => setViewingStageId(id === state.current_stage_id ? null : id)} />
+          {viewedLine && (
+            <p data-viewed-version className="-mt-4 mb-4 text-label text-[var(--on-surface-variant)]">{viewedLine}</p>
+          )}
+          <OutdatedNote record={outdatedHere} stageName={(id) => stageNameShown(id, 'short')} onOpenStage={(id) => (reapprove[id] || approvalPendingIds.has(id) ? showApproval(id) : openStage(id))} />
+          <VersionConflictsNote conflicts={conflictsNow} stageName={(id) => stageNameShown(id, 'short')} onOpenStage={(id) => (reapprove[id] || approvalPendingIds.has(id) ? showApproval(id) : openStage(id))} />
           <WebFoundNotice projectId={project.id} stageId={stage.id} />
           <SentRecord
             head={headVersion ? { id: headVersion.id, version_number: headVersion.version_number } : null}
@@ -3729,7 +3782,7 @@ export function WorkflowWorkspace({
               events={events ?? []}
               stageLabel={(id) => { const s = template.stages.find((x) => x.id === id); return s ? stageText(locale, template.key, s, 'label') : id; }}
               summarise={summariseSince}
-              onOpenStage={(id) => setViewingStageId(id === state.current_stage_id ? null : id)}
+              onOpenStage={(id) => (reapprove[id] || approvalPendingIds.has(id) ? showApproval(id) : openStage(id))}
               latestChangeShown={Boolean(briefChange || changeSummaryNow)}
               versions={sinceVersions}
             />
@@ -3745,7 +3798,7 @@ export function WorkflowWorkspace({
               outcomes={settledOutcomes}
               onDismissSettled={() => { const shown = settled ?? awaitedDecision; if (shown) setSettledDismissed(shown.event.created_at); }}
               summary={changeSummaryNow}
-              onOpenStage={(id) => setViewingStageId(id === state.current_stage_id ? null : id)}
+              onOpenStage={(id) => (reapprove[id] || approvalPendingIds.has(id) ? showApproval(id) : openStage(id))}
             />
             {/* A stage that waits on a folder rule and a note the user has not chosen between (L-280). */}
             {heldHereNow && project.status !== 'finalized' && (
@@ -4159,7 +4212,7 @@ export function WorkflowWorkspace({
             <TasksPanel
               stageName={(id) => stageNameShown(id)}
               view={taskView}
-              onOpenStage={(id) => setViewingStageId(id === state.current_stage_id ? null : id)}
+              onOpenStage={(id) => (reapprove[id] || approvalPendingIds.has(id) ? showApproval(id) : openStage(id))}
               onResolve={(id, status) => void recommendations.resolveTask(id, status)}
               busy={recommendations.busy}
               readOnly={!isCurrent}

@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { listRunStops } from '@/lib/supabase/agent';
 
 import { colourOfVersion } from '@/lib/appearance/colours';
-import { projectTimeline, type TimelineEntry } from '@/lib/workflow/timeline';
+import { projectTimeline, type RunStop, type TimelineEntry } from '@/lib/workflow/timeline';
 import type { WorkflowEvent, WorkflowTemplate } from '@/lib/workflow/types';
 import type { ArtifactVersion } from '@/types/project';
 import { useLocale, useT } from '@/lib/i18n/i18n-provider';
@@ -23,7 +24,10 @@ export function ProjectTimeline({
   events,
   stages,
   onOpen,
+  projectId,
 }: {
+  /** Whose Go stops to read; none when absent. */
+  projectId?: string;
   template: Pick<WorkflowTemplate, 'stages'> & { key?: string };
   events: readonly WorkflowEvent[];
   stages: Record<string, { versions: ArtifactVersion[] } | undefined>;
@@ -36,7 +40,17 @@ export function ProjectTimeline({
   const locale = useLocale();
   const tag = DATE_LOCALE[locale] ?? 'en-GB';
   const TIME = new Intl.DateTimeFormat(tag, { hour: '2-digit', minute: '2-digit' });
-  const entries = useMemo(() => projectTimeline(template, events, stages), [template, events, stages]);
+  // Where Go stopped for the user, read when the timeline is opened (L-377).
+  const [stops, setStops] = useState<RunStop[]>([]);
+  useEffect(() => {
+    if (!open || !projectId) return;
+    let live = true;
+    listRunStops(projectId).then((r) => live && setStops(r), () => undefined);
+    return () => {
+      live = false;
+    };
+  }, [open, projectId]);
+  const entries = useMemo(() => projectTimeline(template, events, stages, stops), [template, events, stages, stops]);
   // A system stage's name in the interface's language; a custom one as written.
   const shownStage = (e: TimelineEntry) => {
     const stage = template.stages.find((s) => s.id === e.stageId);
@@ -104,6 +118,7 @@ export function ProjectTimeline({
                           {e.stageLabel && <span className="font-semibold">{shownStage(e)} · </span>}
                           {e.kind === 'version' ? `v${e.versionNumber ?? 1} · ${shownOperationLabel(e.operation)}` : templateWord(locale, e.title)}
                           {e.current && <span className="ms-1 text-[var(--on-surface-variant)]">{t('timeline.current')}</span>}
+                          {e.approved && <span data-timeline-approved className="ms-1 rounded bg-[var(--surface-container-high)] px-1.5 py-0.5 text-label text-[var(--pm-tertiary)]">{e.approved}</span>}
                         </p>
                         {e.detail && <p className="mt-0.5 line-clamp-2 text-label text-[var(--on-surface-variant)]">{e.detail}</p>}
                         {(e.change || e.reopenedStages) && (

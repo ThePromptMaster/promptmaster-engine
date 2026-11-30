@@ -154,6 +154,7 @@ export const ar: Record<keyof typeof en, string> = {
   'bcn.checking': 'جارٍ التحقق مما يؤثر فيه…',
   'bcn.updatedChecked': 'حُدّث وتم التحقق منه',
   'bcn.namesUpdated': 'حُدّث: {names}',
+  'bcn.namesKept': '{names} فُحص وبقي كما هو',
   'bcn.checkedAgain': 'تم التحقق مجددًا',
   'bcn.outcomeLine': '{stage}: {what} — {check}',
   'bcn.outcomeLineShort': '{stage}: {what}',

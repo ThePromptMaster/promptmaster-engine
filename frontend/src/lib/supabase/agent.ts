@@ -273,3 +273,22 @@ export async function autoWindowsLeft(run: Pick<AgentRun, 'authorization_id' | '
     .eq('auto_continued', true);
   return Math.max(0, allowed - (count ?? 0));
 }
+
+/**
+ * Where Go's runs stopped for the user or got stuck, oldest first (L-377): the timeline says so, so
+ * the next person can see why work paused without opening the Go panel.
+ */
+export async function listRunStops(projectId: string, limit = 40): Promise<{ at: string; status: string; reason: string }[]> {
+  const { data, error } = await createClient()
+    .from('agent_runs')
+    .select('status, stop_reason, ended_at, created_at')
+    .eq('project_id', projectId)
+    .in('status', ['awaiting_decision', 'blocked', 'failed'])
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  if (error) throw error;
+  return ((data ?? []) as { status: string; stop_reason: string | null; ended_at: string | null; created_at: string }[])
+    .filter((r) => (r.stop_reason ?? '').trim())
+    .map((r) => ({ at: r.ended_at ?? r.created_at, status: r.status, reason: r.stop_reason ?? '' }))
+    .reverse();
+}

@@ -15,7 +15,7 @@ import { beginProjectDrag, endProjectDrag } from '@/lib/projects/project-drag';
 import { foldersHolding } from '@/lib/projects/folder-totals';
 import { UseInProjectMenu } from '@/components/projects/use-in-project-menu';
 import { ProjectCardMenu } from '@/components/projects/project-card-menu';
-import { pausedProjectIds, templateNamesById } from '@/lib/supabase/workflow';
+import { pausedProjectIds, projectAttention, templateNamesById } from '@/lib/supabase/workflow';
 import { useProjectStore } from '@/stores/project-store';
 import type { FolderKind, ProjectFolder, ProjectSummary, WorkspaceLayout } from '@/types/project';
 import { accentVariables } from '@/lib/appearance/colours';
@@ -92,6 +92,7 @@ export default function ProjectsPage() {
 
   const [listFailed, setListFailed] = useState(false);
   const [paused, setPaused] = useState<Set<string>>(new Set());
+  const [attention, setAttention] = useState<Map<string, { kind: 'closed_pending' | 'needs_attention'; why: string }>>(new Map());
 
   // Folders (client, 21 Oct, email 5): the tree beside the list, and which one is shown.
   const [folders, setFolders] = useState<ProjectFolder[]>([]);
@@ -137,6 +138,7 @@ export default function ProjectsPage() {
         pausedProjectIds(rows.filter((p) => p.status !== 'finalized').map((p) => p.id))
           .then(setPaused)
           .catch(() => undefined);
+        projectAttention(rows.map((p) => p.id)).then(setAttention).catch(() => undefined);
         templateNamesById(rows.flatMap((p) => (p.workflow_template_id ? [p.workflow_template_id] : [])))
           .then(setTemplateNames)
           .catch(() => undefined);
@@ -595,6 +597,11 @@ export default function ProjectsPage() {
                         <span className="rounded-md bg-[var(--surface-container-high)] px-2 py-1">
                           {workflowLabel(p)}
                         </span>
+                        {attention.get(p.id) && (
+                          <span data-attention={attention.get(p.id)!.kind} className="rounded-md bg-[var(--surface-container-high)] px-2 py-1 font-semibold text-[var(--pm-tertiary)]" title={attention.get(p.id)!.why}>
+                            {t(attention.get(p.id)!.kind === 'closed_pending' ? 'list.closedPending' : 'list.needsAttention')}
+                          </span>
+                        )}
                         {p.status !== 'finalized' && paused.has(p.id) && (
                           <span className="rounded-md bg-[var(--surface-container-high)] px-2 py-1 font-semibold text-[var(--pm-tertiary)]" title={t('list.pausedWhy')}>
                             {t('list.paused')}

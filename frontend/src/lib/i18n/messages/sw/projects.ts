@@ -21,6 +21,8 @@ export const sw: Record<keyof typeof en, string> = {
   'list.untitled': 'Mradi usio na jina',
   'list.noObjective': 'Bado hakuna lengo',
   'list.paused': 'Umesitishwa',
+  'list.closedPending': 'Imefungwa idhini ikisubiriwa',
+  'list.needsAttention': 'Inahitaji uangalizi',
   'list.pausedWhy': 'Lengo halijafikiwa; unasubiri maingizo yanayokosekana',
   'list.delete': 'Futa',
   'list.keep': 'Baki nao',
