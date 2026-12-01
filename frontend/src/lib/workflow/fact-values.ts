@@ -250,6 +250,9 @@ const ATTRIBUTED = /\b(original\b[\w\s,'’-]{0,40}?\b(?:was|were|had been)|sour
  */
 const HISTORY_HEADING = /\b(change ?log|changes|decision (?:and change )?log|decisions? log|history|superseded|revision log|audit trail|what changed)\b/i;
 
+/** A line saying the text after it is quoted: "quoted exactly as originally supplied", "verbatim", "in your own words". */
+const QUOTE_INTRO = /\b(?:quot(?:ed|ing|ation)|verbatim|word for word|as (?:originally )?(?:supplied|written|given|stated)|in (?:the user['’]s|your|their) (?:own )?words)\b/i;
+
 /**
  * Text in quotation marks reports what a document said ("the memo says \"the
  * approved November 20 launch date is achievable\""); it does not state it
@@ -547,8 +550,15 @@ function statedLines(text: string, options: { attribution?: boolean } = {}): str
   // under "Decision and change log"): handled by the heading; a table header
   // row that itself says "superseded" or "history" marks the table.
   let historyTable = false;
+  // A blockquote introduced as a quotation, or by a line setting a value aside, is that quotation
+  // (1 Dec production pass, Alder Dock: "The objective below is quoted exactly as originally supplied …
+  // its delivery time of 09:00 is superseded" over "> … Delivery is Tuesday 09:00 at Dock 2." failed
+  // the Objective's repair twice).
+  let quoteIntro = false;
   return lines.filter((line, i) => {
     const t = line.trim();
+    if (t.startsWith('>')) return !quoteIntro;
+    if (t) quoteIntro = QUOTE_INTRO.test(t) || ATTRIBUTED.test(t) || SETS_ASIDE.test(t);
     const heading = /^#{1,6}\s+(.*)$/.exec(t) ?? /^\*\*([^*]+)\*\*:?$/.exec(t);
     if (heading) {
       inHistory = HISTORY_HEADING.test(heading[1]);
