@@ -24,3 +24,18 @@ describe('an approval Go asks for in words of its own, answered "I accept" (1 De
     expect(reservedApprovalAsked(RESEARCH_V1, 'Should I accept the reviewer’s suggestion to drop H3?', { stageId: 'analysis', open: () => false })).toBeNull();
   });
 });
+
+describe('the user answering Go\'s question about a routine approval gives it (1 Dec second pass, book retest)', () => {
+  const template = {
+    stages: [{ id: 'draft_chapters', label: 'Draft chapters', exit_criteria: [{ id: 'chapters.approved', label: 'I approve these three chapters as the draft manuscript', check: 'manual', authority: 'delegable', blocking: true }] }],
+  } as never;
+  const q = 'Are these three chapters ready to approve as the draft manuscript? If yes, tick "I approve these three chapters as the draft manuscript" in the checklist.';
+
+  it('read for the user\'s answer, the quoted routine approval is the one asked', () => {
+    expect(reservedApprovalAsked(template, q, { stageId: 'draft_chapters', anyAuthority: true })?.criterion.id).toBe('chapters.approved');
+  });
+
+  it('read for what Go may answer itself, it is still not a reserved one', () => {
+    expect(reservedApprovalAsked(template, q, { stageId: 'draft_chapters' })).toBeNull();
+  });
+});

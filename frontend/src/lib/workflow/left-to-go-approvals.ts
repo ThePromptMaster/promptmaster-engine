@@ -174,13 +174,23 @@ export function reservedApprovalAsked(
    * of the Copper Fern memo (v6 …)?" shared one word with "I approve the final memo", the answer
    * "I approve this exact memo version (v6)" was kept as a note, and v3 stayed the approved one).
    */
-  here?: { stageId?: string; open?: (criterionId: string) => boolean }
+  here?: {
+    stageId?: string;
+    open?: (criterionId: string) => boolean;
+    /**
+     * Reading the user's own answer: a routine approval Go asked them for is theirs to give too (1 Dec
+     * second pass, book retest: "I accept the three chapters as they stand" answered Go's question quoting
+     * "I approve these three chapters as the draft manuscript", a delegable approval, and was kept as a note).
+     * Never for deciding what Go itself may answer.
+     */
+    anyAuthority?: boolean;
+  }
 ): { stage: StageDefinition; criterion: ExitCriterion } | null {
   // A question that quotes a reserved approval's own words asks for it, however it is put (1 Dec second
   // pass, research retest: "Do you accept the four verdicts as they stand …? If you accept, you tick
   // 'I accept the verdict given for each hypothesis as supported by the evidence shown'" was read as
   // asking for no approval, and the typed "I accept the verdicts as they stand" was kept as a note).
-  const quoted = quotedApproval(template, question);
+  const quoted = quotedApproval(template, question, here?.anyAuthority);
   if (quoted) return quoted;
   if (!ASKS_APPROVAL.test(question)) return null;
   const asked = stems(question);
@@ -204,11 +214,11 @@ export function reservedApprovalAsked(
 const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
 
 /** The reserved approval whose label a question quotes word for word (at least five words of it), or null. */
-function quotedApproval(template: Pick<WorkflowTemplate, 'stages'>, question: string): { stage: StageDefinition; criterion: ExitCriterion } | null {
+function quotedApproval(template: Pick<WorkflowTemplate, 'stages'>, question: string, anyAuthority = false): { stage: StageDefinition; criterion: ExitCriterion } | null {
   const q = ` ${plain(question)} `;
   for (const stage of template.stages) {
     for (const c of stage.exit_criteria ?? []) {
-      if (c.check !== 'manual' || c.authority === 'delegable') continue;
+      if (c.check !== 'manual' || (c.authority === 'delegable' && !anyAuthority)) continue;
       const label = plain(c.label);
       if (label.split(' ').length >= 5 && q.includes(` ${label} `)) return { stage, criterion: c };
     }
