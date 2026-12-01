@@ -470,7 +470,7 @@ export function WorkflowWorkspace({
     setReader({ id, open: true, tab: 'reader' });
     setChatOpen(true);
   }, [setReader, setChatOpen]);
-  const [chatPrefill, setChatPrefill] = useState<{ text: string; nonce: number } | null>(null);
+  const [chatPrefill, setChatPrefill] = useState<{ text: string; nonce: number; mode?: 'discuss' | 'instruct' } | null>(null);
   const takePrefill = useCallback(() => setChatPrefill(null), []);
   const referenceRows = useProjectStore((s) => s.references);
   const reloadReferences = useProjectStore((s) => s.reloadReferences);
@@ -3856,7 +3856,8 @@ export function WorkflowWorkspace({
                 onChanged={() => onReload?.()}
                 onDone={() => setFactReconcile(null)}
                 onRevise={(text) => {
-                  setChatPrefill({ text, nonce: Date.now() });
+                  // A revision to make, so the chat opens on "Change it" (1 Dec production pass: it opened on Ask).
+                  setChatPrefill({ text, nonce: Date.now(), mode: 'instruct' });
                   setChatOpen(true);
                 }}
               />

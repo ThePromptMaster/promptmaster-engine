@@ -786,3 +786,16 @@ describe('Change it on a table stage (15 Nov, Sean: greyed out on a summary stag
     expect(applyToAnswer).not.toHaveBeenCalled();
   });
 });
+
+describe('a revision to make opens the chat on Change it (1 Dec production pass, restore prompt)', () => {
+  it('a prefill marked instruct selects the Change it tab', async () => {
+    render(
+      <ChatPanel
+        project={PROJECT} stageId="objective" stageLabel="Objective" content={CONTENT} headVersion={HEAD}
+        prefill={{ text: 'Revise this version to use the accepted facts, changing nothing else: EBITDA is $3.8m.', nonce: 2, mode: 'instruct' }}
+      />
+    );
+    await waitFor(() => expect(screen.getByRole('tab', { name: /Change it/ })).toHaveAttribute('aria-selected', 'true'));
+    expect((screen.getAllByRole('textbox').at(-1) as HTMLTextAreaElement).value).toContain('EBITDA is $3.8m');
+  });
+});
