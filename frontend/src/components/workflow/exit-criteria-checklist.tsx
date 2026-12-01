@@ -4,10 +4,11 @@ import { DiffText, useWordDiff } from './revised-preview';
 import { useLocale, useT } from '@/lib/i18n/i18n-provider';
 import { shownCheckText } from '@/lib/i18n/check-text';
 import { templateWord } from '@/lib/i18n/templates';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import type { DecisionOffer } from '@/lib/workflow/decision-options';
 import { approvalPending as isApprovalPending } from '@/lib/workflow/engine';
+import { figureChanges } from '@/lib/workflow/figure-changes';
 import type { CriterionResult, OpenFindingRow } from '@/lib/workflow/types';
 
 import { DecisionChoices } from './agent/decision-options';
@@ -125,13 +126,15 @@ export interface ApprovedVersion {
 }
 
 /** What changed between the version approved and the current one, closed until opened. */
-function ApprovalChanges({ v, byGo = false }: { v: ApprovedVersion; byGo?: boolean }) {
+function ApprovalChanges({ v, byGo = false, criterionId }: { v: ApprovedVersion; byGo?: boolean; criterionId: string }) {
   const t = useT();
   const changed = v.before !== undefined && v.after !== undefined && v.before !== v.after;
   const { parts, added, removed } = useWordDiff(changed ? v.before! : '', changed ? v.after! : '');
+  // The figures and formulas that changed, each line as approved and as it is now (L-394).
+  const figures = useMemo(() => (changed ? figureChanges(v.before!, v.after!, 10) : []), [changed, v.before, v.after]);
   if (!v.since?.length && !changed) return null;
   return (
-    <details data-approval-changes className="mt-1 text-label text-[var(--on-surface-variant)]">
+    <details data-approval-changes={criterionId} className="mt-1 text-label text-[var(--on-surface-variant)]">
       {/* Go's approval is never called the user's (L-378, 29 Nov, Sean's Cedar Span: "The comparison says
           'the version you approved,' though Go made the approval under its routine policy"). */}
       <summary className="cursor-pointer">{t(byGo ? 'cl.whatChangedGo' : 'cl.whatChanged', { approved: v.approved })}{changed ? ` · +${added} −${removed}` : ''}</summary>
@@ -140,6 +143,19 @@ function ApprovalChanges({ v, byGo = false }: { v: ApprovedVersion; byGo?: boole
           {v.since.map((line) => <li key={line}>{line}</li>)}
         </ul>
       ) : null}
+      {figures.length > 0 && (
+        <div data-approval-figures className="mt-2 space-y-1.5">
+          <p className="font-medium text-[var(--on-surface)]">{t('cl.figuresChanged', { approved: v.approved, current: v.current })}</p>
+          <ul className="space-y-1.5">
+            {figures.map((f) => (
+              <li key={`${f.before}→${f.after}`} className="rounded-lg bg-[var(--surface-container-lowest)] px-3 py-1.5">
+                <span className="block text-[var(--on-surface-variant)]">{`v${v.approved}: ${f.before}`}</span>
+                <span className="block text-[var(--on-surface)]">{`v${v.current}: ${f.after}`}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {changed && <DiffText parts={parts} testId="approval-diff" className="mt-2 max-h-[40vh]" />}
     </details>
   );
@@ -291,7 +307,7 @@ export function ExitCriteriaChecklist({
                 {t('cl.approvedVersion', { approved: olderApprovals[c.id].approved, current: olderApprovals[c.id].current })}
               </span>
             )}
-            {manual && olderApprovals[c.id] && <ApprovalChanges v={olderApprovals[c.id]} byGo={Boolean(committedByPolicy[c.id])} />}
+            {manual && olderApprovals[c.id] && <ApprovalChanges v={olderApprovals[c.id]} byGo={Boolean(committedByPolicy[c.id])} criterionId={c.id} />}
             {c.satisfied && decided[c.id] && (
               <span data-decided className="mt-0.5 block text-label leading-snug text-[var(--on-surface-variant)]">
                 {t('cl.decided', { choice: decided[c.id] })}

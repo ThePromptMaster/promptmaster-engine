@@ -14,6 +14,7 @@
 
 import { useState } from 'react';
 import { useT } from '@/lib/i18n/i18n-provider';
+import type { FindingGroup } from '@/lib/workflow/finding-groups';
 
 export interface ActionablePoint {
   id: string;
@@ -31,9 +32,21 @@ interface Props {
   points: ActionablePoint[];
   busy: boolean;
   onApply: (ids: string[], showFirst: boolean) => void;
+  /**
+   * The points by the change of fact they come from and the passage they are about (`groupFindings`,
+   * L-395, 29 Nov, Sean's Birch Room: sixteen overlapping recommendations, each with its own "Apply").
+   * One button per passage, and one for every fix a change asks for.
+   */
+  groups?: readonly FindingGroup[];
 }
 
-export function CritiqueActions({ title, points, busy, onApply }: Props) {
+/** A passage or a fix, short enough for a button. */
+const short = (text: string, n: number) => {
+  const flat = text.replace(/\s+/g, ' ').trim();
+  return flat.length <= n ? flat : `${flat.slice(0, n - 1).trimEnd()}…`;
+};
+
+export function CritiqueActions({ title, points, busy, onApply, groups }: Props) {
   const t = useT();
   const [selected, setSelected] = useState<string[]>([]);
   const [showFirst, setShowFirst] = useState(true);
@@ -42,6 +55,43 @@ export function CritiqueActions({ title, points, busy, onApply }: Props) {
   if (points.length === 0) return null;
   const toggle = (id: string, on: boolean) =>
     setSelected((prev) => (on ? [...new Set([...prev, id])] : prev.filter((x) => x !== id)));
+  const byId = new Map(points.map((p) => [p.id, p]));
+  // Grouped only when it says something: a change several findings come from, or a passage several are about.
+  const covered = new Set((groups ?? []).flatMap((g) => g.ids));
+  const grouped =
+    groups && points.every((p) => covered.has(p.id)) && groups.some((g) => g.change || g.places.some((pl) => pl.passage && pl.ids.length > 1))
+      ? groups
+      : null;
+  const checkbox = (p: ActionablePoint) => (
+    <input
+      type="checkbox"
+      checked={selected.includes(p.id)}
+      onChange={(e) => toggle(p.id, e.target.checked)}
+      aria-label={t('pnl.select', { text: p.text })}
+      className="mt-1 h-4 w-4 shrink-0 accent-[var(--pm-primary)]"
+    />
+  );
+  const body = (p: ActionablePoint, showGroup: boolean) => (
+    <div className="min-w-0 flex-1">
+      {showGroup && <p className="text-label uppercase tracking-wide text-[var(--on-surface-variant)]">{p.group}</p>}
+      <p className="text-body text-[var(--on-surface)]">{p.text}</p>
+      {p.detail && <p className="text-label text-[var(--on-surface-variant)]">{p.detail}</p>}
+      {p.change && <p className="text-label text-[var(--on-surface-variant)]">{t('pnl.fix', { change: p.change })}</p>}
+    </div>
+  );
+  const applyButton = (ids: string[], label: string, marker?: string, fullLabel?: string) => (
+    <button
+      {...(marker ? { [marker]: true } : {})}
+      aria-label={fullLabel}
+      title={fullLabel}
+      onClick={() => onApply(ids, showFirst)}
+      disabled={busy}
+      className="inline-flex max-w-full shrink-0 items-center gap-1 rounded-full bg-[var(--pm-primary)]/10 px-3 py-1 text-start text-label font-medium text-[var(--pm-primary)] hover:bg-[var(--pm-primary)]/20 disabled:opacity-40"
+    >
+      <span aria-hidden className="material-symbols-outlined text-[16px]">{'auto_fix_high'}</span>
+      <span className="min-w-0">{label}</span>
+    </button>
+  );
 
   return (
     <section aria-label={title} className="rounded-xl bg-[var(--surface-container-low)] px-5 py-4">
@@ -58,36 +108,64 @@ export function CritiqueActions({ title, points, busy, onApply }: Props) {
         </label>
       </header>
 
-      <ul className="mt-3 space-y-2">
-        {points.map((p, i) => (
-          <li key={p.id} className="flex items-start gap-3 rounded-lg bg-[var(--surface-container-lowest)] px-4 py-2.5">
-            <input
-              type="checkbox"
-              checked={selected.includes(p.id)}
-              onChange={(e) => toggle(p.id, e.target.checked)}
-              aria-label={t('pnl.select', { text: p.text })}
-              className="mt-1 h-4 w-4 shrink-0 accent-[var(--pm-primary)]"
-            />
-            <div className="min-w-0 flex-1">
-              {p.group && p.group !== points[i - 1]?.group && (
-                <p className="text-label uppercase tracking-wide text-[var(--on-surface-variant)]">{p.group}</p>
+      {grouped ? (
+        <div className="mt-3 space-y-3">
+          {grouped.map((g, gi) => (
+            <div key={g.change?.statement ?? `rest-${gi}`} data-finding-group={g.change ? 'change' : 'other'} className={g.change ? 'rounded-lg bg-[var(--surface-container)] px-4 py-3' : ''}>
+              {g.change ? (
+                <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-label uppercase tracking-wide text-[var(--on-surface-variant)]">{t('pnl.fromChange', { count: g.ids.length })}</p>
+                    <p className="mt-0.5 text-body text-[var(--on-surface)]">{g.change.statement.replace(/^[-*]\s+/, '')}</p>
+                  </div>
+                  <button
+                    data-apply-change
+                    onClick={() => onApply(g.ids, showFirst)}
+                    disabled={busy}
+                    className="shrink-0 rounded-lg bg-[var(--pm-primary)] px-3 py-1.5 text-label font-medium text-[var(--on-primary)] disabled:opacity-40"
+                  >
+                    {t('pnl.applyChange', { count: g.ids.length, change: g.change.now ? `${g.change.was} → ${g.change.now}` : g.change.was })}
+                  </button>
+                </div>
+              ) : (
+                <p className="text-label uppercase tracking-wide text-[var(--on-surface-variant)]">{t('pnl.otherFindings')}</p>
               )}
-              <p className="text-body text-[var(--on-surface)]">{p.text}</p>
-              {p.detail && <p className="text-label text-[var(--on-surface-variant)]">{p.detail}</p>}
-              {p.change && <p className="text-label text-[var(--on-surface-variant)]">{t('pnl.fix', { change: p.change })}</p>}
+              <ul className="mt-2 space-y-2">
+                {g.places.map((pl) => (
+                  <li key={pl.ids.join(',')} data-finding-place className="rounded-lg bg-[var(--surface-container-lowest)] px-4 py-2.5">
+                    {pl.passage && (
+                      <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
+                        <p className="min-w-0 flex-1 text-label text-[var(--on-surface-variant)]">{t('pnl.inPassage', { passage: short(pl.passage, 110) })}</p>
+                        {applyButton(pl.ids, t('pnl.applyHere', { count: pl.ids.length, passage: short(pl.passage, 34) }), 'data-apply-place', t('pnl.applyHere', { count: pl.ids.length, passage: pl.passage }))}
+                      </div>
+                    )}
+                    <ul className={pl.passage ? 'mt-1.5 space-y-1.5' : 'space-y-2'}>
+                      {pl.ids.map((id) => byId.get(id)).filter((p): p is ActionablePoint => Boolean(p)).map((p) => (
+                        <li key={p.id} className="flex items-start gap-3">
+                          {checkbox(p)}
+                          {body(p, false)}
+                          {!pl.passage && applyButton([p.id], t('pnl.applyOne', { text: short(p.change ?? p.text, 40) }), undefined, t('pnl.applyOne', { text: p.change ?? p.text }))}
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                ))}
+              </ul>
             </div>
-            <button
-              onClick={() => onApply([p.id], showFirst)}
-              disabled={busy}
-              aria-label={t('pnl.applyOne', { text: p.text })}
-              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--pm-primary)]/10 px-3 py-1 text-label font-medium text-[var(--pm-primary)] hover:bg-[var(--pm-primary)]/20 disabled:opacity-40"
-            >
-              <span aria-hidden className="material-symbols-outlined text-[16px]">auto_fix_high</span>
-              {t('pnl.apply')}
-            </button>
-          </li>
-        ))}
-      </ul>
+          ))}
+        </div>
+      ) : (
+        <ul className="mt-3 space-y-2">
+          {points.map((p, i) => (
+            <li key={p.id} className="flex items-start gap-3 rounded-lg bg-[var(--surface-container-lowest)] px-4 py-2.5">
+              {checkbox(p)}
+              {body(p, Boolean(p.group && p.group !== points[i - 1]?.group))}
+              {/* Each button says what it fixes (L-395): sixteen buttons all reading "Apply" were not told apart. */}
+              {applyButton([p.id], t('pnl.applyOne', { text: short(p.change ?? p.text, 40) }), undefined, t('pnl.applyOne', { text: p.change ?? p.text }))}
+            </li>
+          ))}
+        </ul>
+      )}
 
       <div className="mt-3 flex flex-wrap gap-2">
         <button

@@ -51,6 +51,13 @@ export interface NeedsActions {
   decline?: (criterionId: string, stageId: string, by: string, note: string, versionId?: string) => Promise<void>;
   /** Whose decision an approval is ("the committee"), by criterion id. */
   approverOf?: (criterionId: string, stageId: string) => string;
+  /**
+   * An approval given on an earlier version than the one now asked about: which, by whom, and how many
+   * figures changed since (L-394). Null when there is nothing to compare.
+   */
+  compare?: (criterionId: string, stageId: string) => { approved: number; byGo: boolean; figures: number } | null;
+  /** Open the stage at its comparison with the approved version. */
+  showChanges?: (stageId: string, criterionId: string) => void;
   /** A review link still waiting on this approval (L-348): said on Go's stop. */
   reviewWaiting?: (criterionId: string) => { who: string; version: number; date: string } | null;
   /** The same, for a question of Go's that asks for a reserved approval (Cobalt/Northline pass, 29 Nov). */
@@ -524,6 +531,11 @@ export function GoPanel({
               pausesAfter={cardPauses}
               approver={need.kind === 'tick_criterion' ? needsActions?.approverOf?.(need.criterionId, need.stageId) ?? '' : ''}
               reviewWaiting={need.kind === 'tick_criterion' ? needsActions?.reviewWaiting?.(need.criterionId) ?? null : null}
+              compare={(() => {
+                if (need.kind !== 'tick_criterion' || !needsActions?.compare || !needsActions.showChanges) return null;
+                const c = needsActions.compare(need.criterionId, need.stageId);
+                return c ? { ...c, onOpen: () => needsActions.showChanges!(need.stageId, need.criterionId) } : null;
+              })()}
               onDecline={
                 need.kind === 'tick_criterion' && needsActions?.decline
                   ? async (by, note) => {

@@ -28,8 +28,14 @@ export function NeedsYouCard({
   onDecline,
   approver = '',
   reviewWaiting = null,
+  compare = null,
 }: {
   need: NeedsUser;
+  /**
+   * What changed since the version approved before, opened beside the approval (L-394, 29 Nov, Sean's
+   * Copper Fern: "Go's approval prompt should link to the comparison").
+   */
+  compare?: { approved: number; byGo: boolean; figures: number; onOpen: () => void } | null;
   /** A review link waiting on this approval: who has it, on which version, since when (L-348). */
   reviewWaiting?: { who: string; version: number; date: string } | null;
   /**
@@ -203,6 +209,20 @@ export function NeedsYouCard({
         <>
         {deciding && (readingOptions || hasOptions) && (
           <DecisionChoices offer={deciding} busy={busy} onChoose={choose} recordLabel={pausing ? t('cl.recordDecision') : t('nyc.decideResume')} />
+        )}
+        {compare && need.kind === 'tick_criterion' && (
+          <button
+            type="button"
+            data-go-compare
+            onClick={compare.onOpen}
+            className="mt-2 inline-flex items-center gap-1 text-start text-label text-[var(--pm-primary)] underline-offset-2 hover:underline"
+          >
+            <span aria-hidden className="material-symbols-outlined text-[16px]">{'difference'}</span>
+            <span>
+              {t(compare.byGo ? 'cl.whatChangedGo' : 'cl.whatChanged', { approved: compare.approved })}
+              {compare.figures ? ` · ${t('cl.figuresCount', { count: compare.figures })}` : ''}
+            </span>
+          </button>
         )}
         {reviewWaiting && need.kind === 'tick_criterion' && (
           <p data-review-waiting className="mt-2 text-label text-[var(--on-surface-variant)]">

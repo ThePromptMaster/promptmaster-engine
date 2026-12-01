@@ -7465,4 +7465,18 @@ The card now says how many problems the check of that version found, names the f
 - **The restore prompt's revise opens the chat on Change it** (#895). It left the instruction on Ask, where sending it would not change the record.
 - **"Owner: to confirm" as models write it** (#896): in bold, or as "Owner for each action: to confirm.", is an owner to assign. A task that is only the owner line keeps its words.
 - **A stage asked for by name is added where asked** (#897). L-385 allowed `add_stage` but left it to the planner, and an approval stop came first. Once reopened work is repaired, the asked-for stage is Go's next move, placed after the stage the request names ("after X", or the one before "before X"). Checked by hand: "Dock clearance" was added after Safety Card, drafted, checked and taken into the Pack.
-- Still open: the restore prompt's proposed fact can read "EBITDA is $4m, superseding $4m". The value swap also changes the clause naming the old value.
+- **Going back to a replaced value names the right one** (second pass, 1 Dec). Restoring the $4m memo against "EBITDA is $3.8m, superseding $4m" offered "EBITDA is $4m, superseding $4m". When the value a revision brings back is the one the fact records as replaced, the clause now names the value being replaced: "EBITDA is $4m, superseding $3.8m". An amount keeps the scale written after it in the change line ("$3.8m → $4m", not "$3.8 → $4").
+
+### L-394 — Go's approval card links to what changed since the version approved (2026-12-01)
+Sean asked on 29 Nov (Copper Fern) for Go's approval prompt to link to the comparison, with the changed figures and formulas shown as before → after lines. The stage's checklist already had "What changed since vN", but Go's card did not point to it.
+
+When the approval was given on an earlier version, the card now has a link: "What changed since v4, the version you approved · 5 figures changed" (or "the version Go approved under your routine policy"). It opens the stage with the comparison open and in view (`showApproval(stage, criterion)`). The comparison lists each line whose figures changed, as approved and as it is now: sentences, table rows (paired by their first cell) and formulas (`figureChanges`, `lib/workflow/figure-changes.ts`), then the word diff as before. A line is paired with the new line most like it in words; a line rewritten past recognition is shown only in the word diff.
+
+### L-395 — A check's findings are grouped by the change they come from and the passage they are about (2026-12-01)
+Sean's Birch Room run (29 Nov): after the seats per session went from 20 to 15, the check correctly found 30 seats for 34 people but offered 16 recommendations, several about the same sentence, each with a button reading "Apply". "Act on this check" now groups them, in code (`groupFindings`, `lib/workflow/finding-groups.ts`):
+- A finding comes from a change of fact when it names the old or new value with a word of what the fact is about, when it is about the same passage as one that does, or when it is the conclusions check's (`stale-conclusion-…`) and only one change is on record.
+- A finding is about a passage (a line or a table row) when it quotes words of it; with no quote found, when one passage alone shares one of its figures and at least two of its words.
+- The change has one button, "Apply all 16 for this change (20 → 15)"; each passage has one, "Apply 2 fixes to “Total capacity: two sessions…”"; a finding about no one passage has its own, "Apply: State total capacity as 2 × 15 = 30 seats." No button reads a bare "Apply".
+
+On Sean's findings this gives one change in six passages. Findings are still fixed together in one revision when applied together; the grouping does not merge or drop any. A finding whose wording names neither value and quotes nothing is listed under "Other findings".
+

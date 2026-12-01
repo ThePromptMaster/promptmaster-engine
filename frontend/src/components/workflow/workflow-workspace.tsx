@@ -63,6 +63,9 @@ import { NextMoveCard } from './next-move-card';
 import { StageEvaluationPanel } from './evaluation-panel';
 import { CritiqueStyleControl } from './critique-style-control';
 import { CritiqueActions } from './critique-actions';
+import { groupFindings } from '@/lib/workflow/finding-groups';
+import { figureChanges } from '@/lib/workflow/figure-changes';
+import { supersededFactValues } from '@/lib/workflow/facts';
 import { CritiqueFollowUp } from './critique-follow-up';
 import { RevisedPreview } from './revised-preview';
 import { useApplyFindings } from './use-apply-findings';
@@ -810,14 +813,25 @@ export function WorkflowWorkspace({
   const openStage = useCallback((id: string) => setViewingStageId(id === state.current_stage_id ? null : id), [state.current_stage_id]);
   // A stage opened at its approval, scrolled to and focused (L-377, 29 Nov, Sean's Copper Fern and Oak
   // Lantern: "Needs you → Open left the approval control below the fold. Scroll to and focus it.").
-  const [focusApprovalOn, setFocusApprovalOn] = useState<string | null>(null);
-  const showApproval = useCallback((id: string) => {
+  // With `changesOf`, the comparison with the approved version is opened (L-394, Go's approval card).
+  const [focusApprovalOn, setFocusApprovalOn] = useState<{ stage: string; changesOf?: string } | null>(null);
+  const showApproval = useCallback((id: string, changesOf?: string) => {
     openStage(id);
-    setFocusApprovalOn(id);
+    setFocusApprovalOn({ stage: id, changesOf });
   }, [openStage]);
   useEffect(() => {
-    if (!focusApprovalOn || focusApprovalOn !== stageId) return;
+    if (!focusApprovalOn || focusApprovalOn.stage !== stageId) return;
     const timer = window.setTimeout(() => {
+      const changes = focusApprovalOn.changesOf
+        ? document.querySelector<HTMLDetailsElement>(`[data-approval-changes="${CSS.escape(focusApprovalOn.changesOf)}"]`)
+        : null;
+      if (changes) {
+        changes.open = true;
+        changes.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        changes.querySelector<HTMLElement>('summary')?.focus({ preventScroll: true });
+        setFocusApprovalOn(null);
+        return;
+      }
       const targets = [...document.querySelectorAll<HTMLElement>('[data-approval-target]')];
       const el = targets.find((x) => x.querySelector('[data-reapprove-now]') || x.querySelector('input[type="checkbox"]:not(:checked)')) ?? targets[0];
       if (el) {
@@ -2414,6 +2428,17 @@ export function WorkflowWorkspace({
         const r = asked ? waitingReview(reviews, asked.criterion.id) : null;
         return r ? { who: reviewerLabel(r), version: r.version_number, date: new Date(r.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) } : null;
       },
+      // The approval card links to what changed since the version approved (L-394, 29 Nov, Sean's Copper Fern).
+      compare: (criterionId: string, onStageId: string) => {
+        const v = approvedVersions(stageBundles[onStageId]?.versions ?? [], project.manual_check_versions)[criterionId];
+        if (!v) return null;
+        const last = [...(events ?? [])].reverse().find(
+          (e) => (e.type === 'approval_given' || e.type === 'criterion_committed') && e.stage_id === onStageId && String(e.payload?.criterion_id ?? '') === criterionId
+        );
+        const figures = v.before !== undefined && v.after !== undefined ? figureChanges(v.before, v.after, 10).length : 0;
+        return { approved: v.approved, byGo: last?.type === 'criterion_committed', figures };
+      },
+      showChanges: (onStageId: string, criterionId: string) => showApproval(onStageId, criterionId),
       approverOf: (criterionId: string, onStageId: string) => {
         const s = template.stages.find((x) => x.id === onStageId);
         const c = s?.exit_criteria.find((x) => x.id === criterionId);
@@ -2515,7 +2540,7 @@ export function WorkflowWorkspace({
         panel.scrollIntoView({ block: 'center' });
       },
     }),
-    [project, goRunId, materialiseOutline, refreshEvents, setBlocked, handleToggleManual, decideApproval, declineApproval, reviews, onReload, transitions, handleTransition, state, appendEvent, template, bundles, appendStageVersion, stage?.label, t]
+    [project, goRunId, materialiseOutline, refreshEvents, setBlocked, handleToggleManual, decideApproval, declineApproval, reviews, onReload, transitions, handleTransition, state, appendEvent, template, bundles, stageBundles, events, showApproval, appendStageVersion, stage?.label, t]
   );
 
   // 12 Nov (a client): "If one answer clears three blockers, Go should ask
@@ -4230,6 +4255,7 @@ export function WorkflowWorkspace({
               <CritiqueActions
                 title={t('ws.actOnCheck')}
                 points={(evaluations?.[headVersion.id]?.findings ?? []).map((f) => ({ id: f.id, text: f.summary, change: f.suggested_change }))}
+                groups={groupFindings(evaluations?.[headVersion.id]?.findings ?? [], headVersion.content ?? '', supersededFactValues(project.facts))}
                 busy={applyFindings.running}
                 onApply={(ids, showFirst) =>
                   void applyFindings.apply(
