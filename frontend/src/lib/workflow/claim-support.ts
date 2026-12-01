@@ -57,12 +57,23 @@ export function linkedMaterial(references: SuppliedProject['references']): strin
  * sent the material and the facts, never the brief: every check from Brief v1 to Final pack v12
  * raised it, and Go overrode it five times.
  */
+/**
+ * An approval given on an earlier version than the stage's current one, said as such (1 Dec second pass,
+ * Pine Bell: "Final handoff for Jo v4: approved by the user" was read as approving v5, the check called
+ * v5's "Decision pending" unsupported, and Go wrote "Points to watch are approved as final" into it).
+ */
+function earlierVersion(a: { version?: number; current?: number }): string {
+  return a.version && a.current && a.current !== a.version
+    ? ` — given on v${a.version}, an earlier version; v${a.current} is current and has not been approved`
+    : '';
+}
+
 export function suppliedMaterial(project: SuppliedProject): string {
   // A folder's rules and documents are the user's too (Sean, 23 Nov).
   const facts = factsForRequest(project.facts, project.inherited).map((f) => `- ${f.statement}`);
   const approvals = (project.approvals ?? [])
     .filter((a) => !a.by_policy)
-    .map((a) => `- ${a.stage}${a.version ? ` v${a.version}` : ''}: approved by the user ("${a.approval}")${a.choice ? `, choosing: ${a.choice}` : ''}`);
+    .map((a) => `- ${a.stage}${a.version ? ` v${a.version}` : ''}: approved by the user ("${a.approval}")${a.choice ? `, choosing: ${a.choice}` : ''}${earlierVersion(a)}`);
   const brief = (
     [
       ['Objective', project.objective],
