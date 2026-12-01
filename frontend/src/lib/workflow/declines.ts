@@ -152,7 +152,11 @@ export function declinesApproval(text: string): boolean {
   return Boolean(t) && DECLINES.test(t) && !UNLESS.test(t);
 }
 
-const APPROVES = /\b(?:approv(?:e|es|ed|ing)|sign(?:s|ed)?\s+(?:it\s+)?off|yes)\b/i;
+/** "I don't accept", "I do not agree", "not yet approved": never an approval. */
+const NEGATED = /\b(?:not|never|cannot|can't|don't|doesn't|won't)\s+(?:yet\s+)?(?:accept|agree|approve)|n't\s+(?:accept|agree|approve)/i;
+// "I accept the verdicts as they stand" gives an approval worded "I accept …" (1 Dec second pass, research
+// retest); it is read only as the answer to a question that asked for that approval.
+const APPROVES = /\b(?:approv(?:e|es|ed|ing)|sign(?:s|ed)?\s+(?:it\s+)?off|yes|accept(?:s|ed)?|agree(?:s|d)?)\b/i;
 // "… with the approval section corrected" (Cobalt pass, 30 Nov) asks for a change first: not this version as it stands.
 const ON_CONDITION = /\b(?:if|unless|once|when|provided|after|until|subject\s+to|but|except|pending|first|instead)\b|\bwith\b[^.]{0,80}?\b(?:correct|chang|fix|updat|remov|amend|edit|revis|add|delet)\w*|\?\s*$/i;
 const words = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
@@ -179,7 +183,7 @@ export function approvesApproval(text: string, label = ''): boolean {
   const t = text.trim();
   if (!t || declinesApproval(t)) return false;
   if (label && words(t) === words(label)) return true;
-  return APPROVES.test(t) && !ON_CONDITION.test(t);
+  return APPROVES.test(t) && !NEGATED.test(t) && !ON_CONDITION.test(t);
 }
 
 /**
