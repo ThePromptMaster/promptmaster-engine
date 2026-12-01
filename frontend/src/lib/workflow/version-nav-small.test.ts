@@ -20,3 +20,16 @@ describe('a stage the user asked for by name can be added on any workflow (L-385
     expect(stageAskedFor(['Make the labels shorter.'], template)).toBeNull();
   });
 });
+
+describe('a chosen earlier version is not called current (1 Dec production pass, Copper Fern)', () => {
+  it('names the current version and says whether the chosen one was approved', async () => {
+    const { recordStatus } = await import('./record-status');
+    const stage = { exit_criteria: [{ id: 'memo.approved', label: 'I approve this exact version of the memo', check: 'manual', blocking: true, authority: 'reserved' }] } as never;
+    const versions = [1, 2, 3, 4].map((n) => ({ id: `v${n}`, version_number: n, content: `Memo ${n}`, source_operation: 'agent_revise' })) as never;
+    const unapproved = recordStatus(stage, versions, { manual_checks: {}, manual_check_versions: {} }, {}, false, 8);
+    expect(unapproved.line).toBe('v4 (an earlier version; v8 is current) · not approved');
+    const approved = recordStatus(stage, versions, { manual_checks: { 'memo.approved': true }, manual_check_versions: { 'memo.approved': 'v4' } }, {}, false, 8);
+    expect(approved.line).toBe('v4 (an earlier version; v8 is current) · approved');
+    expect(recordStatus(stage, versions, { manual_checks: {}, manual_check_versions: {} }).line).toBe('v4 current · pending approval');
+  });
+});

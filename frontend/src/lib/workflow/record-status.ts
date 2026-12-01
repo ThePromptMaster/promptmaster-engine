@@ -61,9 +61,18 @@ export function recordStatus(
   /** Standing declines by criterion (`declinedNow`): a declined record says so (L-347). */
   declines: Readonly<Record<string, Decline>> = {},
   /** The stage waits for a recheck because something it used changed (L-378). */
-  stale = false
+  stale = false,
+  /**
+   * The stage's current version when `versions` ends at an earlier one the user chose to read or export (L-382;
+   * 1 Dec production pass, Copper Fern: v4 chosen read "v4 current · pending approval" while v8 was current).
+   */
+  latest?: number
 ): RecordStatus {
   const base = recordStatusOnly(stage, versions, project, declines);
+  if (latest && base.current && latest > base.current) {
+    const approval = base.kind === 'approved' ? 'approved' : base.kind === 'none' ? '' : 'not approved';
+    return { ...base, approval, line: [`v${base.current} (an earlier version; v${latest} is current)`, approval].filter(Boolean).join(' · ') };
+  }
   const sends = usersApprovals(stage, project.routine_decisions).some((c) => SENDING.test(c.label));
   let approval = base.approval;
   if (sends) approval = approval.replace(/\bpending approval\b/, 'permission to send pending').replace(/^approved$/, 'approved to send');
