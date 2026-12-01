@@ -89,3 +89,14 @@ describe('a changed paragraph is not a lost one (30 Nov production pass, Cedar S
     expect(integrityLoss(full, before, ask)?.reason).toContain('3 paragraphs the instruction did not name');
   });
 });
+
+describe('a quoted brief is not a current statement (1 Dec production pass, Alder Dock)', () => {
+  it('a blockquote introduced as the user\'s words is left out; an unintroduced one and plain text are still read', async () => {
+    const { leftoverMentions, supersededValues } = await import('./fact-values');
+    const s = supersededValues('Delivery is Tuesday 09:00 at Dock 2.', 'Delivery is Tuesday 10:30 at Dock 2.');
+    const quoted = 'The objective below is quoted exactly as originally supplied. Its delivery time of 09:00 is superseded and is not current.\n\n> Build the pack. Delivery is Tuesday 09:00 at Dock 2. Crew reports 60 minutes before delivery.\n\nAll current times below use 10:30.';
+    expect(leftoverMentions(quoted, s)).toEqual([]);
+    expect(leftoverMentions('Schedule notes.\n\n> Delivery is Tuesday 09:00 at Dock 2.', s).length).toBeGreaterThan(0);
+    expect(leftoverMentions('Delivery is Tuesday 09:00 at Dock 2.', s).length).toBeGreaterThan(0);
+  });
+});
