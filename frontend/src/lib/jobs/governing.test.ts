@@ -26,3 +26,12 @@ describe('what a chapter is written against (7 Nov, production)', () => {
     expect(governingText(stages, 'docs', {})).toBe('');
   });
 });
+
+describe('a chapter plan is generated against the earlier stages (1 Dec second pass, a book retest)', () => {
+  it('reads each stage\'s current version', async () => {
+    const { headContents } = await import('./governing');
+    const contents = headContents({ brief: { versions: [{ content: 'old' }, { content: 'The brief.' }] }, plan: { versions: [] } });
+    expect(contents).toEqual({ brief: 'The brief.' });
+    expect(governingText(stages, 'outline', contents)).toBe('### BRIEF\nThe brief.');
+  });
+});

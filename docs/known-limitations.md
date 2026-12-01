@@ -7491,3 +7491,10 @@ An added fact that names a replaced value is now matched in code against every s
 - **The tasks shortcut focuses the first task.** It only scrolled to the list, as Sean reported on 29 Nov; the 30 Nov reply wrongly said it was done. The list's first open task now takes keyboard focus (`showTasks`).
 - **A check whose findings quote what a change took out is rechecked.** Go closed Pine Bell's Check as it was ("nothing in it relied on what changed") after the Draft was edited to do exactly what its accepted finding i1 asked, so i1 stayed accepted against text that was gone. A review stage whose findings quote words the earlier stage no longer has is now always checked again (`findingsQuoteChange`), and its decided rows are re-verified (L-374).
 
+### L-398 — A chapter plan follows the stages before it (2026-12-01)
+Book retest in the second hand pass (project af846de4, a designed workflow: Brief → Outline → Chapter plan → Chapters → Continuity → Critique → Fact-check). The Outline stage, approved, told the story of Pebble the cat ("Pebble's Job", "The Fog", "Home"). The chapter plan after it was generated from the brief alone and planned three chapters about another cat. The chapters are written against both the plan and the earlier stages (`governingText`), so they could match neither.
+
+The plan is now generated, and repaired, with the earlier stages' current text, and told that the parts they set out are its sections (`governing` on `/api/generate-outline`, as `/api/revise-outline` already took). The panel's own "Generate" sends it too.
+
+Still open: when Go goes back to a chapter plan that already has its chapters, it has no move that rewrites the plan; it marked the plan complete again, and the loop guard (L-375) asked before going back a second time. Regenerating the plan stays the user's press.
+

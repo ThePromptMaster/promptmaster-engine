@@ -76,6 +76,11 @@ export interface GenerateOutlineArgs {
   agentRunId?: string | null;
   /** The template, so the plan knows what later stages do (5 Nov). */
   template?: Pick<WorkflowTemplate, 'stages'>;
+  /**
+   * The earlier stages' current text (`governingText`): a plan after an approved outline follows it
+   * (1 Dec second pass, a book retest: the plan was written from the brief alone, about another cat).
+   */
+  governing?: string;
 }
 
 /**
@@ -108,6 +113,7 @@ export async function generateOutlineDraft(args: GenerateOutlineArgs): Promise<O
     model: project.model,
     web_access: webAccessOf(project),
     later_stages: stagesAfterPlan(args.template, args.stageId),
+    ...(args.governing?.trim() ? { governing: args.governing } : {}),
     // What is written stays attached (7 Nov, production: a regenerate detached all eight documents).
     ...(doc.items.some((i) => i.title.trim()) ? { existing: doc.items.map((i) => ({ id: i.id, title: i.title, abstract: i.abstract })) } : {}),
   });

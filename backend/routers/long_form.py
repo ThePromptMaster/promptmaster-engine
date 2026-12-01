@@ -106,6 +106,8 @@ class GenerateOutlineRequest(BaseModel):
     web_access: WebAccess = "off"
     #: The stages after this plan, by label: what they do is not a section (5 Nov).
     later_stages: list[str] = Field(default_factory=list, max_length=40)
+    #: The earlier stages' current text (1 Dec second pass, a book retest): the plan follows them.
+    governing: str = Field(default="", max_length=20_000)
 
 
 class GenerateSectionRequest(BaseModel):
@@ -227,6 +229,7 @@ async def api_generate_outline(
             suggested_section_count=req.suggested_section_count,
             later_stages=req.later_stages,
             existing=req.existing,
+            governing=req.governing,
         )
         return GenerateOutlineResponse(outline=outline, **dict(web))
     except (OpenRouterError, ValueError) as e:

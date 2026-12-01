@@ -129,6 +129,7 @@ import { stageMoveActor } from './policy';
 import { describeVersionChange, versionChange } from '@/lib/workflow/version-change';
 import { splitUserNote, userNoteLine } from '@/lib/workflow/user-note';
 import { onlyRemoves } from '@/lib/workflow/only-removes';
+import { governingText, headContents } from '@/lib/jobs/governing';
 
 /** How often a section wait reloads the project while sections are being written. */
 const SECTION_REFRESH_MS = 20_000;
@@ -1350,6 +1351,7 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
       const derived = ctx.template.outline_stage === 'derived';
       const doc = await generateOutlineDraft({
         project: ctx.project, doc: f.doc, drafts: [], stageId: ctx.stage.id, agentRunId: ctx.run.id, template: ctx.template,
+        governing: governingText(ctx.template.stages, ctx.stage.id, headContents(ctx.bundles)),
         // In the form the project's reader calls for; the user can lay it out the other way on the outline.
         ...(derived ? { derive: () => deriveOutlineItems(ctx.template, ctx.state, ctx.bundles, { form: defaultOutlineForm(ctx.template, ctx.project) }) } : {}),
       });
@@ -3661,7 +3663,8 @@ async function repairOutline(ctx: PerformContext, key: string, target: StageDefi
   if (!bundle?.artifact || !head) return done(key, { status: 'failed', toolsUsed: [], changes: {}, output: `${target.label} has no saved plan to update.` });
   const doc = coerceOutlineDocument(JSON.parse(head.content));
   const items = doc.items.map(({ id, title, abstract }) => ({ id, title, abstract }));
-  const res = await api.reviseOutline({ inputs: inputsFrom(ctx.project), items, reason: why, model: ctx.project.model || undefined }, ctx.signal);
+  const governing = governingText(ctx.template.stages, target.id, headContents(ctx.bundles));
+  const res = await api.reviseOutline({ inputs: inputsFrom(ctx.project), items, reason: why, ...(governing ? { governing } : {}), model: ctx.project.model || undefined }, ctx.signal);
   if (res.restructure) {
     return done(key, { status: 'failed', toolsUsed: ['model'], changes: {}, output: `${target.label} needs a change Go leaves to you: ${res.restructure} Nothing was saved.` });
   }

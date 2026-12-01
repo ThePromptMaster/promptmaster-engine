@@ -548,6 +548,27 @@ def test_a_first_outline_is_asked_for_as_before(client_for_app):
     assert '{"title": string, "abstract": string}' in prompt
 
 
+def test_a_plan_follows_the_earlier_stages_it_is_given(client_for_app):
+    """1 Dec second pass, a book retest: the chapter plan was written from the brief alone and told a
+    different story from the approved Outline stage before it."""
+    api_client, mock_llm = client_for_app
+    mock_llm.generate_json = AsyncMock(return_value=({"outline": [{"title": "Pebble's Job", "abstract": "a"}]}, {}))
+    governing = "### Outline\nChapter 1: Pebble's Job. Chapter 2: The Fog. Chapter 3: Home."
+    r = api_client.post("/api/generate-outline", json={"inputs": _basic_inputs_dict(), "suggested_section_count": 3, "governing": governing})
+    assert r.status_code == 200
+    prompt = mock_llm.generate_json.call_args.kwargs["prompt"]
+    assert "THE EARLIER STAGES" in prompt
+    assert "Chapter 2: The Fog" in prompt
+    assert "Never plan different ones" in prompt
+
+
+def test_a_plan_with_no_earlier_stages_says_nothing_of_them(client_for_app):
+    api_client, mock_llm = client_for_app
+    mock_llm.generate_json = AsyncMock(return_value=({"outline": [{"title": "One", "abstract": "a"}]}, {}))
+    api_client.post("/api/generate-outline", json={"inputs": _basic_inputs_dict(), "suggested_section_count": 3})
+    assert "THE EARLIER STAGES" not in mock_llm.generate_json.call_args.kwargs["prompt"]
+
+
 def test_a_plan_is_revised_with_every_chapter_and_id_kept(client_for_app):
     """7 Nov, production: a sponsor's change reopened the outline and Go could not repair it."""
     api_client, mock_llm = client_for_app

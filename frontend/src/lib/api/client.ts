@@ -578,6 +578,8 @@ export const api = {
     later_stages?: string[];
     /** The chapters as they stand, when a plan is regenerated: the ones it keeps keep their ids. */
     existing?: { id: string; title: string; abstract: string }[];
+    /** The earlier stages' current text: the plan follows the parts they set out (1 Dec second pass). */
+    governing?: string;
   }): Promise<GenerateOutlineResponse> {
     return apiFetch('/api/generate-outline', {
       method: 'POST',
