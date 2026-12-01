@@ -228,7 +228,7 @@ export function checkCommit(input: {
   // A rewrite of text that lost its ending, its references or what it was not asked to touch is not
   // saved (L-371, 28 Nov, Sean's Regge S2: a two-line repair cut the bibliography and \end{document}).
   if (!byUser && !beforeItems) {
-    const loss = integrityLoss(before, after, input.instruction ?? '');
+    const loss = integrityLoss(before, after, input.instruction ?? '', { usersOwnWords: operation === 'chat_instruct' });
     if (loss) return loss.reason;
   }
   if (beforeItems && !byUser) {

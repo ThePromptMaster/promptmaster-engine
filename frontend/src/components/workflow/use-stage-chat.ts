@@ -602,7 +602,7 @@ export function useStageChat({
         const checked = await checkedRevision(content, spliced, ask, [...inForce(messages).filter((m) => m.role === 'user').map((m) => m.content), ask]);
         if (!live.current) return;
         // Nothing that lost its ending is offered, let alone saved by itself under "Handle them for me".
-        const loss = integrityLoss(content, checked.nextContent, ask);
+        const loss = integrityLoss(content, checked.nextContent, ask, { usersOwnWords: true });
         if (loss) {
           setError(`${loss.reason}. Nothing was changed: ask for a smaller change, or name the part to revise.`);
           return;
@@ -686,7 +686,7 @@ export function useStageChat({
       const said = messages.filter((m) => m.role === 'user').map((m) => m.content);
       const checked = await checkedRevision(content, after, said.join('\n'), said);
       if (!live.current) return;
-      const loss = integrityLoss(content, checked.nextContent, said.join('\n'));
+      const loss = integrityLoss(content, checked.nextContent, said.join('\n'), { usersOwnWords: true });
       if (loss) {
         setError(`${loss.reason}. Nothing was changed.`);
         return;

@@ -83,7 +83,18 @@ export interface IntegrityLoss {
   reason: string;
 }
 
-export function integrityLoss(before: string | null | undefined, after: string, instruction = ''): IntegrityLoss | null {
+export function integrityLoss(
+  before: string | null | undefined,
+  after: string,
+  instruction = '',
+  /**
+   * The instruction is the user's own (the side chat's Instruct): only then does a targeted wording hold the
+   * rewrite to the paragraphs it names. Go's repair instructions say "change only what …" too, and a time
+   * correction rewrites most of a short line (1 Dec production pass, Alder Dock: the Pack repair was refused
+   * twice as having "lost 7 paragraphs").
+   */
+  options: { usersOwnWords?: boolean } = {}
+): IntegrityLoss | null {
   const was = before ?? '';
   if (!was.trim() || !after.trim()) return null;
   const said = instruction;
@@ -103,7 +114,7 @@ export function integrityLoss(before: string | null | undefined, after: string, 
     lost.push('its ending (the text stops mid-sentence)');
   }
 
-  if (TARGETED.test(said)) {
+  if (options.usersOwnWords && TARGETED.test(said)) {
     const gone = lostParagraphs(was, after);
     if (gone.length > 2) lost.push(`${gone.length} paragraphs the instruction did not name`);
   }
