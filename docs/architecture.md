@@ -389,6 +389,14 @@ step fails if it didn't (L-213). A repair records `changes.stage_closed`, and on
 is called repaired (`account.ts`). `lib/workflow/readiness.ts` holds the one overall status and the
 deliverable's Written, Checked, Approved and Ready rows, read from `outstandingWork`.
 
+**30 Nov – 1 Dec additions (Sean's 28–29 Nov emails, L-362–L-393).**
+- **Approvals.** An approval counts only on the version it was given on (`effectiveManualChecks`). Go never marks a stage complete over an unapproved head, except "finished, approval pending" (`awaiting_approval`). It records no version for a decision.
+- **Each Go step has a deadline**: 12 minutes, or 25 for a rewrite in parts. It has its own AbortController. A timeout ends the run, and every save checks the signal first (L-376).
+- **Loop guard.** A second return to the same stage for the same findings, with nothing new since, stops the run and names the conflict (L-375).
+- **A check's refused routine approval goes back** to the records it checks, under Autonomous with routine decisions handed to Go. It never goes back to a stage whose head the user approved (`returnTargets`, L-388).
+- **A stage the user asked for by name** is Go's next move once reopened work is repaired, placed where asked (L-393).
+- **Long texts.** Over about 12,000 characters, a targeted change is a find-and-replace patch (`/api/patch-edit`). Any model rewrite passes `integrityLoss` in `checkCommit` (L-371, L-372, L-390).
+
 The next-best-action loop runs **in the browser** (`components/workflow/use-go-loop.ts`)
 and persists every step as it goes. The backend stays stateless: it chooses a move and
 performs model work (`/api/agent/*`, B2); the Next route `/api/sandbox/run` executes code in

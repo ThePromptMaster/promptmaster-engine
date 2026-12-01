@@ -160,6 +160,12 @@ A project pins a **workflow template version** (`projects.workflow_template_id`)
 
 **A change from another system is the user's fact with where it came from** (28 Nov, L-349): the Facts panel's "Record a change from another system" (`lib/workflow/source-change.ts`) writes "ERP PO-4471: … changed from … to …" with `source_ref.via = 'source_system'`, superseding the fact with the old value; everything else is the ordinary change path. What a connector would send: `docs/source-changes.md`.
 
+**An approval stands only for the version it was given on** (30 Nov, L-362–L-366, L-386): every gate, header, rail, queue and export reads `effectiveManualChecks` (`lib/workflow/approvals.ts`) or `recordStatus`. A finished stage whose approval is not on its head reads Awaiting approval. Never write a version to record a decision (`withRecordedDecision` shows it from the record). Who approved which version is an `approval_given` event (L-377).
+
+**Long documents** (L-371–L-376, L-390): a cut rewrite is never saved (`finish_reason`). `integrityLoss` in `checkCommit` refuses a lost ending, structure or bibliography entries; its paragraph rule applies to the user's own instruction only. A targeted change over about 12k characters is a patch (`/api/patch-edit`). A review's decided findings are re-verified when the text they judged has changed (`/api/agent/findings-still-apply`). Each Go step has a deadline, and a repeated return stops Go.
+
+**Linked projects reach every check, and Go makes a separate deliverable the user chose** (L-367–L-369): claim support, approver and dependent-claims checks read `references`, and `lib/agent/linked-project.ts` creates and links the project. **Go drafts record sets past held approvals** (L-379): a change judges left-open records (L-387), and a check's refused routine approval goes back to its records, never to a user-approved head (L-388).
+
 **What PromptMaster can verify is a rule; what is left is the user's approval, worded in the first person** ("I approve this analysis plan for execution"). The checklist groups them as "PromptMaster verified" and "You approve".
 
 **Exit criteria are declarative predicates evaluated by pure functions** — never an LLM call. A gate that fails because a model timed out is a gate users learn to resent. Unknown rule types degrade to a manual checklist item rather than throwing.

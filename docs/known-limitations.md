@@ -7418,3 +7418,51 @@ existing limit of three a run.
 
 Not done this round: grouping a check's findings that come from one changed assumption (Birch Room's 16 overlapping
 recommendations); each Apply still acts on its own finding.
+
+### L-386 — A finished stage whose approval is not on its current version is awaiting approval everywhere (2026-11-30)
+Found by hand on production after Phase 1 (Copper Fern rebuild, then the Alder Dock rebuilds). There are two halves.
+
+First (#879): Go's repair after a change left the stage "awaiting recheck" when only the user's approval of the new version was missing. Go then repaired it again and stopped as a failed repair. A repair whose only open item is a reserved approval is now recorded as finished with `awaiting_approval`, and the timeline says "Revision saved; approval pending", as Sean asked on 29 Nov.
+
+Second (#887): the header, the rail and "Also waiting on you" said so only for a stage with an earlier approval to re-confirm. A stage finished without ever being approved read "Complete" with a plain tick. Any finished stage whose required approval is not on its current version (by `effectiveManualChecks`) now reads **Awaiting approval** in the header and "your approval" on the rail, is listed in the user queue, and its links land on the approval. A delegable approval under "Handle them for me" is still Go's and stays off the list.
+
+### L-387 — A record left open for its approval is judged by a change (2026-12-01)
+Go keeps drafting a record set while approvals wait (L-379), so records are often "in progress, left open". A change judged finished stages only (`finishedConclusions`). On the Alder Dock rebuild, a delivery-time correction reopened only the objective, and the Loading Schedule and Crew Roster kept 09:00 and 08:00. A left-open record with text is now a candidate, and the existing reducer reopens it (#885).
+
+A change made by editing a fact is still matched in code by the old fact's value (`method: fact_match`). A stage that never stated that value is not reopened by the edit, even if it states an older value an earlier change failed to catch.
+
+### L-388 — A check whose routine approval was refused goes back to the records; never to one the user approved (2026-12-01)
+A check stage cannot revise itself. When its routine approval was refused because its own accepted findings need changes in the records it checks, nothing counted as work. Go then asked the user to confirm "the three documents are consistent" after its check had said they were not, and the handoff was never written (Alder Dock).
+
+Under Autonomous with routine decisions handed to Go, a refused routine approval that the stage cannot revise toward now offers the records it may return to (`returnTargets`, `refusedApproval`). The database already allowed this through the template's `allow_return_to`. The planner is told to go back to the earliest record the findings are about (#886). MAX_RETURNS and the loop guard (L-375) still apply.
+
+A record whose current version the user approved is never a return target (#888, L-320). Going back once revised a Loading Schedule v2 the user had just approved. A change to an approved record is the user's to ask for.
+
+### L-389 — A quoted brief is not a current statement (2026-12-01)
+After a correction, Go's repair of the Objective quoted the user's original brief in a blockquote. It introduced the quote with "quoted exactly as originally supplied … its delivery time of 09:00 is superseded". The leftover check read the quoted 09:00 as current and refused the repair twice.
+
+Text in quotation marks was already treated as reported (`withoutQuotations`). A blockquote introduced as a quotation, or by a line that sets a value aside, now is too (`statedLines`, `QUOTE_INTRO`, #889). A blockquote with no such introduction is still read.
+
+### L-390 — The rule against losing unnamed paragraphs is the user's own instruction only (2026-12-01)
+L-371's rule refuses a rewrite under a targeted instruction ("only", "leave every other word unchanged") that lost paragraphs it did not name. It was made for the user's own words in the side chat (Regge S2), but it also read Go's repair instructions, which say "change only what …" too.
+
+A changed paragraph is not a lost one: a paragraph is lost only when the new text keeps neither its opening nor most of its word pairs (#883, Cedar Span Final pack). And the rule now applies only to `chat_instruct` (`usersOwnWords`, #890, Alder Dock Pack: a time correction rewrites most of "Crew reports 08:00."). The ending, closing-structure and bibliography rules still hold every model rewrite.
+
+### L-391 — An approval asked of a version its check flagged says what the check found (2026-12-01)
+With its revisions of a stage used up, Go asks for the stage's sign-off as it stands. On the Alder Dock rebuild it asked for Pack v5, whose own check had found 14 problems, including a line saying Avery's approval covers Loading Schedule v5 when it covers v1. The card said nothing of it.
+
+The card now says how many problems the check of that version found, names the first, and says that approving accepts the version as it stands (`checkFound`, `need.approvalCheckFound`, #891). A stop raised before this change keeps its saved wording. Go itself still does not apply the findings until a new run window, after its repair allowance is used.
+
+### L-392 — A link to a saved version opens that version (2026-12-01)
+"open v2" in a printed record set (L-381) opened the stage at its current version: the request was consumed before the stage's resets ran. It is now kept until the stage and that version are on the page, and applied after those resets (#892).
+
+### Production-pass notes on L-369 and L-370 (2026-11-30)
+- **L-369:** Go's own option "add it as a separate checklist after the handoff" matched "separate checklist" and would have made a project. An answer that places the work in this document keeps it there, unless it names its own or a new project.
+- **L-370:** one fact saying "moves to Thursday, March 4, 2027, replacing Monday, March 1" kept March 1 current, so every bare Monday failed the Cedar Span repair again. The weekday check now reads the date the fact states now (`SupersededValue.stated`), and "Monday-to-Friday" is a run of days.
+
+### L-393 — Version and task details found in the Phase 6 production pass (2026-12-01)
+- **A chosen earlier version is not called current** (#894). With v4 chosen, the reader and exports were given the stage cut at v4, so the status line read "v4 current · pending approval" under a banner saying v8 is current. `recordStatus` now takes the stage's current version (`latest_version` on the bundle). The line reads "v4 (an earlier version; v8 is current)", followed by whether v4 was approved. An approval given before the `approval_given` event existed (L-377) shows only where `manual_check_versions` still points, so an older approval later re-given on a newer version reads "not approved" on the old one.
+- **The restore prompt's revise opens the chat on Change it** (#895). It left the instruction on Ask, where sending it would not change the record.
+- **"Owner: to confirm" as models write it** (#896): in bold, or as "Owner for each action: to confirm.", is an owner to assign. A task that is only the owner line keeps its words.
+- **A stage asked for by name is added where asked** (#897). L-385 allowed `add_stage` but left it to the planner, and an approval stop came first. Once reopened work is repaired, the asked-for stage is Go's next move, placed after the stage the request names ("after X", or the one before "before X"). Checked by hand: "Dock clearance" was added after Safety Card, drafted, checked and taken into the Pack.
+- Still open: the restore prompt's proposed fact can read "EBITDA is $4m, superseding $4m". The value swap also changes the clause naming the old value.
