@@ -102,10 +102,14 @@ export function userQueue(input: {
   for (const stage of template.stages) {
     const written = Boolean((input.bundles?.[stage.id]?.versions.at(-1)?.content ?? '').trim());
     const reapprove = stage.exit_criteria.some((c) => again.has(c.id));
-    if (!written || (!open(stage.id) && !reapprove) || order.indexOf(stage.id) >= firstOutOfDate) continue;
+    // So does one finished with a required approval never given on its current version (30 Nov production pass,
+    // Alder Dock: three repaired records were missing from "Also waiting on you").
+    const unapproved = (c: (typeof stage.exit_criteria)[number]) => c.check === 'manual' && Boolean(c.blocking) && !input.manualChecks?.[c.id];
+    const pendingHere = stage.exit_criteria.some(unapproved);
+    if (!written || (!open(stage.id) && !reapprove && !pendingHere) || order.indexOf(stage.id) >= firstOutOfDate) continue;
     for (const c of stage.exit_criteria) {
       if (c.check !== 'manual' || (input.manualChecks?.[c.id] && !again.has(c.id))) continue;
-      if (!open(stage.id) && !again.has(c.id)) continue;
+      if (!open(stage.id) && !again.has(c.id) && !unapproved(c)) continue;
       if (c.authority === 'delegable' && input.routine === 'handle') continue;
       out.push({
         id: idOf('approval', stage.id, c.id), kind: 'approval', stageId: stage.id, stageLabel: label(stage.id),
