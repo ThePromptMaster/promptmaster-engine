@@ -869,7 +869,7 @@ export function WorkflowWorkspace({
     if (!selectedForReader || !stage) return base;
     const own = base.stages[stage.id];
     if (!own) return base;
-    return { ...base, stages: { ...base.stages, [stage.id]: { ...own, versions: own.versions.filter((v) => v.version_number <= selectedForReader.version) } } };
+    return { ...base, stages: { ...base.stages, [stage.id]: { ...own, versions: own.versions.filter((v) => v.version_number <= selectedForReader.version), latest_version: own.versions.at(-1)?.version_number } } };
   }, [project, template, state, events, bundles, evaluations, selectedForReader, stage]);
   // Each stage's current version number, for links to saved versions (L-381).
   const currentVersions = useMemo(
