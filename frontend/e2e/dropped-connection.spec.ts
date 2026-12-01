@@ -27,7 +27,7 @@ test('one dropped connection is asked again, and the revision arrives', async ({
     else await route.continue();
   });
 
-  await panel.getByRole('button', { name: /^Apply: Mock finding 2/ }).click();
+  await panel.getByRole('button', { name: /^Apply: Make point 2 concrete/ }).click();
   await expect(page.getByRole('dialog', { name: 'Revised version' })).toBeVisible();
   expect(calls).toBe(2);
   await page.screenshot({ path: test.info().outputPath('01-retried-and-arrived.png') });
@@ -37,7 +37,7 @@ test('a connection that keeps dropping says so, and saves nothing', async ({ pag
   const { id, panel } = await checked(page, 'E2E dropped twice');
   await page.route('**/api/apply-recommendations', (route) => route.abort('failed'));
 
-  await panel.getByRole('button', { name: /^Apply: Mock finding 2/ }).click();
+  await panel.getByRole('button', { name: /^Apply: Make point 2 concrete/ }).click();
   const alert = page.getByRole('alert').filter({ hasText: 'connection dropped' });
   await expect(alert).toBeVisible();
   await expect(alert).toContainText('Nothing was changed. Try again when the connection is steady.');
