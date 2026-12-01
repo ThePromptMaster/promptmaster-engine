@@ -19,7 +19,7 @@ import { awaitSectionJobs, type WaitResult } from '@/lib/jobs/await';
 import { cutSections } from '@/lib/jobs/continuation';
 import { enqueueContinueJobs, enqueueDraftJobs, enqueueRevisionJobs, pendingJobs, writtenSections, type SectionTarget } from '@/lib/jobs/sections';
 import { changeTerms, repairWaitMs, sectionExcerpt, sectionsWithOldValues } from './repair-targets';
-import { reopenedByBriefChange, upstreamChanges } from './recheck-first';
+import { findingsQuoteChange, reopenedByBriefChange, upstreamChanges } from './recheck-first';
 import { copiesTheManuscript, loneManuscript } from './manuscript-fixes';
 import { ownerOfAll, redoesStage, unmetElsewhere } from './unmet-owner';
 import { changeWindow } from '@/lib/data/context-for-request';
@@ -3414,6 +3414,9 @@ async function keptAfterCheck(ctx: PerformContext, key: string, target: StageDef
   const changes = upstreamChanges(ctx.template, ctx.bundles, target.id, head.created_at);
   if (!changes?.length) return null;
   if (!evaluateStage(ctx.template, target.id, ctx.context).canAdvance) return null;
+  // A check whose findings quote what the change took out is checked again (1 Dec second pass, Pine Bell).
+  const rows = rendererHoldsItems(target.renderer) ? parseItems(head.content) ?? [] : [];
+  if (rows.length && findingsQuoteChange(rows.map((r) => `${r.finding ?? ''} ${r.suggested_change ?? ''}`), changes)) return null;
   const artifact = ctx.bundles[target.id]?.artifact;
   const figures = artifact?.key_figures?.figures ?? [];
   // Each earlier stage's change, side by side, within one request.

@@ -91,3 +91,19 @@ export function reopenedByBriefChange(
     return p.affected.some((a) => (a as { stage_id?: unknown })?.stage_id === targetId);
   });
 }
+
+/** Quoted passages of a finding, at least twelve characters: what it says the checked text reads. */
+const QUOTED = /“([^”]{12,})”|"([^"]{12,})"/g;
+
+/**
+ * Whether a check's own findings quote words a change to an earlier stage took out (1 Dec second pass,
+ * Pine Bell: the Draft was edited to do what accepted finding i1 asked, "Thursday's Lot A clearance
+ * applies." went, and the check was closed as it was, i1 still accepted against text that no longer
+ * existed). Such a check is checked again, so its findings are verified against the new text, never
+ * kept on a judgment that nothing relied on the change. Pure.
+ */
+export function findingsQuoteChange(findings: readonly string[], changes: readonly UpstreamChange[]): boolean {
+  const gone = (quote: string) => changes.some((c) => c.before.content.includes(quote) && !c.after.content.includes(quote));
+  return findings.some((f) => [...f.matchAll(QUOTED)].some((m) => gone((m[1] ?? m[2]).trim())));
+}
+

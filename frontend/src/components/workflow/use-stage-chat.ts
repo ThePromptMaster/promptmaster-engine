@@ -727,7 +727,7 @@ export function useStageChat({
 
     const previousVersionId = headVersion?.id ?? null;
     try {
-      await appendStageVersion(stageId, stageLabel, {
+      const saved = await appendStageVersion(stageId, stageLabel, {
         content: proposal.nextContent,
         source_operation: proposal.source ?? 'chat_instruct',
         ...(proposal.baseContent !== undefined ? { base_content: proposal.baseContent } : {}),
@@ -736,6 +736,14 @@ export function useStageChat({
         mode: project.mode,
         change_summary: proposal.changeSummary,
       });
+      // The same text as an approved version is not saved again (L-365): the version that stands came
+      // back. Said as no change, with no Restore to offer (1 Dec second pass, Pine Bell: the chat said
+      // "Applied" and offered "Restore the previous version", which would have gone back past approved v4).
+      if (previousVersionId && (saved as { id?: string } | null | undefined)?.id === previousVersionId) {
+        await persist('assistant', `No change saved: the revision is word for word v${headNumber}, which stays current.`, 'instruct');
+        if (live.current) setProposal(null);
+        return;
+      }
 
       // The facts the user kept ticked take the revision's values, in the
       // same step, so no later prompt is told the old ones outrank it.
@@ -833,7 +841,7 @@ export function useStageChat({
     } finally {
       if (live.current) setBusy(false);
     }
-  }, [proposal, appendStageVersion, busy, headVersion?.id, stageId, stageLabel, project, persist, onFactsChanged, onPatchSetup, checkRevision]);
+  }, [proposal, appendStageVersion, busy, headVersion?.id, headNumber, stageId, stageLabel, project, persist, onFactsChanged, onPatchSetup, checkRevision]);
 
   // Under delegated routine decisions, a proposal that changes no accepted
   // fact is applied as soon as it is drafted, once (13 Oct). The previous

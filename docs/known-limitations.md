@@ -7416,8 +7416,8 @@ offered a document section, because only an investigation could gain a stage. Un
 Go may now add a stage the user named in an answer or a fact ("Insert/add a … stage"), on any workflow, within the
 existing limit of three a run.
 
-Not done this round: grouping a check's findings that come from one changed assumption (Birch Room's 16 overlapping
-recommendations); each Apply still acts on its own finding.
+Grouping a check's findings that come from one changed assumption (Birch Room's 16 overlapping recommendations) was
+done on 1 Dec (L-395).
 
 ### L-386 — A finished stage whose approval is not on its current version is awaiting approval everywhere (2026-11-30)
 Found by hand on production after Phase 1 (Copper Fern rebuild, then the Alder Dock rebuilds). There are two halves.
@@ -7479,4 +7479,15 @@ Sean's Birch Room run (29 Nov): after the seats per session went from 20 to 15, 
 - The change has one button, "Apply all 16 for this change (20 → 15)"; each passage has one, "Apply 2 fixes to “Total capacity: two sessions…”"; a finding about no one passage has its own, "Apply: State total capacity as 2 × 15 = 30 seats." No button reads a bare "Apply".
 
 On Sean's findings this gives one change in six passages. Findings are still fixed together in one revision when applied together; the grouping does not merge or drop any. A finding whose wording names neither value and quotes nothing is listed under "Other findings".
+
+### L-396 — An added fact that names the value it replaces reopens a draft still stating it (2026-12-01)
+Found rebuilding Sean's Birch Room on production. A quick answer is a draft in progress, never finished, and an added fact was judged only against finished stages. "Each session now has exactly 15 participant seats, replacing the earlier figure of 20" reopened nothing: the answer kept 20 seats and 40 in total, the progress line said "Updated and checked", and nothing on the page said the answer was out of date. Sean's run on 27 Nov recorded the same empty change.
+
+An added fact that names a replaced value is now matched in code against every stage with text, drafts in progress included (`stagesStatingReplaced`, the same reading a repair's leftovers get). A stage still stating the old value is reopened with the sentence. A fact that names nothing as replaced is judged as before.
+
+### L-397 — Details found in the second hand pass (2026-12-01)
+- **A proposal holding only an approval with no approver read "This undefined."** The heading had no words for the "Noted" group added in L-366, nor for setup changes. Both are named now.
+- **A side-chat revision the store did not save said "Applied".** An approved version saved again word for word is refused (L-365) and the version that stands comes back; the chat still reported it applied and offered "Restore the previous version", which would have gone back past the approved version (Pine Bell v4). It now says "No change saved: the revision is word for word v4, which stays current."
+- **The tasks shortcut focuses the first task.** It only scrolled to the list, as Sean reported on 29 Nov; the 30 Nov reply wrongly said it was done. The list's first open task now takes keyboard focus (`showTasks`).
+- **A check whose findings quote what a change took out is rechecked.** Go closed Pine Bell's Check as it was ("nothing in it relied on what changed") after the Draft was edited to do exactly what its accepted finding i1 asked, so i1 stayed accepted against text that was gone. A review stage whose findings quote words the earlier stage no longer has is now always checked again (`findingsQuoteChange`), and its decided rows are re-verified (L-374).
 

@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { useLocale, useT } from '@/lib/i18n/i18n-provider';
 import type { LatestUpdate } from '@/lib/workflow/latest-update';
 import { showFact } from '../outdated-note';
+import { showTasks } from '../tasks-panel';
 
 export function LatestUpdateCard({
   update,
@@ -126,7 +127,7 @@ export function LatestUpdateCard({
           {t('lu.tasks')} {taskWords.join(' · ')}
           {' '}
           <button
-            onClick={() => document.querySelector('[data-tasks-panel]')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            onClick={() => showTasks()}
             className="text-[var(--pm-secondary)] underline"
           >
             {t('lu.openTasks')}

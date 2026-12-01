@@ -104,7 +104,9 @@ export function TasksPanel({ view, tasks = [], onResolve, busy = false, readOnly
           {actionable.map((task) => (
             <li
               key={task.id}
-              className="flex items-start gap-3 rounded-lg bg-[var(--surface-container-lowest)] px-4 py-3"
+              data-task-item
+              tabIndex={-1}
+              className="flex items-start gap-3 rounded-lg bg-[var(--surface-container-lowest)] px-4 py-3 outline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--pm-primary)]"
             >
               <div className="min-w-0 flex-1">
                 <p className="text-body text-[var(--on-surface)]">{taskWords(task.title)}</p>
@@ -195,4 +197,21 @@ export function TasksPanel({ view, tasks = [], onResolve, busy = false, readOnly
       )}
     </section>
   );
+}
+
+/**
+ * Bring the task list into view and put keyboard focus on its first open task (1 Dec second pass; Sean,
+ * 29 Nov, Copper Fern: "The shortcut scrolled to the list but left keyboard focus behind"). The list
+ * itself takes focus when no task is open.
+ */
+export function showTasks(root: ParentNode = document): void {
+  const panel = root.querySelector<HTMLElement>('[data-tasks-panel]');
+  if (!panel) return;
+  panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const first = panel.querySelector<HTMLElement>('[data-task-item]');
+  if (first) first.focus({ preventScroll: true });
+  else {
+    if (!panel.hasAttribute('tabindex')) panel.setAttribute('tabindex', '-1');
+    panel.focus({ preventScroll: true });
+  }
 }
