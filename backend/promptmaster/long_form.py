@@ -119,11 +119,27 @@ def _existing_chapters_rule(existing: list[OutlineItem] | None) -> str:
     )
 
 
+def _earlier_stages_block(governing: str) -> str:
+    """1 Dec second pass (a book retest on production): a designed book had an approved Outline stage
+    (Pebble the cat, "Pebble's Job", "The Fog", "Home"), and the chapter plan after it was written from
+    the brief alone: three chapters about another cat. The chapters are written against both, so they
+    could match neither."""
+    if not governing.strip():
+        return ""
+    return (
+        "THE EARLIER STAGES (their latest saved versions; they govern). Where they set out the parts of the "
+        "work (the chapters or sections, their order, names, characters and what happens in each), the plan's "
+        "sections are those parts, in that order, with those names. Never plan different ones:\n"
+        f"--- BEGIN ---\n{governing.strip()}\n--- END ---\n\n"
+    )
+
+
 def build_outline_prompt(
     inputs: PMInput,
     suggested_section_count: int,
     later_stages: list[str] | None = None,
     existing: list[OutlineItem] | None = None,
+    governing: str = "",
 ) -> tuple[str, str]:
     """Build (system, user) prompts for outline generation."""
     user = (
@@ -131,6 +147,7 @@ def build_outline_prompt(
         f"Audience: {inputs.audience}\n"
         f"Constraints: {inputs.constraints or '(none)'}\n"
         f"{context_line(inputs)}"
+        f"{_earlier_stages_block(governing)}"
         f"Output format: {inputs.output_format or '(none)'}\n"
         f"Target section count: {suggested_section_count} (use this as a guide; "
         "adjust if the objective genuinely needs more or fewer).\n"
@@ -205,13 +222,15 @@ async def generate_outline(
     suggested_section_count: int,
     later_stages: list[str] | None = None,
     existing: list[OutlineItem] | None = None,
+    governing: str = "",
 ) -> list[OutlineSection]:
     """Generate an outline. Returns OutlineSection[] with auto-assigned ids and default fields.
 
     With `existing`, a chapter the model kept comes back with its id, so what is
     written under it stays attached. An id it invented or repeated is replaced.
+    With `governing`, the earlier stages' text, the plan follows the parts they set out.
     """
-    system, user = build_outline_prompt(inputs, suggested_section_count, later_stages, existing)
+    system, user = build_outline_prompt(inputs, suggested_section_count, later_stages, existing, governing)
     result, _usage = await client.generate_json(
         prompt=user,
         system=system,

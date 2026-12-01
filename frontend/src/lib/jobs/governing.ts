@@ -32,3 +32,14 @@ export function governingText(
   }
   return blocks.join('\n\n');
 }
+
+/** Each stage's current text, by stage id, as `governingText` reads it. */
+export function headContents(bundles: Readonly<Record<string, { versions: readonly { content?: string | null }[] } | undefined>>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [id, bundle] of Object.entries(bundles)) {
+    const head = bundle?.versions.at(-1)?.content;
+    if (head) out[id] = head;
+  }
+  return out;
+}
+

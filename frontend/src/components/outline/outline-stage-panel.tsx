@@ -62,6 +62,8 @@ interface Props {
   onEventsChanged?: () => void | Promise<unknown>;
   /** The workflow, so a plan knows what later stages do and leaves it to them (5 Nov). */
   template?: Pick<WorkflowTemplate, 'stages'>;
+  /** The earlier stages' current text: a generated plan follows the parts they set out (1 Dec second pass). */
+  governing?: string;
   /** Prose already written, per outline item. Owned by the drafting surface. */
   drafts?: SectionDraftBinding[];
   onRewriteSection?: (itemId: string) => void;
@@ -123,6 +125,7 @@ export function OutlineStagePanel({
   project,
   stageId,
   template,
+  governing,
   events,
   onEventsChanged,
   drafts = [],
@@ -368,13 +371,13 @@ export function OutlineStagePanel({
       // The same call Go mode's generate_outline makes (B2a). Derived outlines
       // re-derive and never call a model; either way the merge keeps a section
       // that has left the outline in the orphan tray with its prose intact.
-      edit(await generateOutlineDraft({ project, doc, drafts, derive: derive ? () => derive(form) : undefined, stageId, template }));
+      edit(await generateOutlineDraft({ project, doc, drafts, derive: derive ? () => derive(form) : undefined, stageId, template, governing }));
     } catch (e) {
       setError(e instanceof Error ? e.message : tr('ol.couldNotRegen'));
     } finally {
       setRegeneratingAll(false);
     }
-  }, [project, doc, drafts, edit, derive, form, stageId, template]);
+  }, [project, doc, drafts, edit, derive, form, stageId, template, governing]);
 
   const handleRegenerateItem = useCallback(
     async (itemId: string) => {

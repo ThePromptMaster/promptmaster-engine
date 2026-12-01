@@ -7416,8 +7416,8 @@ offered a document section, because only an investigation could gain a stage. Un
 Go may now add a stage the user named in an answer or a fact ("Insert/add a … stage"), on any workflow, within the
 existing limit of three a run.
 
-Not done this round: grouping a check's findings that come from one changed assumption (Birch Room's 16 overlapping
-recommendations); each Apply still acts on its own finding.
+Grouping a check's findings that come from one changed assumption (Birch Room's 16 overlapping recommendations) was
+done on 1 Dec (L-395).
 
 ### L-386 — A finished stage whose approval is not on its current version is awaiting approval everywhere (2026-11-30)
 Found by hand on production after Phase 1 (Copper Fern rebuild, then the Alder Dock rebuilds). There are two halves.
@@ -7479,4 +7479,24 @@ Sean's Birch Room run (29 Nov): after the seats per session went from 20 to 15, 
 - The change has one button, "Apply all 16 for this change (20 → 15)"; each passage has one, "Apply 2 fixes to “Total capacity: two sessions…”"; a finding about no one passage has its own, "Apply: State total capacity as 2 × 15 = 30 seats." No button reads a bare "Apply".
 
 On Sean's findings this gives one change in six passages. Findings are still fixed together in one revision when applied together; the grouping does not merge or drop any. A finding whose wording names neither value and quotes nothing is listed under "Other findings".
+
+### L-396 — An added fact that names the value it replaces reopens a draft still stating it (2026-12-01)
+Found rebuilding Sean's Birch Room on production. A quick answer is a draft in progress, never finished, and an added fact was judged only against finished stages. "Each session now has exactly 15 participant seats, replacing the earlier figure of 20" reopened nothing: the answer kept 20 seats and 40 in total, the progress line said "Updated and checked", and nothing on the page said the answer was out of date. Sean's run on 27 Nov recorded the same empty change.
+
+An added fact that names a replaced value is now matched in code against every stage with text, drafts in progress included (`stagesStatingReplaced`, the same reading a repair's leftovers get). A stage still stating the old value is reopened with the sentence. A fact that names nothing as replaced is judged as before.
+
+### L-397 — Details found in the second hand pass (2026-12-01)
+- **A proposal holding only an approval with no approver read "This undefined."** The heading had no words for the "Noted" group added in L-366, nor for setup changes. Both are named now.
+- **A side-chat revision the store did not save said "Applied".** An approved version saved again word for word is refused (L-365) and the version that stands comes back; the chat still reported it applied and offered "Restore the previous version", which would have gone back past the approved version (Pine Bell v4). It now says "No change saved: the revision is word for word v4, which stays current."
+- **The tasks shortcut focuses the first task.** It only scrolled to the list, as Sean reported on 29 Nov; the 30 Nov reply wrongly said it was done. The list's first open task now takes keyboard focus (`showTasks`).
+- **A check whose findings quote what a change took out is rechecked.** Go closed Pine Bell's Check as it was ("nothing in it relied on what changed") after the Draft was edited to do exactly what its accepted finding i1 asked, so i1 stayed accepted against text that was gone. A review stage whose findings quote words the earlier stage no longer has is now always checked again (`findingsQuoteChange`), and its decided rows are re-verified (L-374).
+
+### L-398 — A chapter plan follows the stages before it (2026-12-01)
+Book retest in the second hand pass (project af846de4, a designed workflow: Brief → Outline → Chapter plan → Chapters → Continuity → Critique → Fact-check). The Outline stage, approved, told the story of Pebble the cat ("Pebble's Job", "The Fog", "Home"). The chapter plan after it was generated from the brief alone and planned three chapters about another cat. The chapters are written against both the plan and the earlier stages (`governingText`), so they could match neither.
+
+The plan is now generated, and repaired, with the earlier stages' current text, and told that the parts they set out are its sections (`governing` on `/api/generate-outline`, as `/api/revise-outline` already took). The panel's own "Generate" sends it too.
+
+Still open: when Go goes back to a chapter plan that already has its chapters, it has no move that rewrites the plan; it marked the plan complete again, and the loop guard (L-375) asked before going back a second time. Regenerating the plan stays the user's press.
+- **An approval Go asks for in its own words is given by "I accept".** Research retest: Go asked "Do you accept the four 'Inconclusive: not tested' verdicts as they stand …? If you accept, you tick 'I accept the verdict given for each hypothesis …'". The question was not read as asking for an approval (only "approve" or "sign off" wording was), and the typed "I accept the verdicts as they stand" was kept as a note, the Copper Fern failure of 29 Nov by another road (L-363). A question that quotes a reserved approval's label word for word now asks for it, and "accept" or "agree" in the answer gives it, unless negated or conditional.
+- **"Which is right?" is asked once on a recheck too.** Copper Fern (second pass): after a restore, the memo disagreed with the facts, and each recheck asked "Your latest version … differs from the accepted facts … Which is right?". The answer "The facts are right" was never passed to the repair and the question was not marked as one, so it came back after every answer. The recheck now does what the revision path already did: the question is asked once, and the answer goes into the repair. The figures it lists still pair each of the user's values with a value the facts state, which can read oddly ("$18 (yours) → $3.8"); the answer settles them all.
 

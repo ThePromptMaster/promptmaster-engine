@@ -1498,17 +1498,23 @@ export function AppliedNotice({
 }
 
 /** "This changes an accepted fact", "This states 2 new facts", "records an approval", "notes a request", or a mix. */
-function factChangesHeading(changes: readonly FactChange[], t: ReturnType<typeof useT>): string {
+export function factChangesHeading(changes: readonly FactChange[], t: ReturnType<typeof useT>): string {
   const count = (g: ReturnType<typeof factChangeGroup>) => changes.filter((c) => factChangeGroup(c) === g).length;
   const changed = count('changed');
   const added = count('new');
   const approvals = count('approval');
   const requests = count('request');
+  // Every group has its words (1 Dec second pass, Sable Transit: a proposal with only a noted approval
+  // read "This undefined.").
+  const noted = count('noted');
+  const setup = count('setup');
   const parts = [
+    setup ? t('chat.fact.setup', { count: setup }) : '',
     changed ? t('chat.fact.changed', { count: changed }) : '',
     added ? t('chat.fact.added', { count: added }) : '',
     approvals ? t('chat.fact.approvals', { count: approvals }) : '',
     requests ? t('chat.fact.requests', { count: requests }) : '',
+    noted ? t('chat.fact.noted', { count: noted }) : '',
   ].filter(Boolean);
   const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')}${t('chat.fact.and')}${parts.at(-1)}` : parts[0];
   return t('chat.fact.heading', { count: changes.length, list });

@@ -176,6 +176,12 @@ export function reservedApprovalAsked(
    */
   here?: { stageId?: string; open?: (criterionId: string) => boolean }
 ): { stage: StageDefinition; criterion: ExitCriterion } | null {
+  // A question that quotes a reserved approval's own words asks for it, however it is put (1 Dec second
+  // pass, research retest: "Do you accept the four verdicts as they stand …? If you accept, you tick
+  // 'I accept the verdict given for each hypothesis as supported by the evidence shown'" was read as
+  // asking for no approval, and the typed "I accept the verdicts as they stand" was kept as a note).
+  const quoted = quotedApproval(template, question);
+  if (quoted) return quoted;
   if (!ASKS_APPROVAL.test(question)) return null;
   const asked = stems(question);
   const lower = question.toLowerCase();
@@ -193,6 +199,21 @@ export function reservedApprovalAsked(
   const stage = here?.stageId ? template.stages.find((x) => x.id === here.stageId) : undefined;
   const open = (stage?.exit_criteria ?? []).filter((c) => c.check === 'manual' && c.authority !== 'delegable' && (!here?.open || here.open(c.id)));
   return stage && open.length === 1 ? { stage, criterion: open[0] } : null;
+}
+
+const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+
+/** The reserved approval whose label a question quotes word for word (at least five words of it), or null. */
+function quotedApproval(template: Pick<WorkflowTemplate, 'stages'>, question: string): { stage: StageDefinition; criterion: ExitCriterion } | null {
+  const q = ` ${plain(question)} `;
+  for (const stage of template.stages) {
+    for (const c of stage.exit_criteria ?? []) {
+      if (c.check !== 'manual' || c.authority === 'delegable') continue;
+      const label = plain(c.label);
+      if (label.split(' ').length >= 5 && q.includes(` ${label} `)) return { stage, criterion: c };
+    }
+  }
+  return null;
 }
 
 /** The version a question or an answer names ("v6", "version 6"), or null. */

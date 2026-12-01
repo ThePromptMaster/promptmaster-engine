@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { figureChanges } from './figure-changes';
+import { figureChanges, readableMath } from './figure-changes';
 
 const APPROVED = `# Valuation memo
 
@@ -42,7 +42,7 @@ describe('the figures an approval card shows changed since the approved version 
     expect(out.map((c) => [c.before, c.after])).toEqual([
       ['EBITDA: $4.0M for the year.', 'EBITDA: $3.8M for the year, after the audit adjustment.'],
       ['Leverage: the $16M price is 4.0× EBITDA.', 'Leverage: the $16M price is 4.21× EBITDA.'],
-      ['16 \\div 4.0 = 4.0×', '16 \\div 3.8 = 4.21×'],
+      ['16 ÷ 4.0 = 4.0×', '16 ÷ 3.8 = 4.21×'],
       ['EBITDA | $4.0M', 'EBITDA | $3.8M'],
       ['Ceiling at 4.5× | $18.0M', 'Ceiling at 4.5× | $17.1M'],
     ]);
@@ -59,3 +59,11 @@ describe('the figures an approval card shows changed since the approved version 
     expect(figureChanges('Crew arrives at 08:00.', 'Parking opens at 07:30 for the visitors.')).toEqual([]);
   });
 });
+
+describe('formulas read as a reader writes them (1 Dec hand pass, Copper Fern v8 → v10)', () => {
+  it('\\text, \\frac, \\approx and inline delimiters', () => {
+    expect(readableMath('\\text{Multiple} = \\frac{\\text{Purchase price}}{\\text{EBITDA}} = \\frac{16}{3.8} \\approx 4.21\\text{x}')).toBe('Multiple = Purchase price / EBITDA = 16 / 3.8 ≈ 4.21x');
+    expect(readableMath('With 34 people, there are \\(40 - 34 = 6\\) spare seats.')).toBe('With 34 people, there are 40 - 34 = 6 spare seats.');
+  });
+});
+

@@ -19,7 +19,7 @@ import { awaitSectionJobs, type WaitResult } from '@/lib/jobs/await';
 import { cutSections } from '@/lib/jobs/continuation';
 import { enqueueContinueJobs, enqueueDraftJobs, enqueueRevisionJobs, pendingJobs, writtenSections, type SectionTarget } from '@/lib/jobs/sections';
 import { changeTerms, repairWaitMs, sectionExcerpt, sectionsWithOldValues } from './repair-targets';
-import { reopenedByBriefChange, upstreamChanges } from './recheck-first';
+import { findingsQuoteChange, reopenedByBriefChange, upstreamChanges } from './recheck-first';
 import { copiesTheManuscript, loneManuscript } from './manuscript-fixes';
 import { ownerOfAll, redoesStage, unmetElsewhere } from './unmet-owner';
 import { changeWindow } from '@/lib/data/context-for-request';
@@ -129,6 +129,7 @@ import { stageMoveActor } from './policy';
 import { describeVersionChange, versionChange } from '@/lib/workflow/version-change';
 import { splitUserNote, userNoteLine } from '@/lib/workflow/user-note';
 import { onlyRemoves } from '@/lib/workflow/only-removes';
+import { governingText, headContents } from '@/lib/jobs/governing';
 
 /** How often a section wait reloads the project while sections are being written. */
 const SECTION_REFRESH_MS = 20_000;
@@ -1350,6 +1351,7 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
       const derived = ctx.template.outline_stage === 'derived';
       const doc = await generateOutlineDraft({
         project: ctx.project, doc: f.doc, drafts: [], stageId: ctx.stage.id, agentRunId: ctx.run.id, template: ctx.template,
+        governing: governingText(ctx.template.stages, ctx.stage.id, headContents(ctx.bundles)),
         // In the form the project's reader calls for; the user can lay it out the other way on the outline.
         ...(derived ? { derive: () => deriveOutlineItems(ctx.template, ctx.state, ctx.bundles, { form: defaultOutlineForm(ctx.template, ctx.project) }) } : {}),
       });
@@ -1635,7 +1637,9 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
       // something; the repair must change each, checked in code below.
       const claims = before || measuredRepair ? [] : await dependentClaimsFor(ctx.project, target.label, head, ctx.signal);
       const leftToGo = isDelegatedWhy(why);
-      const instruction = recheckInstruction(target.label, why, superseded, before ? 'table' : 'prose') + (leftToGo ? DELEGATED_RULE : '') + measuredLine + decidedLine + claimsInstruction(claims) + (headVersion ? idRule(headVersion.version_number, head, removedByUser(ctx.bundles[target.id]?.versions ?? [])) : '');
+      // The user's answer to "which is right" goes with the repair (1 Dec second pass, Copper Fern: "The facts
+      // are right" was not passed on, and the same question came back after every answer).
+      const instruction = withAnswer(recheckInstruction(target.label, why, superseded, before ? 'table' : 'prose') + (leftToGo ? DELEGATED_RULE : '') + measuredLine + decidedLine + claimsInstruction(claims) + (headVersion ? idRule(headVersion.version_number, head, removedByUser(ctx.bundles[target.id]?.versions ?? [])) : ''), ctx.conflictAnswer);
       const fresh = await readManuscript(ctx, target);
       if (!fresh) return manuscriptMissing(key, target);
       // A head the model cut off is finished first, so the repair starts from
@@ -1823,7 +1827,8 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
           });
         }
       }
-      if (headVersion && USER_CHOSEN_OPERATIONS.has(headVersion.source_operation)) {
+      // Asked once: the answer is the user's word, carried into the repair above (as on the revise path).
+      if (headVersion && USER_CHOSEN_OPERATIONS.has(headVersion.source_operation) && !ctx.conflictAnswer) {
         const reverted = revertsUserVersion({ facts: ctx.project.facts, userText: head, generated: content, userChosenAt: headVersion.created_at });
         if (reverted.length) {
           const values = reverted.map((r) => `${r.was} (yours) → ${r.now} (the accepted facts)`).join('; ');
@@ -1832,7 +1837,8 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
             `I have not changed it. Which is right? If your version is, update the facts in Facts and requirements; if the facts are, say so and I will revise it.`;
           return done(key, {
             status: 'blocked', blockKind: 'needs_decision', toolsUsed: ['model'], changes: {},
-            output: question, stop: { status: 'awaiting_decision', reason: question }, needs: { kind: 'answer_question', question },
+            output: question, params: { ...params, conflict_question: true },
+            stop: { status: 'awaiting_decision', reason: question }, needs: { kind: 'answer_question', question },
           });
         }
       }
@@ -3414,6 +3420,9 @@ async function keptAfterCheck(ctx: PerformContext, key: string, target: StageDef
   const changes = upstreamChanges(ctx.template, ctx.bundles, target.id, head.created_at);
   if (!changes?.length) return null;
   if (!evaluateStage(ctx.template, target.id, ctx.context).canAdvance) return null;
+  // A check whose findings quote what the change took out is checked again (1 Dec second pass, Pine Bell).
+  const rows = rendererHoldsItems(target.renderer) ? parseItems(head.content) ?? [] : [];
+  if (rows.length && findingsQuoteChange(rows.map((r) => `${r.finding ?? ''} ${r.suggested_change ?? ''}`), changes)) return null;
   const artifact = ctx.bundles[target.id]?.artifact;
   const figures = artifact?.key_figures?.figures ?? [];
   // Each earlier stage's change, side by side, within one request.
@@ -3658,7 +3667,8 @@ async function repairOutline(ctx: PerformContext, key: string, target: StageDefi
   if (!bundle?.artifact || !head) return done(key, { status: 'failed', toolsUsed: [], changes: {}, output: `${target.label} has no saved plan to update.` });
   const doc = coerceOutlineDocument(JSON.parse(head.content));
   const items = doc.items.map(({ id, title, abstract }) => ({ id, title, abstract }));
-  const res = await api.reviseOutline({ inputs: inputsFrom(ctx.project), items, reason: why, model: ctx.project.model || undefined }, ctx.signal);
+  const governing = governingText(ctx.template.stages, target.id, headContents(ctx.bundles));
+  const res = await api.reviseOutline({ inputs: inputsFrom(ctx.project), items, reason: why, ...(governing ? { governing } : {}), model: ctx.project.model || undefined }, ctx.signal);
   if (res.restructure) {
     return done(key, { status: 'failed', toolsUsed: ['model'], changes: {}, output: `${target.label} needs a change Go leaves to you: ${res.restructure} Nothing was saved.` });
   }

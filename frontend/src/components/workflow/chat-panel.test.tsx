@@ -799,3 +799,23 @@ describe('a revision to make opens the chat on Change it (1 Dec production pass,
     expect((screen.getAllByRole('textbox').at(-1) as HTMLTextAreaElement).value).toContain('EBITDA is $3.8m');
   });
 });
+
+describe('second pass, 1 Dec: what the chat says', () => {
+  it('a revision the store did not save again, being an approved version word for word, is said as no change, with nothing to restore (Pine Bell)', async () => {
+    const appendStageVersion = vi.fn<(stageId: string, name: string, version: NewVersion) => Promise<unknown>>(async () => HEAD);
+    panel({ appendStageVersion });
+    await instruct('Tighten this.', /section/i);
+    await screen.findByLabelText('Proposed revision');
+    await userEvent.setup().click(screen.getByRole('button', { name: /apply as new version/i }));
+    await waitFor(() => expect(screen.getByText(/No change saved: the revision is word for word v1, which stays current\./)).toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: /restore the previous version/i })).toBeNull();
+  });
+
+  it('a proposal whose only fact is an approval naming no approver has words for it (Sable Transit)', async () => {
+    const { factChangesHeading } = await import('./chat-panel');
+    const { translate } = await import('@/lib/i18n/translate');
+    const t = ((key: string, vars?: Record<string, string | number>) => translate('en', key, vars)) as Parameters<typeof factChangesHeading>[1];
+    const noted = { fact: { id: 'new:1', statement: '', subject: null, kind: 'fact' }, changes: [{ kind: 'new', was: '', now: 'The poster is approved for publishing.' }], proposed: 'The poster is approved for publishing.', noted: true };
+    expect(factChangesHeading([noted] as never, t)).toBe('This notes an approval that names no approver. Record it so every later stage and check uses it?');
+  });
+});

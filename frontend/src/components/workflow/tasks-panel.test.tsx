@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import { TasksPanel } from './tasks-panel';
+import { showTasks, TasksPanel } from './tasks-panel';
 import type { ProjectTask } from '@/lib/supabase/tasks';
 import { currentTasks } from '@/lib/workflow/task-reconcile';
 
@@ -62,3 +62,15 @@ describe('TasksPanel', () => {
     expect(container.firstChild).toBeNull();
   });
 });
+
+describe('the tasks shortcut (1 Dec second pass; Sean 29 Nov: "scrolled to the list but left keyboard focus behind")', () => {
+  it('scrolls to the list and puts focus on the first open task', () => {
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    render(<TasksPanel tasks={[task('a', 'Run N8 on the new system.'), task('b', 'Confirm the loaded file is N8.')]} onResolve={vi.fn()} stageName={name} />);
+    showTasks();
+    expect(scrolled).toHaveBeenCalled();
+    expect(document.activeElement?.textContent).toContain('Run N8 on the new system.');
+  });
+});
+

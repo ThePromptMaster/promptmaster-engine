@@ -8,7 +8,7 @@ import { recordsWorkElsewhere } from '@/lib/agent/linked-project';
 import { BRIEF_FIELDS, answeredOnStages, finishedConclusions, leftToGo, onlyFromTheChat, presentationOnly, withGoFacts, type WatchedField } from '@/lib/workflow/brief-change';
 import { decisionsSetAside, setAsideLater, setAsideReason, type SetAsideDecision } from '@/lib/workflow/approvals';
 import { factLine, factsText } from '@/lib/workflow/facts';
-import { replacementOf, rewordedOnly, stagesExtendingSeries, stagesUsingFacts, statementsOf } from '@/lib/workflow/fact-dependencies';
+import { replacementOf, rewordedOnly, stagesExtendingSeries, stagesStatingReplaced, stagesUsingFacts, statementsOf } from '@/lib/workflow/fact-dependencies';
 import type { StageArtifactBundle } from '@/lib/workflow/digest';
 import type { NewWorkflowEvent } from '@/lib/supabase/workflow';
 import type { WorkflowState, WorkflowTemplate } from '@/lib/workflow/types';
@@ -134,9 +134,13 @@ export function useBriefChange({
           // A new decision that continues a series a stage records reopens that stage, read in code
           // (L-338: Brief v5 restated Q1–Q8, and Q9 and Q10 were judged to concern only later stages).
           const added = field === 'facts' ? statementsOf(after).filter((f) => !statementsOf(before).includes(f)) : [];
-          const series = added.length
-            ? stagesExtendingSeries(added, finishedConclusions(t, s, b, since, true, true).filter((st) => st.stage_id !== carried).map((st) => ({ stage_id: st.stage_id, label: st.label, text: b[st.stage_id]?.versions.at(-1)?.content ?? '' })))
+          const written = added.length
+            ? finishedConclusions(t, s, b, since, true, true).filter((st) => st.stage_id !== carried).map((st) => ({ stage_id: st.stage_id, label: st.label, text: b[st.stage_id]?.versions.at(-1)?.content ?? '' }))
             : [];
+          const extending = added.length ? stagesExtendingSeries(added, written) : [];
+          // A draft still stating a value the new fact names as replaced is reopened, read in code (L-396).
+          const stating = added.length ? stagesStatingReplaced(added, written) : [];
+          const series = [...extending, ...stating.filter((x) => !extending.some((e) => e.stage_id === x.stage_id))];
           const withSeries = <A extends { stage_id: string }>(list: readonly A[]) => [...list, ...series.filter((x) => !list.some((a) => a.stage_id === x.stage_id))];
           // A fact changed or taken out (L-52): what used the old value is in
           // the text. Only those stages reopen, each with the sentence; the

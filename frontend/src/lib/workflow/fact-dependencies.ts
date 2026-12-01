@@ -13,7 +13,8 @@
  */
 
 import type { ProjectFact } from '@/types/project';
-import { factValues, type FactValues } from './fact-values';
+import { describeValue, factValues, leftoverMentions, supersededValues, type FactValues } from './fact-values';
+import { replacedClause, withoutPlaces } from './facts';
 
 const NUMBER = /\d[\d,]*(?:\.\d+)?/g;
 const WORD = /[a-z]{5,}/g;
@@ -127,6 +128,28 @@ export function stagesUsingFacts(removed: readonly string[], stages: readonly St
     }
   }
   return out;
+}
+
+/**
+ * The stages, drafts in progress among them, that still state a value an added fact names as replaced
+ * ("15 participant seats, replacing the earlier figure of 20"), each with the sentence (L-396, 1 Dec
+ * second pass, Birch Room rebuild: a quick answer is a draft in progress, so the fact reopened nothing,
+ * and the answer kept 20 seats and 40 in total with nothing saying so). Read in code, as a repair's
+ * leftovers are.
+ */
+export function stagesStatingReplaced(added: readonly string[], stages: readonly StageText[]): { stage_id: string; reason: string }[] {
+  const replaced = added.flatMap((statement) => {
+    const clause = replacedClause(statement);
+    if (!clause) return [];
+    return supersededValues(withoutPlaces(clause.was), clause.now).map((v) => ({ ...v, now: statement, stated: clause.now, ...(clause.scope ? { scope: clause.scope } : {}) }));
+  });
+  if (!replaced.length) return [];
+  return stages.flatMap((stage) => {
+    const [left] = leftoverMentions(stage.text, replaced);
+    if (!left) return [];
+    const fact = left.value.now.replace(/^[-*]\s+/, '').trim();
+    return [{ stage_id: stage.stage_id, reason: `It still states ${describeValue(left.value)}, which "${fact}" replaces: "${left.sentence.slice(0, 240)}"` }];
+  });
 }
 
 /** The fact statements in a facts text (`factsText`): one per "- " line. */

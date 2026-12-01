@@ -65,6 +65,7 @@ import { CritiqueStyleControl } from './critique-style-control';
 import { CritiqueActions } from './critique-actions';
 import { groupFindings } from '@/lib/workflow/finding-groups';
 import { figureChanges } from '@/lib/workflow/figure-changes';
+import { governingText, headContents } from '@/lib/jobs/governing';
 import { supersededFactValues } from '@/lib/workflow/facts';
 import { CritiqueFollowUp } from './critique-follow-up';
 import { RevisedPreview } from './revised-preview';
@@ -3980,6 +3981,7 @@ export function WorkflowWorkspace({
                   project={project}
                   stageId={stage.id}
                   template={template}
+                  governing={governingText(template.stages, stage.id, headContents(stageBundles))}
                   events={events ?? []}
                   onEventsChanged={refreshEvents}
                   refreshToken={stageBundles[stage.id]?.versions.length ?? 0}
