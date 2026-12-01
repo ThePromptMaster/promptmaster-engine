@@ -16,6 +16,8 @@ export const sw: Record<keyof typeof en, string> = {
   'fullwork.full': 'Soma {noun} kamili',
   'fullwork.fullLabel': '{noun} kamili',
   'fullwork.asItStands': '{noun} katika hali yake ya sasa · maneno {words} · kusoma tu, hakuna kitu hapa kinachoibadilisha',
+  'fullwork.selected': 'Unasoma {stage} v{version}, toleo ulilochagua; v{current} ndiyo ya sasa.',
+  'fullwork.selectedShort': 'v{version}, iliyochaguliwa',
   'fullwork.copy': 'Nakili',
   'fullwork.copied': 'Imenakiliwa',
   'fullwork.closeFull': 'Funga',

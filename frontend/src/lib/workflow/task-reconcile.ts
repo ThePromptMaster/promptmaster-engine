@@ -257,7 +257,20 @@ export function taskWords(title: string): string {
   return title
     .replace(/^\s*(?:(?:\d{1,3}[.)]|[a-z]\))\s+|[-*•]\s+)?/i, '')
     .replace(/^(?:step|next action|action|next step|then|to do)\s*\d*\s*[:.)–—-]\s*/i, '')
+    // "Owner: to confirm" is said apart, as the step it is (`ownerToAssign`).
+    .replace(OWNER_TO_CONFIRM, '')
     .trim();
+}
+
+/** "… Owner: to confirm." at the end of a task's title. */
+const OWNER_TO_CONFIRM = /\s*\(?\bOwner:\s*(?:to (?:be )?confirm(?:ed)?|tbc|tbd|unassigned|not assigned|none)\)?\.?\s*$/i;
+
+/**
+ * A task whose owner is still to be named (L-384, 29 Nov, Sean's Copper Fern: "'Owner: to confirm' would be
+ * clearer as 'Assign an owner for the committee decision'").
+ */
+export function ownerToAssign(title: string): boolean {
+  return OWNER_TO_CONFIRM.test(title);
 }
 
 /** The normalised key two tasks share when they say the same thing in the same words. */

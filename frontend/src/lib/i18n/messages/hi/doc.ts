@@ -17,6 +17,8 @@ export const hi: Record<keyof typeof en, string> = {
   'fullwork.full': '{noun} शुरू से अंत तक पढ़ें',
   'fullwork.fullLabel': '{noun}: पूरा पाठ',
   'fullwork.asItStands': '{noun} अभी की स्थिति में · {words} शब्द · केवल पढ़ने के लिए, यहाँ कुछ नहीं बदलता',
+  'fullwork.selected': '{stage} v{version} पढ़ रहे हैं, जो संस्करण आपने चुना; v{current} वर्तमान है।',
+  'fullwork.selectedShort': 'v{version}, चुना हुआ',
   'fullwork.copy': 'कॉपी करें',
   'fullwork.copied': 'कॉपी हो गया',
   'fullwork.closeFull': 'बंद करें',

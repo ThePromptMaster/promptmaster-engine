@@ -7394,3 +7394,27 @@ version, followed by "(now v5)" when a newer one exists. Display only; the saved
 in sync without a new version.
 
 Limits: a mention is read only as the record's name followed by "vN" or "version N"; LaTeX and code are left alone.
+
+### L-382 — The reader, print and exports follow the version chosen on the page (2026-11-30)
+Sean, 29 Nov, Copper Fern and Pine Bell: "With v4 selected, the full reader, Word, and Markdown used current v6"; "even
+with v3 selected, Read the full shift handoff opens current v4 and labels it approved." With an earlier version chosen
+on the stage, "Read the full …" and Export say "(v4, chosen)", read and export that version, and the reader says
+"Reading Final memo v4, the version you chose; v6 is current". The PDF print view takes the same choice and says it
+under the title.
+
+### L-383 — Restoring an older version offers to keep the facts and revise to them (2026-11-30)
+Sean, 29 Nov, Copper Fern: restoring v1 offered "Update the fact", which would have put the accepted EBITDA back from
+$3.8M to $4.0M. The button now says what it changes ("Change the accepted fact: $3.8M → $4.0M"), and a second one,
+"Keep the facts and revise Final memo to use them", puts that instruction in the side chat.
+
+### L-384 — "Owner: to confirm" is said as a step (2026-11-30)
+A task ending "Owner: to confirm" shows its action alone, with "Assign an owner for this task" under it.
+
+### L-385 — A stage the user asks for by name can be added to any running workflow (2026-11-30)
+Sean, 29 Nov, Oak Hall: "Insert a separate Lender clearance stage after Draft labels and before Final handoff" — Go
+offered a document section, because only an investigation could gain a stage. Under Autonomous with "Handle them for me"
+Go may now add a stage the user named in an answer or a fact ("Insert/add a … stage"), on any workflow, within the
+existing limit of three a run.
+
+Not done this round: grouping a check's findings that come from one changed assumption (Birch Room's 16 overlapping
+recommendations); each Apply still acts on its own finding.

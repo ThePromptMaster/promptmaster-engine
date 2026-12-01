@@ -63,6 +63,7 @@ export const ar: Record<keyof typeof en, string> = {
   'pnl.discard': 'تجاهل',
   'pnl.tasksLabel': 'المهام المفتوحة',
   'pnl.carried': 'منقولة إلى ما بعد',
+  'pnl.assignOwner': 'عيّن مسؤولًا عن هذه المهمة',
   'pnl.openTasks_one': '{count} مهمة مفتوحة',
   'pnl.openTasks_other': 'مهام مفتوحة: {count}',
   'pnl.from': 'من {stage}',

@@ -63,6 +63,7 @@ export const zh: Record<keyof typeof en, string> = {
   'pnl.discard': '放弃',
   'pnl.tasksLabel': '待办任务',
   'pnl.carried': '已结转',
+  'pnl.assignOwner': '为此任务指定负责人',
   'pnl.openTasks_one': '{count} 项待办任务',
   'pnl.openTasks_other': '{count} 项待办任务',
   'pnl.from': '来自 {stage}',

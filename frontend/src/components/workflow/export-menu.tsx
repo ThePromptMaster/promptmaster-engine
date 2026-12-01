@@ -30,7 +30,17 @@ import {
   type ExportBundle,
 } from '@/lib/export/project-export';
 
-export function ExportMenu({ bundle, onExported }: { bundle: ExportBundle; onExported?: () => void }) {
+export function ExportMenu({
+  bundle,
+  onExported,
+  selected = null,
+}: {
+  bundle: ExportBundle;
+  onExported?: () => void;
+  /** The earlier version chosen on the page, exported in its place and said so (L-382). */
+  selected?: { stageLabel: string; version: number; current: number; stageId?: string } | null;
+}) {
+  const selectedStageId = selected?.stageId;
   const t = useT();
   const locale = useLocale();
   const [open, setOpen] = useState(false);
@@ -128,6 +138,7 @@ export function ExportMenu({ bundle, onExported }: { bundle: ExportBundle; onExp
           download
         </span>
         {t('export.button')}
+        {selected ? ` (${t('fullwork.selectedShort', { version: selected.version })})` : ''}
       </button>
 
       {open && (
@@ -199,7 +210,7 @@ export function ExportMenu({ bundle, onExported }: { bundle: ExportBundle; onExp
               )}
               <a
                 role="menuitem"
-                href={`/projects/${bundle.project.id}/print`}
+                href={`/projects/${bundle.project.id}/print${selected ? `?stage=${encodeURIComponent(selectedStageId ?? '')}&v=${selected.version}` : ''}`}
                 target="_blank"
                 rel="noreferrer"
                 onClick={() => setOpen(false)}

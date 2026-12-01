@@ -103,7 +103,7 @@ import type { StageFigures } from '@/lib/workflow/figures';
 import type { StageControl } from '@/lib/workflow/stage-controls';
 import { evaluateStage, getStage, nextSuggestedStage, outstandingWork } from '@/lib/workflow/engine';
 import { objectiveUnmet } from '@/lib/workflow/objective';
-import { addedByRun, mayAddStages, MAX_ADDED_PER_RUN } from '@/lib/workflow/added-stages';
+import { addedByRun, mayAddStages, MAX_ADDED_PER_RUN, stageAskedFor } from '@/lib/workflow/added-stages';
 import { isDone } from '@/lib/workflow/types';
 import { heldStages, lowerPlace, lowerStatement, mismatchLines, mismatchOutstanding, onlyHeldLeft } from '@/lib/folders/holds';
 import { levelWords } from '@/lib/folders/inheritance';
@@ -1217,8 +1217,16 @@ export function useGoLoop(opts: Options) {
         // 25 Oct: the next task the saved work names becomes a stage of its own
         // — in an investigation, with routine decisions handed to Go, at most
         // three a run (the database holds the same limits).
+        // …and on any workflow, a stage the user asked for by name (L-385, Oak Hall).
+        const askedStage = stageAskedFor(
+          [
+            ...[...priorStepsRef.current, ...stepsRef.current].filter((st) => st.action_key === USER_ANSWER_STEP).map((st) => st.output ?? ''),
+            ...currentFacts(o.project.facts).filter((f) => f.origin !== 'model_assumed').map((f) => f.statement),
+          ].slice(-12),
+          o.template
+        );
         if (
-          current.policy === 'autonomous' && routine === 'handle' && mayAddStages(o.template) &&
+          current.policy === 'autonomous' && routine === 'handle' && (mayAddStages(o.template) || askedStage) &&
           addedByRun(o.events, current.id) < MAX_ADDED_PER_RUN
         ) allowed.push('add_stage');
         // Q2b: after going round in circles, the repeated moves are off the table for the next choice.

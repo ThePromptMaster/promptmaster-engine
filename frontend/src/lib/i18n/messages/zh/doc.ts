@@ -17,6 +17,8 @@ export const zh: Record<keyof typeof en, string> = {
   'fullwork.full': '阅读完整的{noun}',
   'fullwork.fullLabel': '完整的{noun}',
   'fullwork.asItStands': '{noun}的当前状态 · {words} 字 · 仅供阅读，此处不会更改任何内容',
+  'fullwork.selected': '正在阅读 {stage} v{version}（你选择的版本）；当前版本为 v{current}。',
+  'fullwork.selectedShort': 'v{version}，已选',
   'fullwork.copy': '复制',
   'fullwork.copied': '已复制',
   'fullwork.closeFull': '关闭',

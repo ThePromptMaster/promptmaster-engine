@@ -63,6 +63,7 @@ export const hi: Record<keyof typeof en, string> = {
   'pnl.discard': 'छोड़ दें',
   'pnl.tasksLabel': 'खुले कार्य',
   'pnl.carried': 'आगे ले जाया गया',
+  'pnl.assignOwner': 'इस काम के लिए एक ज़िम्मेदार व्यक्ति तय करें',
   'pnl.openTasks_one': '{count} खुला कार्य',
   'pnl.openTasks_other': '{count} खुले कार्य',
   'pnl.from': '{stage} से',
