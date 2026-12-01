@@ -54,7 +54,7 @@ import { KEEP_BLANK, placeholderShare } from '@/lib/workflow/placeholders';
 import { describeSettled, nothingSaid, settleItems, settleKey, settleMarks, userStatements, withMarks } from '@/lib/agent/settle';
 import { answeredKept, queueLines, userQueue } from '@/lib/agent/user-queue';
 import { keptQuestions } from '@/lib/agent/account';
-import { contextWithFacts, readOutcomeProof, readStageFacts, type StageFacts } from '@/lib/agent/facts';
+import { approvalOnHead, contextWithFacts, readOutcomeProof, readStageFacts, type StageFacts } from '@/lib/agent/facts';
 import { serializeItems, stageDrafts } from '@/lib/workflow/stage-artifact';
 import { carryNewerFixes, describeCarried, fixesToMerge, reasksCarried, type NewerFixes } from '@/lib/agent/review-rounds';
 import { approvedAsItStands, delegableToCommit, earlierChoiceWaiting, refusalToRepair, refusedCommits, exhaustedRepair, policyConfirmable, repairStuckNeed, repairTries, staleRepair, unrepairableStale, describeNeed, NEED_CLEARED, NEED_MOVED_ON, needStillHolds, needsUser, openRowsElsewhere, requiredWork, waitingOnTable, type NeedsUser, REPAIR_TRIES } from '@/lib/agent/needs';
@@ -1202,6 +1202,8 @@ export function useGoLoop(opts: Options) {
           steps: [...priorStepsRef.current, ...stepsRef.current],
           // A refused routine approval the stage cannot revise toward is fixed in the records it checks.
           refusedApproval: commitRefused.length > 0 && !allowed.includes('revise_stage'),
+          // Never a record the user approved as it stands (L-320).
+          approvedStageIds: new Set(o.template.stages.filter((s) => approvalOnHead(o.project, s, o.bundles[s.id]?.versions ?? []).approvedHead).map((s) => s.id)),
         });
         // An answer that names going back is the user's return; Go carries it out (13 Oct).
         const userReturn = answeredReturn(o.template, o.stage, [...priorStepsRef.current, ...stepsRef.current]);
