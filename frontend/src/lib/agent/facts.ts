@@ -96,6 +96,8 @@ export interface EvaluationFacts {
    * … Shortlist v3" two seconds after v3's check failed, with nothing about the check).
    */
   offObjective?: { finding: string };
+  /** The check's first finding, to name on an approval asked of a version it flagged (1 Dec, Alder Dock). */
+  first?: string;
 }
 
 /** The current draft of a stage that drafts prose. */
@@ -368,6 +370,7 @@ export async function readStageFacts(input: {
       aboutHead,
       ...(latestEvaluation.created_at ? { at: latestEvaluation.created_at } : {}),
       ...(off ? { offObjective: { finding: (first?.summary || latestEvaluation.alignment_explanation || '').slice(0, 400) } } : {}),
+      ...(first?.summary ? { first: first.summary.slice(0, 400) } : {}),
     };
   }
 

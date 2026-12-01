@@ -4,6 +4,7 @@ import type { en } from '../areas/need';
 export const sw: Record<keyof typeof en, string> = {
   "need.reservedOutgoing": "Hii ni yako peke yako: inatuma kitu kwa watu nje ya mradi huu, na wewe pekee ndiye unaamua kinachotoka.",
   "need.approvalCheckFailed": "Ukaguzi wa toleo hili unasema bado halitimizi lengo: {finding} Go imeacha kulirekebisha. Kuidhinisha kunalikubali kama lilivyo; ili kulibadilisha kwanza, sema la kubadilisha.",
+  "need.approvalCheckFound": "Ukaguzi wa toleo hili ulipata matatizo {count} ambayo Go haijarekebisha, kwa mfano: {finding} Go imeacha kulirekebisha katika mzunguko huu. Kuidhinisha kunalikubali kama lilivyo; ili kulibadilisha kwanza, sema la kubadilisha.",
   'need.setObjective': 'Ninahitaji lengo kabla sijachagua hatua ya kuchukua. Weka moja hapo juu.',
   'need.stuckWhy': '{stage} imewekwa alama kuwa imekwama.',
   'need.stuckWhyReason': '{stage} imewekwa alama kuwa imekwama: {reason}.',

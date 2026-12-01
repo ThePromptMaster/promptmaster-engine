@@ -49,6 +49,12 @@ type Need =
       /** The check of the version asked about says it does not meet the objective, in its first finding's words. */
       checkFailed?: string;
       /**
+       * The check of the version asked about found problems Go has not fixed (its revisions of the stage are
+       * used up): an approval is not asked as if the version were clean (1 Dec production pass, Alder Dock: the
+       * Pack's sign-off was asked of v5 while its check named a wrong approval line, with nothing on the card).
+       */
+      checkFound?: { count: number; finding: string };
+      /**
        * The approval was given on an earlier version, and only some sections changed since (L-342): the
        * card asks for those, and says the rest stand as approved.
        */
@@ -1169,7 +1175,11 @@ export function needsUser(input: {
       ...(c.hint ? { hint: c.hint } : {}),
       ...(authority ? { authority } : {}),
       ...(refusal ? { checkReason: refusal } : {}),
-      ...(facts.evaluationFindings?.offObjective ? { checkFailed: facts.evaluationFindings.offObjective.finding || '—' } : {}),
+      ...(facts.evaluationFindings?.offObjective
+        ? { checkFailed: facts.evaluationFindings.offObjective.finding || '—' }
+        : facts.evaluationFindings?.aboutHead && facts.evaluationFindings.count > 0 && facts.evaluationFindings.first
+          ? { checkFound: { count: facts.evaluationFindings.count, finding: facts.evaluationFindings.first } }
+          : {}),
       ...(facts.headVersionId ? { checkedVersionId: facts.headVersionId } : {}),
       ...(input.openElsewhere?.length ? { openRows: input.openElsewhere.slice(0, 12) } : {}),
       ...(authority === 'reserved' && facts.approvalSections ? { sections: facts.approvalSections } : {}),
@@ -1419,7 +1429,9 @@ export function describeNeed(
           : need.checkReason ? t('need.approvalRefused', { reason: need.checkReason }) : '';
       const on = ctx.versionOf?.[need.stageId];
       // A check of this version that says it misses the objective is said before the approval is given (28 Nov).
-      const failed = need.checkFailed ? t('need.approvalCheckFailed', { finding: need.checkFailed }) : '';
+      const failed = need.checkFailed
+        ? t('need.approvalCheckFailed', { finding: need.checkFailed })
+        : need.checkFound ? t('need.approvalCheckFound', { count: need.checkFound.count, finding: need.checkFound.finding }) : '';
       // Only some sections changed since the approval (L-342): those are what to approve; the rest stand.
       const sections = need.sections
         ? t('need.approvalSections', { since: need.sections.since, changed: listWords(need.sections.changed), unchanged: listWords(need.sections.unchanged) })
