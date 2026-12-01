@@ -863,23 +863,18 @@ export function WorkflowWorkspace({
     () => Object.fromEntries(Object.entries(stageBundles).flatMap(([id, b]) => (b?.versions.length ? [[id, b.versions.at(-1)!.version_number]] : []))) as Record<string, number>,
     [stageBundles]
   );
-  // A link to a saved version (`?stage=…&v=…`, L-381) opens that stage at that version, once.
-  const deepLinked = useRef(false);
+  // A link to a saved version (`?stage=…&v=…`, L-381) opens that stage at that version, once. The request is
+  // kept until the stage and that version are on the page, and applied after the resets a stage or head change
+  // makes (1 Dec production pass: "open v2" in a printed record opened the stage at its current v4).
+  const linkedVersion = useRef<{ stageId: string; version: number } | null | undefined>(undefined);
   useEffect(() => {
-    if (deepLinked.current || typeof window === 'undefined') return;
+    if (linkedVersion.current !== undefined || typeof window === 'undefined') return;
     const q = new URLSearchParams(window.location.search);
     const wantStage = q.get('stage');
     const wantV = Number(q.get('v'));
-    if (!wantStage || !wantV) return;
-    const version = stageBundles[wantStage]?.versions.find((v) => v.version_number === wantV);
-    if (!version) return;
-    deepLinked.current = true;
-    if (wantStage === stageId) setActiveVersionId(version.id);
-    else {
-      openVersionRef.current = version.id;
-      setViewingStageId(wantStage === state.current_stage_id ? null : wantStage);
-    }
-  }, [stageBundles, stageId, state.current_stage_id]);
+    linkedVersion.current = wantStage && wantV && template.stages.some((s) => s.id === wantStage) ? { stageId: wantStage, version: wantV } : null;
+    if (linkedVersion.current && wantStage !== stageId) setViewingStageId(wantStage === state.current_stage_id ? null : wantStage);
+  }, [template, stageId, state.current_stage_id]);
   // An earlier version on the page says its own approval, never the current one's (L-377, 29 Nov, Sean's
   // Copper Fern: "Opening historical v1 showed the v1 text beside the stage's v3 approval status").
   const viewedLine = useMemo(() => {
@@ -933,6 +928,15 @@ export function WorkflowWorkspace({
     setActiveVersionId(openVersionRef.current);
     openVersionRef.current = null;
   }, [headVersion?.id]);
+  // The version a link asked for, once its stage and versions are on the page (after the resets above).
+  useEffect(() => {
+    const want = linkedVersion.current;
+    if (!want || want.stageId !== stageId) return;
+    const version = stageVersionList.find((v) => v.version_number === want.version);
+    if (!version) return;
+    linkedVersion.current = null;
+    setActiveVersionId(version.id);
+  }, [stageId, stageVersionList]);
   const shownEvaluation = evaluations?.[activeVersionId ?? headVersion?.id ?? ''];
   // Whether this user may simulate a failed check: asked once, of a route that checks ADMIN_USER_IDS (4 Nov).
   const [canSimulate, setCanSimulate] = useState(false);
