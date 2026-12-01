@@ -837,6 +837,15 @@ describe('an approval asked on a version whose check missed the objective says s
       facts: { headVersionId: 'v3', evaluationFindings: { count: 0, aboutHead: true } },
     });
     expect(need).not.toHaveProperty('checkFailed');
+    expect(need).not.toHaveProperty('checkFound');
     expect(describeNeed(need!, label).message).not.toContain('does not meet the objective');
+  });
+  it('names problems the check found that Go has not fixed (1 Dec production pass, Alder Dock)', () => {
+    const need = needsUser({
+      ...base, stage: stage('positioning'), allowed: ['advance_stage'], stageEvaluation: evaluation('positioning', unmet),
+      facts: { headVersionId: 'v5', evaluationFindings: { count: 14, aboutHead: true, first: "The Loading Schedule approval line says 'covers v5' but the approval covers v1." } },
+    });
+    expect(need).toMatchObject({ kind: 'tick_criterion', checkFound: { count: 14 } });
+    expect(describeNeed(need!, label).message).toContain("The check of this version found 14 problem(s) Go has not fixed, for example: The Loading Schedule approval line says 'covers v5'");
   });
 });
