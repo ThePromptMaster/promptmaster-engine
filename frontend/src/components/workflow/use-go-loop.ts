@@ -2238,7 +2238,7 @@ export function useGoLoop(opts: Options) {
           // "decline the $62m bid for internal planning" stayed a line in the facts, and the rail kept
           // saying Re-approve; L-347). It is recorded once, as the decline, not again as an answer.
           const approvalAsked = !decidesRows
-            ? reservedApprovalAsked(o.template, asked, { stageId: stage.id, open: (id) => !o.context.manualChecks?.[id] })
+            ? reservedApprovalAsked(o.template, asked, { stageId: stage.id, open: (id) => !o.context.manualChecks?.[id], anyAuthority: true })
             : null;
           let declined = false;
           if (approvalAsked && declinesApproval(text) && o.declineApproval) {
