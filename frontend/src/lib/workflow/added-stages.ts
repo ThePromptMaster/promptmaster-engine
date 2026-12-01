@@ -132,7 +132,9 @@ export function newStageId(template: WorkflowTemplate, label: string): string {
 export function designAddedStage(
   template: WorkflowTemplate,
   currentStageId: string,
-  wanted: { title: string; kind?: string; work?: string; purpose?: string }
+  wanted: { title: string; kind?: string; work?: string; purpose?: string },
+  /** The stage the user asked it to follow ("after Draft labels"), when they named one. */
+  after?: string | null
 ): AddedStage {
   const label = wanted.title.replace(/\s+/g, ' ').trim().slice(0, 80) || 'Next task';
   return {
@@ -142,7 +144,7 @@ export function designAddedStage(
     kind: wanted.kind === 'list' || wanted.kind === 'check' ? wanted.kind : 'write',
     purpose: (wanted.purpose ?? wanted.work ?? '').trim().slice(0, 600),
     instruction: (wanted.work ?? '').trim().slice(0, 1_500),
-    after: placementFor(template, currentStageId),
+    after: after && template.stages.some((st) => st.id === after) ? after : placementFor(template, currentStageId),
   };
 }
 
@@ -177,11 +179,32 @@ const ASKS_FOR_STAGE = /\b(?:[Ii]nsert|[Aa]dd|[Cc]reate|[Pp]ut in)\s+(?:a\s+|an\
  * investigation could gain a stage). Null when none is asked for.
  */
 export function stageAskedFor(texts: readonly string[], template: Pick<WorkflowTemplate, 'stages'>): string | null {
+  return stagePlacementAskedFor(texts, template)?.title ?? null;
+}
+
+/**
+ * The stage asked for, where it goes and the words that asked: "after Draft labels" or "before Final handoff"
+ * names the stage it follows (1 Dec production pass: Go never added the asked-for stage, because only the
+ * planner could choose to, and an approval stop came first).
+ */
+export function stagePlacementAskedFor(
+  texts: readonly string[],
+  template: Pick<WorkflowTemplate, 'stages'>
+): { title: string; after: string | null; text: string } | null {
   const have = new Set(template.stages.map((s) => s.label.trim().toLowerCase()));
+  const named = (phrase: string | undefined) => {
+    const p = (phrase ?? '').trim().toLowerCase();
+    if (!p) return -1;
+    return template.stages.findIndex((st) => [st.label, (st as { short_label?: string }).short_label ?? '', st.id].some((n) => n && p.startsWith(n.trim().toLowerCase())));
+  };
   for (const text of texts) {
     const m = ASKS_FOR_STAGE.exec(text);
     const title = (m?.[1] ?? m?.[2] ?? '').trim();
-    if (title && !have.has(title.toLowerCase()) && !/^(?:the|a|an|this|that|new|separate)$/i.test(title)) return title;
+    if (!title || have.has(title.toLowerCase()) || /^(?:the|a|an|this|that|new|separate)$/i.test(title)) continue;
+    const afterAt = named(/\bafter\s+(?:the\s+)?([^,.;:\n]{2,80})/i.exec(text)?.[1]);
+    const beforeAt = named(/\bbefore\s+(?:the\s+)?([^,.;:\n]{2,80})/i.exec(text)?.[1]);
+    const at = afterAt >= 0 ? afterAt : beforeAt > 0 ? beforeAt - 1 : -1;
+    return { title, after: at >= 0 ? template.stages[at].id : null, text };
   }
   return null;
 }

@@ -103,7 +103,7 @@ import type { StageFigures } from '@/lib/workflow/figures';
 import type { StageControl } from '@/lib/workflow/stage-controls';
 import { evaluateStage, getStage, nextSuggestedStage, outstandingWork } from '@/lib/workflow/engine';
 import { objectiveUnmet } from '@/lib/workflow/objective';
-import { addedByRun, mayAddStages, MAX_ADDED_PER_RUN, stageAskedFor } from '@/lib/workflow/added-stages';
+import { addedByRun, mayAddStages, MAX_ADDED_PER_RUN, stageAskedFor, stagePlacementAskedFor } from '@/lib/workflow/added-stages';
 import { isDone } from '@/lib/workflow/types';
 import { heldStages, lowerPlace, lowerStatement, mismatchLines, mismatchOutstanding, onlyHeldLeft } from '@/lib/folders/holds';
 import { levelWords } from '@/lib/folders/inheritance';
@@ -1218,13 +1218,12 @@ export function useGoLoop(opts: Options) {
         // — in an investigation, with routine decisions handed to Go, at most
         // three a run (the database holds the same limits).
         // …and on any workflow, a stage the user asked for by name (L-385, Oak Hall).
-        const askedStage = stageAskedFor(
-          [
-            ...[...priorStepsRef.current, ...stepsRef.current].filter((st) => st.action_key === USER_ANSWER_STEP).map((st) => st.output ?? ''),
-            ...currentFacts(o.project.facts).filter((f) => f.origin !== 'model_assumed').map((f) => f.statement),
-          ].slice(-12),
-          o.template
-        );
+        const askedTexts = [
+          ...[...priorStepsRef.current, ...stepsRef.current].filter((st) => st.action_key === USER_ANSWER_STEP).map((st) => st.output ?? ''),
+          ...currentFacts(o.project.facts).filter((f) => f.origin !== 'model_assumed').map((f) => f.statement),
+        ].slice(-12);
+        const askedStage = stageAskedFor(askedTexts, o.template);
+        const askedPlacement = askedStage ? stagePlacementAskedFor(askedTexts, o.template) : null;
         if (
           current.policy === 'autonomous' && routine === 'handle' && (mayAddStages(o.template) || askedStage) &&
           addedByRun(o.events, current.id) < MAX_ADDED_PER_RUN
@@ -1389,7 +1388,17 @@ export function useGoLoop(opts: Options) {
         // A stage waiting on the user's choice of folder rule asks for nothing else first: not
         // its approval, not its findings (24 Nov pass: Go asked to approve a held report).
         const heldHere = heldByChoice.get(o.stage.id);
-        const need = repair || merge || heldHere ? null : needsUser(needInput);
+        // A stage the user asked for by name is added as Go's next move once reopened work is repaired, before any
+        // approval stop (1 Dec production pass: an approval stop came first, and the stage was never added).
+        const askedAdd = askedPlacement && allowed.includes('add_stage') && !repair
+          ? {
+              key: 'add_stage',
+              rationale: `You asked for a separate "${askedPlacement.title}" stage${askedPlacement.after ? ` after ${o.template.stages.find((s) => s.id === askedPlacement.after)?.label ?? askedPlacement.after}` : ''}. Adding it as its own stage.`,
+              expected: `A "${askedPlacement.title}" stage in the workflow, started.`,
+              params: { title: askedPlacement.title, work: askedPlacement.text.slice(0, 1_500), after: askedPlacement.after, reason: `You asked: ${askedPlacement.text}`.slice(0, 1_000) } as Record<string, unknown>,
+            }
+          : null;
+        const need = repair || merge || heldHere || askedAdd ? null : needsUser(needInput);
         if (need) {
           await setRunStatus('awaiting_decision', describeNeed(need, stageLabelFor).message, need);
           break;
@@ -1447,7 +1456,7 @@ export function useGoLoop(opts: Options) {
         const justLeftToGo = lastStep?.action_key === USER_ANSWER_STEP && isDelegatedAnswer(lastStep.output ?? '');
         const repairNote = repair ? repairNotesRef.current.get(String(repair.params?.stage_id ?? '')) : undefined;
         if (repair && repairNote) repairNotesRef.current.delete(String(repair.params?.stage_id ?? ''));
-        const required = heldMove ?? (repair && repairNote ? { ...repair, params: { ...repair.params, user_note: repairNote } } : repair) ?? (userReturn
+        const required = heldMove ?? (repair && repairNote ? { ...repair, params: { ...repair.params, user_note: repairNote } } : repair) ?? askedAdd ?? (userReturn
           ? {
               key: 'return_to_stage',
               rationale: `You chose: "${userReturn.answer.slice(0, 200)}". Going back to ${userReturn.label} to do it.`,
