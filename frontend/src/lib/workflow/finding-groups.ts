@@ -11,6 +11,7 @@
  * facts no longer support (`stale-conclusion-…`) and only one change is on record.
  */
 import { factValues, type FactValues, type SupersededValue } from './fact-values';
+import { readableMath } from './figure-changes';
 
 export interface FindingLike {
   id: string;
@@ -53,9 +54,9 @@ function passagesOf(content: string): { shown: string; plain: string }[] {
   for (const raw of content.split('\n')) {
     const line = raw.trim();
     if (!line || /^\|?\s*:?-{2,}/.test(line) || line === '$$') continue;
-    const shown = line.startsWith('|')
+    const shown = readableMath(line.startsWith('|')
       ? line.split('|').map((c) => c.replace(/\*\*/g, '').trim()).filter(Boolean).join(' | ')
-      : line.replace(/\*\*|__|`/g, '').replace(/^\s*(?:#+|[-*]|\d+\.)\s+/, '').trim();
+      : line.replace(/\*\*|__|`/g, '').replace(/^\s*(?:#+|[-*]|\d+\.)\s+/, '').trim()).replace(/\s+/g, ' ').trim();
     out.push({ shown, plain: plainText(line) });
   }
   return out;

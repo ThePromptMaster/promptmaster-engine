@@ -20,12 +20,24 @@ export interface FigureChange {
 const FIGURE = /[$€£]?\d[\d,]*(?:\.\d+)?(?:\s?(?:%|×|x\b|m\b|bn\b|k\b|million\b|billion\b))?/gi;
 const PLAIN = new Set(['the', 'and', 'for', 'are', 'was', 'with', 'from', 'this', 'that', 'each', 'into', 'its', 'has', 'have', 'not', 'but', 'any', 'all']);
 
-/** A line as a reader sees it: no markdown marks, LaTeX's common operators as symbols. */
-function readable(line: string): string {
-  return line
+/** Inline LaTeX as a reader would write it: "\\frac{16}{3.8}" is "16 / 3.8", "\\text{x}" is "x" (1 Dec, hand pass). */
+export function readableMath(text: string): string {
+  let out = text;
+  for (let i = 0; i < 3; i += 1) out = out.replace(/\\(?:text|mathrm|mathbf|textbf)\{([^{}]*)\}/g, '$1').replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g, '$1 / $2');
+  return out
     .replace(/\\times/g, '×')
     .replace(/\\cdot/g, '·')
-    .replace(/\\[()[\]]|\$\$/g, '')
+    .replace(/\\approx/g, '≈')
+    .replace(/\\div/g, '÷')
+    .replace(/\\(?:le|leq)\b/g, '≤')
+    .replace(/\\(?:ge|geq)\b/g, '≥')
+    .replace(/\\[,;! ]/g, ' ')
+    .replace(/\\[()[\]]|\$\$/g, '');
+}
+
+/** A line as a reader sees it: no markdown marks, LaTeX's common operators as symbols. */
+function readable(line: string): string {
+  return readableMath(line)
     .replace(/\*\*|__|`/g, '')
     .replace(/^#+\s*|^[-*]\s+|^\d+\.\s+/, '')
     .replace(/\s+/g, ' ')
