@@ -86,7 +86,11 @@ describe('a changed paragraph is not a lost one (30 Nov production pass, Cedar S
   it('dropping paragraphs under a targeted instruction is still refused', () => {
     const notes = ['The forklift charger in Bay 2 needs its quarterly inspection signed before Friday.', 'Visitors must sign in at the north gate and wear the orange vests kept in the cabinet.', 'Spare label rolls are stored on the top shelf of the packing room, left of the printer.'];
     const full = `${before}\n\n${notes.join('\n\n')}`;
-    expect(integrityLoss(full, before, ask)?.reason).toContain('3 paragraphs the instruction did not name');
+    expect(integrityLoss(full, before, ask, { usersOwnWords: true })?.reason).toContain('3 paragraphs the instruction did not name');
+    // Go's own repair instruction says "only" too; the paragraph rule is the user's words only (1 Dec, Alder Dock).
+    expect(integrityLoss(full, before, ask)).toBeNull();
+    expect(checkCommit({ before: full, after: before, operation: 'agent_revise', instruction: ask })).toBeNull();
+    expect(checkCommit({ before: full, after: before, operation: 'chat_instruct', instruction: ask })).toContain('3 paragraphs');
   });
 });
 
