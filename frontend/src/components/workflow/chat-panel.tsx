@@ -191,7 +191,8 @@ interface Props {
    * beside this one (client feedback, 21 Oct, email 4). A new `nonce` puts it
    * in again; `onPrefillTaken` is called once it is there.
    */
-  prefill?: { text: string; nonce: number } | null;
+  /** `mode`: the tab the text is for ("instruct" for a revision to make; 1 Dec, restore prompt's revise). */
+  prefill?: { text: string; nonce: number; mode?: Mode } | null;
   onPrefillTaken?: () => void;
   /** The held change whose question is open here now, so the notice does not repeat it. */
   onPendingShown?: (id: string | null) => void;
@@ -437,6 +438,7 @@ export function ChatPanel({
   // never sent on its own.
   useEffect(() => {
     if (!prefill || readOnly) return;
+    if (prefill.mode) setMode(prefill.mode);
     setDraft((d) => `${d.trim() ? `${d.trimEnd()}\n\n` : ''}${prefill.text}`.slice(0, INPUT_LIMITS.message));
     onPrefillTaken?.();
   }, [prefill, readOnly, onPrefillTaken]);
