@@ -33,3 +33,15 @@ describe('a chosen earlier version is not called current (1 Dec production pass,
     expect(recordStatus(stage, versions, { manual_checks: {}, manual_check_versions: {} }).line).toBe('v4 current · pending approval');
   });
 });
+
+describe('owner to confirm, as models write it (1 Dec production pass)', () => {
+  it('bold, and "Owner for each action", are owners to assign; the task keeps its words', async () => {
+    const { ownerToAssign, taskWords } = await import('./task-reconcile');
+    expect(ownerToAssign('Committee to decide whether to proceed beyond Phase 1. **Owner: to confirm.**')).toBe(true);
+    expect(taskWords('Committee to decide whether to proceed beyond Phase 1. **Owner: to confirm.**')).toBe('Committee to decide whether to proceed beyond Phase 1.');
+    expect(ownerToAssign('Owner for each action: to confirm.')).toBe(true);
+    expect(taskWords('Owner for each action: to confirm.')).toBe('Owner for each action: to confirm.');
+    expect(ownerToAssign('Re-run the check. Owner: to confirm.')).toBe(true);
+    expect(ownerToAssign('Ask the owner to confirm the delivery window.')).toBe(false);
+  });
+});
