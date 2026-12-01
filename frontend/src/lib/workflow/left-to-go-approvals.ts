@@ -207,7 +207,7 @@ const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').r
 function quotedApproval(template: Pick<WorkflowTemplate, 'stages'>, question: string): { stage: StageDefinition; criterion: ExitCriterion } | null {
   const q = ` ${plain(question)} `;
   for (const stage of template.stages) {
-    for (const c of stage.exit_criteria) {
+    for (const c of stage.exit_criteria ?? []) {
       if (c.check !== 'manual' || c.authority === 'delegable') continue;
       const label = plain(c.label);
       if (label.split(' ').length >= 5 && q.includes(` ${label} `)) return { stage, criterion: c };
