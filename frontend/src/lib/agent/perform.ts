@@ -1637,7 +1637,9 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
       // something; the repair must change each, checked in code below.
       const claims = before || measuredRepair ? [] : await dependentClaimsFor(ctx.project, target.label, head, ctx.signal);
       const leftToGo = isDelegatedWhy(why);
-      const instruction = recheckInstruction(target.label, why, superseded, before ? 'table' : 'prose') + (leftToGo ? DELEGATED_RULE : '') + measuredLine + decidedLine + claimsInstruction(claims) + (headVersion ? idRule(headVersion.version_number, head, removedByUser(ctx.bundles[target.id]?.versions ?? [])) : '');
+      // The user's answer to "which is right" goes with the repair (1 Dec second pass, Copper Fern: "The facts
+      // are right" was not passed on, and the same question came back after every answer).
+      const instruction = withAnswer(recheckInstruction(target.label, why, superseded, before ? 'table' : 'prose') + (leftToGo ? DELEGATED_RULE : '') + measuredLine + decidedLine + claimsInstruction(claims) + (headVersion ? idRule(headVersion.version_number, head, removedByUser(ctx.bundles[target.id]?.versions ?? [])) : ''), ctx.conflictAnswer);
       const fresh = await readManuscript(ctx, target);
       if (!fresh) return manuscriptMissing(key, target);
       // A head the model cut off is finished first, so the repair starts from
@@ -1825,7 +1827,8 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
           });
         }
       }
-      if (headVersion && USER_CHOSEN_OPERATIONS.has(headVersion.source_operation)) {
+      // Asked once: the answer is the user's word, carried into the repair above (as on the revise path).
+      if (headVersion && USER_CHOSEN_OPERATIONS.has(headVersion.source_operation) && !ctx.conflictAnswer) {
         const reverted = revertsUserVersion({ facts: ctx.project.facts, userText: head, generated: content, userChosenAt: headVersion.created_at });
         if (reverted.length) {
           const values = reverted.map((r) => `${r.was} (yours) → ${r.now} (the accepted facts)`).join('; ');
@@ -1834,7 +1837,8 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
             `I have not changed it. Which is right? If your version is, update the facts in Facts and requirements; if the facts are, say so and I will revise it.`;
           return done(key, {
             status: 'blocked', blockKind: 'needs_decision', toolsUsed: ['model'], changes: {},
-            output: question, stop: { status: 'awaiting_decision', reason: question }, needs: { kind: 'answer_question', question },
+            output: question, params: { ...params, conflict_question: true },
+            stop: { status: 'awaiting_decision', reason: question }, needs: { kind: 'answer_question', question },
           });
         }
       }
