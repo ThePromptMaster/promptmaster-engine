@@ -345,8 +345,8 @@ async function countSectionCost(ctx: PerformContext, artifactId: string, section
  * which the database allows only under an authorized autonomous run with
  * routine decisions handed to Go, at most three a run.
  */
-async function addStage(ctx: PerformContext, wanted: { title: string; kind?: string; work?: string }, reason: string): Promise<AddedStage> {
-  const design = designAddedStage(ctx.template, ctx.state.current_stage_id, wanted);
+async function addStage(ctx: PerformContext, wanted: { title: string; kind?: string; work?: string }, reason: string, after?: string | null): Promise<AddedStage> {
+  const design = designAddedStage(ctx.template, ctx.state.current_stage_id, wanted, after);
   await appendWorkflowEvent(ctx.project.id, ctx.project.user_id, {
     type: 'stage_added', stage_id: design.id, actor: 'system', agent_run_id: ctx.run.id,
     reason: reason.slice(0, 1_000), payload: { stage: design, activate: true },
@@ -2591,7 +2591,7 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
       if (addedByRun(ctx.loadEvents ? await ctx.loadEvents() : [], ctx.run.id) >= MAX_ADDED_PER_RUN) {
         return done(key, { status: 'failed', toolsUsed: [], changes: {}, output: `This run has already added ${MAX_ADDED_PER_RUN} stages; adding another is yours.` });
       }
-      const stage = await addStage(ctx, { title, kind: typeof params.kind === 'string' ? params.kind : 'write', work }, reason || `Next task: ${title}.`);
+      const stage = await addStage(ctx, { title, kind: typeof params.kind === 'string' ? params.kind : 'write', work }, reason || `Next task: ${title}.`, typeof params.after === 'string' ? params.after : null);
       return done(key, {
         status: 'succeeded', toolsUsed: [], changes: { event_types: ['stage_added'] },
         output: `Added the stage "${stage.label}" after ${ctx.template.stages.find((s) => s.id === stage.after)?.label ?? stage.after} and started it: ${work}`,
