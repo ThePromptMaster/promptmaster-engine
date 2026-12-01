@@ -140,6 +140,18 @@ function spanInItsPlace(
   return fresh.length === 1 ? { raw: fresh[0].raw } : 'unsure';
 }
 
+/** A value as the change names it: an amount keeps the scale written after it, "$3.8m" (L-393). */
+function shown(m: ValueMention, texts: readonly string[]): string {
+  const plain = describeValue(m);
+  if (m.kind !== 'money') return plain;
+  for (const text of texts) {
+    const at = valueAt(text, m.raw);
+    if (at < 0) continue;
+    const scale = text.slice(at + m.raw.length).match(/^\s?(?:m|bn|k|million|billion|thousand)\b/i);
+    return scale ? `${plain}${scale[0]}` : plain;
+  }
+  return plain;
+}
 const has = (list: readonly ValueMention[] | undefined, value: string) => (list ?? []).some((m) => m.value === value);
 /** A limit is replaced only by a limit on the same unit: "70 words" does not replace "one page". */
 const sameUnit = (a: string, b: string) => a.split(':')[0] === b.split(':')[0];
@@ -158,6 +170,15 @@ const valueAt = (text: string, raw: string) => text.search(new RegExp(`${raw.rep
 function recordedAsReplaced(statement: string, raw: string): boolean {
   const lead = statement.slice(0, Math.max(0, valueAt(statement, raw))).split(/[$€£]?\d[\d,.]*/).at(-1) ?? '';
   return /(?:\breplac\w*|\bsupersed\w*|\binstead of|\brather than|\bpreviously|\bformerly)\b[^.;]{0,30}$/i.test(lead);
+}
+
+/** `text` with the one place `raw` is written as the value a clause records as replaced set to `to`. */
+function inReplacedClause(text: string, raw: string, to: string): string {
+  const escaped = raw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return text.replace(
+    new RegExp(`((?:\\breplac\\w*|\\bsupersed\\w*|\\binstead of|\\brather than|\\bpreviously|\\bformerly)\\b[^.;]{0,30}?)${escaped}(?![\\d])`, 'i'),
+    (_, lead: string) => `${lead}${to}`
+  );
 }
 
 /**
@@ -343,15 +364,26 @@ export function factChangesFromRevision(input: {
           replacement = placed;
         }
       }
-      if (changes.some((c) => c.kind === m.kind && c.was === describeValue(m))) continue;
-      changes.push({ kind: m.kind, was: describeValue(m), now: describeValue(replacement) });
+      const was = shown(m, [own]);
+      if (changes.some((c) => c.kind === m.kind && c.was === was)) continue;
+      changes.push({ kind: m.kind, was, now: shown(replacement, [input.instruction, input.after]) });
       // "p.m." before the fact's own full stop would read "p.m..".
       // "$16,000," from "was $16,000, not $18,000" would leave its comma behind.
       const unpunctuated = m.raw.endsWith(',') ? replacement.raw : replacement.raw.replace(/,$/, '');
       const words = m.raw.endsWith('.') ? unpunctuated : unpunctuated.replace(/\.$/, '');
       // "Under 120 words" stays capitalised as "Under 70 words".
       const cased = /^[A-Z]/.test(m.raw) ? words.charAt(0).toUpperCase() + words.slice(1) : words;
+      // Going back to the value the fact records as replaced: the clause now names the value being
+      // replaced (L-393, 30 Nov production pass, Copper Fern: restoring the $4m memo offered "EBITDA is
+      // $4m, superseding $4m"; it reads "EBITDA is $4m, superseding $3.8m").
+      const formerly = valueMentions(own).find((x) => x.kind === m.kind && x.value === replacement.value && recordedAsReplaced(own, x.raw));
+      const MARK = '\u0001';
+      if (formerly) proposed = inReplacedClause(proposed, formerly.raw, MARK);
       proposed = proposed.split(m.raw).join(cased);
+      if (formerly) {
+        const back = formerly.raw.endsWith(',') ? m.raw : m.raw.replace(/,$/, '');
+        proposed = proposed.split(MARK).join(formerly.raw.endsWith('.') ? back : back.replace(/\.$/, ''));
+      }
     }
     if (unsure) continue;
     proposed = asked + proposed;

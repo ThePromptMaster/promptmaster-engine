@@ -37,7 +37,7 @@ test('one point, one click — shown first, and nothing is saved until Keep', as
   const { id, panel } = await checked(page, 'E2E buttonize one');
   await page.screenshot({ path: test.info().outputPath('01-after-the-check.png'), fullPage: true });
 
-  await panel.getByRole('button', { name: /^Apply: Mock finding 2/ }).click();
+  await panel.getByRole('button', { name: /^Apply: Make point 2 concrete/ }).click();
   const preview = page.getByRole('dialog', { name: 'Revised version' });
   await expect(preview.getByTestId('revision-diff')).toContainText(applied(2));
   await expect(preview.getByTestId('revision-diff').locator('ins')).toContainText(applied(2));
@@ -49,7 +49,7 @@ test('one point, one click — shown first, and nothing is saved until Keep', as
   expect(await versionsOf(id)).toHaveLength(1);
 
   // Again, and keep it: a new version, the old one kept.
-  await panel.getByRole('button', { name: /^Apply: Mock finding 2/ }).click();
+  await panel.getByRole('button', { name: /^Apply: Make point 2 concrete/ }).click();
   await page.getByRole('dialog', { name: 'Revised version' }).getByRole('button', { name: 'Keep this version' }).click();
   await expect(page.getByRole('button', { name: 'v2' })).toBeVisible();
   const versions = await versionsOf(id);

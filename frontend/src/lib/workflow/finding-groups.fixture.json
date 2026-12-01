@@ -1,0 +1,85 @@
+{
+ "content": "# Birch Room Seating Recommendation\n\n**Total capacity:** two sessions of 20 participant seats each give 40 seats.\n\n$$\n2 \\times 20 = 40\n$$\n\n**Spare or short:** with 34 people, there are 6 spare seats and no shortfall.\n\n$$\n40 - 34 = 6\n$$\n\n**Does everyone fit?** Yes, provided each person attends one of the two sessions.\n\n**Recommendation:** split the group evenly, with 17 people in each session. This leaves 3 spare seats per session, so late additions or swaps can go into either session without overfilling it. Neither session should take more than 20 people. That means the uneven split can go no further than 20 and 14.\n\n| Session | Participants | Seats | Spare |\n|---|---|---|---|\n| Session 1 | 17 | 20 | 3 |\n| Session 2 | 17 | 20 | 3 |\n| **Total** | **34** | **40** | **6** |\n\n**How these results stand:** The capacity, spare seats and fit come only from the figures you supplied, so they hold as stated. They depend on the one assumption below.\n\n**What would change this:** if all 34 people must attend both sessions, each session needs 34 seats. Each session would then be 14 seats short (\\(34 - 20 = 14\\)), and the group would not fit.\n\nAssumption: each of the 34 people attends one session, not both.",
+ "findings": [
+  {
+   "id": "f1",
+   "summary": "Total capacity is given as 2 × 20 = 40, but each session now has exactly 15 seats, so capacity is 30.",
+   "suggested_change": "State total capacity as 2 × 15 = 30 seats."
+  },
+  {
+   "id": "f2",
+   "summary": "The draft says there are '6 spare seats and no shortfall'. With 34 people and 30 seats there are 0 spare seats and a shortfall of 4.",
+   "suggested_change": "State that the group is 4 seats short (34 − 30 = 4)."
+  },
+  {
+   "id": "f3",
+   "summary": "'Does everyone fit? Yes' is wrong on the current figures. Four people have no seat, and no extra room or session has been approved.",
+   "suggested_change": "Answer no: only 30 of the 34 people can be seated."
+  },
+  {
+   "id": "f4",
+   "summary": "The 17/17 split with 3 spare seats per session, and the cap of 'no more than 20 people', both exceed the 15-seat limit.",
+   "suggested_change": "Recommend 15 + 15 as the maximum seated and state that 4 people remain unseated. Update the table to match."
+  },
+  {
+   "id": "f5",
+   "summary": "The 'What would change this' section calculates 34 − 20 = 14 seats short per session, using the superseded figure.",
+   "suggested_change": "Recalculate on 15 seats: 34 − 15 = 19 short per session if everyone attends both."
+  },
+  {
+   "id": "f6",
+   "summary": "'How these results stand' talks to the user about 'the figures you supplied' instead of reporting results for the reader.",
+   "suggested_change": "Remove that paragraph and keep the one-line assumption at the end."
+  },
+  {
+   "id": "stale-conclusion-1",
+   "summary": "\"**Total capacity:** two sessions of 20 participant seats each give 40 seats.\" no longer follows from the current facts: Total capacity is now 2 × 15 = 30, not 40. (Each session now has exactly 15 participant seats.).",
+   "suggested_change": "Rewrite the sentence so its conclusion follows from the facts as they now stand, or remove it."
+  },
+  {
+   "id": "stale-conclusion-2",
+   "summary": "\"**Spare or short:** with 34 people, there are 6 spare seats and no shortfall.\" no longer follows from the current facts: 30 seats for 34 people leaves a shortfall of 4, not 6 spare. (Each session has 15 seats; there are still 34 people.).",
+   "suggested_change": "Rewrite the sentence so its conclusion follows from the facts as they now stand, or remove it."
+  },
+  {
+   "id": "stale-conclusion-3",
+   "summary": "\"**Does everyone fit?** Yes, provided each person attends one of the two sessions.\" no longer follows from the current facts: Even with one session each, 30 seats cannot hold 34 people. (15 seats per session; no extra room or session approved.).",
+   "suggested_change": "Rewrite the sentence so its conclusion follows from the facts as they now stand, or remove it."
+  },
+  {
+   "id": "stale-conclusion-4",
+   "summary": "\"**Recommendation:** split the group evenly, with 17 people in each session.\" no longer follows from the current facts: 17 people would overfill a 15-seat session. (Each session has exactly 15 participant seats.).",
+   "suggested_change": "Rewrite the sentence so its conclusion follows from the facts as they now stand, or remove it."
+  },
+  {
+   "id": "stale-conclusion-5",
+   "summary": "\"This leaves 3 spare seats per session, so late additions or swaps can go into either session without overfilling it.\" no longer follows from the current facts: 17 in each session is 2 over capacity, so there are no spare seats. (Each session has exactly 15 participant seats.).",
+   "suggested_change": "Rewrite the sentence so its conclusion follows from the facts as they now stand, or remove it."
+  },
+  {
+   "id": "stale-conclusion-6",
+   "summary": "\"Neither session should take more than 20 people.\" no longer follows from the current facts: The cap per session is now 15. (Each session has exactly 15 participant seats.).",
+   "suggested_change": "Rewrite the sentence so its conclusion follows from the facts as they now stand, or remove it."
+  },
+  {
+   "id": "stale-conclusion-7",
+   "summary": "\"That means the uneven split can go no further than 20 and 14.\" no longer follows from the current facts: 20 exceeds the 15-seat limit, and no split of 34 fits within 15 + 15. (Each session has exactly 15 participant seats.).",
+   "suggested_change": "Rewrite the sentence so its conclusion follows from the facts as they now stand, or remove it."
+  },
+  {
+   "id": "stale-conclusion-8",
+   "summary": "\"The capacity, spare seats and fit come only from the figures you supplied, so they hold as stated.\" no longer follows from the current facts: The results rest on the replaced figure, so they no longer hold. (Seats per session were corrected from 20 to 15.).",
+   "suggested_change": "Rewrite the sentence so its conclusion follows from the facts as they now stand, or remove it."
+  },
+  {
+   "id": "unsupported-claim-1",
+   "summary": "\"The capacity, spare seats and fit come only from the figures you supplied, so they hold as stated.\" says more than the supplied facts: The results are presented as settled from the supplied figures, but they use 20 seats, which the confirmed update replaced with 15. (Supplied: \"Each session now has exactly 15 participant seats, replacing the earlier figure of 20.\")",
+   "suggested_change": "State only what the supplied facts say about it, attached to the item they name; say plainly what they leave unknown. Keep every figure as it is."
+  },
+  {
+   "id": "unsupported-claim-2",
+   "summary": "\"Yes, provided each person attends one of the two sessions.\" says more than the supplied facts: The supplied material gives 30 seats for 34 people and approves no extra room or session, so it does not support everyone fitting. (Supplied: \"Each session now has exactly 15 participant seats, replacing the earlier figure of 20. There are still 34 people and two sessions. No extra room or session has been approved.\")",
+   "suggested_change": "State only what the supplied facts say about it, attached to the item they name; say plainly what they leave unknown. Keep every figure as it is."
+  }
+ ]
+}

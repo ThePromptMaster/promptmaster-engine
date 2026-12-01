@@ -131,3 +131,24 @@ describe('NeedsYouCard: a card that will not resume does not say it will (19 Nov
     expect(screen.getByRole('button', { name: 'Record my decision' })).toBeTruthy();
   });
 });
+
+describe('NeedsYouCard: the approval card links to what changed since the approved version (L-394, Sean 29 Nov, Copper Fern)', () => {
+  const need = { kind: 'tick_criterion', stageId: 'memo', criterionId: 'memo.approved', label: 'I approve this exact memo version', authority: 'reserved' } as const;
+
+  it('names the version approved, who approved it and how many figures changed, and opens the comparison', () => {
+    const onOpen = vi.fn();
+    render(<NeedsYouCard need={need} stageLabel={(id) => id} onAction={async () => undefined} compare={{ approved: 4, byGo: false, figures: 5, onOpen }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'What changed since v4, the version you approved · 5 figures changed' }));
+    expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it('an approval Go gave under the routine policy is said as Go\'s', () => {
+    render(<NeedsYouCard need={need} stageLabel={(id) => id} onAction={async () => undefined} compare={{ approved: 2, byGo: true, figures: 0, onOpen: () => undefined }} />);
+    expect(screen.getByRole('button', { name: 'What changed since v2, the version Go approved under your routine policy' })).toBeTruthy();
+  });
+
+  it('a first approval has nothing to compare', () => {
+    render(<NeedsYouCard need={need} stageLabel={(id) => id} onAction={async () => undefined} />);
+    expect(document.querySelector('[data-go-compare]')).toBeNull();
+  });
+});

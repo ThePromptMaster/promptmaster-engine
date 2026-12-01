@@ -371,3 +371,20 @@ describe('the user\'s decision is never offered for change (L-278, 22 Nov, produ
     expect(out).toEqual([]);
   });
 });
+
+describe('going back to the value a fact records as replaced (L-393, 30 Nov production pass, Copper Fern)', () => {
+  const corrected = fact('e', 'Copper Fern confirmed correction: EBITDA is $3.8m, superseding $4m. Purchase price remains $16m and the maximum remains 4.5x EBITDA.');
+  const before = 'Adjusted EBITDA is $3.8m. At a $16m price that is 4.21x EBITDA, within the 4.5x maximum.';
+  const after = 'Adjusted EBITDA is $4m. At a $16m price that is 4.0x EBITDA, within the 4.5x maximum.';
+
+  it('the clause names the value being replaced, not the value restored', () => {
+    const [change] = factChangesFromRevision({ facts: [corrected], instruction: '', before, after });
+    expect(change.proposed).toBe('Copper Fern confirmed correction: EBITDA is $4m, superseding $3.8m. Purchase price remains $16m and the maximum remains 4.5x EBITDA.');
+    expect(change.changes).toEqual([{ kind: 'money', was: '$3.8m', now: '$4m' }]);
+  });
+
+  it('a move to a third value keeps the clause as the fact wrote it', () => {
+    const [change] = factChangesFromRevision({ facts: [corrected], instruction: '', before, after: after.replace('$4m', '$4.2m') });
+    expect(change.proposed).toContain('EBITDA is $4.2m, superseding $4m.');
+  });
+});
