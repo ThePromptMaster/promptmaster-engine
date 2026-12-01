@@ -1058,3 +1058,14 @@ describe('a check whose routine approval was refused goes back to the records (3
     expect(returnTargets({ ...base, refusedApproval: true, steps })).toEqual([]);
   });
 });
+
+describe('going back never changes a record the user approved as it stands (L-320; 1 Dec production pass, Alder Dock)', () => {
+  const stage = (id: string, back: string[]) => ({ id, label: id, transitions: { allow_return_to: back } });
+  const template = { key: 'custom_alder', stages: [stage('schedule', []), stage('roster', ['schedule']), stage('check', ['schedule', 'roster'])] } as never;
+  const check = (template as { stages: unknown[] }).stages[2] as never;
+  it('the approved schedule is left out; the roster is still offered', () => {
+    const base = { template, stage: check, policy: 'autonomous' as const, routine: 'handle' as const, stageText: '', steps: [], refusedApproval: true };
+    expect(returnTargets({ ...base, approvedStageIds: new Set(['schedule']) }).map((t) => t.id)).toEqual(['roster']);
+    expect(returnTargets({ ...base, approvedStageIds: new Set(['schedule', 'roster']) })).toEqual([]);
+  });
+});

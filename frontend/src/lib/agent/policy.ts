@@ -153,6 +153,11 @@ export function returnTargets(input: {
    * its check said they were not, and the handoff was never written). It goes back to the records.
    */
   refusedApproval?: boolean;
+  /**
+   * Stages whose current version the user approved: Go does not change them (L-320). 1 Dec production pass,
+   * Alder Dock: going back for a refused check revised the Loading Schedule v2 the user had just approved.
+   */
+  approvedStageIds?: ReadonlySet<string>;
 }): { id: string; label: string }[] {
   const { template, stage } = input;
   if (input.policy !== 'autonomous' || input.routine !== 'handle') return [];
@@ -161,6 +166,7 @@ export function returnTargets(input: {
   const made = input.steps.filter((s) => s.action_key === 'return_to_stage' && s.status === 'succeeded').length;
   if (made >= MAX_RETURNS) return [];
   return (stage.transitions.allow_return_to ?? [])
+    .filter((id) => !input.approvedStageIds?.has(id))
     .map((id) => template.stages.find((s) => s.id === id))
     .filter((s): s is StageDefinition => Boolean(s))
     .map((s) => ({ id: s.id, label: s.label }));
