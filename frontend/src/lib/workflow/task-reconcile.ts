@@ -254,16 +254,18 @@ export function openSystemTasks(tasks: readonly ProjectTask[], state: Pick<Workf
  * (27 Nov, production passes: a second check added "Step: …", and a reworded line kept its "1.").
  */
 export function taskWords(title: string): string {
-  return title
+  const words = title
     .replace(/^\s*(?:(?:\d{1,3}[.)]|[a-z]\))\s+|[-*•]\s+)?/i, '')
-    .replace(/^(?:step|next action|action|next step|then|to do)\s*\d*\s*[:.)–—-]\s*/i, '')
-    // "Owner: to confirm" is said apart, as the step it is (`ownerToAssign`).
-    .replace(OWNER_TO_CONFIRM, '')
-    .trim();
+    .replace(/^(?:step|next action|action|next step|then|to do)\s*\d*\s*[:.)–—-]\s*/i, '');
+  // "Owner: to confirm" is said apart, as the step it is (`ownerToAssign`); a title that is only that keeps its words.
+  return (words.replace(OWNER_TO_CONFIRM, '').trim() || words.trim());
 }
 
-/** "… Owner: to confirm." at the end of a task's title. */
-const OWNER_TO_CONFIRM = /\s*\(?\bOwner:\s*(?:to (?:be )?confirm(?:ed)?|tbc|tbd|unassigned|not assigned|none)\)?\.?\s*$/i;
+/**
+ * "… Owner: to confirm." at the end of a task's title, as models write it: in bold ("**Owner: to confirm.**"), or
+ * "Owner for each action: to confirm." (1 Dec production pass: neither read as an owner to assign).
+ */
+const OWNER_TO_CONFIRM = /\s*\(?\**\bOwners?(?:\s+(?:for|of)\s+[^:*\n]{1,60})?\**:\s*\**(?:to (?:be )?confirm(?:ed)?|tbc|tbd|unassigned|not assigned|none)\.?\**\)?\.?\s*$/i;
 
 /**
  * A task whose owner is still to be named (L-384, 29 Nov, Sean's Copper Fern: "'Owner: to confirm' would be
