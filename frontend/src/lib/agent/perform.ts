@@ -2219,27 +2219,32 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
         return done(key, { status: 'failed', output: `Your routine decisions are set to "Ask me", so "${criterion.label}" waits for you.`, toolsUsed: [], changes: {} });
       }
       const head = ctx.bundles[ctx.stage.id]?.versions.at(-1);
-      if (!head?.content.trim()) {
+      // A chapters stage's text is its manuscript, not a saved version (1 Dec second pass, a book retest:
+      // three chapters were written, and "I approve these three chapters as the draft manuscript" failed
+      // with "There is nothing on Draft chapters to check", so Continuity, Critique and Fact-check never ran).
+      const text = ctx.stage.renderer === 'long_form' ? await deliverableText(ctx, ctx.stage.id) : head?.content ?? '';
+      if (!text.trim()) {
         return done(key, { status: 'failed', output: `There is nothing on ${ctx.stage.label} to check "${criterion.label}" against yet.`, toolsUsed: [], changes: {} });
       }
+      const checkedWhat = head ? `version ${head.version_number}` : 'the chapters as written';
       // An approval that only says every finding is decided is a fact the
       // engine has already counted (2 Nov, Sean: Go decided all nine routine
       // findings, then stopped for "I have accepted or rejected each finding").
       // Asking a model whether the user did it, in the user's own words,
       // invites "not met"; the table's count answers it.
-      const decided = restatesTriage(criterion.label) ? findingsAllDecided(ctx.stage, head.content) : null;
+      const decided = restatesTriage(criterion.label) ? findingsAllDecided(ctx.stage, text) : null;
       const check = decided
         ? { met: true, reason: `Every finding on ${ctx.stage.label} has a decision (${decided} of ${decided}), each recorded on its row with its reason.` }
         : await api.agentCheckCriterion(
-            { inputs: inputsFrom(ctx.project), stage_label: ctx.stage.label, criterion: criterion.label, content: head.content, measured: measuredLines(ctx.project, ctx.template, ctx.stage, head.content), findings_table: isTriageTable(itemSchemaFor(ctx.stage)), model: ctx.project.model },
+            { inputs: inputsFrom(ctx.project), stage_label: ctx.stage.label, criterion: criterion.label, content: text, measured: measuredLines(ctx.project, ctx.template, ctx.stage, text), findings_table: isTriageTable(itemSchemaFor(ctx.stage)), model: ctx.project.model },
             ctx.signal
           );
       if (!check.met) {
         // What happens next is the loop's to say (one repair, then the user):
         // until 13 Nov this promised a revision the run then had no move for.
         return done(key, {
-          status: 'failed', toolsUsed: ['model'], changes: { check_reason: check.reason, checked_version_id: head.id },
-          output: `Checked "${criterion.label}" on version ${head.version_number}: not met — ${check.reason} It is committed only once it holds.`,
+          status: 'failed', toolsUsed: ['model'], changes: { check_reason: check.reason, ...(head ? { checked_version_id: head.id } : {}) },
+          output: `Checked "${criterion.label}" on ${checkedWhat}: not met — ${check.reason} It is committed only once it holds.`,
         });
       }
       if (!ctx.commitCriterion) throw new Error('This view cannot record approvals.');
@@ -2249,13 +2254,13 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
         actor: 'system',
         agent_run_id: ctx.run.id,
         reason: check.reason,
-        payload: { criterion_id: criterion.id, policy: 'routine_decisions', evidence_version_id: head.id },
+        payload: { criterion_id: criterion.id, policy: 'routine_decisions', ...(head ? { evidence_version_id: head.id } : {}) },
       });
-      await ctx.commitCriterion(ctx.stage.id, criterion.id, head.id);
+      await ctx.commitCriterion(ctx.stage.id, criterion.id, head?.id);
       await ctx.afterStageEvent();
       return done(key, {
         status: 'succeeded', toolsUsed: decided ? [] : ['model'], changes: { event_types: ['criterion_committed'] },
-        output: `"${criterion.label}": checked against version ${head.version_number} — ${check.reason} Committed under your routine-decision policy.`,
+        output: `"${criterion.label}": checked against ${checkedWhat} — ${check.reason} Committed under your routine-decision policy.`,
       });
     }
 
