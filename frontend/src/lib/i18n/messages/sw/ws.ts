@@ -7,6 +7,7 @@ export const sw: Record<keyof typeof en, string> = {
   'progress.skipped': '{count} zimerukwa',
   'progress.leftOpen': '{count} zimeachwa wazi',
   'progress.reapprove': '{count} za kuidhinisha upya',
+  'progress.awaiting': '{count} zinasubiri idhini yako',
   'progress.toGo': '{count} zimebaki',
   'progress.stillOpen': '{count} bado ziko wazi',
   'progress.objectiveNotRechecked': 'lengo halijakaguliwa tena',

@@ -30,6 +30,8 @@ export const hi: Record<keyof typeof en, string> = {
   'need.approvalRefused': 'यह एक नियमित स्वीकृति है, और आपकी ओर से देने से पहले मैंने इसे जाँचा। जाँच में यह सही नहीं ठहरी: {reason}',
   'need.approval': 'आपकी स्वीकृति चाहिए: "{label}"।',
   'need.approvalOn': 'यह {stage} v{version} के लिए है, जो संस्करण अभी पेज पर है।',
+  'need.sourcesAwaiting': 'यह उस काम पर टिका है जो अभी आपकी स्वीकृति की प्रतीक्षा में है: {list}।',
+  'need.approvedEarlier': 'स्वीकृत v{version}',
   'need.approvalSections': "आपके v{since} स्वीकृत करने के बाद केवल {changed} बदला है: अभी वही स्वीकृत करना है। {unchanged} शब्दशः वही हैं जो आपने स्वीकृत किया था और स्वीकृत बने रहते हैं।",
   'need.approveResume': 'स्वीकृत करें और फिर से शुरू करें',
   'need.majorReason': 'एक बड़ी समस्या अब भी खुली है, और स्वीकृति देने पर वह खुली रहेगी। कारण बताएँ; वह आपकी स्वीकृति के साथ दर्ज होगा।',

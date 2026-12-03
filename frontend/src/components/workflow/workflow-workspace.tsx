@@ -133,7 +133,7 @@ import { ProjectFacts } from './project-facts';
 import { buildChatContext, chatContentFor, stageStatusLine } from '@/lib/workflow/chat-context';
 import { pageChanges, pageSnapshot, type PageSnapshot } from '@/lib/workflow/chat-changes';
 import { starterQuestions } from '@/lib/workflow/chat-starters';
-import { keepFinishedVersion, stageContentForSummary, stageEvidence } from '@/lib/workflow/evidence';
+import { keepFinishedVersion, stageContentForSummary, stageEvidence, writtenFrom } from '@/lib/workflow/evidence';
 import { api } from '@/lib/api/client';
 import { inputsFrom } from './use-stage-generation';
 import { delegationSentences } from '@/lib/agent/delegation';
@@ -860,7 +860,8 @@ export function WorkflowWorkspace({
   useEffect(() => {
     void reloadReviews();
   }, [reloadReviews, eventCount]);
-  const progress = useMemo(() => progressSummary(template, state, reapprove), [template, state, reapprove]);
+  // A stage left with only the user's approval is "awaiting approval", never done (L-406).
+  const progress = useMemo(() => progressSummary(template, state, reapprove, approvalPendingIds), [template, state, reapprove, approvalPendingIds]);
   // "12 done · 1 left open · 0 to go" rather than "12 done · 1 to go" on a
   // finished project: a stage moved past is named for what it is.
 
@@ -1209,17 +1210,25 @@ export function WorkflowWorkspace({
     if (!stage) return;
     setTransitionError(null);
     try {
+      // The version being marked complete is checked first when nothing has checked it (L-409, a client's
+      // Ticket Stamp: Manuscript was finished on v4 and went on saying "Checked v1 · v4 not yet checked").
+      const shown = stageBundles[stage.id]?.versions.at(-1);
+      const e = shown ? evaluations?.[shown.id] : undefined;
+      if (!evidence && shown?.content.trim() && (!e || isFailedEvaluation(e)) && stage.renderer !== 'long_form' && stage.renderer !== 'outline' && stageEvaluation.evaluate) {
+        await stageEvaluation.evaluate().catch(() => undefined);
+      }
       // The version just approved, when there is one: the page's copy hasn't caught up with it (8 Nov).
       const evidenceId = evidence ?? await stageEvidence({ template, stage, bundles: stageBundles, project, appendStageVersion });
+      const readBy = writtenFrom(template, stageBundles, stage.id, evidenceId);
       await appendEvent({
         type: 'stage_marked_complete',
         stage_id: stage.id,
-        ...(evidenceId ? { payload: { evidence_version_id: evidenceId } } : {}),
+        ...(evidenceId ? { payload: { evidence_version_id: evidenceId, ...(readBy.length ? { read_by: readBy } : {}) } } : {}),
       });
     } catch (e) {
       setTransitionError(e instanceof Error && e.message ? t('wsa.failedWhy', { message: e.message }) : t('wsa.failed'));
     }
-  }, [stage, template, stageBundles, project, appendStageVersion, appendEvent, t]);
+  }, [stage, template, stageBundles, project, appendStageVersion, appendEvent, t, evaluations, stageEvaluation]);
 
   useEffect(() => {
     let live = true;
@@ -1499,10 +1508,11 @@ export function WorkflowWorkspace({
         const evidenceId = stage
           ? await stageEvidence({ template, stage, bundles: stageBundles, project, appendStageVersion })
           : undefined;
+        const readBy = writtenFrom(template, stageBundles, stageId, evidenceId);
         await appendEvent({
           type: 'stage_marked_complete',
           stage_id: stageId,
-          ...(evidenceId ? { payload: { evidence_version_id: evidenceId } } : {}),
+          ...(evidenceId ? { payload: { evidence_version_id: evidenceId, ...(readBy.length ? { read_by: readBy } : {}) } } : {}),
         });
       } catch (e) {
         setTransitionError(e instanceof Error && e.message ? t('wsa.notClosedWhy', { message: e.message }) : t('wsa.notClosed'));
@@ -2749,6 +2759,16 @@ export function WorkflowWorkspace({
       .filter((c) => c.check === 'manual' && !context.manualChecks?.[c.id])
       .map((c) => ({ id: c.id, label: c.label })),
     versionOf: Object.fromEntries(Object.entries(stageBundles).flatMap(([id, b]) => (b?.versions.length ? [[id, b.versions.at(-1)!.version_number]] : []))),
+    // Earlier stages still waiting for the user's approval of their current version (L-409).
+    awaitingBefore: Object.fromEntries(template.stages.map((s, i) => [
+      s.id,
+      template.stages.slice(0, i).flatMap((e) => {
+        const current = stageBundles[e.id]?.versions.at(-1)?.version_number;
+        if (reapprove[e.id]) return [`${e.label} v${reapprove[e.id].current} (${tr('need.approvedEarlier', { version: reapprove[e.id].version })})`];
+        if (approvalPendingIds.has(e.id) && current) return [`${e.label} v${current}`];
+        return [];
+      }),
+    ])),
   };
 
   // The stage area takes the background colour of the version on show (Sean,
@@ -3635,6 +3655,16 @@ export function WorkflowWorkspace({
             approvalPending={approvalPendingIds.has(stage.id)}
             hasDraft={Boolean(context.artifactNonEmpty[stage.id])}
             awaitingApproval={reapprove[stage.id] ? { version: reapprove[stage.id].version, current: reapprove[stage.id].current } : null}
+            uncheckedVersion={(() => {
+              // A version saved after the stage was finished, which no check has read (L-408).
+              const st = state.stages[stage.id];
+              const shown = stageVersionList.at(-1);
+              if (!shown || !st?.evidence_version_id || shown.id === st.evidence_version_id) return null;
+              const e = evaluations?.[shown.id];
+              if (e && !isFailedEvaluation(e)) return null;
+              if (finalCheck && finalCheck.status !== 'unchecked' && finalCheck.status !== 'checking' && finalCheck.status !== 'failed') return null;
+              return shown.version_number;
+            })()}
           />
           <StageStatusLine line={stageStatus} />
           {viewedLine && (

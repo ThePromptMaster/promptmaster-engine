@@ -38,6 +38,7 @@ export const en = {
   "fc.corrected": "Checked against what you supplied and corrected {count}. The earlier version is kept in the history.",
   "fc.open": "Checked against what you supplied. Some points are still open for you to look at.",
   "fc.failed": "This draft could not be checked just now. Press Check to try again.",
+  "fc.unchecked": "v{version} is not checked yet: what this said was about an earlier version.",
   "fc.fixedTitle": "Corrected",
   "fc.leftTitle": "Still open",
 };
@@ -83,6 +84,7 @@ export const es: Keys = {
   "fc.corrected": "Comprobado con lo que aportaste y corregido: {count}. La versión anterior se conserva en el historial.",
   "fc.open": "Comprobado con lo que aportaste. Quedan algunos puntos abiertos para que los revises.",
   "fc.failed": "No se pudo comprobar este borrador ahora. Pulsa Comprobar para intentarlo de nuevo.",
+  "fc.unchecked": "La v{version} aún no se ha comprobado: lo que se decía aquí era sobre una versión anterior.",
   "fc.fixedTitle": "Corregido",
   "fc.leftTitle": "Aún abierto",
 };
@@ -126,6 +128,7 @@ export const fr: Keys = {
   "fc.corrected": "Vérifié par rapport à ce que vous avez fourni et corrigé : {count}. La version précédente reste dans l’historique.",
   "fc.open": "Vérifié par rapport à ce que vous avez fourni. Certains points restent ouverts pour votre examen.",
   "fc.failed": "Ce brouillon n’a pas pu être vérifié pour l’instant. Appuyez sur Vérifier pour réessayer.",
+  "fc.unchecked": "La v{version} n’est pas encore vérifiée : ce qui était dit ici portait sur une version antérieure.",
   "fc.fixedTitle": "Corrigé",
   "fc.leftTitle": "Encore ouvert",
 };
@@ -169,6 +172,7 @@ export const pt: Keys = {
   "fc.corrected": "Verificado com o que você forneceu e corrigido: {count}. A versão anterior fica no histórico.",
   "fc.open": "Verificado com o que você forneceu. Alguns pontos continuam abertos para você examinar.",
   "fc.failed": "Não foi possível verificar este rascunho agora. Pressione Verificar para tentar de novo.",
+  "fc.unchecked": "A v{version} ainda não foi verificada: o que se dizia aqui era sobre uma versão anterior.",
   "fc.fixedTitle": "Corrigido",
   "fc.leftTitle": "Ainda aberto",
 };

@@ -30,6 +30,8 @@ export const sw: Record<keyof typeof en, string> = {
   'need.approvalRefused': 'Ni idhini ya kawaida, na niliikagua kabla ya kuitoa kwa niaba yako. Ukaguzi haukuithibitisha: {reason}',
   'need.approval': 'Inahitaji idhini yako: "{label}".',
   'need.approvalOn': 'Ni kwa {stage} v{version}, toleo lililo kwenye ukurasa sasa.',
+  'need.sourcesAwaiting': 'Inategemea kazi ambayo bado inasubiri idhini yako: {list}.',
+  'need.approvedEarlier': 'imeidhinishwa v{version}',
   'need.approvalSections': "Tangu ulipoidhinisha v{since}, ni {changed} pekee iliyobadilika: hiyo ndiyo ya kuidhinisha sasa. {unchanged} ni neno kwa neno kama ulivyoidhinisha na zinabaki zimeidhinishwa.",
   'need.approveResume': 'Idhinisha na uendelee',
   'need.majorReason': 'Hoja kubwa bado iko wazi, na kuidhinisha kunaiacha wazi. Sema sababu; itarekodiwa pamoja na idhini yako.',

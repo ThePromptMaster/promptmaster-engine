@@ -15,6 +15,7 @@ export function StageStatusLine({ line }: { line: Line | null }) {
     t('sst.written', { n: line.written }),
     line.checked === null ? t('sst.notChecked') : t('sst.checked', { n: line.checked }),
     line.approved === null ? null : t('sst.approved', { n: line.approved }),
+    line.goApproved ? t('sst.goApproved', { n: line.goApproved }) : null,
     line.declined ? `${t('cl.declined', { version: line.declined.version })}${line.declined.by ? ` ${t('cl.declinedBy', { by: line.declined.by })}` : ''}` : null,
     line.approvedBefore ? t('sst.approved', { n: line.approvedBefore }) : null,
   ].filter((p): p is string => Boolean(p));

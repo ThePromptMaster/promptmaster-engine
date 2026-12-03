@@ -126,3 +126,29 @@ export async function keepFinishedVersion(input: EvidenceInput): Promise<boolean
   });
   return true;
 }
+
+/**
+ * The stages after `stageId` whose current version was written once `evidenceId` existed: they were
+ * made from it, so completing the stage on it changes nothing they used (L-409, a client's Ticket
+ * Stamp: marking Manuscript v4 complete reopened Fact-check, whose v4 was written from Manuscript v4
+ * thirteen seconds after it, and Go then "repaired" it with no new version). Read from the versions'
+ * saved times; a version with no time says nothing.
+ */
+export function writtenFrom(
+  template: Pick<WorkflowTemplate, 'stages'>,
+  bundles: Readonly<Record<string, Pick<StageArtifactBundle, 'versions'> | undefined>>,
+  stageId: string,
+  evidenceId: string | undefined
+): string[] {
+  if (!evidenceId) return [];
+  const evidence = bundles[stageId]?.versions.find((v) => v.id === evidenceId);
+  const at = evidence?.created_at ? Date.parse(evidence.created_at) : NaN;
+  if (Number.isNaN(at)) return [];
+  const from = template.stages.findIndex((s) => s.id === stageId);
+  return template.stages.slice(from + 1).flatMap((s) => {
+    const head = bundles[s.id]?.versions.at(-1);
+    const written = head?.created_at ? Date.parse(head.created_at) : NaN;
+    return !Number.isNaN(written) && written >= at ? [s.id] : [];
+  });
+}
+

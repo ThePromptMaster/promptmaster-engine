@@ -7,6 +7,7 @@ export const ar: Record<keyof typeof en, string> = {
   'progress.skipped': 'متخطاة: {count}',
   'progress.leftOpen': 'متروكة مفتوحة: {count}',
   'progress.reapprove': 'بحاجة إلى موافقة جديدة: {count}',
+  'progress.awaiting': 'بانتظار موافقتك: {count}',
   'progress.toGo': 'متبقية: {count}',
   'progress.stillOpen': 'لا تزال مفتوحة: {count}',
   'progress.objectiveNotRechecked': 'لم يُعد فحص الهدف',

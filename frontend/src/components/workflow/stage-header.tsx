@@ -43,6 +43,11 @@ interface Props {
    * "the stage header says Complete" with v1 approved and v3 current): the versions it is between.
    */
   awaitingApproval?: { version: number; current: number } | null;
+  /**
+   * A version saved after the stage was finished that nothing has checked yet (L-408): the stage says
+   * so rather than "Complete" (a client's Cedar Span: v2 read "Complete" while its check was pending).
+   */
+  uncheckedVersion?: number | null;
   /** How this stage is worked, and where that came from (26 Nov). */
   thinking?: Thinking;
   /** The select's value for the project: 'auto' when PromptMaster chooses. */
@@ -51,7 +56,7 @@ interface Props {
   onPickThinking?: (value: string) => void;
 }
 
-export function StageHeader({ stage, status, skippedReason, position, onPickMode, currentMode, leftOpen, isCurrent = true, approvalPending = false, hasDraft = false, awaitingApproval = null, thinking, thinkingChoice, onPickThinking }: Props) {
+export function StageHeader({ stage, status, skippedReason, position, onPickMode, currentMode, leftOpen, isCurrent = true, approvalPending = false, hasDraft = false, awaitingApproval = null, uncheckedVersion = null, thinking, thinkingChoice, onPickThinking }: Props) {
   const t = useT();
   const [showGuidance, setShowGuidance] = useState(true);
   const [changingThinking, setChangingThinking] = useState(false);
@@ -71,6 +76,8 @@ export function StageHeader({ stage, status, skippedReason, position, onPickMode
   const statusLabel =
     done && (awaitingApproval || approvalPending)
       ? t('stageHead.awaitingApproval')
+      : done && uncheckedVersion
+      ? t('stageHead.notChecked', { version: uncheckedVersion })
       : status === 'in_progress' && !isCurrent ? t(leftOpen ? 'stageHead.leftOpen' : 'stageHead.reopened') : STATUS_LABEL[status] ? t(STATUS_LABEL[status]!) : undefined;
   const statusWhy = done && awaitingApproval ? t('stageHead.awaitingApprovalWhy', { version: awaitingApproval.version, current: awaitingApproval.current }) : undefined;
 

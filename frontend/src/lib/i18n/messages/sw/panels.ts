@@ -166,6 +166,7 @@ export const sw: Record<keyof typeof en, string> = {
   'sst.checked': 'imekaguliwa v{n}',
   'sst.notChecked': 'haijakaguliwa',
   'sst.approved': 'imeidhinishwa v{n}',
+  'sst.goApproved': "imeidhinishwa na Go v{n} (idhini ya kawaida)",
   'sst.openInWorld': 'bado wazi kiutendaji: {what}',
   'sst.andMore_one': '(+{count})',
   'sst.andMore_other': '(+{count})',

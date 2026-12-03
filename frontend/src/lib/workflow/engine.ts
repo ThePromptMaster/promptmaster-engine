@@ -456,13 +456,15 @@ export function projectState(
         if (typeof evidence === 'string' && evidence !== before) changedAt[event.stage_id] = event.created_at;
         if (!event.to_stage_id && typeof evidence === 'string' && before && before !== evidence) {
           const cutoff = order.indexOf(event.stage_id);
+          // A stage already written from this version used nothing older (L-409).
+          const readBy = Array.isArray(event.payload?.read_by) ? (event.payload.read_by as unknown[]).filter((x): x is string => typeof x === 'string') : [];
           // With its reason and time, like every other reopening (13 Oct): a
           // stale stage with no `since` was never counted as repaired, so Go
           // repaired it again and again.
           const label = template.stages[cutoff]?.label ?? event.stage_id;
           order.forEach((id, i) => {
             const was = state.stages[id]?.status;
-            if (i > cutoff && isDone(was)) {
+            if (i > cutoff && isDone(was) && !readBy.includes(id)) {
               set(id, { status: 'stale', stale: { reason: `${label} was completed again on a different version after this stage used it.`, since: event.created_at, was: was! } });
             }
           });
@@ -489,6 +491,8 @@ export function projectState(
           status: 'in_progress', left_open: true,
           ...(typeof left === 'string' ? { left_version_id: left } : {}),
           ...(event.reason ? { left_reason: event.reason } : {}),
+          // A repaired stage left for the user's approval is no longer waiting for its recheck (L-407).
+          ...(event.payload?.awaiting_approval ? { stale: undefined } : {}),
         });
         if (event.to_stage_id) {
           enter(event.to_stage_id, event.created_at);
@@ -697,16 +701,25 @@ export function progressSummary(
    * to go" with ticks beside Approve option and Final memo while the same screen
    * said "2 approvals to re-confirm" and "Needs your decision").
    */
-  reapprove?: Readonly<Record<string, unknown>>
+  reapprove?: Readonly<Record<string, unknown>>,
+  /**
+   * Stages whose only required item left is the user's approval of the current version (L-406, a
+   * client's Northline, Birch Studio and Cedar Span: "3 done · 0 to go · 1 still open" while the last
+   * stage's v4 was being checked and its approval was pending). Counted on their own, never as done,
+   * and their approval is not counted again as "still open".
+   */
+  awaiting?: ReadonlySet<string>
 ) {
   let complete = 0;
   let skipped = 0;
   let leftOpen = 0;
   const reapproveIds: string[] = [];
+  const awaitingIds: string[] = [];
   for (const stage of template.stages) {
     const st = state.stages[stage.id];
     const status = st?.status;
     if (isDone(status) && reapprove?.[stage.id]) reapproveIds.push(stage.id);
+    else if (awaiting?.has(stage.id) && (isDone(status) || status === 'in_progress')) awaitingIds.push(stage.id);
     else if (isDone(status)) complete += 1;
     else if (status === 'skipped') skipped += 1;
     else if (status === 'in_progress' && st?.left_open) leftOpen += 1;
@@ -717,7 +730,9 @@ export function progressSummary(
     leftOpen,
     reapprove: reapproveIds.length,
     reapproveIds,
-    remaining: template.stages.length - complete - skipped - leftOpen - reapproveIds.length,
+    awaiting: awaitingIds.length,
+    awaitingIds,
+    remaining: template.stages.length - complete - skipped - leftOpen - reapproveIds.length - awaitingIds.length,
     total: template.stages.length,
   };
 }
@@ -751,14 +766,16 @@ export function reapprovalByStage(
  * 0 to go" beside a Go waiting on corrections, three times in one day).
  */
 export function progressCaptionText(
-  progress: Omit<ReturnType<typeof progressSummary>, 'reapprove' | 'reapproveIds'> & { reapprove?: number; reapproveIds?: readonly string[] },
+  progress: Omit<ReturnType<typeof progressSummary>, 'reapprove' | 'reapproveIds' | 'awaiting' | 'awaitingIds'> & { reapprove?: number; reapproveIds?: readonly string[]; awaiting?: number; awaitingIds?: readonly string[] },
   finished: boolean,
   outstanding: readonly OutstandingItem[] = []
 ): string {
   const waiting = outstanding.some((o) => o.kind === 'go_waiting');
   // A stale stage is already counted "to go"; the rest is open on top of the stages.
   // A re-approval is counted once, as one (L-362): it holds the finish but is not "still open" too.
-  const open = outstanding.filter((o) => blocksCompletion(o) && o.kind !== 'stale_stage' && o.kind !== 'go_waiting' && o.kind !== 'objective_not_rechecked' && o.kind !== 'approval_on_earlier_version').length;
+  // A stage awaiting only its approval is counted once, as awaiting it (L-406).
+  const awaitingIds = new Set(progress.awaitingIds ?? []);
+  const open = outstanding.filter((o) => blocksCompletion(o) && o.kind !== 'stale_stage' && o.kind !== 'go_waiting' && o.kind !== 'objective_not_rechecked' && o.kind !== 'approval_on_earlier_version' && !(o.kind === 'unmet_blocking' && awaitingIds.has(o.stageId))).length;
   // A done stage to re-approve is counted as a stage (L-273); an approval on a stage not done is listed apart.
   const counted = new Set(progress.reapproveIds ?? []);
   const reconfirm = outstanding.filter((o) => o.kind === 'approval_on_earlier_version' && !counted.has(o.stageId)).length;
@@ -769,6 +786,7 @@ export function progressCaptionText(
     progress.skipped > 0 ? tr('progress.skipped', { count: progress.skipped }) : null,
     progress.leftOpen > 0 ? tr('progress.leftOpen', { count: progress.leftOpen }) : null,
     (progress.reapprove ?? 0) > 0 ? tr('progress.reapprove', { count: progress.reapprove ?? 0 }) : null,
+    (progress.awaiting ?? 0) > 0 ? tr('progress.awaiting', { count: progress.awaiting ?? 0 }) : null,
     progress.remaining > 0 || !finished ? tr('progress.toGo', { count: progress.remaining }) : null,
     open > 0 ? tr('progress.stillOpen', { count: open }) : null,
     outstanding.some((o) => o.kind === 'objective_not_rechecked') ? tr('progress.objectiveNotRechecked') : null,
