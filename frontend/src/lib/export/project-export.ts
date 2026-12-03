@@ -33,6 +33,8 @@ import { recordReady, recordStatus, type RecordStatus } from '@/lib/workflow/rec
 import { withRecordedDecision } from '@/lib/workflow/decision-status';
 import { versionHref, withVersionLinks } from '@/lib/workflow/version-refs';
 import { recordFlags } from '@/lib/workflow/record-flags';
+import { factValues } from '@/lib/workflow/fact-values';
+import { replacedClause } from '@/lib/workflow/facts';
 import { decisionsPending } from '@/lib/workflow/pending-decisions';
 import { formatManuscript } from '@/lib/workflow/digest';
 import { isProposed, parseItems, primaryArtifactKind, rendererHoldsItems, statusOption, itemSchemaFor } from '@/lib/workflow/stage-artifact';
@@ -154,7 +156,8 @@ export function rowsAsMarkdown(stage: StageDefinition, content: string | null | 
   const cell = (v: unknown) => String(v ?? '').replace(/\r?\n+/g, ' ').replace(/\|/g, '\\|').trim();
   const decision = (it: (typeof items)[number]) => {
     if (!it.status) return '';
-    const label = statusOption(schema, it.status)?.label ?? it.status;
+    // A status the table does not name is said in words, not as its stored key ("candidate source").
+    const label = statusOption(schema, it.status)?.label ?? String(it.status).replace(/_/g, ' ');
     return `${isProposed(it) ? `Proposed: ${label}` : label}${it.reason ? ` — ${String(it.reason).trim()}` : ''}`;
   };
   return [
@@ -337,14 +340,35 @@ ${cited ? `\n${cited}` : ''}${carriedSection(bundle)}`;
 export function briefSinceSetup(project: Pick<Project, 'facts'>): string[] {
   const facts = project.facts ?? [];
   const byId = new Map(facts.map((f) => [f.id, f]));
-  const current = facts.filter((f) => !f.retired_at);
-  const changed = current.filter((f) => f.supersedes && byId.has(f.supersedes));
+  const current = facts.filter((f) => !f.retired_at).sort((a, b) => (a.created_at ?? '').localeCompare(b.created_at ?? ''));
   if (!current.length) return [];
+  // A fact a later one replaces in its own words ("…, replacing Monday, March 1") is replaced too, though
+  // nobody retired it (3 Dec production pass: three delivery dates all read as current).
+  const valuesOf = (text: string) => {
+    const v = factValues(text);
+    return new Set([...v.dates, ...v.money, ...v.times, ...v.limits].map(String));
+  };
+  const replacedBy = new Map<string, (typeof current)[number]>();
+  current.forEach((g, i) => {
+    const clause = replacedClause(g.statement);
+    if (!clause) return;
+    const was = valuesOf(clause.was);
+    if (!was.size) return;
+    for (const f of current.slice(0, i)) {
+      if (replacedBy.has(f.id)) continue;
+      if ([...valuesOf(f.statement)].some((x) => was.has(x))) replacedBy.set(f.id, g);
+    }
+  });
+  const flat = (text: string) => text.replace(/\s+/g, ' ').trim();
   const out = ['', '**Facts and requirements now** (they replace anything above that says otherwise):', ''];
-  for (const f of current) out.push(`- ${f.statement.replace(/\s+/g, ' ').trim()}`);
+  for (const f of current.filter((x) => !replacedBy.has(x.id))) out.push(`- ${flat(f.statement)}`);
+  const changed = [
+    ...current.filter((f) => f.supersedes && byId.has(f.supersedes)).map((f) => ({ was: byId.get(f.supersedes!)!.statement, now: f.statement })),
+    ...[...replacedBy.entries()].map(([id, g]) => ({ was: byId.get(id)!.statement, now: g.statement })),
+  ];
   if (changed.length) {
     out.push('', '**Changed since setup:**', '');
-    for (const f of changed) out.push(`- ~~${byId.get(f.supersedes!)!.statement.replace(/\s+/g, ' ').trim()}~~ — superseded by: ${f.statement.replace(/\s+/g, ' ').trim()}`);
+    for (const c of changed) out.push(`- ~~${flat(c.was)}~~ — superseded by: ${flat(c.now)}`);
   }
   return out;
 }
