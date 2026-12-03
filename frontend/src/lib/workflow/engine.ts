@@ -462,9 +462,13 @@ export function projectState(
           // stale stage with no `since` was never counted as repaired, so Go
           // repaired it again and again.
           const label = template.stages[cutoff]?.label ?? event.stage_id;
+          // And a draft still in progress written before this version (3 Dec second pass, Oak Hall: the
+          // Final handoff awaiting approval was assembled from Draft labels v1 when v3 was completed).
+          const draftsBefore = Array.isArray(event.payload?.written_before) ? (event.payload.written_before as unknown[]).filter((x): x is string => typeof x === 'string') : [];
           order.forEach((id, i) => {
             const was = state.stages[id]?.status;
-            if (i > cutoff && isDone(was) && !readBy.includes(id)) {
+            const draft = was === 'in_progress' && draftsBefore.includes(id);
+            if (i > cutoff && (isDone(was) || draft) && !readBy.includes(id)) {
               set(id, { status: 'stale', stale: { reason: `${label} was completed again on a different version after this stage used it.`, since: event.created_at, was: was! } });
             }
           });

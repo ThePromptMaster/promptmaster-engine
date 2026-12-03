@@ -152,3 +152,30 @@ export function writtenFrom(
   });
 }
 
+
+/**
+ * The stages after `stageId` still in progress whose current version was written before `evidenceId`:
+ * drafts made from what the stage said before (3 Dec second pass, Oak Hall: Draft labels was edited and
+ * closed on v3, and Go asked for approval of a Final handoff assembled from Draft labels v1). Completing
+ * the stage on a new version reopens them, as it reopens the finished stages after it. Read from the
+ * versions' saved times; a version with no time says nothing.
+ */
+export function writtenBefore(
+  template: Pick<WorkflowTemplate, 'stages'>,
+  bundles: Readonly<Record<string, Pick<StageArtifactBundle, 'versions'> | undefined>>,
+  state: { stages: Record<string, { status?: string } | undefined> },
+  stageId: string,
+  evidenceId: string | undefined
+): string[] {
+  if (!evidenceId) return [];
+  const evidence = bundles[stageId]?.versions.find((v) => v.id === evidenceId);
+  const at = evidence?.created_at ? Date.parse(evidence.created_at) : NaN;
+  if (Number.isNaN(at)) return [];
+  const from = template.stages.findIndex((s) => s.id === stageId);
+  return template.stages.slice(from + 1).flatMap((s) => {
+    if (state.stages[s.id]?.status !== 'in_progress') return [];
+    const head = bundles[s.id]?.versions.at(-1);
+    const written = head?.created_at ? Date.parse(head.created_at) : NaN;
+    return !Number.isNaN(written) && written < at ? [s.id] : [];
+  });
+}

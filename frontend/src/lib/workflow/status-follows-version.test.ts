@@ -87,3 +87,31 @@ describe('a stage the user moved past stays "left open"; one Go left for approva
     expect(progressSummary(t, repaired, {}, both)).toMatchObject({ complete: 1, leftOpen: 0, awaiting: 2 });
   });
 });
+
+describe('closing an earlier stage on a new version reopens a later draft written before it (3 Dec second pass, Oak Hall)', () => {
+  it('reads the drafts from their saved times, and the projection reopens them', async () => {
+    const { writtenBefore } = await import('./evidence');
+    const stages = [{ id: 'labels', label: 'Draft labels' }, { id: 'clearance', label: 'Lender clearance' }, { id: 'handoff', label: 'Final handoff' }];
+    const bundles = {
+      labels: { versions: [{ id: 'l1', created_at: '2026-12-03T19:43:18Z' }, { id: 'l3', created_at: '2026-12-03T22:37:50Z' }] },
+      clearance: { versions: [{ id: 'c2', created_at: '2026-12-03T19:44:00Z' }] },
+      handoff: { versions: [{ id: 'h3', created_at: '2026-12-03T19:46:45Z' }] },
+    } as never;
+    const state = { stages: { clearance: { status: 'completed_with_artifact' }, handoff: { status: 'in_progress' } } };
+    expect(writtenBefore({ stages } as never, bundles, state, 'labels', 'l3')).toEqual(['handoff']);
+    // Written after the version it would be reopened for: made from it, left alone.
+    expect(writtenBefore({ stages } as never, bundles, state, 'labels', 'l1')).toEqual([]);
+
+    const events = [
+      ev('stage_marked_complete', 'search_brief', '2026-12-02T10:00:00Z', { evidence_version_id: 'b1' }, 'screening_plan'),
+      { type: 'stage_reopened', stage_id: 'search_brief', actor: 'user', created_at: '2026-12-02T11:00:00Z', payload: {} } as never,
+      ev('stage_marked_complete', 'search_brief', '2026-12-02T11:05:00Z', { evidence_version_id: 'b2', written_before: ['screening_plan'] }),
+    ];
+    const reopened = projectState(t, events);
+    expect(reopened.stages.screening_plan?.status).toBe('stale');
+    expect(reopened.stages.screening_plan?.stale?.was).toBe('in_progress');
+    // Without it, a draft in progress is left as it is.
+    const kept = projectState(t, [...events.slice(0, 2), ev('stage_marked_complete', 'search_brief', '2026-12-02T11:05:00Z', { evidence_version_id: 'b2' })]);
+    expect(kept.stages.screening_plan?.status).toBe('in_progress');
+  });
+});
