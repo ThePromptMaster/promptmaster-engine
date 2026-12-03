@@ -118,3 +118,14 @@ describe('a stage of rows reads as a table in every export (3 Dec production pas
     expect(rowsAsMarkdown(oak.stages[1], 'Plain prose')).toBeNull();
   });
 });
+
+describe('an approval stop ends when a stage the user asked for is missing (L-401, Maple Room)', () => {
+  it('the handoff approval no longer stands; the card says why', async () => {
+    const { needStillHolds, needAskedStage } = await import('@/lib/agent/needs');
+    const need = { kind: 'tick_criterion', stageId: 'final_handoff', criterionId: 'final_handoff.approved', label: 'I approve the handoff', authority: 'reserved' } as never;
+    const input = { stageEvaluation: { unmet: [{ id: 'final_handoff.approved' }] }, facts: {}, state: { stages: {} }, objective: 'x', currentStageId: 'final_handoff' } as never;
+    expect(needStillHolds(need, input)).toBe(true);
+    expect(needStillHolds(need, { ...(input as object), askedStageMissing: 'Readiness check' } as never)).toBe(false);
+    expect(needAskedStage('Readiness check')).toContain('"Readiness check" stage');
+  });
+});

@@ -57,7 +57,7 @@ import { keptQuestions } from '@/lib/agent/account';
 import { approvalOnHead, contextWithFacts, readOutcomeProof, readStageFacts, type StageFacts } from '@/lib/agent/facts';
 import { serializeItems, stageDrafts } from '@/lib/workflow/stage-artifact';
 import { carryNewerFixes, describeCarried, fixesToMerge, reasksCarried, type NewerFixes } from '@/lib/agent/review-rounds';
-import { approvedAsItStands, delegableToCommit, earlierChoiceWaiting, refusalToRepair, refusedCommits, exhaustedRepair, policyConfirmable, repairStuckNeed, repairTries, staleRepair, unrepairableStale, describeNeed, NEED_CLEARED, NEED_MOVED_ON, needStillHolds, needsUser, openRowsElsewhere, requiredWork, waitingOnTable, type NeedsUser, REPAIR_TRIES } from '@/lib/agent/needs';
+import { approvedAsItStands, delegableToCommit, earlierChoiceWaiting, refusalToRepair, refusedCommits, exhaustedRepair, policyConfirmable, repairStuckNeed, repairTries, staleRepair, unrepairableStale, describeNeed, NEED_CLEARED, NEED_MOVED_ON, needAskedStage, needStillHolds, needsUser, openRowsElsewhere, requiredWork, waitingOnTable, type NeedsUser, REPAIR_TRIES } from '@/lib/agent/needs';
 import { assertHonestOutcome, verifyOutcome } from '@/lib/agent/outcome';
 import { outlineStageFor } from '@/lib/outline/actions';
 import { effectiveRenderer } from '@/lib/workflow/stage-artifact';
@@ -2561,14 +2561,22 @@ export function useGoLoop(opts: Options) {
         if (cancelled || abortRef.current || !current || current.id !== liveRunId || current.needs !== need) return;
         const hasDraft = stageHasCurrentDraft(o.template, o.state, o.stage.id, o.bundles[o.stage.id]?.versions.at(-1), { bundles: o.bundles, changedAt: lastBriefChangeAt(o.events, o.project.facts) });
         const context = contextWithFacts(o.context, o.stage, facts);
+        // The user's answers and facts, as the planner reads them for a stage they asked for (L-401).
+        const askedStageMissing = stageAskedFor([
+          ...[...priorStepsRef.current, ...stepsRef.current].filter((st) => st.action_key === USER_ANSWER_STEP).map((st) => st.output ?? ''),
+          ...currentFacts(o.project.facts).filter((f) => f.origin !== 'model_assumed').map((f) => f.statement),
+        ], o.template);
         const holds = needStillHolds(need, {
           state: o.state, stage: o.stage, facts, stageEvaluation: evaluateStage(o.template, o.stage.id, context),
           allowed: allowedActions(o.template, o.state, o.stage, hasDraft, toolsFor(o.project), facts, !o.deliverableDone && current.policy === 'autonomous' && o.project.routine_decisions === 'handle'), policy: current.policy,
           outlineStageId: outlineStageFor(o.template)?.id ?? null, largeJobAcknowledged: largeJobOkRef.current,
           objective: o.project.objective, currentStageId: o.state.current_stage_id,
+          askedStageMissing,
         });
         if (holds) return;
-        const note = need.onStage && need.onStage !== o.state.current_stage_id ? NEED_MOVED_ON : NEED_CLEARED;
+        const note = askedStageMissing && need.kind === 'tick_criterion'
+          ? needAskedStage(askedStageMissing)
+          : need.onStage && need.onStage !== o.state.current_stage_id ? NEED_MOVED_ON : NEED_CLEARED;
         await updateAgentRun(current.id, { needs: null, stop_reason: note });
         if (runRef.current?.id === current.id) commitRun({ ...runRef.current, needs: null, stop_reason: note });
       } catch {
@@ -2579,7 +2587,7 @@ export function useGoLoop(opts: Options) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [need, liveRunId, pendingStepId, phase, opts.state, opts.bundles, opts.context, opts.project.objective, opts.latestEvaluation, commitRun]);
+  }, [need, liveRunId, pendingStepId, phase, opts.state, opts.bundles, opts.context, opts.project.objective, opts.project.facts, opts.latestEvaluation, commitRun]);
 
   /**
    * Close an outdated proposal and ask the planner again about the stage as it

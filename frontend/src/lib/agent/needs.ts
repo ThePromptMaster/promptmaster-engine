@@ -235,6 +235,8 @@ export const NEED_CLEARED = 'Ready to carry on — press Resume.';
  * was simply untrue (production pass, 2026-10-01).
  */
 export const NEED_MOVED_ON = 'The project has moved past that stage — press Resume to carry on from here.';
+/** …and when a stage the user asked for is not in the workflow yet (L-401): the approval waits for it. */
+export const needAskedStage = (title: string) => `You asked for a "${title}" stage, which the workflow does not have yet — press Resume and Go adds it before asking for this approval.`;
 
 /** The button on a request that is settled row by row: it takes the user to the rows. */
 export const SHOW_TABLE = 'Go to the table';
@@ -1231,7 +1233,12 @@ export function overtakenByChange(need: NeedsUser, state: WorkflowState): boolea
  */
 export function needStillHolds(
   need: NeedsUser,
-  input: Parameters<typeof needsUser>[0] & { objective: string; currentStageId: string }
+  input: Parameters<typeof needsUser>[0] & {
+    objective: string;
+    currentStageId: string;
+    /** A stage the user asked for by name that the workflow does not have yet (L-401). */
+    askedStageMissing?: string | null;
+  }
 ): boolean {
   // Another window is the user's click whatever stage the project is on.
   if (need.kind === 'continue_budget') return true;
@@ -1261,6 +1268,10 @@ export function needStillHolds(
       // while the stage is still waiting for its recheck.
       return input.state.stages[need.stageId]?.status === 'stale';
     case 'tick_criterion': {
+      // An approval is never asked over a stage the user asked for and the workflow does not have yet
+      // (L-401, a client's Maple Room: a requirement for a Readiness check before the Final handoff was
+      // recorded while Go waited for the handoff's approval, and the card went on asking for it).
+      if (input.askedStageMissing) return false;
       // Asked of a version the stage no longer holds: asked again of the one it does (L-320).
       if (need.checkedVersionId && input.facts.headVersionId && need.checkedVersionId !== input.facts.headVersionId) return false;
       // A check of the current version made after the stop found something: the approval is not asked
