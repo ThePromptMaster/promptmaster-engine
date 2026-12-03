@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from deps import account_owner, get_client, optional_composio
-from promptmaster.account_search import allowed_links, chat_accounts_line, with_accounts
+from promptmaster.account_search import allowed_links, chat_accounts_line, project_holds, with_accounts
 from promptmaster.catchphrases import without_repeated_catchphrases
 from promptmaster.project_context import highest_source_number
 from promptmaster.conversation import (
@@ -184,6 +184,8 @@ async def api_chat_message(
         inputs, accounts = await with_accounts(
             client, composio, owner, req.inputs, req.account_search,
             task=req.user_message, turns=users_own_turns(req.chat_history),
+            # What the project already holds, so a question it answers is not searched for (L-417).
+            holds=project_holds([f.statement for f in req.inputs.facts], req.active_iteration.output),
         )
         web_query, new_sources, web_note, found = "", [], "", ""
         web_access = req.web_access

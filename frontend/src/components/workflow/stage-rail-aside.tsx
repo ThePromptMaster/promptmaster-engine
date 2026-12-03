@@ -51,6 +51,10 @@ function subscribe(onChange: () => void) {
 }
 const useStored = (key: string) => useSyncExternalStore(subscribe, () => readStored(key), () => null);
 
+/** The same per-viewer store, for another panel's width and whether it is out (the folders column, L-419). */
+export const useStoredChoice = useStored;
+export const storeChoice = writeStored;
+
 /** For tests: forget this tab's choices. */
 export function forgetRailChoices() {
   kept.clear();

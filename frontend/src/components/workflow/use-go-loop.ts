@@ -104,6 +104,7 @@ import type { StageControl } from '@/lib/workflow/stage-controls';
 import { evaluateStage, getStage, nextSuggestedStage, outstandingWork } from '@/lib/workflow/engine';
 import { objectiveUnmet } from '@/lib/workflow/objective';
 import { addedByRun, mayAddStages, MAX_ADDED_PER_RUN, stageAskedFor, stagePlacementAskedFor } from '@/lib/workflow/added-stages';
+import { rowsGoRepairs } from '@/lib/agent/deferred-rows';
 import { isDone } from '@/lib/workflow/types';
 import { heldStages, lowerPlace, lowerStatement, mismatchLines, mismatchOutstanding, onlyHeldLeft } from '@/lib/folders/holds';
 import { levelWords } from '@/lib/folders/inheritance';
@@ -1279,7 +1280,10 @@ export function useGoLoop(opts: Options) {
           ...(assessed?.unmet_elsewhere ?? []),
           ...unmetElsewhere(o.template, context.measured ?? {}, holder?.id, checkAll),
         ]);
-        const carriedRows = [...Object.values(context.carriedForward ?? {}).flat(), ...checkUnmet];
+        // A finding the user deferred stays open work, listed as such, but is not Go's to fix: the manuscript
+        // is not rewritten for it again and again (L-418, a client's The Amber Compass: after he deferred a
+        // major Critique finding, Go kept reopening Drafting and reopening every review after it).
+        const carriedRows = rowsGoRepairs(Object.values(context.carriedRows ?? {}).flat(), Object.values(context.carriedForward ?? {}).flat(), checkUnmet);
         const carried = current.policy === 'autonomous' && routine === 'handle' && holder && carriedRows.length
           ? { deliverableId: holder.id, rows: carriedRows }
           : null;

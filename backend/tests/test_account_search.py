@@ -537,3 +537,23 @@ def test_nothing_matching_is_not_logged_as_a_changed_shape(caplog):
     assert not caplog.records
     _log_empty("T", {"unexpected": {"thing": "value"}})
     assert "CONNECTIONS_SHAPE" in caplog.text
+
+
+# ── L-417 (3 Dec, a client's Cypress Room and Oak Hall) ────────────────────────────────────────────
+
+from promptmaster.account_search import HOLDS_RULE, build_decide_prompt, project_holds  # noqa: E402
+
+
+def test_the_decision_is_shown_what_the_project_holds_and_told_not_to_search_for_it():
+    holds = project_holds(["Doors open at 9:15 a.m.", "The minimum gap is 30 minutes."], "# Cypress Room handoff\nSetup finishes by 8:45 a.m.")
+    system, user = build_decide_prompt(
+        "Cypress Room handoff", "If setup finishes at 9:05 a.m., how much time is left before the doors open?", holds=holds,
+    )
+    assert "WHAT THE PROJECT ALREADY HOLDS:\n- Doors open at 9:15 a.m." in user
+    assert "SAVED DRAFT:\n# Cypress Room handoff" in user
+    assert HOLDS_RULE in system and "do not search" in system
+
+
+def test_nothing_is_shown_when_there_is_nothing_held():
+    system, user = build_decide_prompt("x", "y")
+    assert "WHAT THE PROJECT ALREADY HOLDS" not in user and HOLDS_RULE not in system
