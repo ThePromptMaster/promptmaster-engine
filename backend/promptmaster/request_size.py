@@ -235,7 +235,9 @@ def stated_stages(text: str) -> list[str]:
     source = text or ""
     discussed = _DISCUSSED.search(source)
     if discussed:
-        labels = [x for x in (_clean_label(p) for p in re.split(r"\s*(?:›|→|->|>)\s*", discussed.group(1))) if x]
+        # The outline writes "Clearance facts: record the rule …": the name is before the colon or dash.
+        names = (re.split(r"\s*:\s+|\s+[—–-]\s+", p)[0] for p in re.split(r"\s*(?:›|→|->|>)\s*", discussed.group(1)))
+        labels = [x for x in (_clean_label(n) for n in names) if x]
         if labels and len(labels) <= 10 and all(_usable(x) for x in labels):
             return labels
     listed = _LISTED.search(source)

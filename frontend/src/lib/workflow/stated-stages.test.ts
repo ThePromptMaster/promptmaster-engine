@@ -76,3 +76,17 @@ describe('missingStatedStage (L-401, Maple Room)', () => {
     expect(missingStatedStage('Use three stages: Facts, Plan, Handoff.', template as never)).toBeNull();
   });
 });
+
+describe('the outline gives stages with what each does (3 Dec production pass)', () => {
+  it('takes the name before the colon', async () => {
+    const { outlineStageLabels } = await import('./stated-stages');
+    const outline = [
+      'Clearance facts: record the rule that Gallery B remains closed until written Facilities clearance is recorded, and that ',
+      'Final handoff: write a two-sentence internal note stating that rule',
+    ];
+    expect(outlineStageLabels(outline)).toEqual(['Clearance facts', 'Final handoff']);
+    expect(statedStages(`Stages discussed: ${outline.join(' › ')}`)).toEqual(['Clearance facts', 'Final handoff']);
+    expect(outlineStageLabels(['Objective — what success looks like', 'Schedule'])).toEqual(['Objective', 'Schedule']);
+    expect(outlineStageLabels(['A very long description of a stage that is no name at all and runs on'])).toEqual([]);
+  });
+});
