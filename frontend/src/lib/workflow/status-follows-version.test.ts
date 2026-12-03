@@ -73,3 +73,17 @@ describe('Ticket Stamp: completing Manuscript v4 leaves Fact-check written from 
     expect(said.message).toContain('It rests on work still waiting for your approval: Draft manuscript v4 (approved v1).');
   });
 });
+
+describe('a stage the user moved past stays "left open"; one Go left for approval is awaiting it (second pass)', () => {
+  it('counts each as what it is', () => {
+    const events = [
+      ev('stage_marked_complete', 'search_brief', '2026-12-02T10:00:00Z', { evidence_version_id: 'b1' }, 'screening_plan'),
+      { type: 'stage_advanced', stage_id: 'screening_plan', actor: 'user', created_at: '2026-12-02T10:01:00Z', payload: { left_version_id: 's1' }, to_stage_id: 'client_handoff' } as never,
+    ];
+    const state = projectState(t, events);
+    const both = new Set(['screening_plan', 'client_handoff']);
+    expect(progressSummary(t, state, {}, both)).toMatchObject({ complete: 1, leftOpen: 1, awaiting: 1 });
+    const repaired = projectState(t, [...events, ev('stage_advanced', 'screening_plan', '2026-12-02T11:00:00Z', { left_version_id: 's2', awaiting_approval: true })]);
+    expect(progressSummary(t, repaired, {}, both)).toMatchObject({ complete: 1, leftOpen: 0, awaiting: 2 });
+  });
+});

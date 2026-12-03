@@ -161,6 +161,11 @@ def _format_exit_criteria(stage: StageDescriptor) -> str:
         label = (criterion.label or criterion.id).strip()
         if not label:
             continue
+        if criterion.manual:
+            # A sign-off is the user's: a check never judges it, and one still to give is not missing work
+            # (L-420, 3 Dec second pass: "incomplete (Your approval covered v3; your decision on v4 is pending)").
+            lines.append(f"- {label} [the user's own sign-off: never judge it; not yet given is not incomplete]")
+            continue
         lines.append(f"- {label}" + (" [required]" if criterion.blocking else ""))
     return "\n".join(lines) or "(this stage declares no explicit acceptance criteria)"
 
@@ -307,7 +312,8 @@ def build_stage_evaluation_prompt(
         "",
         "Score alignment, drift and clarity as Low/Medium/High with one sentence "
         "each; judge completeness — against what THIS stage was asked to produce, never against the "
-        "final deliverable's format or the results later stages will produce. Completeness is \"blocked\" only "
+        "final deliverable's format or the results later stages will produce. An approval, sign-off or decision "
+        "still to be given is the user's, never a reason to call the work incomplete. Completeness is \"blocked\" only "
         "when the artifact rightly finds that the stated requirements cannot all be met with what is available "
         "(for example 18 seats for 24 attendees) and says so instead of giving a plan: the reason names the "
         "shortfall; such an artifact is correct, not incomplete, and is not a plan to approve. Give 3-4 "

@@ -44,3 +44,13 @@ describe('Cedar Span one-stage: never "Complete" while the check of the current 
     expect(overallStatus({ ...base, outstanding: [{ kind: 'check_says', stageId: 'answer', label: 'Answer', says: 'it is incomplete' }] as never })).toBe('in_progress');
   });
 });
+
+describe('second pass (3 Dec)', () => {
+  it('a pending sign-off is not missing work (Ticket Stamp)', async () => {
+    const { signOffOnly, checkVerdict } = await import('./check-verdict');
+    expect(signOffOnly('Your approval covered v3; your decision on v4 is pending.')).toBe(true);
+    expect(signOffOnly('The required Gallery B closure sentence is missing, and the approval is still pending.')).toBe(false);
+    const stage = { id: 's', label: 'Draft manuscript', renderer: 'prose', group: 'drafting', exit_criteria: [] } as never;
+    expect(checkVerdict({ version_id: 'v5', completeness_status: 'incomplete', completeness_reason: 'Your approval covered v3; your decision on v4 is pending.', needs_realignment: false }, 'v5', stage)).toBeNull();
+  });
+});

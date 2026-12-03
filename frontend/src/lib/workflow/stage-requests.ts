@@ -262,7 +262,7 @@ export function evaluationRequest(
       // The bar the artifact was written to. The engine still opens gates with
       // pure predicates; this only tells the judge what acceptable was
       // supposed to mean.
-      exit_criteria: stage.exit_criteria.map((c) => ({ id: c.id, label: c.label, blocking: Boolean(c.blocking) })),
+      exit_criteria: stage.exit_criteria.map((c) => ({ id: c.id, label: c.label, blocking: Boolean(c.blocking), manual: c.check === 'manual' })),
     },
     content,
     digest: buildStageDigest(template, state, project, bundles, stage.id),
