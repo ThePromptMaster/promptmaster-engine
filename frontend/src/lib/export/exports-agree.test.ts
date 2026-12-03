@@ -64,3 +64,21 @@ describe('Ticket Stamp: "Decision pending" with no approver named reads as the d
     expect(out).toEqual({ content: 'Approval of the fact-check: Approved on v4.', changed: true });
   });
 });
+
+describe('a fact a later one replaces in its own words is shown as replaced (3 Dec production pass)', () => {
+  it('lists only the latest delivery date as current', () => {
+    const facts = [
+      { id: 'a', statement: 'The crate arrives Monday, March 1, 2027', kind: 'fact', retired_at: null, created_at: '2026-12-03T10:00:00Z' },
+      { id: 'b', statement: 'The crate now arrives Thursday, March 4, 2027, replacing Monday, March 1. All other scheduling rules still apply.', kind: 'fact', retired_at: null, created_at: '2026-12-03T11:00:00Z' },
+      { id: 'c', statement: 'The crate now arrives Friday, March 5, 2027, replacing Thursday, March 4. All other scheduling rules still apply.', kind: 'fact', retired_at: null, created_at: '2026-12-03T12:00:00Z' },
+      { id: 'd', statement: 'Working days are Monday through Friday, with no holidays', kind: 'requirement', retired_at: null, created_at: '2026-12-03T10:00:00Z' },
+    ];
+    const lines = briefSinceSetup({ facts } as never);
+    const now = lines.slice(0, lines.indexOf('**Changed since setup:**'));
+    expect(now.filter((l) => /crate/i.test(l))).toEqual(['- The crate now arrives Friday, March 5, 2027, replacing Thursday, March 4. All other scheduling rules still apply.']);
+    expect(now).toContain('- Working days are Monday through Friday, with no holidays');
+    expect(lines.join('\n')).toContain('~~The crate arrives Monday, March 1, 2027~~');
+    expect(lines.join('\n')).toContain('~~The crate now arrives Thursday, March 4, 2027, replacing Monday, March 1. All other scheduling rules still apply.~~');
+  });
+});
+
