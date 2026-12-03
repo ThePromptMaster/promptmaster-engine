@@ -1223,17 +1223,23 @@ export function WorkflowWorkspace({
     }
   }, [stage, appendEvent, t]);
 
+  // The version a stage is closed on is checked first when nothing has checked it (L-409, a client's
+  // Ticket Stamp: Manuscript was finished on v4 and went on saying "Checked v1 · v4 not yet checked"):
+  // by Mark complete, and by the tick that closes a stage left open (3 Dec second pass).
+  const checkHeadFirst = useCallback(async () => {
+    if (!stage) return;
+    const shown = stageBundles[stage.id]?.versions.at(-1);
+    const e = shown ? evaluations?.[shown.id] : undefined;
+    if (shown?.content.trim() && (!e || isFailedEvaluation(e)) && stage.renderer !== 'long_form' && stage.renderer !== 'outline' && stageEvaluation.evaluate) {
+      await stageEvaluation.evaluate().catch(() => undefined);
+    }
+  }, [stage, stageBundles, evaluations, stageEvaluation]);
+
   const markComplete = useCallback(async (evidence?: string) => {
     if (!stage) return;
     setTransitionError(null);
     try {
-      // The version being marked complete is checked first when nothing has checked it (L-409, a client's
-      // Ticket Stamp: Manuscript was finished on v4 and went on saying "Checked v1 · v4 not yet checked").
-      const shown = stageBundles[stage.id]?.versions.at(-1);
-      const e = shown ? evaluations?.[shown.id] : undefined;
-      if (!evidence && shown?.content.trim() && (!e || isFailedEvaluation(e)) && stage.renderer !== 'long_form' && stage.renderer !== 'outline' && stageEvaluation.evaluate) {
-        await stageEvaluation.evaluate().catch(() => undefined);
-      }
+      if (!evidence) await checkHeadFirst();
       // The version just approved, when there is one: the page's copy hasn't caught up with it (8 Nov).
       const evidenceId = evidence ?? await stageEvidence({ template, stage, bundles: stageBundles, project, appendStageVersion });
       const readBy = writtenFrom(template, stageBundles, stage.id, evidenceId);
@@ -1245,7 +1251,7 @@ export function WorkflowWorkspace({
     } catch (e) {
       setTransitionError(e instanceof Error && e.message ? t('wsa.failedWhy', { message: e.message }) : t('wsa.failed'));
     }
-  }, [stage, template, stageBundles, project, appendStageVersion, appendEvent, t, evaluations, stageEvaluation]);
+  }, [stage, template, stageBundles, project, appendStageVersion, appendEvent, t, checkHeadFirst]);
 
   useEffect(() => {
     let live = true;
@@ -1522,6 +1528,8 @@ export function WorkflowWorkspace({
       setTransitionError(null);
       try {
         await flushProject();
+        // Approved on a version nothing has checked: checked before the stage closes on it.
+        await checkHeadFirst();
         const evidenceId = stage
           ? await stageEvidence({ template, stage, bundles: stageBundles, project, appendStageVersion })
           : undefined;
@@ -1535,7 +1543,7 @@ export function WorkflowWorkspace({
         setTransitionError(e instanceof Error && e.message ? t('wsa.notClosedWhy', { message: e.message }) : t('wsa.notClosed'));
       }
     },
-    [project, onPatchProject, template, state, stageId, stage, context, flushProject, stageBundles, appendEvent, appendStageVersion, t, outstanding]
+    [project, onPatchProject, template, state, stageId, stage, context, flushProject, stageBundles, appendEvent, appendStageVersion, t, outstanding, checkHeadFirst]
   );
 
   // "Routine decisions" (5 Oct). Written through before the event, because the
