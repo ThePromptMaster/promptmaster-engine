@@ -26,6 +26,7 @@ export const sw: Record<keyof typeof en, string> = {
   'export.button': 'Hamisha',
   'export.markdown': 'Hati ya Markdown',
   'export.markdownHint': 'Kila hatua uliyofikia, kwa mpangilio, tayari kubandikwa.',
+  'export.targetsChosen': "Markdown na uchapishaji vinaonyesha {stage} katika v{version} (v{current} ndiyo ya sasa), hatua nyingine zote za sasa. Word na Excel ni hati iliyokamilika ilivyo. Rekodi kamili ina kila toleo.",
   'export.latex': 'LaTeX (.tex)',
   'export.latexWork': '{noun}, milinganyo kama ilivyoandikwa na msimbo neno kwa neno.',
   'export.latexStages': 'Kila hatua uliyofikia, milinganyo kama ilivyoandikwa na msimbo neno kwa neno.',

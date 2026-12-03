@@ -70,6 +70,11 @@ export function userQueue(input: {
   manualChecks: Record<string, boolean> | null | undefined;
   routine: 'ask' | 'handle' | null | undefined;
   kept?: readonly KeptQuestion[];
+  /**
+   * Stages whose current version's check says no plan can meet the requirements (L-413, a client's Willow
+   * Room): there is nothing to approve, so their approval is not offered.
+   */
+  blocked?: ReadonlySet<string>;
 }): QueueItem[] {
   const { template, state } = input;
   const order = template.stages.map((s) => s.id);
@@ -106,7 +111,7 @@ export function userQueue(input: {
     // Alder Dock: three repaired records were missing from "Also waiting on you").
     const unapproved = (c: (typeof stage.exit_criteria)[number]) => c.check === 'manual' && Boolean(c.blocking) && !input.manualChecks?.[c.id];
     const pendingHere = stage.exit_criteria.some(unapproved);
-    if (!written || (!open(stage.id) && !reapprove && !pendingHere) || order.indexOf(stage.id) >= firstOutOfDate) continue;
+    if (!written || (!open(stage.id) && !reapprove && !pendingHere) || order.indexOf(stage.id) >= firstOutOfDate || input.blocked?.has(stage.id)) continue;
     for (const c of stage.exit_criteria) {
       if (c.check !== 'manual' || (input.manualChecks?.[c.id] && !again.has(c.id))) continue;
       if (!open(stage.id) && !again.has(c.id) && !unapproved(c)) continue;

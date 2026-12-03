@@ -261,7 +261,8 @@ function recordSetMarkdown(bundle: ExportBundle, records: readonly StageDefiniti
   if (!written) return '';
   // Ready to use, or what holds it (L-378): approved where approval is asked, and not awaiting a recheck.
   const table = [
-    '| Record | Current version | Approval | Ready |',
+    // The version each record is shown at: the current one, or the one chosen on the page (L-415).
+    '| Record | Version shown | Approval | Ready |',
     '|---|---|---|---|',
     // Each version a link to the saved version itself (L-381): the current one, and the one approved.
     ...records.map((s) => {
@@ -279,6 +280,26 @@ ${table.join('\n')}
 
 ${all.trim()}
 ${cited ? `\n${cited}` : ''}${carriedSection(bundle)}`;
+}
+
+/**
+ * A chosen version of a stage the document does not hold, printed on its own with its status (L-415, a
+ * client's Cedar Span: print said "Printed: Step dates v2" over the final Schedule v1). Null when the stage
+ * is part of the document, which then prints with the version in place.
+ */
+export function chosenStageDocument(bundle: ExportBundle, stageId: string): string | null {
+  const { project, template, stages } = bundle;
+  const stage = template.stages.find((s) => s.id === stageId);
+  if (!stage) return null;
+  const records = recordStages(template, project);
+  const holder = records ? null : deliverableDocument(template, stages as Parameters<typeof deliverableDocument>[1])?.stage.id;
+  if (records?.some((r) => r.id === stageId) || holder === stageId) return null;
+  const versions = stages[stageId]?.versions ?? [];
+  const shown = head(versions);
+  if (!shown?.content.trim()) return null;
+  const status = recordStatus(stage, versions, project, declinesIn(bundle), isStaleIn(bundle, stageId), stages[stageId]?.latest_version);
+  const body = rowsAsMarkdown(stage, shown.content) ?? readerBody(project, decidedText(bundle, stage, shown, shown.content));
+  return `# ${project.title || 'Untitled project'}\n\n## ${stage.label}\n\n${status.kind !== 'none' ? `_${status.line}_\n\n` : ''}${body.trim()}\n`;
 }
 
 /**
@@ -306,6 +327,26 @@ export function toManuscriptMarkdown(bundle: ExportBundle): string {
 
 ${line}${flags.length ? `${flags.join('\n')}\n` : ''}${body.trim()}
 ${cited ? `\n${cited}` : ''}${carriedSection(bundle)}`;
+}
+
+/**
+ * What the brief above says that a later fact replaced, and the facts that stand now (L-415, a client's
+ * Northline and Cedar Span: the opening Constraints still said to exclude candidates without an active
+ * CPA, and still gave the old delivery date, while every stage below followed the change).
+ */
+export function briefSinceSetup(project: Pick<Project, 'facts'>): string[] {
+  const facts = project.facts ?? [];
+  const byId = new Map(facts.map((f) => [f.id, f]));
+  const current = facts.filter((f) => !f.retired_at);
+  const changed = current.filter((f) => f.supersedes && byId.has(f.supersedes));
+  if (!current.length) return [];
+  const out = ['', '**Facts and requirements now** (they replace anything above that says otherwise):', ''];
+  for (const f of current) out.push(`- ${f.statement.replace(/\s+/g, ' ').trim()}`);
+  if (changed.length) {
+    out.push('', '**Changed since setup:**', '');
+    for (const f of changed) out.push(`- ~~${byId.get(f.supersedes!)!.statement.replace(/\s+/g, ' ').trim()}~~ — superseded by: ${f.statement.replace(/\s+/g, ' ').trim()}`);
+  }
+  return out;
 }
 
 /**
@@ -342,6 +383,16 @@ export function toMarkdown(bundle: ExportBundle): string {
   ];
   for (const [label, value] of meta) {
     if (value) lines.push(`**${label}:** ${value}  `);
+  }
+  lines.push(...briefSinceSetup(project));
+  // A stage shown at an earlier version than it holds, said once at the top (L-415, Cedar Span: Step dates v2
+  // sat among the current versions of every other stage with nothing saying so).
+  const chosen = template.stages.filter((st) => {
+    const own = stages[st.id];
+    return own?.latest_version !== undefined && own.versions.at(-1)?.version_number !== own.latest_version;
+  });
+  if (chosen.length) {
+    lines.push('', `_${chosen.map((st) => `${st.label} is shown at v${stages[st.id].versions.at(-1)?.version_number}, an earlier version (v${stages[st.id].latest_version} is current)`).join('; ')}; every other stage at its current version._`);
   }
   lines.push('', `_${STAMP_NOTE}_`, '');
 
@@ -424,7 +475,13 @@ export function toMarkdown(bundle: ExportBundle): string {
     // Provenance sits under the content, not above it: the reader came for the
     // work, and the attribution is what they check afterwards.
     const provenance = [
-      `version ${current.version_number} of ${versions.length}`,
+      // The stage's own count, not the chosen cut (L-415, a client's Cedar Span: "version 2 of 2" while v3 existed).
+      (() => {
+        const latest = stages[stage.id]?.latest_version ?? versions.at(-1)?.version_number ?? current.version_number;
+        return latest !== current.version_number
+          ? `version ${current.version_number} of ${latest} — an earlier version, chosen; v${latest} is current`
+          : `version ${current.version_number} of ${latest}, current`;
+      })(),
       current.model && `model ${current.model}`,
       current.source_operation,
     ].filter(Boolean);
@@ -491,6 +548,8 @@ export function toJson(bundle: ExportBundle): string {
       // Which version each approval was given on (L-355): without it a tick cannot say what it approved.
       manual_check_versions: project.manual_check_versions ?? {},
       session_facts: project.session_facts,
+      // The accepted facts and requirements, current and replaced, as recorded (L-415).
+      facts: (project.facts ?? []).map((f) => ({ id: f.id, statement: f.statement, kind: f.kind, origin: f.origin, supersedes: f.supersedes ?? null, retired_at: f.retired_at ?? null, created_at: f.created_at })),
       created_at: project.created_at,
       updated_at: project.updated_at,
     },

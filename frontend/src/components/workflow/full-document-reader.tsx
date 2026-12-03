@@ -5,7 +5,7 @@ import { useLocale, useT } from '@/lib/i18n/i18n-provider';
 import { useEffect, useMemo, useState } from 'react';
 
 import { MarkdownOutput } from '@/components/shared/markdown-output';
-import { toManuscriptMarkdown, type ExportBundle } from '@/lib/export/project-export';
+import { chosenStageDocument, toManuscriptMarkdown, type ExportBundle } from '@/lib/export/project-export';
 import { deliverableNouns } from '@/lib/workflow/labels';
 import { readerLag } from '@/lib/workflow/reader-lag';
 
@@ -28,13 +28,15 @@ export function FullDocumentReader({
    * (L-382, 29 Nov, Sean's Copper Fern and Pine Bell: "With v4 selected, the full reader, Word, and
    * Markdown used current v6"; "Read the full shift handoff opens current v4 and labels it approved").
    */
-  selected?: { stageLabel: string; version: number; current: number } | null;
+  selected?: { stageLabel: string; version: number; current: number; stageId?: string } | null;
 }) {
   const t = useT();
   const locale = useLocale();
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
-  const markdown = useMemo(() => toManuscriptMarkdown(bundle), [bundle]);
+  // A chosen stage the document does not hold is read itself, as print shows it (L-415).
+  const chosenStageId = selected?.stageId;
+  const markdown = useMemo(() => (chosenStageId && chosenStageDocument(bundle, chosenStageId)) || toManuscriptMarkdown(bundle), [bundle, chosenStageId]);
   const noun = nounText(locale, deliverableNouns(bundle.template, bundle.project).deliverable);
   const lag = useMemo(() => readerLag(bundle.template, bundle.stages), [bundle]);
   const words = useMemo(() => markdown.replace(/^# .*\n+/, '').split(/\s+/).filter(Boolean).length, [markdown]);

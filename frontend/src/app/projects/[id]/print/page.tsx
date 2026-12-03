@@ -6,7 +6,7 @@ import { use, useEffect, useMemo, useState } from 'react';
 
 import { MarkdownOutput } from '@/components/shared/markdown-output';
 import { ProjectImagesProvider } from '@/components/shared/project-images';
-import { toManuscriptMarkdown } from '@/lib/export/project-export';
+import { chosenStageDocument, toManuscriptMarkdown } from '@/lib/export/project-export';
 import { getLatestTemplate, getTemplateById, listWorkflowEvents } from '@/lib/supabase/workflow';
 import { initialState, projectState } from '@/lib/workflow/engine';
 import type { WorkflowEvent, WorkflowTemplate } from '@/lib/workflow/types';
@@ -60,12 +60,14 @@ export default function PrintPage({ params }: { params: Promise<{ id: string }> 
     const chosenV = Number(q?.get('v'));
     const own = chosenStage ? stages[chosenStage] : undefined;
     const printed = own && chosenV && own.versions.some((v) => v.version_number === chosenV)
-      ? { ...stages, [chosenStage]: { ...own, versions: own.versions.filter((v) => v.version_number <= chosenV) } }
+      ? { ...stages, [chosenStage]: { ...own, versions: own.versions.filter((v) => v.version_number <= chosenV), latest_version: own.versions.at(-1)?.version_number } }
       : stages;
     const note = printed !== stages && own
       ? `_Printed: ${template.stages.find((x) => x.id === chosenStage)?.label ?? chosenStage} v${chosenV}, the version chosen; v${own.versions.at(-1)?.version_number} is current._\n\n`
       : '';
-    const doc = toManuscriptMarkdown({ project, template, state, events, stages: printed, evaluations: {} });
+    const bundle = { project, template, state, events, stages: printed, evaluations: {} };
+    // A chosen stage the document does not hold prints itself, so the body is what the note names (L-415).
+    const doc = (printed !== stages && chosenStageDocument(bundle, chosenStage)) || toManuscriptMarkdown(bundle);
     return doc && note ? doc.replace(/^(# [^\n]*\n\n)/, `$1${note}`) : doc;
   }, [project, pinned, stages, events]);
 

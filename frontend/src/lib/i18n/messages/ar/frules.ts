@@ -126,6 +126,7 @@ export const ar: Record<keyof typeof en, string> = {
   "evid.added": "أُضيف: {text}",
   "evid.removed": "لم يعد ساريًا: {text}",
   "evid.documents": "المستندات المقروءة",
+  "evid.readStages": "المراحل السابقة التي صُنعت منها",
   "evid.noDocuments": "لا توجد مستندات.",
   "evid.quotes": "اقتباسات وُجدت في المصادر",
   "evid.noQuotes": "لم يوجد أي اقتباس من هذه النسخة حرفيًا في المستندات.",

@@ -45,7 +45,9 @@ export function decisionWritten(
   date: string
 ): { content: string; changed: boolean } {
   const name = approverName(approver);
-  const said = new RegExp(`(?<![\\p{L}\\p{N}])${name ? esc(name) : 'Decision'}\\s+decision\\s+pending\\b\\.?`, 'giu');
+  // With no approver named the writers say "Decision pending." (L-415, a client's Ticket Stamp: the finished
+  // export said "v4 current · approved" above "Approval of the fact-check: Decision pending.").
+  const said = new RegExp(`(?<![\\p{L}\\p{N}])${name ? `${esc(name)}\\s+decision` : 'decision'}\\s+pending\\b\\.?`, 'giu');
   const plain = name ? `${name} ${outcome} v${version}${date ? ` (${date})` : ''}.` : `${outcome === 'approved' ? 'Approved' : 'Declined'} on v${version}${date ? ` (${date})` : ''}.`;
   let changed = false;
   const next = content.replace(said, () => {
@@ -79,7 +81,8 @@ export function withRecordedDecision(content: string, input: RecordedDecisionInp
   const brief = [project.objective, project.constraints].filter(Boolean).join('\n');
   let out = content;
   for (const c of stage.exit_criteria) {
-    if (c.check !== 'manual' || c.authority === 'delegable') continue;
+    // A routine approval given on this text is a decision on record too (L-415).
+    if (c.check !== 'manual') continue;
     const approver = approverFor(stage, c, brief);
     const decline = input.declines?.[c.id];
     if (decline && decline.versionId === shown.id) {

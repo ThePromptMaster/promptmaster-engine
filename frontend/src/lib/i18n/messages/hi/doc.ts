@@ -28,6 +28,7 @@ export const hi: Record<keyof typeof en, string> = {
   'export.button': 'एक्सपोर्ट',
   'export.markdown': 'Markdown दस्तावेज़',
   'export.markdownHint': 'आप जिन चरणों तक पहुँचे, वे सब क्रम में, पेस्ट करने के लिए तैयार।',
+  'export.targetsChosen': "Markdown और प्रिंट में {stage} v{version} पर है (वर्तमान v{current} है), बाकी सभी चरण वर्तमान। Word और Excel तैयार दस्तावेज़ जैसा है वैसा। पूरा रिकॉर्ड हर संस्करण रखता है।",
   'export.latex': 'LaTeX (.tex)',
   'export.latexWork': '{noun}, समीकरण जैसे लिखे गए और कोड बिना बदलाव के।',
   'export.latexStages': 'आप जिन चरणों तक पहुँचे, वे सब, समीकरण जैसे लिखे गए और कोड बिना बदलाव के।',
