@@ -1,5 +1,7 @@
 'use client';
 
+import { FoldersAside } from '@/components/projects/folders-aside';
+
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -319,11 +321,9 @@ export default function ProjectsPage() {
   const finalized = projects?.filter((p) => p.status === 'finalized') ?? [];
 
   return (
-    <main className="mx-auto max-w-[1240px] px-6 py-14 md:grid md:grid-cols-[232px_minmax(0,1fr)] md:gap-10">
-      {/* The folder tree: a column on a computer or tablet, a sheet on a phone. */}
-      <aside className="hidden md:block">
-        <div className="sticky top-6 max-h-[calc(100vh-3rem)] overflow-y-auto rounded-2xl bg-[var(--surface-container-low)] p-3">{sidebar}</div>
-      </aside>
+    <main className="mx-auto max-w-[1240px] px-6 py-14 md:flex md:gap-10">
+      {/* The folder tree: a column on a computer or tablet, wider, narrower or pulled in (L-419); a sheet on a phone. */}
+      <FoldersAside>{sidebar}</FoldersAside>
       {foldersOpen && (
         <div className="fixed inset-0 z-40 md:hidden" role="dialog" aria-modal="true" aria-label={t('list.folders')}>
           <button type="button" aria-label={t('list.closeFolders')} onClick={() => setFoldersOpen(false)} className="absolute inset-0 bg-black/30" />
@@ -338,7 +338,7 @@ export default function ProjectsPage() {
           </div>
         </div>
       )}
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1">
       <header className="mb-12 flex flex-wrap items-end justify-between gap-6">
         <div>
           <button

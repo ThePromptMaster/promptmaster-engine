@@ -162,22 +162,46 @@ def _to_search(data: Any) -> Search | None:
     return search if data.get("search") is True and (search.words or search.sender) else None
 
 
-def build_decide_prompt(objective: str, task: str, turns: Sequence[ChatMessage] = (), now: datetime | None = None) -> tuple[str, str]:
-    """Takes only the person's own words, so it can't be handed an email: `turns` are their chat turns."""
+#: What the project holds, as the decision is shown it: enough to tell whether the answer is already here.
+HOLDS_MAX = 3_000
+
+HOLDS_RULE = (
+    "WHAT THE PROJECT ALREADY HOLDS is the project's own record. When the question can be answered from it (a "
+    "time, a figure, a name or a rule it states, or a 'what if' about it), do not search. Never take search words "
+    "from it: they come only from the person's words."
+)
+
+
+def project_holds(facts: Sequence[str], draft: str) -> str:
+    """The project's facts and its saved draft, cut to `HOLDS_MAX`, for deciding whether a search is needed (L-417)."""
+    parts = [*(f"- {f.strip()}" for f in facts if f and f.strip()), *([f"SAVED DRAFT:\n{draft.strip()}"] if draft and draft.strip() else [])]
+    return "\n".join(parts)[:HOLDS_MAX]
+
+
+def build_decide_prompt(
+    objective: str, task: str, turns: Sequence[ChatMessage] = (), now: datetime | None = None, holds: str = ""
+) -> tuple[str, str]:
+    """Takes only the person's own words for the search, so it can't be handed an email: `turns` are their chat
+    turns. `holds` is the project's own record, shown only to decide whether a search is needed at all (L-417, a
+    client's Cypress Room: "how much time is left before the doors open?" searched the accounts for "Cypress Room
+    doors open" although the saved handoff gave both times)."""
     today = (now or datetime.now(timezone.utc)).date().isoformat()
     said = "\n".join(f"- {m.content[:400]}" for m in list(turns)[-5:])
     user = (
         f"TODAY: {today}\n"
         f"PROJECT OBJECTIVE: {objective[:1_500]}\n"
+        + (f"WHAT THE PROJECT ALREADY HOLDS:\n{holds[:HOLDS_MAX]}\n" if holds.strip() else "")
         + (f"WHAT THEY SAID EARLIER:\n{said}\n" if said else "")
         + f"\nTHE WORK TO DO NOW:\n{task[:2_000]}\n\nDoes this need a search of their email, calendar, files or CRM?"
     )
-    return _DECIDE_SYSTEM, user
+    return (_DECIDE_SYSTEM + ("\n" + HOLDS_RULE if holds.strip() else "")), user
 
 
-async def decide_account_search(client: OpenRouterClient, objective: str, task: str, turns: Sequence[ChatMessage] = ()) -> Search | None:
+async def decide_account_search(
+    client: OpenRouterClient, objective: str, task: str, turns: Sequence[ChatMessage] = (), holds: str = ""
+) -> Search | None:
     """What to search their accounts for before a piece of work, or None when it needs no search."""
-    system, user = build_decide_prompt(objective, task, turns)
+    system, user = build_decide_prompt(objective, task, turns, holds=holds)
     data, _usage = await client.generate_json(user, system=system, temperature=0.0, max_tokens=200, model=SEARCH_MODEL)
     return _to_search(data)
 
@@ -664,6 +688,7 @@ async def with_accounts(
     account_search: str | None,
     task: str,
     turns: Sequence[ChatMessage] = (),
+    holds: str = "",
 ) -> tuple[PMInput, AccountUse]:
     """Search the person's accounts for a piece of work when it needs it, while the project allows.
 
@@ -676,7 +701,8 @@ async def with_accounts(
     if account_search != "on" or composio is None or not user_id:
         return inputs, AccountUse()
     try:
-        q = await decide_account_search(client, inputs.objective, task, turns)
+        # What the project holds is shown only while it holds nothing other people wrote (L-200, L-417).
+        q = await decide_account_search(client, inputs.objective, task, turns, "" if inputs.third_party else holds)
         if q is None:
             return inputs, AccountUse()
         toolkits = await active_toolkits(composio, user_id)
