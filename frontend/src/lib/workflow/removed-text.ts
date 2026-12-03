@@ -118,10 +118,34 @@ function removedOnPurpose(v: { source_operation: string; instruction?: string | 
   return (sentence) => stemmed(sentence).some((w) => targets.has(w));
 }
 
+/**
+ * A user's press that asks removed sentences back without writing them: "Fix it first" on a check that
+ * found a requirement missing (3 Dec second pass, Maple Hall). Its event carries the sentences it asked
+ * back, on its stage.
+ */
+interface AskedBackEvent {
+  type: string;
+  stage_id?: string | null;
+  actor?: string | null;
+  created_at?: string;
+  payload?: Record<string, unknown> | null;
+}
+
+function askedBackKeys(events: readonly AskedBackEvent[] | undefined): { stageId: string; at: string; keys: string[] }[] {
+  return (events ?? [])
+    .filter((e) => e.type === 'brief_changed' && e.actor === 'user' && Array.isArray(e.payload?.asked_back))
+    .map((e) => ({
+      stageId: e.stage_id ?? '',
+      at: e.created_at ?? '',
+      keys: (e.payload!.asked_back as unknown[]).filter((x): x is string => typeof x === 'string').map((x) => key(x.replace(/…$/, ''))),
+    }));
+}
+
 /** Every sentence the user removed and has not brought back, oldest first, the latest `MAX`. */
 export function removedByUser(
   template: Pick<WorkflowTemplate, 'stages'>,
-  bundles: Record<string, StageArtifactBundle> | null | undefined
+  bundles: Record<string, StageArtifactBundle> | null | undefined,
+  events?: readonly AskedBackEvent[]
 ): RemovedText[] {
   if (!bundles) return [];
   const out = new Map<string, RemovedText>();
@@ -144,7 +168,34 @@ export function removedByUser(
       }
     }
   }
+  // Asked back after it went, on its stage: no longer removed.
+  const asked = askedBackKeys(events);
+  for (const [k, r] of out) {
+    if (asked.some((a) => a.stageId === r.stageId && a.at > r.at && a.keys.includes(k))) out.delete(k);
+  }
   return [...out.values()].sort((a, b) => a.at.localeCompare(b.at)).slice(-MAX);
+}
+
+/**
+ * The sentences the user removed from a stage that one of their own requirements states (3 Dec second pass,
+ * Maple Hall: the user took out "Gallery B remains closed until written Facilities clearance has been
+ * recorded.", a requirement still says the handoff must state it, the check said it was missing, and Fix it
+ * first left it out, as the removal said). Pressing Fix it first settles that conflict for the requirement:
+ * these are the sentences it asks back. Nearly all of a sentence's words must be in one requirement.
+ */
+export function removedThatRequirementsState(
+  removed: readonly Pick<RemovedText, 'stageId' | 'sentence'>[] | undefined,
+  stageId: string,
+  requirements: readonly string[]
+): string[] {
+  const reqs = requirements.map((r) => new Set(stemmed(r))).filter((r) => r.size > 0);
+  return (removed ?? [])
+    .filter((r) => r.stageId === stageId)
+    .map((r) => r.sentence)
+    .filter((sentence) => {
+      const words = stemmed(sentence.replace(/…$/, ''));
+      return words.length >= 3 && reqs.some((req) => words.filter((w) => req.has(w)).length / words.length >= 0.8);
+    });
 }
 
 /**

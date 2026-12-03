@@ -137,3 +137,37 @@ describe('only what the user asked to go is theirs (19 Nov, Sean, Inventory Sele
     expect(inputsFrom(project).removed_text).toEqual([{ stage: 'Decision package v12', sentence: EXPORT }]);
   });
 });
+
+describe('Fix it first asks back a removed sentence the user\'s own requirement states (3 Dec second pass, Maple Hall)', () => {
+  const template = { stages: [{ id: 'final_handoff', label: 'Final handoff' }] } as never;
+  const bundles = {
+    final_handoff: {
+      artifact: null,
+      versions: [
+        { id: 'v2', version_number: 2, source_operation: 'agent_apply', created_at: '2026-12-03T21:49:00Z', content: 'Gallery B remains closed until written Facilities clearance has been recorded. Facilities is still working through its checks, and no reopening date has been set. Please plan the next exhibition around the current layout until you hear more.' },
+        { id: 'v3', version_number: 3, source_operation: 'stage_edit', created_at: '2026-12-03T21:51:00Z', content: 'The team is getting ready for the next exhibition in the Maple Hall galleries. Facilities is still working through its checks, and no reopening date has been set. Please plan around the current layout until you hear more.' },
+      ],
+    },
+  } as never;
+  const requirements = ['Exactly three sentences.', 'Must state that Gallery B remains closed until written Facilities clearance has been recorded.', 'Plain language, no jargon.'];
+
+  it('finds the removed sentence the requirement states, and only that one', async () => {
+    const { removedByUser, removedThatRequirementsState } = await import('./removed-text');
+    const removed = removedByUser(template, bundles);
+    expect(removed.map((r) => r.sentence)).toContain('Gallery B remains closed until written Facilities clearance has been recorded.');
+    expect(removedThatRequirementsState(removed, 'final_handoff', requirements)).toEqual(['Gallery B remains closed until written Facilities clearance has been recorded.']);
+    expect(removedThatRequirementsState(removed, 'final_handoff', ['Plain language, no jargon.'])).toEqual([]);
+    expect(removedThatRequirementsState(removed, 'other_stage', requirements)).toEqual([]);
+  });
+
+  it('a sentence asked back after it went is no longer removed', async () => {
+    const { removedByUser } = await import('./removed-text');
+    const asked = { type: 'brief_changed', stage_id: 'final_handoff', actor: 'user', created_at: '2026-12-03T22:16:48Z', payload: { asked_back: ['Gallery B remains closed until written Facilities clearance has been recorded.'] } };
+    expect(removedByUser(template, bundles, [asked]).map((r) => r.sentence)).not.toContain('Gallery B remains closed until written Facilities clearance has been recorded.');
+    // Asked back on another stage, or before it was removed: it stays removed.
+    expect(removedByUser(template, bundles, [{ ...asked, stage_id: 'x' }]).length).toBe(removedByUser(template, bundles).length);
+    expect(removedByUser(template, bundles, [{ ...asked, created_at: '2026-12-03T21:00:00Z' }]).length).toBe(removedByUser(template, bundles).length);
+    // Go's event never asks it back.
+    expect(removedByUser(template, bundles, [{ ...asked, actor: 'system' }]).length).toBe(removedByUser(template, bundles).length);
+  });
+});

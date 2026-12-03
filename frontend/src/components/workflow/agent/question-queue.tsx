@@ -32,8 +32,14 @@ export function QuestionQueue({
   entries,
   offers = {},
   onAnswer,
+  viewing = null,
 }: {
   entries: readonly QueueEntry[];
+  /**
+   * An earlier version open on the page (3 Dec second pass): an approval on that stage is given only with
+   * the version it is for on screen, as on the checklist and Go's card (L-410).
+   */
+  viewing?: { stageId: string; shown: number; current: number; open: () => void } | null;
   /** The options a reserved approval offers, by criterion id. */
   offers?: Record<string, DecisionOffer>;
   /** Resolves with the items the answer was recorded for and did not settle, when there are any. */
@@ -112,7 +118,8 @@ export function QuestionQueue({
           const offer = single && first.kind === 'approval' && first.criterionId ? offers[first.criterionId] : undefined;
           const options = offer && !offer.loading ? offer.options : [];
           // What can be said in words: a decision on an approval that offers options, a carried row, a kept question.
-          const takesWords = !single || first.kind === 'carried' || first.kind === 'kept_question' || (first.kind === 'approval' && options.length > 0) || first.kind === 'finding';
+          const older = single && first.kind === 'approval' && viewing && viewing.stageId === first.stageId ? viewing : null;
+          const takesWords = !older && (!single || first.kind === 'carried' || first.kind === 'kept_question' || (first.kind === 'approval' && options.length > 0) || first.kind === 'finding');
           return (
             <li key={entry.key} data-queue-entry={entry.key} className="rounded-lg bg-[var(--surface-container-lowest)] px-4 py-3">
               <p className="text-label text-[var(--on-surface-variant)]">
@@ -123,7 +130,12 @@ export function QuestionQueue({
               {single && first.note && <p className="mt-1 text-label text-[var(--on-surface-variant)]">{t('qq.note', { note: first.note })}</p>}
               {offer?.loading && <p className="mt-2 text-label text-[var(--on-surface-variant)]">{t('nyc.optionsLoading')}</p>}
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                {single && first.kind === 'approval' && options.map((o) =>
+                {older && (
+                  <button type="button" data-open-current-queue onClick={older.open} className={primary}>
+                    {t('cl.openToApprove', { shown: older.shown, n: older.current })}
+                  </button>
+                )}
+                {!older && single && first.kind === 'approval' && options.map((o) =>
                   // An option its stage shows failing a requirement is explained, not offered (L-274).
                   o.fails ? (
                     <div key={o.label} className="basis-full">
@@ -135,7 +147,7 @@ export function QuestionQueue({
                     </button>
                   )
                 )}
-                {single && first.kind === 'approval' && !offer?.loading && options.length === 0 && (
+                {!older && single && first.kind === 'approval' && !offer?.loading && options.length === 0 && (
                   <button type="button" disabled={waiting} onClick={() => send(entry, { kind: 'approve' })} className={primary}>
                     {t('qq.approve')}
                   </button>
