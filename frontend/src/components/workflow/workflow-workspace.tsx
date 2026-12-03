@@ -207,7 +207,7 @@ import { commitOutlineVersion, approvedOutlineVersionId, ensureOutlineArtifact }
 import type { Artifact, ArtifactVersion, Evaluation, Project, ProjectPatch, RoutineDecisions } from '@/types/project';
 import { useExperience } from '@/lib/projects/experience';
 import { freshOrPage } from '@/lib/workflow/fresh-manuscript';
-import { addedSignature, designAddedStage, effectiveTemplate } from '@/lib/workflow/added-stages';
+import { addedSignature, designAddedStage, effectiveTemplate, startsNow } from '@/lib/workflow/added-stages';
 import { approvalsToRead, leavesChoiceToGo, leftToGoSignature, reservedApprovalAsked, withApprovalsLeftToGo, LEFT_TO_GO } from '@/lib/workflow/left-to-go-approvals';
 import { answeredText, answersReplacedBy, approvalsOnEarlierVersion, chosenFor, earlierDecision, replacedReason, withApprovals } from '@/lib/workflow/approvals';
 import {
@@ -2506,11 +2506,15 @@ export function WorkflowWorkspace({
         await handleTransition(option, reason.slice(0, 500));
       },
       // Go's next task, added as a stage by the user and entered (25 Oct).
-      addStage: async (wanted: { title: string; kind: string; work: string }) => {
-        const design = designAddedStage(template, state.current_stage_id, wanted);
+      addStage: async (wanted: { title: string; kind: string; work: string; after?: string; asked?: boolean }) => {
+        // Where the user asked, started only once the stages before it are finished (L-401).
+        const design = designAddedStage(template, state.current_stage_id, wanted, wanted.after ?? null, Boolean(wanted.asked));
+        const activate = !wanted.after && !wanted.asked
+          ? true
+          : startsNow(template, design.after, (id) => isDone(state.stages[id]?.status) || state.stages[id]?.status === 'skipped');
         await appendEvent({
           type: 'stage_added', stage_id: design.id, actor: 'user',
-          reason: `Added the next task: ${design.label}.`, payload: { stage: design, activate: true },
+          reason: `Added the next task: ${design.label}.`, payload: { stage: design, activate },
         });
       },
       // The user's return to where the next round starts, with Go's reason.

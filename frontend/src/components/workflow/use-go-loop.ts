@@ -1218,14 +1218,18 @@ export function useGoLoop(opts: Options) {
         // — in an investigation, with routine decisions handed to Go, at most
         // three a run (the database holds the same limits).
         // …and on any workflow, a stage the user asked for by name (L-385, Oak Hall).
+        // Every answer and every current fact of the user's, newest last: with twelve facts or more the
+        // answers were cut, and a requirement written early was never read (L-401).
         const askedTexts = [
           ...[...priorStepsRef.current, ...stepsRef.current].filter((st) => st.action_key === USER_ANSWER_STEP).map((st) => st.output ?? ''),
           ...currentFacts(o.project.facts).filter((f) => f.origin !== 'model_assumed').map((f) => f.statement),
-        ].slice(-12);
+        ];
         const askedStage = stageAskedFor(askedTexts, o.template);
         const askedPlacement = askedStage ? stagePlacementAskedFor(askedTexts, o.template) : null;
         if (
-          current.policy === 'autonomous' && routine === 'handle' && (mayAddStages(o.template) || askedStage) &&
+          // A stage the user asked for is added under Handle, and proposed with an "Add it" button otherwise
+          // (`perform` proposes when routine decisions are the user's): never an approval asked over it (L-401).
+          ((current.policy === 'autonomous' && routine === 'handle' && mayAddStages(o.template)) || askedStage) &&
           addedByRun(o.events, current.id) < MAX_ADDED_PER_RUN
         ) allowed.push('add_stage');
         // Q2b: after going round in circles, the repeated moves are off the table for the next choice.
@@ -1394,8 +1398,8 @@ export function useGoLoop(opts: Options) {
           ? {
               key: 'add_stage',
               rationale: `You asked for a separate "${askedPlacement.title}" stage${askedPlacement.after ? ` after ${o.template.stages.find((s) => s.id === askedPlacement.after)?.label ?? askedPlacement.after}` : ''}. Adding it as its own stage.`,
-              expected: `A "${askedPlacement.title}" stage in the workflow, started.`,
-              params: { title: askedPlacement.title, work: askedPlacement.text.slice(0, 1_500), after: askedPlacement.after, reason: `You asked: ${askedPlacement.text}`.slice(0, 1_000) } as Record<string, unknown>,
+              expected: `A "${askedPlacement.title}" stage in the workflow, where you asked.`,
+              params: { title: askedPlacement.title, work: askedPlacement.text.slice(0, 1_500), after: askedPlacement.after, asked: true, reason: `You asked: ${askedPlacement.text}`.slice(0, 1_000) } as Record<string, unknown>,
             }
           : null;
         const need = repair || merge || heldHere || askedAdd ? null : needsUser(needInput);

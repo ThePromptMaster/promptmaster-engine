@@ -119,7 +119,7 @@ type Need =
   /** Go thinks this stage is not the best next move; skipping it is the user's call. */
   | { kind: 'skip_stage'; stageId: string; reason: string }
   /** Go's proposal to add the next task as a stage (25 Oct); the user adds it. */
-  | { kind: 'add_stage'; stageId: string; title: string; stageKind: string; work: string }
+  | { kind: 'add_stage'; stageId: string; title: string; stageKind: string; work: string; after?: string; asked?: boolean }
   /** Go's proposal to start another round of a looping workflow; the user starts it. */
   | { kind: 'next_round'; stageId: string; toStageId: string; reason: string }
   /** An outcome table's rows (claims, runs…) are all the user's to decide. */

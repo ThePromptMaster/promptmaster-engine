@@ -1,3 +1,4 @@
+import { effectiveTemplate } from '@/lib/workflow/added-stages';
 import { createClient } from './client';
 import { getProject } from './projects';
 import { listArtifacts } from './versions';
@@ -24,12 +25,14 @@ export interface ProjectForReading {
 export async function loadProjectForReading(id: string): Promise<ProjectForReading | null> {
   const project = await getProject(id);
   if (!project || project.deleted_at) return null;
-  const [template, artifacts, events] = await Promise.all([
+  const [pinned, artifacts, events] = await Promise.all([
     project.workflow_template_id ? getTemplateById(project.workflow_template_id) : getLatestTemplate(project.workflow),
     listArtifacts(id),
     listWorkflowEvents(id),
   ]);
-  if (!template) return null;
+  if (!pinned) return null;
+  // Stages added while the project ran, in place (L-402).
+  const template = effectiveTemplate(pinned, events);
 
   const headIds = artifacts.map((a) => a.current_version_id).filter((v): v is string => Boolean(v));
   const heads = new Map<string, ArtifactVersion>();

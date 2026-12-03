@@ -175,6 +175,11 @@ export interface StageDefinition {
   outreach?: OutreachSpec;
   /** Added while the project ran (`stage_added`), not part of the pinned template. */
   added?: boolean;
+  /**
+   * Added because the user asked for it by name (L-401): a record of its own, in order, in every
+   * assembled document and export, as the stages the workflow was designed with are.
+   */
+  asked?: boolean;
 }
 
 /**

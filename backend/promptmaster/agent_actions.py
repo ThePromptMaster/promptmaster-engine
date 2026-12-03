@@ -154,7 +154,10 @@ AGENT_ACTIONS: list[AgentAction] = [
                      "— that no stage of the workflow does. Adds it as a stage and starts it; the deliverable is "
                      "rechecked from its results. Never write a proposed stage into a document instead. Params: "
                      "title (a stage title of a few words), kind ('write', 'list' or 'check'), work (what to "
-                     "produce, as an instruction), reason (one plain sentence: what in the saved work names it).",
+                     "produce, as an instruction), reason (one plain sentence: what in the saved work names it), and "
+                     "after (the id of the stage it follows, when the user said where: \"between Draft labels and "
+                     "Final handoff\" is after Draft labels; omit it otherwise). A stage put where the user asked is "
+                     "worked once the stages before it are finished.",
                 important=True),
     AgentAction(key="commit_delegated", family="workflow", label="Commit a routine approval",
                 when="Only offered when the project's routine decisions are set to 'handle them for me' and an "

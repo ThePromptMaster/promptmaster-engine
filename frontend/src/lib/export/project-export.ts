@@ -55,6 +55,21 @@ export interface ExportBundle {
   evaluations: Record<string, Evaluation>;
 }
 
+/**
+ * The stages in the order the project runs them, and the ones added since setup with when and why:
+ * "Inventory → Draft labels → Lender clearance → Final handoff (Lender clearance added 1 Dec, at your
+ * request)".
+ */
+export function stageSequence(template: Pick<WorkflowTemplate, 'stages'>, events: readonly Pick<WorkflowEvent, 'type' | 'stage_id' | 'created_at'>[]): string {
+  const order = template.stages.map((s) => s.label).join(' → ');
+  const added = template.stages.filter((s) => s.added).map((s) => {
+    const at = events.find((e) => e.type === 'stage_added' && e.stage_id === s.id)?.created_at;
+    const when = at ? new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : '';
+    return `${s.label} added${when ? ` ${when}` : ''}${s.asked ? ', at your request' : ''}`;
+  });
+  return added.length ? `${order} (${added.join('; ')})` : order;
+}
+
 /** `Objective — a field guide.md`, minus everything a filesystem dislikes. */
 export function exportFilename(project: Project, extension: 'md' | 'json'): string {
   const stem =
@@ -286,6 +301,9 @@ export function toMarkdown(bundle: ExportBundle): string {
 
   const meta: Array<[string, string]> = [
     ['Workflow', `${template.name} (v${template.version})`],
+    // The stages as the project runs them, with those added at the user's request named (L-402, the client's Oak
+    // Hall: the export kept the brief's three-stage list and nothing said a fourth had been added).
+    ['Stages', stageSequence(template, bundle.events)],
     ['Objective', project.objective],
     ['Audience', project.audience],
     ['Constraints', project.constraints],

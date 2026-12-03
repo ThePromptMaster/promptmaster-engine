@@ -10,6 +10,8 @@
  * not done, because re-pinning a project's workflow is the user's press.
  */
 
+import { statedStages } from './stated-stages';
+
 export type RequestDepth = 'concise' | 'standard' | 'full';
 
 export interface RequestSize {
@@ -58,15 +60,19 @@ const SEPARATELY_APPROVED =
  * workflow, which has no approval to give). As `request_size.requires_approval` reads it.
  */
 const REQUIRES_APPROVAL =
-  /\b(?:require|requires|required|need|needs|needed|get|obtain|wait\s+for|stop\s+for|pause\s+for)\s+(?:(?:my|our|the|an?|his|her|their|[A-Za-z][\w-]*(?:'s|’s))\s+){0,2}(?:explicit\s+|written\s+|formal\s+|final\s+)?(?:approval|sign-?off)\b|\b(?:approval|sign-?off)\s+(?:is|are)\s+(?:required|needed|mandatory)\b|\bapproval\s+of\s+(?:the\s+)?exact\b|\bexact[- ]version\s+approval\b|\b(?:approval|sign-?off)\s+(?:at|before)\s+(?:the\s+)?(?:final\s+)?checkpoint\b/i;
+  /\b(?:require|requires|required|need|needs|needed|get|obtain|wait\s+for|stop\s+for|pause\s+for)\s+(?:(?:my|our|the|an?|his|her|their|[A-Za-z][\w-]*(?:'s|’s))\s+){0,2}(?:(?:explicit|written|formal|final|human|manual|personal|separate|own|express)\s+){0,3}(?:approval|sign-?off)\b|^\s*approvals?\s+wanted\s*:\s*\S|\b(?:approval|sign-?off)\s+(?:is|are)\s+(?:required|needed|mandatory)\b|\bapproval\s+of\s+(?:the\s+)?exact\b|\bexact[- ]version\s+approval\b|\b(?:approval|sign-?off)\s+(?:at|before)\s+(?:the\s+)?(?:final\s+)?checkpoint\b/im;
 
 export function requiresApproval(material: string): boolean {
   return REQUIRES_APPROVAL.test(material);
 }
 
-/** The one-stage workflow serves this start: concise, not a brief of several deliverables, and no approval required. */
+/**
+ * The one-stage workflow serves this start: concise, not a brief of several deliverables, no
+ * approval required, and no stages of its own named (L-400, the client's Cedar Span: four stages shown in
+ * the conversation opened as a Quick answer).
+ */
 export function oneStageFor(size: Pick<RequestSize, 'depth'> | null | undefined, material: string): boolean {
-  return isConcise(size) && !listsSeveralDeliverables(material) && !requiresApproval(material);
+  return isConcise(size) && !listsSeveralDeliverables(material) && !requiresApproval(material) && !statedStages(material).length;
 }
 
 /**

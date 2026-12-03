@@ -635,9 +635,24 @@ export function projectState(
 
       // 25 Oct: a stage added while the project runs is the next work, so it
       // is entered. `effectiveTemplate` has already put it in the order.
-      case 'stage_added':
+      case 'stage_added': {
         if (event.payload?.activate !== false) enter(event.stage_id, event.created_at);
+        // A stage the user asked for, put before finished work, is read by that work: it is rechecked
+        // (L-401, the client's Maple Room and Oak Hall: the handoff went to its approval without the stage
+        // the user had added before it).
+        const asked = (event.payload?.stage as { asked?: unknown } | undefined)?.asked === true;
+        const at = order.indexOf(event.stage_id);
+        if (asked && at >= 0) {
+          const label = template.stages[at]?.label ?? event.stage_id;
+          order.forEach((id, i) => {
+            const was = state.stages[id]?.status;
+            if (i > at && isDone(was)) {
+              set(id, { status: 'stale', stale: { reason: `"${label}" was added before this stage at your request; this stage now draws on it.`, since: event.created_at, was: was! } });
+            }
+          });
+        }
         break;
+      }
 
       case 'stage_returned': {
         const target = event.to_stage_id ?? event.stage_id;

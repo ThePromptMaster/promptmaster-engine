@@ -184,18 +184,81 @@ def separately_approved(text: str) -> bool:
 _REQUIRES_APPROVAL = re.compile(
     r"\b(?:require|requires|required|need|needs|needed|get|obtain|wait\s+for|stop\s+for|pause\s+for)\s+"
     r"(?:(?:my|our|the|an?|his|her|their|[A-Za-z][\w-]*(?:'s|’s))\s+){0,2}"
-    r"(?:explicit\s+|written\s+|formal\s+|final\s+)?(?:approval|sign-?off)\b"
+    # "Require my explicit human approval on the exact final version" (3 Dec, the client's Birch Room, L-400).
+    r"(?:(?:explicit|written|formal|final|human|manual|personal|separate|own|express)\s+){0,3}(?:approval|sign-?off)\b"
+    r"|^\s*approvals?\s+wanted\s*:\s*\S"
     r"|\b(?:approval|sign-?off)\s+(?:is|are)\s+(?:required|needed|mandatory)\b"
     r"|\bapproval\s+of\s+(?:the\s+)?exact\b"
     r"|\bexact[- ]version\s+approval\b"
     r"|\b(?:approval|sign-?off)\s+(?:at|before)\s+(?:the\s+)?(?:final\s+)?checkpoint\b",
-    re.I,
+    re.I | re.M,
 )
 
 
 def requires_approval(text: str) -> bool:
     """The request requires someone's approval of the work before it is done (L-366)."""
     return bool(_REQUIRES_APPROVAL.search(text or ""))
+
+
+_COUNT = r"(?:one|two|three|four|five|six|seven|eight|nine|ten|\d{1,2})"
+_NUM = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10}
+_ADJ = r"(?:separate(?:ly)?|clickable|saved|project|named|distinct|workflow|new|own)"
+_DISCUSSED = re.compile(r"^\s*Stages discussed:\s*(.+)$", re.I | re.M)
+_LISTED = re.compile(
+    r"\b(?:use|uses|using|with|has|have|in|into|needs?|keep|create)\s+(?:exactly\s+|only\s+|these\s+)?"
+    rf"(?:({_COUNT})\s+)?(?:{_ADJ}\s+){{0,4}}stages\b([^:\n.]{{0,80}}):\s*([^\n]+?)(?:\.(?=\s|$)|\n|$)",
+    re.I,
+)
+_SINGLE = re.compile(
+    rf"\b(?:exactly\s+one|one|a\s+single|only\s+one)\s+(?:{_ADJ}\s+){{0,4}}stage\s+(?:called|named|titled)\s+"
+    r"[\"“']?([A-Za-z][^\"”'.,;:\n]{1,40}?)[\"”']?(?=[.,;:\n]|\s+(?:with|and|that|which|for)\b|$)",
+    re.I,
+)
+
+
+def _clean_label(raw: str) -> str:
+    s = re.sub(r"\([^)]*\)", " ", raw)
+    s = re.sub(r"[\"“”'‘’]", "", s)
+    s = re.sub(r"^\s*(?:then|and|finally|lastly|first|next)\s+", "", s, flags=re.I)
+    s = re.sub(r"[.;:!?]+$", "", s)
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def _usable(label: str) -> bool:
+    return bool(re.match(r"[A-Za-z]", label)) and len(label) <= 40 and len(label.split(" ")) <= 6
+
+
+def stated_stages(text: str) -> list[str]:
+    """The stages the request sets out itself, in order, as it names them (L-400, 3 Dec, the client's
+    Cedar Span: "Use four stages in order: Objective, Step dates, Check dates, Schedule" opened a
+    one-stage Quick answer). [] when it names none. `lib/workflow/stated-stages.ts` reads the same."""
+    source = text or ""
+    discussed = _DISCUSSED.search(source)
+    if discussed:
+        labels = [x for x in (_clean_label(p) for p in re.split(r"\s*(?:›|→|->|>)\s*", discussed.group(1))) if x]
+        if labels and len(labels) <= 10 and all(_usable(x) for x in labels):
+            return labels
+    listed = _LISTED.search(source)
+    if listed:
+        count = None
+        if listed.group(1):
+            word = listed.group(1).lower()
+            count = _NUM.get(word) or int(word)
+        parts = [p.strip() for p in re.split(r"\s*(?:›|→|->|>|,|;|\bthen\b)\s*", listed.group(3), flags=re.I) if p.strip()]
+        if parts and re.search(r"\s+and\s+", parts[-1], re.I) and (len(parts) >= 2 or count == 2):
+            parts = parts[:-1] + re.split(r"\s+and\s+", parts[-1], flags=re.I)
+        labels = [x for x in (_clean_label(p) for p in parts) if x]
+        if labels and len(labels) <= 10 and all(_usable(x) for x in labels) and (count is None or count == len(labels)):
+            return labels
+    single = _SINGLE.search(source)
+    if single:
+        label = _clean_label(single.group(1))
+        if _usable(label):
+            return [label]
+    return []
+
+
+STAGES_REASON = "The request sets its own stages: {}."
 
 
 APPROVAL_REASON = "The request requires an approval of the version, which the one-step answer cannot record."
@@ -219,6 +282,10 @@ def size_by_rule(description: str) -> SizeResponse | None:
     if is_outreach(text):
         # The Outreach workflow is used as it stands: nothing to size, so nothing to read (27 Nov).
         return SizeResponse(depth="standard", reason=OUTREACH_REASON, by="rule")
+    stages = stated_stages(text)
+    if stages:
+        # The stages a request names are its workflow, however short each piece (L-400).
+        return SizeResponse(depth="standard", reason=STAGES_REASON.format(", ".join(stages)), by="rule")
     one_piece = not asks_full_process(text) and not several_deliverables(text)
     if one_piece and words is not None and words <= CONCISE_WORDS:
         return SizeResponse(depth="concise", reason=f"The request asks for about {words:,} words, which is one sitting.", by="rule")
@@ -236,6 +303,8 @@ def at_least_standard(size: SizeResponse, description: str) -> SizeResponse:
     # own, went into one document, L-344).
     if size.depth == "concise" and several_deliverables(description):
         return SizeResponse(depth="standard", reason=SEVERAL_REASON, by="rule")
+    if size.depth == "concise" and stated_stages(description):
+        return SizeResponse(depth="standard", reason=STAGES_REASON.format(", ".join(stated_stages(description))), by="rule")
     if size.depth == "concise" and requires_approval(description):
         return SizeResponse(depth="standard", reason=APPROVAL_REASON, by="rule")
     return size

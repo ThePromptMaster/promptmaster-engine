@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest';
+import { templateFromDesign } from './custom';
+import { oneStageFor, requiresApproval } from './request-size';
+import { approvalsFromText, designFromStages, keepsStatedStages, missingStatedStage, statedStages } from './stated-stages';
+import { validateTemplate } from './validate';
+
+// The client's own constraint texts, 1–2 Dec (projects 7c28fb45, 8c706385, b415c91b, 05b04cb6, 15fc1763).
+const CEDAR = 'Use four stages in order: Objective, Step dates, Check dates, Schedule. The crate arrives Monday, March 1, 2027.';
+const BIRCH_ONE = 'Exactly two sentences. Use exactly one clickable stage called Final handoff. Hard requirement: The handoff must state that Gallery B remains closed. Require my explicit human approval on the exact final version.';
+const BIRCH_TWO = 'Fictional Birch Room exhibit. Use exactly two separate clickable stages in this order: Clearance facts, then Final handoff. Final handoff requires explicit human approval of the exact saved version.';
+const MAPLE = 'Use exactly four separately saved project stages in this order, with these exact titles: Room facts, Setup plan, Readiness check, Final handoff. Insert Readiness check after Setup plan and before Final handoff.';
+const OAK = 'Use exactly three separate clickable stages, in order: Inventory, Draft labels, Final handoff. Inventory records object IDs.';
+
+describe('statedStages (L-400)', () => {
+  it.each([
+    [CEDAR, ['Objective', 'Step dates', 'Check dates', 'Schedule']],
+    [BIRCH_ONE, ['Final handoff']],
+    [BIRCH_TWO, ['Clearance facts', 'Final handoff']],
+    [MAPLE, ['Room facts', 'Setup plan', 'Readiness check', 'Final handoff']],
+    [OAK, ['Inventory', 'Draft labels', 'Final handoff']],
+    ['Stages discussed: Objective › Step dates › Schedule\nApprovals wanted: x', ['Objective', 'Step dates', 'Schedule']],
+  ])('reads %s', (text, stages) => {
+    expect(statedStages(text)).toEqual(stages);
+  });
+
+  it('reads no stages where none are set out, or where the count disagrees', () => {
+    expect(statedStages('Write a memo with two sections: background and recommendation.')).toEqual([]);
+    expect(statedStages('Use three stages: Facts, Plan.')).toEqual([]);
+    expect(statedStages('The project has three stages: drafting the outline, then writing the full chapters for every reader of the book in detail, and editing.')).toEqual([]);
+  });
+});
+
+describe('a request that names its stages is never the one-stage workflow (L-400)', () => {
+  it('Cedar Span sized concise still gets its four stages', () => {
+    expect(oneStageFor({ depth: 'concise' }, CEDAR)).toBe(false);
+    expect(oneStageFor({ depth: 'concise' }, 'Write a two-line note to the team.')).toBe(true);
+  });
+
+  it('an explicit human approval, and an approvals line, are approvals required', () => {
+    expect(requiresApproval('Require my explicit human approval on the exact final version.')).toBe(true);
+    expect(requiresApproval('Deliverables: a note\nApprovals wanted: the final handoff')).toBe(true);
+  });
+});
+
+describe('the workflow built from the stages (L-400)', () => {
+  it('keeps one or two stages, each approval blocking and the user’s, on the stage it names', () => {
+    const stages = statedStages(BIRCH_TWO);
+    const approvals = approvalsFromText(BIRCH_TWO, stages);
+    const template = templateFromDesign(designFromStages(stages, approvals, 'Birch Room note'), 'abc');
+    expect(validateTemplate(template)).toEqual([]);
+    expect(template.stages.map((s) => s.label)).toEqual(['Clearance facts', 'Final handoff']);
+    const approval = template.stages[1].exit_criteria.find((c) => c.check === 'manual');
+    expect(approval).toMatchObject({ blocking: true, authority: 'reserved', label: 'I approve the final handoff as final.' });
+    expect(template.stages[0].exit_criteria.some((c) => c.check === 'manual')).toBe(false);
+    expect(keepsStatedStages(template, stages, approvals)).toBe(true);
+
+    const one = templateFromDesign(designFromStages(['Final handoff'], ['Require my explicit human approval'], 'x'), 'one');
+    expect(validateTemplate(one)).toEqual([]);
+    expect(one.stages).toHaveLength(1);
+    expect(keepsStatedStages(one, ['Final handoff'], ['Require my explicit human approval'])).toBe(true);
+  });
+
+  it('a design that renamed, reordered or dropped an approval does not keep them', () => {
+    const t = templateFromDesign(designFromStages(['Objective', 'Schedule'], [], 'x'), 'r');
+    expect(keepsStatedStages(t, ['Schedule', 'Objective'])).toBe(false);
+    expect(keepsStatedStages(t, ['Objective', 'Schedule'], ['Approval of the Schedule'])).toBe(false);
+  });
+});
+
+describe('missingStatedStage (L-401, Maple Room)', () => {
+  const template = { stages: [{ id: 'room_facts', label: 'Room facts' }, { id: 'setup_plan', label: 'Setup plan' }, { id: 'final_handoff', label: 'Final handoff' }] };
+  it('finds the one stage a later requirement lists, after the stage before it in the list', () => {
+    expect(missingStatedStage(MAPLE, template as never)).toEqual({ title: 'Readiness check', after: 'setup_plan' });
+  });
+  it('adds nothing for a list that renames stages', () => {
+    expect(missingStatedStage('Use three stages: Facts, Plan, Handoff.', template as never)).toBeNull();
+  });
+});

@@ -236,3 +236,54 @@ def test_the_finalise_stage_writes_for_the_reader():
     wf = parse_workflow({"stages": [_stage("Brief"), _stage("Draft"), _stage("Review", "check")]})
     assert wf.stages[-1].label == "Finalise"
     assert wf.stages[-1].mode == "clarity" and wf.stages[-1].mode_reason
+
+
+# ── The stages the user set (L-400, 3 Dec: the client's Cedar Span, Birch Room, Willow Room) ──────────
+
+
+def test_stated_stages_are_kept_word_for_word_even_one_or_two():
+    wf = parse_workflow(
+        {"name": "X", "stages": [_stage("Clearance record", "check"), _stage("Handoff note")]},
+        ["Clearance facts", "Final handoff"],
+        ["Final handoff requires explicit human approval of the exact saved version."],
+    )
+    assert [s.label for s in wf.stages] == ["Clearance facts", "Final handoff"]
+    # A first stage never checks, and no Finalise is added after the user's stages.
+    assert wf.stages[0].kind == "write"
+    assert wf.stages[-1].approval == "I approve the final handoff as final."
+    assert wf.stages[-1].approval_kind == "decision"
+    one = parse_workflow({"stages": [_stage("Handoff")]}, ["Final handoff"], ["Require my explicit human approval"])
+    assert [s.label for s in one.stages] == ["Final handoff"] and one.stages[0].approval
+
+
+def test_a_design_that_changes_the_number_of_stated_stages_is_refused():
+    with pytest.raises(ValueError):
+        parse_workflow({"stages": [_stage("A"), _stage("B"), _stage("C")]}, ["Objective", "Schedule"])
+
+
+def test_the_prompt_names_the_stated_stages_and_approvals_and_no_range():
+    _system, user = build_workflow_prompt(
+        "a schedule", "Build a schedule", depth="standard",
+        stages=["Objective", "Step dates", "Check dates", "Schedule"], approvals=["Approval of the Schedule"],
+    )
+    assert "use exactly these 4 stages, in this order" in user
+    assert "1. Objective\n2. Step dates\n3. Check dates\n4. Schedule" in user
+    assert "APPROVALS THE USER REQUIRES: Approval of the Schedule" in user
+    assert "Design 3 to 5 stages" not in user
+
+
+def test_the_endpoint_reads_stated_stages_from_the_description():
+    client = AsyncMock()
+    client.generate_json = AsyncMock(return_value=({"name": "X", "stages": [_stage("a"), _stage("b"), _stage("c"), _stage("d")]}, None))
+    app.dependency_overrides[get_client] = lambda: client
+    try:
+        res = TestClient(app).post("/api/generate-workflow", json={
+            "description": "Use four stages in order: Objective, Step dates, Check dates, Schedule. The crate arrives Monday.",
+            "objective": "Cedar Span schedule",
+        })
+    finally:
+        app.dependency_overrides.clear()
+    assert res.status_code == 200, res.text
+    assert [s["label"] for s in res.json()["workflow"]["stages"]] == ["Objective", "Step dates", "Check dates", "Schedule"]
+    prompt = client.generate_json.call_args.kwargs["prompt"]
+    assert "use exactly these 4 stages" in prompt

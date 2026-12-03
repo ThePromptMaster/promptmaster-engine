@@ -14,6 +14,7 @@
 import { ADDED_STAGE_PREFIX } from './digest';
 import type { ExitCriterion, StageDefinition, WorkflowEvent, WorkflowTemplate } from './types';
 import { withRestatedApprovalsAsChecks } from './triage-approval';
+import { missingStatedStage } from './stated-stages';
 
 export type AddedStageKind = 'write' | 'list' | 'check';
 
@@ -29,6 +30,8 @@ export interface AddedStage {
   instruction: string;
   /** The stage it comes after. */
   after: string;
+  /** The user asked for it by name (L-401): a record in every assembled document. */
+  asked?: boolean;
 }
 
 /** At most this many stages Go adds in one run (the user chose a cap, 25 Oct). */
@@ -63,6 +66,7 @@ export function addedStageDefinition(stage: AddedStage): StageDefinition {
     skip_reasons: ['Not needed any more'],
     transitions: { default_next: null, allow_skip: true, allow_return_to: [] },
     added: true,
+    ...(stage.asked ? { asked: true } : {}),
   };
 }
 
@@ -76,6 +80,7 @@ export function addedStageOf(event: Pick<WorkflowEvent, 'type' | 'payload'>): Ad
     id: s.id, label: s.label, short_label: typeof s.short_label === 'string' ? s.short_label : '',
     kind, purpose: typeof s.purpose === 'string' ? s.purpose : '', instruction: typeof s.instruction === 'string' ? s.instruction : '',
     after: s.after,
+    ...(s.asked === true ? { asked: true } : {}),
   };
 }
 
@@ -134,9 +139,11 @@ export function designAddedStage(
   currentStageId: string,
   wanted: { title: string; kind?: string; work?: string; purpose?: string },
   /** The stage the user asked it to follow ("after Draft labels"), when they named one. */
-  after?: string | null
+  after?: string | null,
+  /** The user asked for this stage by name (L-401). */
+  asked = false
 ): AddedStage {
-  const label = wanted.title.replace(/\s+/g, ' ').trim().slice(0, 80) || 'Next task';
+  const label = cleanStageTitle(wanted.title).slice(0, 80) || 'Next task';
   return {
     id: newStageId(template, label),
     label,
@@ -145,7 +152,32 @@ export function designAddedStage(
     purpose: (wanted.purpose ?? wanted.work ?? '').trim().slice(0, 600),
     instruction: (wanted.work ?? '').trim().slice(0, 1_500),
     after: after && template.stages.some((st) => st.id === after) ? after : placementFor(template, currentStageId),
+    ...(asked ? { asked: true } : {}),
   };
+}
+
+/**
+ * Whether an added stage is started at once: only when every stage before it is finished (L-401,
+ * the client's Oak Hall: "Lender clearance between Draft labels and Final handoff" was started while
+ * Inventory was the stage in hand, and ran before Draft labels). Otherwise the work reaches it in
+ * order, through the transitions `effectiveTemplate` gives it.
+ */
+export function startsNow(template: Pick<WorkflowTemplate, 'stages'>, after: string, done: (stageId: string) => boolean): boolean {
+  const at = template.stages.findIndex((s) => s.id === after);
+  if (at < 0) return true;
+  return template.stages.slice(0, at + 1).every((s) => done(s.id));
+}
+
+/**
+ * The stage's name as asked, without the words around it: "Lender clearance as a separate clickable
+ * project" (the client's Oak Hall, 1 Dec) is "Lender clearance".
+ */
+export function cleanStageTitle(raw: string): string {
+  let title = raw.replace(/\s+/g, ' ').trim().replace(/^["“'‘]+|["”'’]+$/g, '');
+  const cut = /\s+(?:as\s+(?:a|an|its|the|their)\b|between\b|after\b|before\b|so\b|that\b|which\b|where\b|to\s+(?:the|record|check|verify|confirm)\b|in\s+which\b)|\s*[,;:(—–]/i.exec(title);
+  if (cut && cut.index > 0) title = title.slice(0, cut.index);
+  title = title.replace(/(?:\s+(?:separate|clickable|project|saved|new|own))+$/i, '').trim();
+  return title;
 }
 
 /** How many stages this run has added. */
@@ -171,6 +203,8 @@ export function mayAddStages(template: Pick<WorkflowTemplate, 'key' | 'inquiry' 
 
 /** "Insert a separate Lender clearance stage after Draft labels", "add a stage for lender clearance". */
 const ASKS_FOR_STAGE = /\b(?:[Ii]nsert|[Aa]dd|[Cc]reate|[Pp]ut in)\s+(?:a\s+|an\s+)?(?:separate\s+|new\s+)?(?:stage\s+(?:for|called|named)\s+["“']?([^"”'.\n]{3,60})|["“']?([A-Z][\w'’ -]{2,60}?)["”']?\s+stage)\b/;
+/** "Insert Readiness check after Setup plan", "add Lender clearance between Draft labels and Final handoff". */
+const ASKS_FOR_NAMED = /\b(?:[Ii]nsert|[Aa]dd|[Pp]ut in)\s+(?:a\s+|an\s+)?(?:separate\s+|new\s+)?["“']?([A-Z][\w'’ -]{2,40}?)["”']?\s+(?:after|before|between)\s+/;
 
 /**
  * The stage the user asked, in their own words, to be added to the running project, when the workflow has
@@ -191,19 +225,33 @@ export function stagePlacementAskedFor(
   texts: readonly string[],
   template: Pick<WorkflowTemplate, 'stages'>
 ): { title: string; after: string | null; text: string } | null {
-  const have = new Set(template.stages.map((s) => s.label.trim().toLowerCase()));
+  // A stage already there under the name asked, or under a longer name that starts with it (an Oak Hall
+  // added before L-401 is "Lender clearance as a separate clickable project"): never added twice.
+  const labels = template.stages.map((s) => s.label.trim().toLowerCase());
+  const have = { has: (title: string) => labels.some((l) => l === title || l.startsWith(`${title} `)) };
   const named = (phrase: string | undefined) => {
     const p = (phrase ?? '').trim().toLowerCase();
     if (!p) return -1;
     return template.stages.findIndex((st) => [st.label, (st as { short_label?: string }).short_label ?? '', st.id].some((n) => n && p.startsWith(n.trim().toLowerCase())));
   };
-  for (const text of texts) {
+  // The newest ask first: a later requirement replaces an earlier one.
+  for (const text of [...texts].reverse()) {
+    // "Use exactly four … stages …: Room facts, Setup plan, Readiness check, Final handoff" on a workflow of
+    // three (L-401, the client's Maple Room: the check was never created, and Go asked for the final approval).
+    const listed = missingStatedStage(text, template);
+    if (listed && !have.has(listed.title.toLowerCase())) return { title: listed.title, after: listed.after, text };
     const m = ASKS_FOR_STAGE.exec(text);
-    const title = (m?.[1] ?? m?.[2] ?? '').trim();
+    const n = m ? null : ASKS_FOR_NAMED.exec(text);
+    const title = cleanStageTitle(m?.[1] ?? m?.[2] ?? n?.[1] ?? '');
     if (!title || have.has(title.toLowerCase()) || /^(?:the|a|an|this|that|new|separate)$/i.test(title)) continue;
+    // "between Draft labels and Final handoff" is after Draft labels (L-401, the client's Oak Hall: it was
+    // read as no place at all, and the stage was put after the stage in hand).
+    const betweenAt = named(/\bbetween\s+(?:the\s+)?([^,.;:\n]{2,80}?)\s+and\s+/i.exec(text)?.[1]);
     const afterAt = named(/\bafter\s+(?:the\s+)?([^,.;:\n]{2,80})/i.exec(text)?.[1]);
     const beforeAt = named(/\bbefore\s+(?:the\s+)?([^,.;:\n]{2,80})/i.exec(text)?.[1]);
-    const at = afterAt >= 0 ? afterAt : beforeAt > 0 ? beforeAt - 1 : -1;
+    // A bare name with no stage word asks only when it says where, among stages the workflow has.
+    if (n && betweenAt < 0 && afterAt < 0 && beforeAt < 0) continue;
+    const at = betweenAt >= 0 ? betweenAt : afterAt >= 0 ? afterAt : beforeAt > 0 ? beforeAt - 1 : -1;
     return { title, after: at >= 0 ? template.stages[at].id : null, text };
   }
   return null;

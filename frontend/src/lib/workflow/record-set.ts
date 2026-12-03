@@ -76,14 +76,22 @@ export function recordStages(
 ): StageDefinition[] | null {
   const base = deliverableStage(template as WorkflowTemplate);
   if (!base || base.renderer === 'long_form' || base.renderer === 'outreach') return null;
+  // A stage the user asked for by name while the project ran is a record of its own, in order (L-402,
+  // the client's Oak Hall: the handoff and Word left Lender clearance out, while the handoff sent readers to it).
+  const asked = template.stages.filter((s) => s.asked && RECORD_RENDERERS.has(s.renderer));
+  const withAsked = (records: StageDefinition[] | null): StageDefinition[] | null => {
+    if (!asked.length) return records;
+    const ids = new Set([...(records ?? [base]).map((s) => s.id), ...asked.map((s) => s.id)]);
+    return template.stages.filter((s) => ids.has(s.id));
+  };
   const brief = [project.objective ?? '', project.output_format ?? ''].join('\n');
-  if (!brief.trim()) return null;
+  if (!brief.trim()) return withAsked(null);
   const found = template.stages.flatMap((s) => {
     const as = s.required && RECORD_RENDERERS.has(s.renderer) ? namedAs(s.label, brief) : null;
     return as ? [{ stage: s, as }] : [];
   });
-  if (found.length < 2) return null;
+  if (found.length < 2) return withAsked(null);
   const records = found.map((f) => f.stage);
   const listed = found.filter((f) => listedAmongParts(f.as, brief)).length;
-  return listsSeveralDeliverables(brief) || listed >= 2 ? records : null;
+  return withAsked(listsSeveralDeliverables(brief) || listed >= 2 ? records : null);
 }
