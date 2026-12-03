@@ -276,7 +276,13 @@ export function keepUnasked(
    * the user changed): the revision is a rewrite, and nothing of the old
    * version is put back. It stays in the version history (L-327).
    */
-  rewrite = false
+  rewrite = false,
+  /**
+   * A fact, the brief or the instruction itself changed a value since `before` (L-403): a dropped line
+   * holding a date, time or figure the revision no longer has, or a claim about the whole ("fits in
+   * one week", "no weekend is crossed"), was worked out from what changed and is not put back.
+   */
+  changed = false
 ): Preserved {
   if (rewrite || !before.trim() || !after.trim() || asksForRemovals(instruction)) return { text: after, restored: [], reported: [] };
   // A line the instruction itself names ("the 0-minute Training item") was
@@ -289,7 +295,8 @@ export function keepUnasked(
   const replaced = correctedValues(instruction);
   const stale = (line: string) => replaced.some((v) => statesValue(line, v.kind, v.value));
   const settled = settledByRevision(before, after);
-  const removed = removedLines(before, after).filter((r) => keep(r.line) && !stale(r.line) && !mentioned(r.line) && !settled(r.line));
+  const derived = changed ? workedOutFromChange(after) : () => false;
+  const removed = removedLines(before, after).filter((r) => keep(r.line) && !stale(r.line) && !mentioned(r.line) && !settled(r.line) && !derived(r.line));
   const wanted = removed.filter((r) => r.restorable).map((r) => r.line.trim());
   const text = restoreLines(before, after, wanted);
   // What found a place is said as put back; the rest is reported as gone.
@@ -297,6 +304,51 @@ export function keepUnasked(
   const restored = wanted.filter((l) => back.has(l));
   const reported = [...removed.filter((r) => !r.restorable).map((r) => r.line.trim()), ...wanted.filter((l) => !back.has(l))];
   return { text, restored, reported };
+}
+
+const MONTH = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\b\\.?';
+const WEEKDAY = '(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)';
+/** A date, a time or a figure in a line: what a changed fact moves. */
+const VALUE_TOKEN = new RegExp(
+  String.raw`\b${MONTH}\s+\d{1,2}\b|\b\d{1,2}\s+${MONTH}|\b\d{1,2}:\d{2}\b|\$\s?\d[\d,.]*|\b\d[\d,.]*\s?%|\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b|\b\d{2,}(?:[.,]\d+)*\b`,
+  'gi'
+);
+const tokenOf = (t: string) => t.toLowerCase().replace(/\s+/g, ' ').replace(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?/, '$1').trim();
+const valueTokens = (text: string) => [...text.matchAll(VALUE_TOKEN)].map((m) => tokenOf(m[0]));
+/** A claim about the whole of the work that depends on every value in it. */
+const WHOLE_CLAIM = /\bno\s+(?:weekend|working day|holiday)s?\b|\b(?:one|same|single)\s+(?:working\s+)?week\b|\bfits?\s+(?:in|within|into)\b|\b(?:does not|doesn't|never|do not|don't)\s+cross\b|\b(?:all|every)\b[^.]*\b(?:fall|falls|fit|fits|finish|finishes|ends?|within)\b[^.]*\b(?:weeks?|weekend|days?|deadline|budget|capacity)\b|\bon\s+(?:time|schedule|budget)\b|\bwithin\s+(?:the\s+)?(?:budget|deadline|capacity)\b/i;
+
+/**
+ * Whether a dropped line was worked out from what changed (L-403, a client's Cedar Span, 1–2 Dec):
+ * after the delivery moved, Go put back "All steps fall in one working week, so no weekend days are
+ * crossed." next to the revision's "Installation crosses the weekend", and rows dated by the old
+ * delivery. Such a line holds a date, time or figure the revision no longer has, or claims something
+ * of the whole schedule.
+ */
+function workedOutFromChange(after: string): (line: string) => boolean {
+  const kept = new Set(valueTokens(after));
+  return (line: string) => valueTokens(line).some((t) => !kept.has(t)) || WHOLE_CLAIM.test(line);
+}
+
+/**
+ * What a table row is about, without its values: the words of its cells with dates, weekdays and
+ * figures taken out ("| 2 | Inspection | December 8, 2026 | Tuesday |" is "inspection"). '' for a
+ * row of values only.
+ */
+export function rowSubject(line: string): string {
+  if (!isRow(line)) return '';
+  return line
+    .split('|')
+    .map((cell) => cell
+      .toLowerCase()
+      .replace(new RegExp(`\\b${WEEKDAY}\\b`, 'g'), ' ')
+      .replace(new RegExp(`\\b${MONTH}\\s*(?=\\d)`, 'g'), ' ')
+      .replace(/[$€£]?\d[\d,.:/%-]*/g, ' ')
+      .replace(/[^a-z\s'-]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim())
+    .filter((cell) => /[a-z]{3,}/.test(cell))
+    .join(' | ');
 }
 
 /** Words that say something earlier is settled, set aside or open again: what a revision writes about a line it dropped. */
@@ -367,8 +419,12 @@ function settledByRevision(before: string, after: string): (line: string) => boo
     while (i < a.length && !a[i].trim()) i += 1;
     return i < a.length && isRow(a[i]) && !beforeNorm.has(aNorm[i]);
   };
+  // A row the revision wrote anew about the same thing (L-403, Cedar Span: "| 2 | Inspection |
+  // December 8 |" went back beside the new "| 2 | Inspection | December 11 |", in both the Go and
+  // the side-chat paths). By what the row is about, wherever it now stands.
+  const newSubjects = new Set(added.filter(isRow).map(rowSubject).filter(Boolean));
   return (line: string) => {
-    if (isRow(line) && rowReplaced(line)) return true;
+    if (isRow(line) && (rowReplaced(line) || newSubjects.has(rowSubject(line)))) return true;
     const own = contentStems(line);
     const shared = (set: Set<string>) => [...own].filter((w) => set.has(w));
     if (settling.some((set) => {
@@ -449,10 +505,20 @@ export function askedOfStage(
   facts: Parameters<typeof askedOfRecheck>[1],
   versionCreatedAt: string | undefined,
   events: Parameters<typeof briefChangedSince>[0]
-): { asked: string; rewrite: boolean } {
+): { asked: string; rewrite: boolean; changed: boolean } {
   const base = askedOfRecheck(why, facts, versionCreatedAt);
   const brief = briefChangedSince(events, versionCreatedAt);
-  return { asked: brief.asked.length ? `${base} ${brief.asked.join(' ')}` : base, rewrite: brief.rewrite };
+  return {
+    asked: brief.asked.length ? `${base} ${brief.asked.join(' ')}` : base,
+    rewrite: brief.rewrite,
+    // A fact or the brief changed since the version: what it moved is not put back (L-403).
+    changed: base !== why || brief.asked.length > 0,
+  };
+}
+
+/** An instruction that itself sets a date, time or figure ("Move delivery to Thursday, December 10"). */
+export function instructionSetsValue(instruction: string): boolean {
+  return valueTokens(instruction).length > 0;
 }
 
 /**

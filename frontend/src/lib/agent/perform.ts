@@ -36,7 +36,7 @@ import { getArtifact } from '@/lib/supabase/versions';
 import { listRecentRunOutputs } from '@/lib/supabase/agent';
 import { eachPartMeasurements, manuscriptArtifactFor, manuscriptSourceFor, measureStageContent, measuredLines, projectRequirements, stageRequirements, reviewedStage } from '@/lib/workflow/context';
 import { COUNTING_RULE, countWords, isPart, measure, replaceSection, sectionFor, type MeasurableRequirement, describeLengthTarget, wholeLengthTarget } from '@/lib/workflow/measurable';
-import { askedOfStage, describeLines, isChangeNote, keepUnasked, structureDropped } from '@/lib/workflow/preservation';
+import { askedOfStage, describeLines, instructionSetsValue, isChangeNote, keepUnasked, structureDropped } from '@/lib/workflow/preservation';
 import { notRemovedByUser } from '@/lib/workflow/removed-text';
 import { addedClaims, noInventedDetails, suppliedText } from '@/lib/workflow/fact-boundary';
 import { isDone } from '@/lib/workflow/types';
@@ -1216,7 +1216,7 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
         ? askedOfStage(instruction, ctx.project.facts, ctx.bundles[ctx.stage.id]?.versions.at(-1)?.created_at, ctx.loadEvents ? await ctx.loadEvents() : [])
         : null;
       const checked = asked
-        ? await keptAndSupplied(ctx, head, split.body, asked.asked, supersededFactValues(ctx.project.facts, (ctx.project.inherited?.inForce ?? []).filter((r) => !r.exceptedBy).map((r) => r.fact.statement)), asked.rewrite, ctx.stage.id)
+        ? await keptAndSupplied(ctx, head, split.body, asked.asked, supersededFactValues(ctx.project.facts, (ctx.project.inherited?.inForce ?? []).filter((r) => !r.exceptedBy).map((r) => r.fact.statement)), asked.rewrite, ctx.stage.id, asked.changed || instructionSetsValue(instruction))
         : { content: split.body, notes: [] };
       let content = checked.content;
       // The user's own latest version outranks an older fact it changed: a
@@ -1813,7 +1813,8 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
       // the greeting and the sign-off) — never a line stating a replaced value.
       // Not when it was shortening to meet a limit: what went is what was asked.
       const asked = before || measuredFails.length ? null : askedOfStage(why, ctx.project.facts, headVersion?.created_at, ctx.loadEvents ? await ctx.loadEvents() : []);
-      const checked = asked ? await keptAndSupplied(ctx, head, content, asked.asked, superseded, asked.rewrite, target.id) : { content, notes: [] as string[] };
+      // A recheck after a change: what the change moved is not put back (L-403, Cedar Span's Dec 8 row).
+      const checked = asked ? await keptAndSupplied(ctx, head, content, asked.asked, superseded, asked.rewrite, target.id, asked.changed || instructionSetsValue(why)) : { content, notes: [] as string[] };
       content = checked.content;
       if (whole.continued || checked.notes.length) stillUnmet = unmetMeasurementsOf(ctx, target, content);
       // A repair does not undo the user's own latest version either (10 Oct),
@@ -3223,7 +3224,9 @@ async function keptAndSupplied(
   /** The work itself changed since `head` (L-327): nothing of it is put back. */
   rewrite = false,
   /** The stage being revised: the versions it names for other stages are read against the saved ones. */
-  stageId: string = ctx.stage.id
+  stageId: string = ctx.stage.id,
+  /** A fact or the brief changed since `head`: what it moved is not put back (L-403). */
+  changed = false
 ): Promise<{ content: string; notes: string[] }> {
   if (!head.trim() || !content.trim()) return { content, notes: [] };
   const removed = notRemovedByUser(ctx.project.removed_text);
@@ -3231,7 +3234,7 @@ async function keptAndSupplied(
   // out there is its own, whatever value a fact replaced.
   // A note to the user at the end of the earlier version is not a line of it
   // to keep (4 Nov, Lakeside: each removal brought a note back).
-  const kept = keepUnasked(splitUserNote(head).body, content, asked, (line) => leftoverValues(line, superseded, { derivedIn: head }).length === 0 && removed(line) && !isChangeNote(line), rewrite);
+  const kept = keepUnasked(splitUserNote(head).body, content, asked, (line) => leftoverValues(line, superseded, { derivedIn: head }).length === 0 && removed(line) && !isChangeNote(line), rewrite, changed);
   const notes: string[] = [];
   if (kept.restored.length) notes.push(`Kept ${describeLines(kept.restored)}, which the revision dropped without being asked.`);
   if (kept.reported.length) notes.push(`No longer there: ${describeLines(kept.reported, 2)}.`);
