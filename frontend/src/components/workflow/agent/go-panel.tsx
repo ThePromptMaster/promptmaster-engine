@@ -662,7 +662,7 @@ export function GoPanel({
             </div>
           )}
           {queue && showsQueue({ entries: queue.entries.length, active: go.active, pendingStep: Boolean(go.pendingStep), need: Boolean(need), canResume: canResume || Boolean(recorded) }) && (
-            <QuestionQueue entries={queue.entries} offers={queue.offers} onAnswer={queue.onAnswer} />
+            <QuestionQueue entries={queue.entries} offers={queue.offers} onAnswer={queue.onAnswer} viewing={viewing} />
           )}
           {/* "Use my mode on every stage" was here; how PromptMaster thinks is now chosen on the stage itself (26 Nov). */}
           <LatestUpdateCard update={latestUpdate} stageName={shownStage} onOpenStage={onOpenStage} />

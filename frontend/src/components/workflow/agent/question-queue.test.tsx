@@ -121,3 +121,19 @@ describe('findings that say they are resolved, accepted in one press (17 Nov, Se
     expect(onAnswer.mock.calls.every((c) => (c as unknown as [QueueEntry, { kind: string }])[1].kind === 'accept')).toBe(true);
   });
 });
+
+describe('an approval in the queue while an older version of its stage is open (3 Dec second pass)', () => {
+  it('offers to open the current version instead of approving', async () => {
+    const { render, screen, fireEvent } = await import('@testing-library/react');
+    const { QuestionQueue } = await import('./question-queue');
+    const item = { id: 'approval:s:c', kind: 'approval', stageId: 's', stageLabel: 'Schedule', text: 'I approve the schedule', criterionId: 's.approved', holdsUp: [] };
+    const entry = { key: 'k', items: [item] };
+    const onAnswer = vi.fn();
+    const open = vi.fn();
+    render(<QuestionQueue entries={[entry] as never} onAnswer={onAnswer} viewing={{ stageId: 's', shown: 1, current: 2, open }} />);
+    expect(screen.queryByRole('button', { name: /^Approve$/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Open v2/ }));
+    expect(open).toHaveBeenCalled();
+    expect(onAnswer).not.toHaveBeenCalled();
+  });
+});

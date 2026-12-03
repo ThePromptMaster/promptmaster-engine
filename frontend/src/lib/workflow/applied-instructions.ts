@@ -71,10 +71,11 @@ export function appliedInstructions(
 export function withAppliedInstructions<P extends Project>(
   project: P,
   template: Pick<WorkflowTemplate, 'stages'>,
-  bundles: Record<string, StageArtifactBundle> | null | undefined
+  bundles: Record<string, StageArtifactBundle> | null | undefined,
+  events?: Parameters<typeof removedByUser>[2]
 ): P {
   const applied = appliedInstructions(template, bundles);
-  const removed = removedByUser(template, bundles);
+  const removed = removedByUser(template, bundles, events);
   if (!applied.length && !removed.length) return project;
   return {
     ...project,

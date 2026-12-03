@@ -4,6 +4,7 @@ import { choosesSeparateProject, CREATE_LINKED_STEP, createLinkedProject, LINKED
 import { recordStatus } from '@/lib/workflow/record-status';
 import { recordStages } from '@/lib/workflow/record-set';
 import { currentFacts } from '@/lib/workflow/facts';
+import { removedThatRequirementsState } from '@/lib/workflow/removed-text';
 
 import { checkVerdict as checkVerdictOf } from '@/lib/workflow/check-verdict';
 import { carriedKeys, carryThisRun, fixesToCarry, returnWorkToCarry } from '@/lib/agent/manuscript-fixes';
@@ -2144,7 +2145,7 @@ export function useGoLoop(opts: Options) {
    * repair revises it (L-64). Returns the unmet assessment, or null when
    * there is none to act on.
    */
-  const reopenJudged = useCallback(async (title: string, why: string, stageId?: string, stageCheck = false) => {
+  const reopenJudged = useCallback(async (title: string, why: string, stageId?: string, stageCheck = false, extra?: Record<string, unknown>) => {
     const o = latest.current;
     const unmet = objectiveUnmet(o.events);
     // The stage the items are about, when the card names one (18 Nov: a memo's
@@ -2159,7 +2160,7 @@ export function useGoLoop(opts: Options) {
     if (reopen) {
       await appendWorkflowEvent(o.project.id, o.project.user_id, {
         type: 'brief_changed', stage_id: judged.id, actor: 'user', reason: title,
-        payload: { field: 'facts', kind: 'answer', affected: [{ stage_id: judged.id, reason: why }] },
+        payload: { field: 'facts', kind: 'answer', affected: [{ stage_id: judged.id, reason: why }], ...(extra ?? {}) },
       });
     }
     return unmet ?? (reopen ? true : null);
@@ -2194,12 +2195,24 @@ export function useGoLoop(opts: Options) {
       if (abortRef.current) return;
       await pressRef.current.run(async () => {
         try {
+          // A sentence the user removed that their own requirement states is asked back by this press (3 Dec
+          // second pass, Maple Hall: the repair kept it out, as the removal said, and the check passed).
+          const askedBack = opts?.stageCheck && stageId
+            ? removedThatRequirementsState(
+                o.project.removed_text,
+                stageId,
+                currentFacts(o.project.facts).filter((f) => f.kind === 'requirement').map((f) => f.statement)
+              ).slice(0, 4)
+            : [];
           const unmet = opts?.stageCheck
             ? await reopenJudged(
                 FIX_CHECK_REASON,
-                `the check of the current version found ${items.join('; ').slice(0, 800)} — fix that, and keep everything else the brief asks for`,
+                `the check of the current version found ${items.join('; ').slice(0, 800)} — fix that, and keep everything else the brief asks for${
+                  askedBack.length ? `. You asked for this back, removed earlier: ${askedBack.map((x) => `"${x}"`).join(' ')}` : ''
+                }`,
                 stageId,
-                true
+                true,
+                askedBack.length ? { asked_back: askedBack } : undefined
               )
             : await reopenJudged(
                 FIX_OBJECTIVE_REASON,
