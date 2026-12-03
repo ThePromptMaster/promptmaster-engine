@@ -279,7 +279,8 @@ export function StageRail({ template, state, nextSuggestedId, onSelect, approval
                         title={t('rail.doneOpenWhy', { count: openCount })}
                         className="shrink-0 text-label uppercase tracking-wide text-[var(--pm-tertiary)]"
                       >
-                        {t('rail.doneOpen', { count: openCount })}
+                        {/* A stage awaiting the user's approval is not "done" (L-406). */}
+                        {awaitingApproval ? t('progress.stillOpen', { count: openCount }) : t('rail.doneOpen', { count: openCount })}
                       </span>
                     )}
 
