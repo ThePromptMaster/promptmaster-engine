@@ -8,7 +8,7 @@ import { recordsWorkElsewhere } from '@/lib/agent/linked-project';
 import { BRIEF_FIELDS, answeredOnStages, finishedConclusions, leftToGo, onlyFromTheChat, presentationOnly, withGoFacts, type WatchedField } from '@/lib/workflow/brief-change';
 import { decisionsSetAside, setAsideLater, setAsideReason, type SetAsideDecision } from '@/lib/workflow/approvals';
 import { factLine, factsText } from '@/lib/workflow/facts';
-import { replacementOf, rewordedOnly, stagesExtendingSeries, stagesStatingReplaced, stagesUsingFacts, statementsOf } from '@/lib/workflow/fact-dependencies';
+import { replacementOf, rewordedOnly, stagesExtendingSeries, stagesNamedIn, stagesStatingReplaced, stagesUsingFacts, statementsOf } from '@/lib/workflow/fact-dependencies';
 import type { StageArtifactBundle } from '@/lib/workflow/digest';
 import type { NewWorkflowEvent } from '@/lib/supabase/workflow';
 import type { WorkflowState, WorkflowTemplate } from '@/lib/workflow/types';
@@ -140,7 +140,10 @@ export function useBriefChange({
           const extending = added.length ? stagesExtendingSeries(added, written) : [];
           // A draft still stating a value the new fact names as replaced is reopened, read in code (L-396).
           const stating = added.length ? stagesStatingReplaced(added, written) : [];
-          const series = [...extending, ...stating.filter((x) => !extending.some((e) => e.stage_id === x.stage_id))];
+          // A requirement that names stages reopens each of them (L-405, Maple Room: "In both Setup plan and
+          // Final handoff, label that milestone …" reopened only Setup plan).
+          const named = added.length ? stagesNamedIn(added, written) : [];
+          const series = [...extending, ...stating, ...named].filter((x, i, all) => all.findIndex((y) => y.stage_id === x.stage_id) === i);
           const withSeries = <A extends { stage_id: string }>(list: readonly A[]) => [...list, ...series.filter((x) => !list.some((a) => a.stage_id === x.stage_id))];
           // A fact changed or taken out (L-52): what used the old value is in
           // the text. Only those stages reopen, each with the sentence; the

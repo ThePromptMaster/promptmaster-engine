@@ -73,7 +73,9 @@ import { factChangesFromRevision, isNewFact, newFactSource, withMeaningChanges, 
 import { recordFacts, supersedeFact } from '@/lib/supabase/facts';
 import type { ChatContext, ChatMessage } from '@/types';
 import { spentOn, type Spent } from '@/lib/observability/spent';
-import { describeLines, keepUnasked } from '@/lib/workflow/preservation';
+import { describeLines, instructionSetsValue, keepUnasked } from '@/lib/workflow/preservation';
+import { leftoverValues } from '@/lib/workflow/fact-values';
+import { supersededFactValues } from '@/lib/workflow/facts';
 import { notRemovedByUser } from '@/lib/workflow/removed-text';
 import { addedClaims, noInventedDetails, suppliedText, type AddedClaim } from '@/lib/workflow/fact-boundary';
 
@@ -437,7 +439,17 @@ export function useStageChat({
    */
   const checkedRevision = useCallback(
     async (before: string, revised: string, instruction: string, said: readonly string[]) => {
-      const kept = keepUnasked(before, revised, instruction, notRemovedByUser(project.removed_text));
+      // The same guard as Go's (L-403, Cedar Span's "Change it → Apply and record" kept the old Dec 8 row):
+      // a line stating a value a fact replaced is not put back, nor, when the instruction or a fact moves a
+      // value, a line worked out from the old one.
+      const superseded = supersededFactValues(project.facts, (project.inherited?.inForce ?? []).filter((r) => !r.exceptedBy).map((r) => r.fact.statement));
+      const removedByUser = notRemovedByUser(project.removed_text);
+      const kept = keepUnasked(
+        before, revised, instruction,
+        (line) => leftoverValues(line, superseded, { derivedIn: before }).length === 0 && removedByUser(line),
+        false,
+        instructionSetsValue(instruction)
+      );
       const claims = noInventedDetails(project, said)
         ? await addedClaims({ before, after: kept.text, supplied: suppliedText(project, said), instruction, model: project.model })
         : [];

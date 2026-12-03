@@ -15,6 +15,7 @@
 import type { ProjectFact } from '@/types/project';
 import { describeValue, factValues, leftoverMentions, supersededValues, type FactValues } from './fact-values';
 import { replacedClause, withoutPlaces } from './facts';
+import { statedStages } from './stated-stages';
 
 const NUMBER = /\d[\d,]*(?:\.\d+)?/g;
 const WORD = /[a-z]{5,}/g;
@@ -78,7 +79,23 @@ function sentenceCitingSource(text: string, statement: string): string | null {
   return best ? best.slice(0, 300) : null;
 }
 
-function sentenceUsingValues(text: string, statement: string): string | null {
+const NUMBER_WORDS: Record<string, number> = {
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12,
+  fifteen: 15, twenty: 20, thirty: 30, forty: 40, fifty: 50, hundred: 100,
+};
+/**
+ * Number words as figures (L-404, a client's Willow Room reversal, 3 Dec): "Exactly four tables … at most
+ * six people per table" was retired and the plan said "4 tables × 6", so no stage was found to use it.
+ * "one" stays a word: it is too often not a count.
+ */
+export function withDigits(text: string): string {
+  return text.replace(/\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|hundred)\b/gi, (w) => String(NUMBER_WORDS[w.toLowerCase()]));
+}
+
+function sentenceUsingValues(text: string, given: string): string | null {
+  // What the fact stated, not what it said it replaced: "This replaces the three-table limit" is no figure
+  // a stage built on it uses (L-404).
+  const statement = replacedClause(given)?.now ?? given;
   // A date or an amount of money is matched however it is written ("Nov 12",
   // "12 November", "$12.00"), and on its own: "launches Nov 12" uses "Launch
   // date: November 12, 2026" without repeating the year (8 Oct, TeamNotes).
@@ -92,10 +109,10 @@ function sentenceUsingValues(text: string, statement: string): string | null {
     }
     return null;
   }
-  const figures = numbers(statement);
+  const figures = numbers(withDigits(statement));
   const words = [...new Set(statement.toLowerCase().match(WORD) ?? [])];
   for (const sentence of sentences(text)) {
-    const plain = sentence.replace(/,/g, '');
+    const plain = withDigits(sentence).replace(/,/g, '');
     const lower = sentence.toLowerCase();
     if (figures.length) {
       // Every figure of the fact, and at least one of its words, so "7" alone is not a match.
@@ -149,6 +166,26 @@ export function stagesStatingReplaced(added: readonly string[], stages: readonly
     if (!left) return [];
     const fact = left.value.now.replace(/^[-*]\s+/, '').trim();
     return [{ stage_id: stage.stage_id, reason: `It still states ${describeValue(left.value)}, which "${fact}" replaces: "${left.sentence.slice(0, 240)}"` }];
+  });
+}
+
+/**
+ * The stages a new requirement names, each with it (L-405, a client's Maple Room, 3 Dec): "In both
+ * Setup plan and Final handoff, label that milestone 'Room setup complete'" reopened only Setup plan,
+ * and Go asked to approve a Final handoff that still said "Setup finished by". A name of two words or
+ * more is found in any case; a one-word name only as written, not starting the sentence. A statement
+ * that lists the workflow's stages or asks for a new one is about the workflow, not these stages.
+ */
+export function stagesNamedIn(added: readonly string[], stages: readonly StageText[]): { stage_id: string; reason: string }[] {
+  const about = added.filter((statement) => statedStages(statement).length < 2 && !/\b(?:insert|add|create)\b[^.]*\b(?:after|before|between)\b/i.test(statement));
+  const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return stages.flatMap((stage) => {
+    const label = stage.label.trim();
+    if (!label || !stage.text.trim()) return [];
+    const many = label.split(/\s+/).length > 1;
+    const re = many ? new RegExp(`(?<![\\p{L}])${esc(label)}(?![\\p{L}])`, 'iu') : new RegExp(`(?<=[\\p{L},;:"“(]\\s+)${esc(label)}(?![\\p{L}])`, 'u');
+    const statement = about.find((st) => re.test(st));
+    return statement ? [{ stage_id: stage.stage_id, reason: `Your requirement names ${label}: "${statement.slice(0, 240)}"` }] : [];
   });
 }
 
