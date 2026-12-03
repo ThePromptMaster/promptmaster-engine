@@ -1,5 +1,7 @@
 'use client';
 
+import { effectiveTemplate } from '@/lib/workflow/added-stages';
+
 import { useEffect, useMemo, useState } from 'react';
 
 import { useLocale, useT } from '@/lib/i18n/i18n-provider';
@@ -26,6 +28,8 @@ export function VersionInputs({ version }: { version: ArtifactVersion }) {
   const project = useProjectStore((s) => s.project);
   const facts = useProjectStore((s) => s.facts);
   const source = useProjectStore((s) => s.inheritedSource);
+  const template = useProjectStore((s) => s.template);
+  const events = useProjectStore((s) => s.events);
   // Not loaded with the version list: read when the panel opens (it is keyed by version).
   const [fetched, setFetched] = useState<InputsUsed | null | undefined>(undefined);
   const used = version.inputs_used !== undefined ? version.inputs_used : fetched;
@@ -146,6 +150,22 @@ export function VersionInputs({ version }: { version: ArtifactVersion }) {
           </div>
         </>
       )}
+
+      {used?.read_versions?.length ? (
+        <div data-used-stages>
+          {/* The earlier stages' versions this one was made from (L-416, a client's Ticket Stamp: Fact-check v3
+              used Manuscript v2, which Go's run details named and this panel did not). */}
+          <h3 className={head}>{t('evid.readStages')}</h3>
+          <ul className="mt-1 space-y-0.5">
+            {used.read_versions.map((r) => (
+              <li key={r.id} className="flex flex-wrap items-center gap-2">
+                <span aria-hidden className="material-symbols-outlined text-[16px] text-[var(--on-surface-variant)]">{'history_edu'}</span>
+                {(template ? effectiveTemplate(template, events ?? []) : null)?.stages.find((st) => st.id === r.stage)?.label ?? r.stage}{` v${r.number}`}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
 
       <div>
         <h3 className={head}>{t('evid.quotes')}</h3>

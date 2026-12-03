@@ -124,7 +124,7 @@ describe('the full set, in every document export (L-355)', () => {
 
   it('opens with a table of the records, their versions and approvals', () => {
     // Each version a link to the saved version, and whether the record is ready to use (L-378, L-381).
-    expect(doc).toContain('| Record | Current version | Approval | Ready |');
+    expect(doc).toContain('| Record | Version shown | Approval | Ready |');
     expect(doc).toMatch(/\| Committee Recommendation \| \[v3\]\([^)]*v=3\) \| approved on v1 \(an earlier version\) · v3 pending approval \(\[open v1\]\([^)]*v=1\)\) \| Not yet: awaiting approval \|/);
     expect(doc).toMatch(/\| Legal Checklist \| \[v4\]\([^)]*v=4\) \| no approval asked \| Ready \|/);
   });

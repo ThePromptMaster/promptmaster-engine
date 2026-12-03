@@ -28,6 +28,7 @@ export const zh: Record<keyof typeof en, string> = {
   'export.button': '导出',
   'export.markdown': 'Markdown 文档',
   'export.markdownHint': '你到达过的每个阶段，按顺序排列，可直接粘贴。',
+  'export.targetsChosen': "Markdown 和打印显示 {stage} 的 v{version}（当前为 v{current}），其他阶段为当前版本。Word 和 Excel 是现有的成品文档。完整记录包含所有版本。",
   'export.latex': 'LaTeX (.tex)',
   'export.latexWork': '{noun}，公式保持原样，代码逐字保留。',
   'export.latexStages': '你到达过的每个阶段，公式保持原样，代码逐字保留。',

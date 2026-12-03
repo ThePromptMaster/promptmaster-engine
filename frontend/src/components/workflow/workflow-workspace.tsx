@@ -777,6 +777,13 @@ export function WorkflowWorkspace({
     [outstanding, stageId]
   );
 
+  // Stages whose current version's check says no plan can meet the requirements (L-413): no approval is
+  // offered or counted for them until a version can be approved.
+  const blockedStageIds = useMemo(() => new Set(template.stages.filter((s) => {
+    const h = stageBundles[s.id]?.versions.at(-1);
+    return h ? evaluations?.[h.id]?.completeness_status === 'blocked' : false;
+  }).map((s) => s.id)), [template, stageBundles, evaluations]);
+
   // Open stages whose only required item left is the user's approval: said in
   // the header and on the rail, not only in the checklist (2 Oct, item 3).
   const approvalPendingIds = useMemo(() => {
@@ -786,10 +793,10 @@ export function WorkflowWorkspace({
       // production pass, Alder Dock: a repaired Loading Schedule never approved read "Complete").
       const status = state.stages[s.id]?.status;
       if (status !== 'in_progress' && !isDone(status)) continue;
-      if (approvalPending(evaluateStage(template, s.id, context).criteria)) ids.add(s.id);
+      if (approvalPending(evaluateStage(template, s.id, context).criteria) && !blockedStageIds.has(s.id)) ids.add(s.id);
     }
     return ids;
-  }, [template, state, context]);
+  }, [template, state, context, blockedStageIds]);
 
   const nextSuggested = useMemo(
     () => nextSuggestedStage(template, state),
@@ -885,13 +892,18 @@ export function WorkflowWorkspace({
     if (!stage || !chosen || !headVersion || chosen.id === headVersion.id) return null;
     return { stageLabel: stage.label, version: chosen.version_number, current: headVersion.version_number, stageId: stage.id };
   }, [stage, stageVersionList, activeVersionId, headVersion]);
+  // The whole project, every version of every stage: the full record exports this whatever is open (L-415).
+  const exportBase = useMemo(
+    () => ({ project, template, state, events: events ?? [], stages: bundles ?? {}, evaluations: evaluations ?? {} }),
+    [project, template, state, events, bundles, evaluations]
+  );
   const readerBundle = useMemo(() => {
-    const base = { project, template, state, events: events ?? [], stages: bundles ?? {}, evaluations: evaluations ?? {} };
+    const base = exportBase;
     if (!selectedForReader || !stage) return base;
     const own = base.stages[stage.id];
     if (!own) return base;
     return { ...base, stages: { ...base.stages, [stage.id]: { ...own, versions: own.versions.filter((v) => v.version_number <= selectedForReader.version), latest_version: own.versions.at(-1)?.version_number } } };
-  }, [project, template, state, events, bundles, evaluations, selectedForReader, stage]);
+  }, [exportBase, selectedForReader, stage]);
   // Each stage's current version number, for links to saved versions (L-381).
   const currentVersions = useMemo(
     () => Object.fromEntries(Object.entries(stageBundles).flatMap(([id, b]) => (b?.versions.length ? [[id, b.versions.at(-1)!.version_number]] : []))) as Record<string, number>,
@@ -1119,7 +1131,7 @@ export function WorkflowWorkspace({
               versions: finishedVersions(),
               // Approvals still to give, so the list can say it was closed with them pending (L-377).
               ...((() => {
-                const open = userQueue({ template, state, outstanding, bundles: stageBundles, manualChecks: context.manualChecks, routine: project.routine_decisions }).filter((q) => q.kind === 'approval');
+                const open = userQueue({ template, state, outstanding, bundles: stageBundles, manualChecks: context.manualChecks, routine: project.routine_decisions, blocked: blockedStageIds }).filter((q) => q.kind === 'approval');
                 return open.length ? { open_approvals: open.map((q) => `${q.stageLabel}: ${q.text}`.slice(0, 300)) } : {};
               })()),
               ...(checked
@@ -1167,7 +1179,7 @@ export function WorkflowWorkspace({
         setBusy(false);
       }
     },
-    [stage, busy, project, template, onPatchProject, setStageSummary, setStageFigures, stageBundles, evaluation, appendEvent, appendStageVersion, onReload, t, finishedVersions, context.manualChecks, outstanding, state]
+    [stage, busy, project, template, onPatchProject, setStageSummary, setStageFigures, stageBundles, evaluation, appendEvent, appendStageVersion, onReload, t, finishedVersions, context.manualChecks, outstanding, state, blockedStageIds]
   );
 
   /** PM-13: mark the current stage blocked, or lift the block. */
@@ -2603,11 +2615,11 @@ export function WorkflowWorkspace({
         );
     return changeSummary({
       template, state, events: events ?? [], since: shown.since, touched: shown.touched, outcomes, reapprove,
-      queue: project.status === 'finalized' ? [] : userQueue({ template, state, outstanding, bundles: stageBundles, manualChecks: context.manualChecks, routine: project.routine_decisions, kept: keptNow }),
+      queue: project.status === 'finalized' ? [] : userQueue({ template, state, outstanding, bundles: stageBundles, manualChecks: context.manualChecks, routine: project.routine_decisions, kept: keptNow, blocked: blockedStageIds }),
       manualChecks: context.manualChecks,
       sentBehind,
     });
-  }, [briefChange, settled, awaitedDecision, settledOutcomes, template, state, events, stageBundles, evaluations, context, reapprove, outstanding, project.routine_decisions, project.status, keptNow, sentBehind]);
+  }, [briefChange, settled, awaitedDecision, settledOutcomes, template, state, events, stageBundles, evaluations, context, reapprove, outstanding, project.routine_decisions, project.status, keptNow, sentBehind, blockedStageIds]);
   // Each stage's versions in stage order, for "since your last visit" to read what was redone.
   const sinceVersions = useMemo(
     () => Object.fromEntries(template.stages.map((st) => [st.id, (stageBundles[st.id]?.versions ?? []).map((v) => ({ version_number: v.version_number, created_at: v.created_at, source_operation: v.source_operation }))])),
@@ -2623,13 +2635,13 @@ export function WorkflowWorkspace({
       return changeSummary({
         template, state, events: events ?? [], since, touched, reapprove,
         outcomes: changeOutcomes(done, since, template.stages, (id) => stageBundles[id]?.versions ?? [], evaluations, (id) => context.openRows?.[id]?.length ?? 0, systemEvidence),
-        queue: project.status === 'finalized' ? [] : userQueue({ template, state, outstanding, bundles: stageBundles, manualChecks: context.manualChecks, routine: project.routine_decisions, kept: keptNow }),
+        queue: project.status === 'finalized' ? [] : userQueue({ template, state, outstanding, bundles: stageBundles, manualChecks: context.manualChecks, routine: project.routine_decisions, kept: keptNow, blocked: blockedStageIds }),
         manualChecks: context.manualChecks,
         sentBehind,
         writtenSince,
       });
     },
-    [template, state, events, reapprove, stageBundles, evaluations, context, project.status, project.routine_decisions, outstanding, keptNow, sentBehind]
+    [template, state, events, reapprove, stageBundles, evaluations, context, project.status, project.routine_decisions, outstanding, keptNow, sentBehind, blockedStageIds]
   );
   // The latest update, in the Go panel (L-321): what it touched, the tasks since, any blocked check.
   const latestUpdateNow = useMemo(() => {
@@ -2654,7 +2666,7 @@ export function WorkflowWorkspace({
     // A stop on a stage's own table is about its rows already.
     const ownTable = goNeed?.kind === 'decide_rows' || goNeed?.kind === 'triage_findings' ? goNeed.stageId : null;
     return restOfQueue(
-      userQueue({ template, state, outstanding, bundles: stageBundles, manualChecks: context.manualChecks, routine: project.routine_decisions, kept: keptNow }),
+      userQueue({ template, state, outstanding, bundles: stageBundles, manualChecks: context.manualChecks, routine: project.routine_decisions, kept: keptNow, blocked: blockedStageIds }),
       asking
     ).filter((q) => !(ownTable && q.kind === 'finding' && q.stageId === ownTable));
   }, [queueStopHere, goNeed, goStopReason, template, state, outstanding, stageBundles, context.manualChecks, project.routine_decisions, project.status, keptNow]);
@@ -3627,6 +3639,7 @@ export function WorkflowWorkspace({
                 setAskSentOn(from.id);
               }}
               bundle={readerBundle}
+              full={exportBase}
               selected={selectedForReader}
             />
           </div>

@@ -126,6 +126,7 @@ export const hi: Record<keyof typeof en, string> = {
   "evid.added": "जोड़ा गया: {text}",
   "evid.removed": "अब नहीं: {text}",
   "evid.documents": "पढ़े गए दस्तावेज़",
+  "evid.readStages": "जिन पिछले चरणों से यह बना",
   "evid.noDocuments": "कोई दस्तावेज़ नहीं।",
   "evid.quotes": "स्रोतों में मिले उद्धरण",
   "evid.noQuotes": "इस संस्करण का कोई उद्धरण दस्तावेज़ों में शब्दशः नहीं मिला।",

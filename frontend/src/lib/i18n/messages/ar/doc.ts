@@ -28,6 +28,7 @@ export const ar: Record<keyof typeof en, string> = {
   'export.button': 'تصدير',
   'export.markdown': 'مستند Markdown',
   'export.markdownHint': 'كل مرحلة وصلت إليها، بالترتيب، جاهزة للصق.',
+  'export.targetsChosen': "يعرض Markdown والطباعة {stage} عند v{version} (الحالية v{current})، وكل مرحلة أخرى بنسختها الحالية. Word وExcel هما المستند النهائي كما هو. السجل الكامل يحفظ كل النسخ.",
   'export.latex': 'LaTeX (.tex)',
   'export.latexWork': '{noun}، والمعادلات كما كُتبت، والتعليمات البرمجية حرفيًا.',
   'export.latexStages': 'كل مرحلة وصلت إليها، والمعادلات كما كُتبت، والتعليمات البرمجية حرفيًا.',

@@ -22,6 +22,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { downloadBlob, downloadFile } from '@/lib/utils';
 import { deckFromMarkdown, deckToPptx, isDeck } from '@/lib/export/pptx-export';
 import { workbookFrom } from '@/lib/export/xlsx-export';
+import { listEvaluations } from '@/lib/supabase/versions';
 import {
   exportFilename,
   toJson,
@@ -30,12 +31,34 @@ import {
   type ExportBundle,
 } from '@/lib/export/project-export';
 
+/**
+ * The bundle with every saved check of every version (L-415, a client's Cedar Span and Cypress: the full
+ * record lost v2's check, and the v3 check whose findings made v4, because the page holds only the
+ * current versions' checks). The latest check of each version; the page's own when nothing could be read.
+ */
+async function withEveryCheck(b: ExportBundle): Promise<ExportBundle> {
+  try {
+    const all = await listEvaluations(b.project.id);
+    const latest: Record<string, (typeof all)[number]> = {};
+    for (const e of all) if (e.version_id && !latest[e.version_id]) latest[e.version_id] = e;
+    return { ...b, evaluations: { ...latest, ...b.evaluations } };
+  } catch {
+    return b;
+  }
+}
+
 export function ExportMenu({
   bundle,
+  full,
   onExported,
   selected = null,
 }: {
   bundle: ExportBundle;
+  /**
+   * The whole project, every version of every stage (L-415): the full record is the same whichever version
+   * is open, while the documents follow the one chosen.
+   */
+  full?: ExportBundle;
   onExported?: () => void;
   /** The earlier version chosen on the page, exported in its place and said so (L-382). */
   selected?: { stageLabel: string; version: number; current: number; stageId?: string } | null;
@@ -57,7 +80,7 @@ export function ExportMenu({
   async function exportMarkdown() {
     const { markdownWithImageLinks } = await import('@/lib/export/images-export');
     downloadFile(
-      await markdownWithImageLinks(toMarkdown(bundle), bundle.project.data_files),
+      await markdownWithImageLinks(toMarkdown(await withEveryCheck(bundle)), bundle.project.data_files),
       exportFilename(bundle.project, 'md'),
       'text/markdown;charset=utf-8'
     );
@@ -97,7 +120,11 @@ export function ExportMenu({
   }, [manuscript, bundle]);
   async function exportExcel() {
     const { workbookToXlsx } = await import('@/lib/export/xlsx-export');
-    downloadBlob(await workbookToXlsx(sheets), exportFilename(bundle.project, 'md').replace(/\.md$/, '.xlsx'));
+    // Which version and approval each table is, on a sheet of its own (L-415, Cedar Span: the milestone
+    // table had neither). The status lines the document itself carries.
+    const status = [...manuscript.matchAll(/^(?:## (.+)\n\n)?_(v\d+[^_\n]*)_$/gm)].map((m) => [m[1] ?? (bundle.project.title || ''), m[2]]);
+    const about = { name: 'About', rows: [['Project', bundle.project.title || ''], ['Exported', new Date().toISOString().slice(0, 10)], ...(status.length ? [['Record', 'Version and approval'], ...status] : [])] };
+    downloadBlob(await workbookToXlsx([about, ...sheets]), exportFilename(bundle.project, 'md').replace(/\.md$/, '.xlsx'));
     setOpen(false);
   }
 
@@ -117,9 +144,9 @@ export function ExportMenu({
     setOpen(false);
   }
 
-  function exportJson() {
+  async function exportJson() {
     downloadFile(
-      toJson(bundle),
+      toJson(await withEveryCheck(full ?? bundle)),
       exportFilename(bundle.project, 'json'),
       'application/json;charset=utf-8'
     );
@@ -146,6 +173,13 @@ export function ExportMenu({
           role="menu"
           className="absolute end-0 z-20 mt-2 w-[300px] overflow-hidden rounded-xl bg-[var(--surface-container-lowest)] py-1 shadow-[0_2px_4px_rgba(25,28,30,0.06),0_12px_28px_-12px_rgba(25,28,30,0.28)]"
         >
+          {selected && (
+            // What each format exports with an earlier version chosen (L-415, Cedar Span: "Export (v2, chosen)"
+            // and each format did something different without saying so).
+            <p data-export-targets className="px-4 pb-1 pt-2 text-label text-[var(--on-surface-variant)]">
+              {t('export.targetsChosen', { stage: selected.stageLabel, version: selected.version, current: selected.current })}
+            </p>
+          )}
           <button
             role="menuitem"
             onClick={() => void exportMarkdown()}
@@ -225,7 +259,7 @@ export function ExportMenu({
           )}
           <button
             role="menuitem"
-            onClick={exportJson}
+            onClick={() => void exportJson()}
             className="block w-full px-4 py-3 text-start transition-colors hover:bg-[var(--surface-container-low)]"
           >
             <span className="block text-body text-[var(--on-surface)]">{t('export.json')}</span>

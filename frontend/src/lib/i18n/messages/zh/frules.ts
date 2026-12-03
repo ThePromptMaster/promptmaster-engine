@@ -126,6 +126,7 @@ export const zh: Record<keyof typeof en, string> = {
   "evid.added": "新增：{text}",
   "evid.removed": "不再适用：{text}",
   "evid.documents": "读取的文档",
+  "evid.readStages": "据以生成的前序阶段",
   "evid.noDocuments": "没有文档。",
   "evid.quotes": "在来源中找到的引文",
   "evid.noQuotes": "此版本中没有引文能在文档中逐字找到。",

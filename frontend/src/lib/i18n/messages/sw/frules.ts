@@ -126,6 +126,7 @@ export const sw: Record<keyof typeof en, string> = {
   "evid.added": "Imeongezwa: {text}",
   "evid.removed": "Si tena: {text}",
   "evid.documents": "Hati zilizosomwa",
+  "evid.readStages": "Hatua za awali zilizotumika kuiunda",
   "evid.noDocuments": "Hakuna hati.",
   "evid.quotes": "Nukuu zilizopatikana katika vyanzo",
   "evid.noQuotes": "Hakuna nukuu ya toleo hili iliyopatikana neno kwa neno katika hati.",
