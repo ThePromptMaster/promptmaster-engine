@@ -278,7 +278,7 @@ export function GoPanel({
       case 'tick_criterion':
         // The check said a required thing is missing (L-411): fixed first, or approved over it on purpose,
         // with the check's words recorded on the approval.
-        if (option === 'fix' && need.checkIncomplete) return go.fixObjective([need.checkIncomplete], need.stageId);
+        if (option === 'fix' && need.checkIncomplete) return go.fixObjective([need.checkIncomplete], need.stageId, { stageCheck: true });
         if (option === 'approve_anyway' && need.checkIncomplete) {
           await needsActions?.tick(need.criterionId, `Approved over the check, which said ${need.checkIncomplete}.`, need.stageId);
           await resumeUnlessMoreWaits({ criterionIds: [need.criterionId] }, `“${need.label}”`, () => go.go());
