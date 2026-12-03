@@ -95,6 +95,7 @@ export const hi: Record<keyof typeof en, string> = {
   'lu.state.kept': 'जाँचा गया और रखा गया',
   'rv.title': 'समीक्षाएँ',
   'rv.send': 'v{version} समीक्षा के लिए भेजें',
+  'rv.openToSend': "आप v{shown} पढ़ रहे हैं। समीक्षा के लिए भेजने हेतु v{version} खोलें",
   'rv.sendAria': 'संस्करण {version} समीक्षा के लिए भेजें',
   'rv.reviewer': 'समीक्षक का नाम',
   'rv.email': 'उनका ईमेल (वैकल्पिक; देने पर केवल वही खाता उत्तर दे सकता है)',

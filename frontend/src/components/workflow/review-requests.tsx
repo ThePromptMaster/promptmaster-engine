@@ -29,6 +29,7 @@ export function ReviewRequests({
   canSend,
   onCreate,
   onRevoke,
+  viewingOlder = null,
 }: {
   /** The stage's current version: what a new request sends. */
   head: { id: string; version_number: number } | null;
@@ -39,6 +40,8 @@ export function ReviewRequests({
   canSend: boolean;
   onCreate: (input: NewReview) => Promise<ReviewRequest>;
   onRevoke: (id: string) => Promise<void>;
+  /** An earlier version is on screen (L-410): a review is sent of the current version, once it is open. */
+  viewingOlder?: { shown: number; open: () => void } | null;
 }) {
   const t = useT();
   const locale = useLocale();
@@ -87,7 +90,17 @@ export function ReviewRequests({
       <div className="flex flex-wrap items-center gap-3">
         <span aria-hidden className="material-symbols-outlined text-[18px] text-[var(--on-surface-variant)]">{'rate_review'}</span>
         <span className="text-label font-semibold text-[var(--on-surface)]">{t('rv.title')}</span>
-        {canSend && !form && (
+        {canSend && !form && viewingOlder && (
+          <button
+            type="button"
+            data-review-open-current
+            onClick={viewingOlder.open}
+            className="ms-auto rounded-lg bg-[var(--surface-container)] px-3 py-1.5 text-label text-[var(--on-surface)]"
+          >
+            {t('rv.openToSend', { shown: viewingOlder.shown, version: head.version_number })}
+          </button>
+        )}
+        {canSend && !form && !viewingOlder && (
           <button
             type="button"
             data-review-send

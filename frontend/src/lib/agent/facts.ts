@@ -39,6 +39,7 @@ import { actionFor } from './actions';
 import type { OutcomeProof } from './outcome';
 import type { StepOutcome } from './perform';
 import { isFailedEvaluation } from '@/lib/workflow/evaluation-failure';
+import { checkVerdict as sharedCheckVerdict } from '@/lib/workflow/check-verdict';
 
 export interface OutlineFacts {
   artifact: Artifact;
@@ -84,6 +85,9 @@ export interface ManuscriptBrief {
   words: number;
 }
 
+/** Finding categories about how the work reads, not what it says: these never hold up an approval (L-412). */
+const WORDING_ONLY = /^(?:clarity|structure|tone|style|wording|format(?:ting)?|readability|register|voice|length|jargon|plain language|audience)$/i;
+
 export interface EvaluationFacts {
   count: number;
   /** The findings are about the head version, so applying them is meaningful. */
@@ -98,6 +102,24 @@ export interface EvaluationFacts {
   offObjective?: { finding: string };
   /** The check's first finding, to name on an approval asked of a version it flagged (1 Dec, Alder Dock). */
   first?: string;
+  /**
+   * The check of the head says it is incomplete — a requirement it was asked to meet is missing (L-411, a
+   * client's Maple Hall: "the required Gallery B closure statement is missing", and Go still offered
+   * "Approve and resume"). In the check's words.
+   */
+  incomplete?: string;
+  /**
+   * Findings of the head's check about what it says (a source, a figure, a requirement), not its wording
+   * (L-412, Oak Hall: Draft labels v3 was given its routine approval over a flagged discrepancy about
+   * where the label fields come from).
+   */
+  substantive?: number;
+  /**
+   * The check of the head says the work rightly finds no version can meet the requirements as they stand
+   * (L-413, a client's Willow Room: 18 seats for 24 attendees), in the check's words. There is no plan to
+   * approve: the decision is whether to change a constraint or leave it blocked.
+   */
+  blocked?: string;
 }
 
 /** The current draft of a stage that drafts prose. */
@@ -365,9 +387,14 @@ export async function readStageFacts(input: {
     const aboutHead = Boolean(head && latestEvaluation.version_id === head.id);
     const off = aboutHead && (latestEvaluation.alignment_score === 'Low' || latestEvaluation.drift_score === 'High');
     const first = latestEvaluation.findings?.[0];
+    const says = aboutHead && head ? sharedCheckVerdict(latestEvaluation, head.id, stage) : null;
+    const substantive = aboutHead ? (latestEvaluation.findings ?? []).filter((f) => !WORDING_ONLY.test(String(f.category ?? ''))).length : 0;
     facts.evaluationFindings = {
       count: latestEvaluation.findings?.length ?? 0,
       aboutHead,
+      ...(says && /incomplete/.test(says) ? { incomplete: says } : {}),
+      ...(aboutHead && (latestEvaluation.completeness_status ?? '').toLowerCase() === 'blocked' ? { blocked: (latestEvaluation.completeness_reason ?? '').trim() || 'no version can meet the requirements as they stand' } : {}),
+      ...(substantive ? { substantive } : {}),
       ...(latestEvaluation.created_at ? { at: latestEvaluation.created_at } : {}),
       ...(off ? { offObjective: { finding: (first?.summary || latestEvaluation.alignment_explanation || '').slice(0, 400) } } : {}),
       ...(first?.summary ? { first: first.summary.slice(0, 400) } : {}),

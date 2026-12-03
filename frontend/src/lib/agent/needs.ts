@@ -65,6 +65,8 @@ type Need =
        * and it is asked again of what the stage holds now.
        */
       checkedVersionId?: string;
+      /** The check of this version says it is incomplete (L-411): fix it first, or approve anyway on purpose. */
+      checkIncomplete?: string;
       /**
        * Undecided findings on other stages that block finishing (2 Nov, after
        * Sean's 1 Nov recruitment plan: Go asked "I approve this plan" while
@@ -942,6 +944,9 @@ export function requiredWork(input: {
       expected: 'A check of the current version against the objective.',
     };
   }
+  // A routine approval is not given over a check that found the version incomplete, or that found something
+  // wrong with what it says, which Go could not fix here: that is put to the user (L-412, Oak Hall's Draft labels).
+  if (!input.asItStands && findings?.aboutHead && (findings.incomplete || (findings.substantive ?? 0) > 0)) return null;
   return commitRoutine(stage, stageEvaluation, input, can) ?? (input.asItStands ? null : repairRefused(stage, stageEvaluation, input, can));
 }
 
@@ -1169,6 +1174,14 @@ export function needsUser(input: {
       const e = input.earlierChoice;
       return { kind: 'tick_criterion', stageId: e.stageId, criterionId: e.criterionId, label: e.label, authority: 'reserved' };
     }
+    // A plan the check found blocked is not approved as it stands (L-413, a client's Willow Room: "approve
+    // this seating plan as it stands" of a plan that seats 18 of 24). The decision is a constraint.
+    if (facts.evaluationFindings?.blocked) {
+      return {
+        kind: 'answer_question',
+        question: `${stage.label} finds that no plan can meet the requirements as they stand: ${facts.evaluationFindings.blocked.replace(/\.$/, '')}. Do you want to change a constraint (say which, and to what), or leave it blocked? Its approval is asked once a version meets every requirement.`,
+      };
+    }
     // A routine approval reaches the user under "handle them for me" only once
     // Go's check has refused it: the card says what the check said (12 Nov).
     const refusal = authority ? '' : (input.commitRefused ?? []).find((r) => r.criterionId === c.id)?.reason ?? '';
@@ -1183,6 +1196,7 @@ export function needsUser(input: {
           ? { checkFound: { count: facts.evaluationFindings.count, finding: facts.evaluationFindings.first } }
           : {}),
       ...(facts.headVersionId ? { checkedVersionId: facts.headVersionId } : {}),
+      ...(facts.evaluationFindings?.incomplete ? { checkIncomplete: facts.evaluationFindings.incomplete } : {}),
       ...(input.openElsewhere?.length ? { openRows: input.openElsewhere.slice(0, 12) } : {}),
       ...(authority === 'reserved' && facts.approvalSections ? { sections: facts.approvalSections } : {}),
     };
@@ -1296,7 +1310,7 @@ export function needStillHolds(
  * lifts the block and leaves the user on the stage — what the More menu's
  * "Continue this stage" does — without Go resuming.
  */
-export type StuckOption = 'resume' | 'add_data' | 'skip' | 'retry' | 'clear' | 'fix' | 'stop' | 'keep' | 'open' | 'finish' | 'accept_row' | 'reject_row' | 'settle_row';
+export type StuckOption = 'resume' | 'add_data' | 'skip' | 'retry' | 'clear' | 'fix' | 'stop' | 'keep' | 'open' | 'finish' | 'accept_row' | 'reject_row' | 'settle_row' | 'approve_anyway';
 
 /** At most this many ways forward on a stuck card (2 Oct screenshots: five was too many). */
 export const STUCK_OPTIONS_MAX = 3;
@@ -1455,8 +1469,17 @@ export function describeNeed(
         : '';
       const before = ctx.awaitingBefore?.[need.stageId] ?? [];
       const sources = before.length ? t('need.sourcesAwaiting', { list: listWords(before) }) : '';
-      const message = [t('need.approval', { label: word(need.label) }), on ? t('need.approvalOn', { stage: stageLabel(need.stageId), version: on }) : '', sources, sections, failed, why, need.hint ? word(need.hint) : ''].filter(Boolean).join(' ');
+      const incomplete = need.checkIncomplete ? t('need.approvalIncomplete', { says: need.checkIncomplete }) : '';
+      const message = [t('need.approval', { label: word(need.label) }), on ? t('need.approvalOn', { stage: stageLabel(need.stageId), version: on }) : '', sources, sections, incomplete || failed, why, need.hint ? word(need.hint) : ''].filter(Boolean).join(' ');
       const open = need.openRows ?? [];
+      // A required thing missing is fixed first, or the approval is given over it on purpose (L-411).
+      if (need.checkIncomplete && open.length === 0) {
+        const options = [
+          { id: 'fix' as const, label: t('need.fixFirst') },
+          { id: 'approve_anyway' as const, label: t('need.approveAnyway') },
+        ];
+        return { message, action: options[0].label, options };
+      }
       if (open.length === 0) return { message, action: t('need.approveResume') };
       // A finding still undecided elsewhere is named before the approval, and
       // a single one is settled from here first: accepting it may change the

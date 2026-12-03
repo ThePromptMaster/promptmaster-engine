@@ -637,3 +637,16 @@ def test_a_prose_stage_is_not_told_it_is_shown_as_a_table(book_inputs, positioni
     _, user = build_stage_evaluation_prompt(book_inputs, positioning_stage, "Text.", StageDigest())
     assert "displayed to the user as a table" not in user
     assert "LATER STAGES OF THIS WORKFLOW" not in user
+
+
+def test_a_plan_that_rightly_finds_no_plan_is_blocked_not_incomplete(book_inputs, positioning_stage, book_digest):
+    """L-413 (3 Dec, Willow Room): 18 seats for 24 attendees, said so; the decision is a constraint, not an approval."""
+    _system, user = build_stage_evaluation_prompt(book_inputs, positioning_stage, "Some text", book_digest, [])
+    assert '"status": "complete|incomplete|blocked"' in user
+    assert "Completeness is \"blocked\" only when the artifact rightly finds" in user
+    parsed = parse_stage_evaluation({
+        "alignment": {"score": "High", "explanation": "x"}, "drift": {"score": "Low", "explanation": "x"},
+        "clarity": {"score": "High", "explanation": "x"},
+        "completeness": {"status": "blocked", "reason": "3 tables of 6 seat 18 of 24 attendees."},
+    })
+    assert parsed.evaluation.completeness.status == "blocked"

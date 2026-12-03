@@ -278,8 +278,13 @@ class DimensionScore(BaseModel):
 
 
 class CompletenessResult(BaseModel):
-    """Structural completeness judgment for an iteration's output."""
-    status: Literal["complete", "incomplete"]
+    """Structural completeness judgment for an iteration's output.
+
+    "blocked" (L-413, 3 Dec, a client's Willow Room): the work rightly finds that the requirements cannot
+    all be met with what is available (18 seats for 24 attendees) and says so. It is a finding, not a plan
+    to approve; nothing a revision does can make it complete.
+    """
+    status: Literal["complete", "incomplete", "blocked"]
     reason: str = Field(default="", description="Short explanation when incomplete.")
 
 
