@@ -122,6 +122,7 @@ export const ar: Record<keyof typeof en, string> = {
   'tb.skip': 'تخطٍّ',
   'cl.required': 'مطلوب',
   'cl.approvesVersion': 'يسجّل التحديد موافقتك على الإصدار {n}.',
+  'cl.openToApprove': "أنت تقرأ v{shown}. افتح v{n} لاعتمادها",
   'cl.majorOpen': 'ما زالت هناك ملاحظة جوهرية مفتوحة: {list}. الموافقة تبقيها مفتوحة. اذكر السبب، وسيُسجَّل مع موافقتك.',
   'cl.approveAnyway': 'وافق بهذا السبب',
   'cl.notYet': 'ليس بعد',

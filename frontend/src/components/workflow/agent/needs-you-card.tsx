@@ -15,6 +15,7 @@ import { DecisionChoices } from './decision-options';
  * Resume is hidden while it shows, so Resume can never re-trip the same stop.
  */
 export function NeedsYouCard({
+  viewingOlder = null,
   need,
   stageLabel,
   onAction,
@@ -75,6 +76,11 @@ export function NeedsYouCard({
   /** Clear the need and resume. Rejects with a message the card shows. A stuck stage says which of its options was chosen. */
   onAction: (option?: StuckOption, note?: string) => Promise<void>;
   context?: NeedContext;
+  /**
+   * An earlier version of the stage this approval is for is on screen (L-410): the card sends the
+   * reviewer to the current version rather than approving one they are not reading.
+   */
+  viewingOlder?: { shown: number; current: number; open: () => void } | null;
 }) {
   const t = useT();
   const locale = useLocale();
@@ -187,7 +193,17 @@ export function NeedsYouCard({
           />
         </label>
       )}
-      {options ? (
+      {need.kind === 'tick_criterion' && viewingOlder ? (
+        <div className="mt-3 flex flex-wrap items-center gap-3" data-open-current-card>
+          <button
+            type="button"
+            onClick={viewingOlder.open}
+            className="rounded-lg bg-[var(--pm-primary)] px-4 py-2 text-title text-[var(--on-primary)]"
+          >
+            {t('cl.openToApprove', { shown: viewingOlder.shown, n: viewingOlder.current })}
+          </button>
+        </div>
+      ) : options ? (
         <div className="mt-3 flex flex-wrap items-center gap-3">
           {options.map((o, i) => (
             <button

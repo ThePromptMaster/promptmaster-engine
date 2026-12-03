@@ -122,6 +122,7 @@ export const zh: Record<keyof typeof en, string> = {
   'tb.skip': '跳过',
   'cl.required': '必需',
   'cl.approvesVersion': '勾选后将记录你对版本 {n} 的批准。',
+  'cl.openToApprove': "您正在阅读 v{shown}。打开 v{n} 以批准它",
   'cl.majorOpen': '仍有重大问题未解决：{list}。批准后它仍未解决。请说明原因，原因将与你的批准一起记录。',
   'cl.approveAnyway': '按此原因批准',
   'cl.notYet': '暂不',

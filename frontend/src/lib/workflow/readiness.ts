@@ -25,7 +25,9 @@ export function overallStatus(input: {
   if (input.repairFailed) return 'repair_failed';
   if (input.outstanding.some((i) => i.kind === 'stale_stage')) return 'stale_dependency';
   if (input.waitingOnUser) return 'needs_decision';
-  if (input.allStagesDone && !input.outstanding.some(blocksCompletion)) return finished();
+  // Not "Complete" while a check of the current version says it falls short (L-408, a client's one-stage
+  // Cedar Span: v2 read "Complete" after its own check marked it incomplete).
+  if (input.allStagesDone && !input.outstanding.some(blocksCompletion) && !input.outstanding.some((i) => i.kind === 'check_says')) return finished();
   return 'in_progress';
 }
 

@@ -874,6 +874,11 @@ export function WorkflowWorkspace({
     [stage, stageBundles]
   );
   const headVersion = useMemo(() => stageVersionList.at(-1) ?? null, [stageVersionList]);
+  // An earlier version of this stage on screen (L-410): approving, and sending for review, wait for the current one.
+  const viewedOlder = useMemo(() => {
+    const shown = stageVersionList.find((v) => v.id === activeVersionId);
+    return shown && headVersion && shown.id !== headVersion.id ? { shown: shown.version_number, current: headVersion.version_number } : null;
+  }, [stageVersionList, activeVersionId, headVersion]);
   // The reader and the exports read the version chosen on the page, when it is an earlier one (L-382).
   const selectedForReader = useMemo(() => {
     const chosen = stageVersionList.find((v) => v.id === activeVersionId);
@@ -2749,13 +2754,18 @@ export function WorkflowWorkspace({
   // stuck, and may the stage be skipped (2 Oct, item 9).
   const currentStageDef = getStage(template, state.current_stage_id);
   const blockedNow = state.stages[state.current_stage_id]?.blocked;
+  const currentBlocked = (() => {
+    const h = currentStageDef ? stageBundles[currentStageDef.id]?.versions.at(-1) : undefined;
+    return (h ? evaluations?.[h.id]?.completeness_status : null) === 'blocked';
+  })();
   const goNeedContext = {
     blockInputs: blockedNow
       ? inputsChanged(blockedNow.inputs, stageInputs(project, stageBundles[state.current_stage_id]?.versions.at(-1)?.id))
       : null,
     canSkip: Boolean(currentStageDef?.transitions.allow_skip && currentStageDef.transitions.default_next),
     // An approval given on an earlier version is open again (L-362): Go's question offers it.
-    openApprovals: (currentStageDef?.exit_criteria ?? [])
+    // A blocked plan offers no approval (L-413): its check says no version can meet the requirements yet.
+    openApprovals: currentBlocked ? [] : (currentStageDef?.exit_criteria ?? [])
       .filter((c) => c.check === 'manual' && !context.manualChecks?.[c.id])
       .map((c) => ({ id: c.id, label: c.label })),
     versionOf: Object.fromEntries(Object.entries(stageBundles).flatMap(([id, b]) => (b?.versions.length ? [[id, b.versions.at(-1)!.version_number]] : []))),
@@ -3697,6 +3707,7 @@ export function WorkflowWorkspace({
             approvals={stage.exit_criteria.filter((c) => c.check === 'manual' && c.authority !== 'delegable').map((c) => ({ id: c.id, label: c.label }))}
             rows={reviewsForStage(reviews, stage.id)}
             canSend={Boolean(appendStageVersion) && project.status !== 'finalized'}
+            viewingOlder={viewedOlder ? { shown: viewedOlder.shown, open: () => setActiveVersionId(null) } : null}
             onCreate={async (input) => {
               if (!headVersion) throw new Error(tr('wserr.noChange'));
               const made = await createReviewRequest(project, {
@@ -3734,6 +3745,7 @@ export function WorkflowWorkspace({
           {isCurrent && appendStageVersion && project.status !== 'finalized' && !isQuickAnswer(template) && (
             <GoPanel
               go={go}
+              viewing={viewedOlder && stage ? { stageId: stage.id, ...viewedOlder, open: () => setActiveVersionId(null) } : null}
               folderChoice={(id) => {
                 const mismatch = project.inherited?.mismatches.find((m) => m.conflict.id === id);
                 return mismatch ? <MismatchChoice mismatch={mismatch} userId={project.user_id} projectId={project.id} onDone={() => onReload?.()} /> : null;
@@ -4207,6 +4219,9 @@ export function WorkflowWorkspace({
               approvers={stage ? Object.fromEntries(stage.exit_criteria.map((c) => [c.id, approverFor(stage, c, [project.objective, project.constraints].filter(Boolean).join('\n'))])) : {}}
               openMajors={openMajorFindings(outstanding)}
               headVersion={stageBundles[stageId]?.versions.at(-1)?.version_number}
+              // The version on screen, when it is an earlier one: approving waits for the current one (L-410).
+              viewingVersion={viewedOlder?.shown}
+              onOpenCurrent={() => setActiveVersionId(null)}
               openElsewhere={finishHere ? blockingElsewhere.length : 0}
               onTakeBack={project.status === 'finalized' ? undefined : (id) =>
                 void appendEvent({

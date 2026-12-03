@@ -130,7 +130,7 @@ _RESPONSE_SHAPE = """{
   "alignment": {"score": "High|Medium|Low (High is good)", "explanation": "one sentence"},
   "drift": {"score": "Low|Medium|High (Low is good)", "explanation": "one sentence naming the axis or axes it drifted on"},
   "clarity": {"score": "High|Medium|Low (High is good)", "explanation": "one sentence"},
-  "completeness": {"status": "complete|incomplete", "reason": "one short sentence (empty string if complete)"},
+  "completeness": {"status": "complete|incomplete|blocked", "reason": "one short sentence (empty string if complete)"},
   "interpretation": {"label": "Why this works|What to improve", "bullets": ["...", "...", "..."]},
   "findings": [
     {"id": "f1", "category": "...", "summary": "one line — what is wrong", "suggested_change": "one line — what to do"}
@@ -307,7 +307,11 @@ def build_stage_evaluation_prompt(
         "",
         "Score alignment, drift and clarity as Low/Medium/High with one sentence "
         "each; judge completeness — against what THIS stage was asked to produce, never against the "
-        "final deliverable's format or the results later stages will produce; give 3-4 plain-English interpretation bullets; "
+        "final deliverable's format or the results later stages will produce. Completeness is \"blocked\" only "
+        "when the artifact rightly finds that the stated requirements cannot all be met with what is available "
+        "(for example 18 seats for 24 attendees) and says so instead of giving a plan: the reason names the "
+        "shortfall; such an artifact is correct, not incomplete, and is not a plan to approve. Give 3-4 "
+        "plain-English interpretation bullets; "
         "list the concrete findings; and return one corrective recommendation if a "
         "threshold was crossed, otherwise null.",
         "",

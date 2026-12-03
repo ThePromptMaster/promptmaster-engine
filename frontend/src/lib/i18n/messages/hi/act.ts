@@ -122,6 +122,7 @@ export const hi: Record<keyof typeof en, string> = {
   "tb.skip": "छोड़ें",
   "cl.required": "आवश्यक",
   "cl.approvesVersion": "टिक करने से संस्करण {n} पर आपकी स्वीकृति दर्ज होती है।",
+  "cl.openToApprove": "आप v{shown} पढ़ रहे हैं। स्वीकृत करने के लिए v{n} खोलें",
   "cl.majorOpen": "एक बड़ी समस्या अब भी खुली है: {list}। स्वीकृति देने पर यह खुली रहेगी। कारण बताएँ; वह आपकी स्वीकृति के साथ दर्ज होगा।",
   "cl.approveAnyway": "इस कारण के साथ स्वीकृति दें",
   "cl.notYet": "अभी नहीं",

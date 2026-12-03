@@ -122,6 +122,7 @@ export const sw: Record<keyof typeof en, string> = {
   'tb.skip': 'Ruka',
   'cl.required': 'inahitajika',
   'cl.approvesVersion': 'Kuweka alama kunarekodi idhini yako kwenye toleo la {n}.',
+  'cl.openToApprove': "Unasoma v{shown}. Fungua v{n} ili uiidhinishe",
   'cl.majorOpen': 'Hoja kubwa bado iko wazi: {list}. Kuidhinisha kunaiacha wazi. Sema sababu; itarekodiwa pamoja na idhini yako.',
   'cl.approveAnyway': 'Idhinisha kwa sababu hii',
   'cl.notYet': 'Bado',

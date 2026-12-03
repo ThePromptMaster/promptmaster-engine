@@ -81,6 +81,13 @@ interface Props {
    * pass, 28 Nov: on a finished Committee in Re-approve, Decline needed "Edit this stage" first).
    */
   reapprovable?: boolean;
+  /**
+   * The version on screen when it is an earlier one than the stage holds (L-410): approvals are given on
+   * the version the reviewer is reading, so they wait until the current one is opened.
+   */
+  viewingVersion?: number;
+  /** Opens the current version, from the button that replaces an approval while an earlier one is read. */
+  onOpenCurrent?: () => void;
 }
 
 /**
@@ -175,6 +182,8 @@ function ApprovalChanges({ v, byGo = false, criterionId }: { v: ApprovedVersion;
  * optional.
  */
 export function ExitCriteriaChecklist({
+  viewingVersion,
+  onOpenCurrent,
   criteria,
   manualIds = new Set(),
   onToggleManual,
@@ -225,23 +234,27 @@ export function ExitCriteriaChecklist({
   // open is the user's say-so. Said in words, because "complete" beside an
   // unticked required box read as a contradiction (1 Oct, item 7).
   const approvalPending = isApprovalPending(withKind.map((r) => ({ ...r.c, manual: r.manual })));
+  // An earlier version is on screen: nothing is approved from here until the current one is opened (L-410,
+  // a client's Oak Hall, Maple Room and Birch Studio: the box said it would approve v4 while v3 was read).
+  const viewingOlder = viewingVersion !== undefined && headVersion !== undefined && viewingVersion !== headVersion;
+  const locked = readOnly || viewingOlder;
 
   const row = ({ c, manual }: { c: CriterionResult; manual: boolean }) => {
     const Row = manual ? 'label' : 'div';
     // A decision still to make, with the options the stage puts to the user:
     // choosing one gives the approval, so the bare box does not.
-    const offer = manual && !c.satisfied && !readOnly && c.authority !== 'delegable' && onDecide ? offers[c.id] : undefined;
+    const offer = manual && !c.satisfied && !locked && c.authority !== 'delegable' && onDecide ? offers[c.id] : undefined;
     const choosing = Boolean(offer && !offer.loading && offer.options.length);
     return (
       <li key={c.id} id={manual ? `approval-${c.id}` : undefined} data-approval-target={manual ? c.id : undefined} tabIndex={manual ? -1 : undefined}>
-        <Row className={`flex items-start gap-2.5 text-body ${manual && !readOnly ? 'cursor-pointer' : ''}`}>
+        <Row className={`flex items-start gap-2.5 text-body ${manual && !locked ? 'cursor-pointer' : ''}`}>
           {manual && c.declined ? (
             <span aria-hidden className="material-symbols-outlined mt-px text-[18px] text-[var(--pm-tertiary)]">{'cancel'}</span>
           ) : manual ? (
             <input
               type="checkbox"
               checked={c.satisfied}
-              disabled={readOnly || choosing}
+              disabled={locked || choosing}
               onChange={(e) => {
                 // Met because it does not apply: unticking says it does, and puts it back to you.
                 if (!e.target.checked && c.notApplicable !== undefined) onDoesApply?.(c.id);
@@ -320,7 +333,7 @@ export function ExitCriteriaChecklist({
                 {c.declined.by ? ` ${t('cl.declinedBy', { by: c.declined.by })}` : ''}
                 {c.declined.via === 'review' ? ` ${t('cl.declinedReview')}` : ''}
                 {c.declined.note ? ` — ${c.declined.note}` : ''}
-                {!readOnly && onUndoDecline && c.declined.via === 'project' && (
+                {!locked && onUndoDecline && c.declined.via === 'project' && (
                   <button
                     type="button"
                     onClick={(e) => {
@@ -337,7 +350,7 @@ export function ExitCriteriaChecklist({
             {/* Also on a re-approval (28 Nov, Northline: approved v3, now v5): the new text can be declined. */}
             {/* On the stage being worked too (L-377, 29 Nov, Sean's Copper Fern: "I had to uncheck the earlier
                 approval before ticking it again"): one press approves the version now current. */}
-            {manual && olderApprovals[c.id] && (readOnly ? reapprovable : !c.satisfied) && !c.declined && c.authority !== 'delegable' && declining !== c.id && (
+            {manual && olderApprovals[c.id] && (locked ? (reapprovable && !viewingOlder) : !c.satisfied) && !c.declined && c.authority !== 'delegable' && declining !== c.id && (
               <button
                 type="button"
                 data-reapprove-now
@@ -351,7 +364,7 @@ export function ExitCriteriaChecklist({
                 {t('cl.approveVersion', { version: olderApprovals[c.id].current })}
               </button>
             )}
-            {manual && (!c.satisfied || olderApprovals[c.id]) && !c.declined && (!readOnly || (reapprovable && olderApprovals[c.id])) && onDecline && c.authority !== 'delegable' && declining !== c.id && (
+            {manual && (!c.satisfied || olderApprovals[c.id]) && !c.declined && (!locked || ((reapprovable && !viewingOlder) && olderApprovals[c.id])) && onDecline && c.authority !== 'delegable' && declining !== c.id && (
               <button
                 type="button"
                 data-decline
@@ -370,7 +383,7 @@ export function ExitCriteriaChecklist({
             {c.satisfied && c.notApplicable !== undefined && (
               <span data-not-applicable className="mt-0.5 block text-label leading-snug text-[var(--on-surface-variant)]">
                 {t('cl.notApplicable', { quote: c.notApplicable })}
-                {!readOnly && onDoesApply && (
+                {!locked && onDoesApply && (
                   <button
                     type="button"
                     onClick={(e) => {
@@ -392,8 +405,18 @@ export function ExitCriteriaChecklist({
             {!c.satisfied && c.hint && (
               <span className="mt-0.5 block text-label leading-snug text-[var(--on-surface-variant)]">{templateWord(locale, c.hint)}</span>
             )}
-            {manual && !c.satisfied && !readOnly && c.authority !== 'delegable' && headVersion !== undefined && (
+            {manual && !c.satisfied && !locked && c.authority !== 'delegable' && headVersion !== undefined && (
               <span data-approves-version className="mt-0.5 block text-label leading-snug text-[var(--on-surface-variant)]">{t('cl.approvesVersion', { n: headVersion })}</span>
+            )}
+            {manual && !c.satisfied && viewingOlder && !readOnly && onOpenCurrent && (
+              <button
+                type="button"
+                data-open-current
+                onClick={(e) => { e.preventDefault(); onOpenCurrent(); }}
+                className="mt-1 block rounded-lg bg-[var(--surface-container-high)] px-2.5 py-1 text-label text-[var(--pm-primary)] hover:bg-[var(--surface-container-highest)]"
+              >
+                {t('cl.openToApprove', { shown: viewingVersion!, n: headVersion! })}
+              </button>
             )}
           </span>
         </Row>

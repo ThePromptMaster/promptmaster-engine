@@ -1537,10 +1537,24 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
         instruction: ctx.step.rationale || 'Go mode decided the routine findings.',
         model: res.model_used || ctx.project.model,
         mode: modeForStage(ctx.project, ctx.stage),
-        change_summary: `Go mode decided ${applied.length} routine finding${applied.length === 1 ? '' : 's'}; ${r.material.length} left for you.`,
+        // Each finding Go could decide only because a fact of the user's settles it is named with that fact and
+        // its severity (L-414, a client's Cedar Span: a Major finding left for the user was accepted among six,
+        // and the timeline did not say why Go had the authority).
+        change_summary: `Go mode decided ${applied.length} routine finding${applied.length === 1 ? '' : 's'}; ${r.material.length} left for you.${
+          recorded.length
+            ? ` ${recorded.map((d) => {
+                const row = items.find((i) => i.id === d.id);
+                return `${d.id}${row?.severity === 'major' ? ' (Major)' : ''} accepted because your recorded fact decides it${d.reason ? `: ${d.reason.replace(/^Carries out what you already decided:\s*/i, '')}` : ''}`;
+              }).join('; ').slice(0, 900)}.`
+            : ''
+        }`,
       });
       const versionId = (created as { id?: unknown } | null)?.id;
-      const decided = items.filter((i) => applied.includes(i.id)).map((i) => `${(r.schema.statuses ?? []).find((s) => s.value === i.status)?.label ?? i.status}: ${(i.finding ?? i.text ?? i.id).slice(0, 120)}`);
+      const decided = items.filter((i) => applied.includes(i.id)).map((i) => {
+        const label = (r.schema.statuses ?? []).find((s) => s.value === i.status)?.label ?? i.status;
+        const why = recorded.some((d) => d.id === i.id) && i.reason ? ` — ${String(i.reason).slice(0, 200)}` : '';
+        return `${label}${i.severity === 'major' ? ' (Major)' : ''}: ${(i.finding ?? i.text ?? i.id).slice(0, 120)}${why}`;
+      });
       return done(key, {
         status: 'succeeded', toolsUsed: ['model'],
         changes: { ...(typeof versionId === 'string' ? { version_ids: [versionId] } : {}), items_triaged: applied },

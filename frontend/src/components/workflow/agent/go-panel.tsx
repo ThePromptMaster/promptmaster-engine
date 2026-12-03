@@ -93,6 +93,7 @@ export interface NeedsActions {
 }
 
 export function GoPanel({
+  viewing = null,
   folderChoice,
   go,
   stageLabel,
@@ -119,6 +120,8 @@ export function GoPanel({
   recordedDecision = null,
   onDismissRecorded,
 }: {
+  /** An earlier version of a stage on screen (L-410): its approval is given from the current version only. */
+  viewing?: { stageId: string; shown: number; current: number; open: () => void } | null;
   go: ReturnType<typeof useGoLoop>;
   /**
    * The decision just recorded, said here because the page moves on with Go (L-275; 22 Nov,
@@ -273,6 +276,14 @@ export function GoPanel({
         await go.go();
         return;
       case 'tick_criterion':
+        // The check said a required thing is missing (L-411): fixed first, or approved over it on purpose,
+        // with the check's words recorded on the approval.
+        if (option === 'fix' && need.checkIncomplete) return go.fixObjective([need.checkIncomplete], need.stageId);
+        if (option === 'approve_anyway' && need.checkIncomplete) {
+          await needsActions?.tick(need.criterionId, `Approved over the check, which said ${need.checkIncomplete}.`, need.stageId);
+          await resumeUnlessMoreWaits({ criterionIds: [need.criterionId] }, `“${need.label}”`, () => go.go());
+          return;
+        }
         // A finding still undecided elsewhere is settled first; Go then asks
         // for the approval again of the work as it now stands (2 Nov).
         if ((option === 'accept_row' || option === 'reject_row') && need.openRows?.length === 1 && needsActions?.decideRow) {
@@ -524,6 +535,7 @@ export function GoPanel({
           {need && (
             <NeedsYouCard
               key={`${need.kind}:${go.run?.id}`} need={need} stageLabel={shownStage} onAction={act} context={needContext}
+              viewingOlder={need.kind === 'tick_criterion' && viewing && viewing.stageId === need.stageId ? viewing : null}
               onCarryOn={need.kind === 'tick_criterion' && canResume && otherWork?.(need.stageId) ? () => void go.go() : undefined}
               nothingElse={need.kind === 'tick_criterion' && canResume && !otherWork?.(need.stageId)}
               meanwhile={need.kind === 'tick_criterion' ? meanwhileFor?.(need.stageId) ?? null : null}
