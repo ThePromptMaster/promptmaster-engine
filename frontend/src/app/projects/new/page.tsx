@@ -26,6 +26,7 @@ import { DraftStatus, type DraftSaveState } from '@/components/projects/draft-st
 import { recordFacts, type NewFact } from '@/lib/supabase/facts';
 import { assumedByModel } from '@/lib/workflow/facts';
 import { designFromTemplate, templateFromDesign } from '@/lib/workflow/custom';
+import { approvalsFromText, designFromStages, keepsStatedStages, statedStages } from '@/lib/workflow/stated-stages';
 import { validateTemplate } from '@/lib/workflow/validate';
 import { AutoGrowTextarea } from '@/components/shared/auto-grow-textarea';
 import { api } from '@/lib/api/client';
@@ -372,7 +373,7 @@ export default function NewProjectPage() {
   const opening = objective.trim() || (attachedNames.length ? t('start.attachedOnly', { names: attachedNames.join(', ') }) : '');
 
   /** A recommended setup for the ask (or the conversation's brief), without applying it. */
-  async function suggestSetup(given?: { question: string; answer: string }[], from?: { objective: string; material: string; audience?: string }) {
+  async function suggestSetup(given?: { question: string; answer: string }[], from?: { objective: string; material: string; audience?: string; stages?: string[]; approvals?: string[] }) {
     const ask = from?.objective ?? objective;
     const brought = setupMaterial(from?.material ?? '', material, CONTEXT_REQUEST_CHARS);
     // A workflow designed for this work is the default (Sean, 23 Oct: "the
@@ -388,6 +389,10 @@ export default function NewProjectPage() {
     // (28 Nov, Sean's Juniper: "two independently viewable versioned records" was typed, and only
     // attached files were read for several deliverables, L-344).
     const typed = [ask, brought].filter((part) => part.trim()).join('\n\n');
+    // The stages the request sets out itself, and the approvals it requires: the workflow keeps them,
+    // whatever the request's size (L-400, the client's Cedar Span and Birch Room).
+    const stated = from?.stages?.length ? from.stages : statedStages(typed);
+    const wanted = from?.approvals?.length ? from.approvals : stated.length ? approvalsFromText(typed, stated) : [];
     const [{ suggestion }, design] = await Promise.all([
       api.generateSetup({
         objective: ask.trim(),
@@ -397,7 +402,7 @@ export default function NewProjectPage() {
         web_access: 'on',
       }),
       // Emails to a list are the Outreach workflow as it stands: nothing is designed for them (26 Nov).
-      sizing.then((size) => ((size?.outreach && templateFor('email_outreach')) || (oneStageFor(size, typed) && templateFor('quick')) ? null : designFor(ask, brought, given, designDepth(size) ?? (size?.depth === 'concise' ? 'standard' : undefined)))),
+      sizing.then((size) => ((size?.outreach && templateFor('email_outreach')) || (oneStageFor(size, typed) && templateFor('quick')) ? null : designFor(ask, brought, given, designDepth(size) ?? (size?.depth === 'concise' ? 'standard' : undefined), stated, wanted))),
     ]);
     const sized = await sizing;
     const picked = templateFor(suggestion.workflow);
@@ -437,22 +442,39 @@ export default function NewProjectPage() {
    * outrageous"). Null when the design fails or does not pass the checks
    * every workflow must — the standard recommendation stands then.
    */
-  async function designFor(ask: string, brought: string, given?: { question: string; answer: string }[], depth?: 'standard' | 'full') {
+  async function designFor(
+    ask: string,
+    brought: string,
+    given?: { question: string; answer: string }[],
+    depth?: 'standard' | 'full',
+    stages: string[] = [],
+    approvals: string[] = []
+  ) {
+    const suffix = crypto.randomUUID().replace(/-/g, '').slice(0, 10);
+    // The stages the user set, built in code when the design could not keep them (L-400): never the
+    // five-stage Single output in their place.
+    const fromStages = () => {
+      const template = templateFromDesign(designFromStages(stages, approvals, ask), suffix);
+      return validateTemplate(template).length ? null : { ...template, id: `${DESIGNED}${suffix}` };
+    };
     try {
       const answers = (given ?? []).map((a) => `${a.question} ${a.answer}`).join('\n');
       const description = [ask.trim(), answers, brought].filter(Boolean).join('\n\n').slice(0, DESIGN_BRIEF_MAX);
       // A new project has Web access on: stages that need current facts search and cite (24 Oct).
-      const { workflow } = await api.generateWorkflow({ description, objective: ask.trim().slice(0, DESIGN_BRIEF_MAX), web_access: 'on', ...(depth ? { depth } : {}) });
-      const suffix = crypto.randomUUID().replace(/-/g, '').slice(0, 10);
+      const { workflow } = await api.generateWorkflow({
+        description, objective: ask.trim().slice(0, DESIGN_BRIEF_MAX), web_access: 'on', ...(depth ? { depth } : {}),
+        ...(stages.length ? { stages, approvals } : {}),
+      });
       const template = templateFromDesign(workflow, suffix);
-      if (validateTemplate(template).length) return null;
+      if (validateTemplate(template).length) return stages.length ? fromStages() : null;
+      if (stages.length && !keepsStatedStages(template, stages, approvals)) return fromStages();
       return { ...template, id: `${DESIGNED}${suffix}` };
     } catch {
-      return null;
+      return stages.length ? fromStages() : null;
     }
   }
 
-  async function recommend(given?: { question: string; answer: string }[], from?: { objective: string; material: string; audience?: string }) {
+  async function recommend(given?: { question: string; answer: string }[], from?: { objective: string; material: string; audience?: string; stages?: string[]; approvals?: string[] }) {
     setWorking('setup');
     setError(null);
     try {

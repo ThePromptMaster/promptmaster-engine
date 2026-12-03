@@ -296,3 +296,33 @@ def test_a_request_that_requires_an_approval_is_never_the_one_stage_workflow():
     assert at_least_standard(SizeResponse(depth="concise", reason="short memo", by="model"), brief).depth == "standard"
     assert not requires_approval("Show the approved budget in a short memo.")
     assert at_least_standard(SizeResponse(depth="concise", reason="short memo", by="model"), "Draft a short memo.").depth == "concise"
+
+
+# ── L-400 (3 Dec, the client's Cedar Span and Birch Room) ─────────────────────────────────────────────
+
+from promptmaster.request_size import SizeResponse, requires_approval, stated_stages  # noqa: E402
+
+
+@pytest.mark.parametrize(("text", "stages"), [
+    ("Use four stages in order: Objective, Step dates, Check dates, Schedule. The crate arrives Monday.", ["Objective", "Step dates", "Check dates", "Schedule"]),
+    ("Exactly two sentences. Use exactly one clickable stage called Final handoff. Hard requirement: x", ["Final handoff"]),
+    ("Use exactly two separate clickable stages in this order: Clearance facts, then Final handoff. Clearance", ["Clearance facts", "Final handoff"]),
+    ("Use exactly four separately saved project stages in this order, with these exact titles: Room facts, Setup plan, Readiness check, Final handoff. Insert", ["Room facts", "Setup plan", "Readiness check", "Final handoff"]),
+    ("Stages discussed: Objective › Step dates › Schedule\nApprovals wanted: x", ["Objective", "Step dates", "Schedule"]),
+    ("Write a memo with two sections: background and recommendation.", []),
+    ("Use three stages: Facts, Plan.", []),
+])
+def test_stated_stages(text, stages):
+    assert stated_stages(text) == stages
+
+
+def test_named_stages_are_never_concise():
+    size = size_by_rule("Use four stages in order: Objective, Step dates, Check dates, Schedule. A 50-word note.")
+    assert size is not None and size.depth == "standard" and "Objective, Step dates" in size.reason
+    concise = SizeResponse(depth="concise", reason="short", by="model")
+    assert at_least_standard(concise, "Use exactly one clickable stage called Final handoff.").depth == "standard"
+
+
+def test_an_explicit_human_approval_and_an_approvals_line_require_approval():
+    assert requires_approval("Require my explicit human approval on the exact final version.")
+    assert requires_approval("Objective: x\nApprovals wanted: Final handoff, by me")

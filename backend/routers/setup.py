@@ -16,7 +16,7 @@ from routers._errors import llm_http_error
 from promptmaster.schemas import GuideAnswer, GuideQuestion, PMInput, SavedSource, SetupSuggestion, ThirdPartyItem, WebUse
 from promptmaster.project_context import brought_titles
 from promptmaster import web_search
-from promptmaster.request_size import SizeRequest, SizeResponse, is_outreach, sends_nothing, size_request
+from promptmaster.request_size import SizeRequest, SizeResponse, is_outreach, sends_nothing, size_request, stated_stages
 from promptmaster.workflow_designer import DesignedWorkflow, design_workflow
 from promptmaster.workflow_revision import RevisedWorkflow, revise_workflow
 from promptmaster.front_door import BRIEF_FIELDS, DraftBrief, FrontDoorTurn, Turn, front_door_turn
@@ -164,6 +164,11 @@ class GenerateWorkflowRequest(BaseModel):
     web_access: Literal["on", "off"] | None = None
     #: How much process the request needs (`request_size`): scales the number of stages.
     depth: Literal["standard", "full"] | None = None
+    #: The stages the user set, in order (L-400): kept word for word. Read from the description
+    #: when not given.
+    stages: list[str] = Field(default_factory=list, max_length=10)
+    #: The approvals the user requires, in their words: each is theirs, on the stage it names.
+    approvals: list[str] = Field(default_factory=list, max_length=10)
 
 
 class GenerateWorkflowResponse(BaseModel):
@@ -177,7 +182,11 @@ async def api_generate_workflow(
 ) -> GenerateWorkflowResponse:
     """Propose the stages of a workflow for this kind of work. 1 LLM call; saves nothing."""
     try:
-        workflow = await design_workflow(client, req.model or None, req.description, req.objective, req.web_access, req.depth)
+        stages = [x.strip()[:60] for x in req.stages if x.strip()] or stated_stages(req.description)
+        approvals = [x.strip()[:300] for x in req.approvals if x.strip()]
+        workflow = await design_workflow(
+            client, req.model or None, req.description, req.objective, req.web_access, req.depth, stages or None, approvals or None
+        )
     except OpenRouterError as e:
         raise llm_http_error(e, PRESERVED_NOTHING_WRITTEN)
     except ValueError as e:

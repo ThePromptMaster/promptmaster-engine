@@ -1,5 +1,7 @@
 'use client';
 
+import { effectiveTemplate } from '@/lib/workflow/added-stages';
+import { withApprovalsLeftToGo } from '@/lib/workflow/left-to-go-approvals';
 import { use, useEffect, useMemo, useState } from 'react';
 
 import { MarkdownOutput } from '@/components/shared/markdown-output';
@@ -25,7 +27,7 @@ export default function PrintPage({ params }: { params: Promise<{ id: string }> 
   const loading = useProjectStore((s) => s.loading);
   const error = useProjectStore((s) => s.error);
   const loadProject = useProjectStore((s) => s.loadProject);
-  const [template, setTemplate] = useState<WorkflowTemplate | null>(null);
+  const [pinned, setTemplate] = useState<WorkflowTemplate | null>(null);
   // The log, so the print view reads approvals as the page does (L-355); none is no reason not to print.
   const [events, setEvents] = useState<WorkflowEvent[]>([]);
 
@@ -42,7 +44,10 @@ export default function PrintPage({ params }: { params: Promise<{ id: string }> 
   }, [project?.workflow_template_id, project?.workflow]);
 
   const markdown = useMemo(() => {
-    if (!project || !template) return '';
+    if (!project || !pinned) return '';
+    // The workflow as the project runs it, stages added at the user's request in place (L-402): the
+    // pinned version alone printed Oak Hall without its Lender clearance.
+    const template = withApprovalsLeftToGo(effectiveTemplate(pinned, events), events);
     let state = initialState(template);
     try {
       state = projectState(template, events);
@@ -62,7 +67,7 @@ export default function PrintPage({ params }: { params: Promise<{ id: string }> 
       : '';
     const doc = toManuscriptMarkdown({ project, template, state, events, stages: printed, evaluations: {} });
     return doc && note ? doc.replace(/^(# [^\n]*\n\n)/, `$1${note}`) : doc;
-  }, [project, template, stages, events]);
+  }, [project, pinned, stages, events]);
 
   if (loading || (!project && !error)) return <p className="p-8 text-body">{t('print.loading')}</p>;
   if (error || !project) return <p className="p-8 text-body">{t('print.notFound')}</p>;

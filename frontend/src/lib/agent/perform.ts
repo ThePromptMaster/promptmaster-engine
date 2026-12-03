@@ -71,7 +71,7 @@ import { parseAssessment, scaleForRequest, scaleFromSpec, serializeAssessment } 
 import { stageContentForSummary, stageEvidence } from '@/lib/workflow/evidence';
 import { blocksCompletion, deliverableStage, describeOutstanding, evaluateStage, outstandingWork, projectState, remainingStages, type OutstandingItem } from '@/lib/workflow/engine';
 import { describeBasis, executableNext, openWithNextLine, pausedLine, stillMet, type ObjectiveAssessment, type ObjectiveBasis } from '@/lib/workflow/objective';
-import { addedByRun, designAddedStage, mayAddStages, MAX_ADDED_PER_RUN, type AddedStage } from '@/lib/workflow/added-stages';
+import { addedByRun, designAddedStage, mayAddStages, MAX_ADDED_PER_RUN, startsNow, type AddedStage } from '@/lib/workflow/added-stages';
 import { creditStop, OUT_OF_CREDITS } from './credit-stop';
 import { delegationSentences } from './delegation';
 import { touchesObjective } from './stop-audit';
@@ -346,14 +346,19 @@ async function countSectionCost(ctx: PerformContext, artifactId: string, section
  * which the database allows only under an authorized autonomous run with
  * routine decisions handed to Go, at most three a run.
  */
-async function addStage(ctx: PerformContext, wanted: { title: string; kind?: string; work?: string }, reason: string, after?: string | null): Promise<AddedStage> {
-  const design = designAddedStage(ctx.template, ctx.state.current_stage_id, wanted, after);
+async function addStage(
+  ctx: PerformContext, wanted: { title: string; kind?: string; work?: string }, reason: string, after?: string | null, asked = false
+): Promise<{ design: AddedStage; started: boolean }> {
+  const design = designAddedStage(ctx.template, ctx.state.current_stage_id, wanted, after, asked);
+  // A stage put where the user asked is started only once the stages before it are finished (L-401,
+  // the client's Oak Hall): the work reaches it in order. The next task Go names itself is started now.
+  const started = !asked && !after ? true : startsNow(ctx.template, design.after, (id) => isDone(ctx.state.stages[id]?.status) || ctx.state.stages[id]?.status === 'skipped');
   await appendWorkflowEvent(ctx.project.id, ctx.project.user_id, {
     type: 'stage_added', stage_id: design.id, actor: 'system', agent_run_id: ctx.run.id,
-    reason: reason.slice(0, 1_000), payload: { stage: design, activate: true },
+    reason: reason.slice(0, 1_000), payload: { stage: design, activate: started },
   });
   await ctx.afterStageEvent();
-  return design;
+  return { design, started };
 }
 
 /** The bundles with the chapters re-read for a stage that reads them; null when none has text. */
@@ -2596,16 +2601,25 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
           status: 'succeeded', toolsUsed: [], changes: {},
           output: `Proposed: a stage "${title}" — ${work}`,
           stop: { status: 'awaiting_decision', reason: `Add a stage for the next task, "${title}"?` },
-          needs: { kind: 'add_stage', stageId: ctx.stage.id, title, stageKind: typeof params.kind === 'string' ? params.kind : 'write', work },
+          needs: {
+            kind: 'add_stage', stageId: ctx.stage.id, title, stageKind: typeof params.kind === 'string' ? params.kind : 'write', work,
+            ...(typeof params.after === 'string' ? { after: params.after } : {}), ...(params.asked === true ? { asked: true } : {}),
+          },
         });
       }
       if (addedByRun(ctx.loadEvents ? await ctx.loadEvents() : [], ctx.run.id) >= MAX_ADDED_PER_RUN) {
         return done(key, { status: 'failed', toolsUsed: [], changes: {}, output: `This run has already added ${MAX_ADDED_PER_RUN} stages; adding another is yours.` });
       }
-      const stage = await addStage(ctx, { title, kind: typeof params.kind === 'string' ? params.kind : 'write', work }, reason || `Next task: ${title}.`, typeof params.after === 'string' ? params.after : null);
+      const { design: stage, started } = await addStage(
+        ctx, { title, kind: typeof params.kind === 'string' ? params.kind : 'write', work }, reason || `Next task: ${title}.`,
+        typeof params.after === 'string' ? params.after : null, params.asked === true
+      );
+      const afterLabel = ctx.template.stages.find((s) => s.id === stage.after)?.label ?? stage.after;
       return done(key, {
         status: 'succeeded', toolsUsed: [], changes: { event_types: ['stage_added'] },
-        output: `Added the stage "${stage.label}" after ${ctx.template.stages.find((s) => s.id === stage.after)?.label ?? stage.after} and started it: ${work}`,
+        output: started
+          ? `Added the stage "${stage.label}" after ${afterLabel} and started it: ${work}`
+          : `Added the stage "${stage.label}" after ${afterLabel}; it is worked once ${afterLabel} is finished: ${work}`,
       });
     }
 
@@ -2911,7 +2925,7 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
           const routine = ctx.run.policy === 'autonomous' && ctx.project.routine_decisions === 'handle';
           const added = routine ? addedByRun(ctx.loadEvents ? await ctx.loadEvents() : [], ctx.run.id) : 0;
           if (routine && added < MAX_ADDED_PER_RUN) {
-            const stage = await addStage(ctx, next, `The objective is still open; the next task can be done now: ${next.title}.`);
+            const { design: stage } = await addStage(ctx, next, `The objective is still open; the next task can be done now: ${next.title}.`);
             return done(key, {
               ...judged, status: 'succeeded',
               changes: { event_types: [...(judged.changes.event_types ?? []), 'stage_added'] },

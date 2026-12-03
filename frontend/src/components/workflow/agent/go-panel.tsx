@@ -73,7 +73,7 @@ export interface NeedsActions {
   /** Start the next round of a looping workflow: the user's return to its first stage. */
   nextRound?: (toStageId: string, reason: string) => Promise<void>;
   /** Add the next task as a stage and enter it (25 Oct): the user's own `stage_added`. */
-  addStage?: (wanted: { title: string; kind: string; work: string }) => Promise<void>;
+  addStage?: (wanted: { title: string; kind: string; work: string; after?: string; asked?: boolean }) => Promise<void>;
   /** Bring the stage's table into view, at the first row still to decide. */
   showTable?: () => void;
   showBatch?: () => void;
@@ -296,7 +296,7 @@ export function GoPanel({
         await go.go();
         return;
       case 'add_stage':
-        await needsActions?.addStage?.({ title: need.title, kind: need.stageKind, work: need.work });
+        await needsActions?.addStage?.({ title: need.title, kind: need.stageKind, work: need.work, ...(need.after ? { after: need.after } : {}), ...(need.asked ? { asked: true } : {}) });
         await go.go();
         return;
       case 'wait_for_jobs':

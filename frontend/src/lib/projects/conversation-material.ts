@@ -26,7 +26,7 @@ export function conversationMaterial(
   brief: BriefForSetup,
   /** The user's own turns, and what they typed into the outline. */
   said: string
-): { objective: string; audience: string; material: string } {
+): { objective: string; audience: string; material: string; stages: string[]; approvals: string[] } {
   const lines = [
     brief.audience && `Audience: ${brief.audience}`,
     brief.deliverables.length && `Deliverables: ${brief.deliverables.join('; ')}`,
@@ -38,5 +38,8 @@ export function conversationMaterial(
     objective: brief.objective,
     audience: brief.audience,
     material: [lines.join('\n'), said.trim() && `What the user said:\n${said.trim()}`].filter(Boolean).join('\n\n'),
+    // The outline's stages and approvals as the user confirmed them: the designer keeps them (L-400).
+    stages: [...brief.stages],
+    approvals: [...brief.approvals],
   };
 }

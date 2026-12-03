@@ -676,7 +676,7 @@ export const api = {
     return apiFetch('/api/size-request', { method: 'POST', body: JSON.stringify(req) });
   },
 
-  async generateWorkflow(req: { description: string; objective?: string; web_access?: 'on' | 'off'; depth?: 'standard' | 'full' }): Promise<{ workflow: import('@/lib/workflow/custom').DesignedWorkflow }> {
+  async generateWorkflow(req: { description: string; objective?: string; web_access?: 'on' | 'off'; depth?: 'standard' | 'full'; stages?: string[]; approvals?: string[] }): Promise<{ workflow: import('@/lib/workflow/custom').DesignedWorkflow }> {
     return apiFetch('/api/generate-workflow', { method: 'POST', body: JSON.stringify(req) });
   },
 

@@ -166,8 +166,33 @@ WEB_OFF_RULE = (
 STAGE_RANGE = {"standard": (MIN_STAGES, 5), "full": (5, MAX_STAGES - 2)}
 
 
-def build_workflow_prompt(description: str, objective: str, web_access: str | None = None, depth: str | None = None) -> tuple[str, str]:
+def stages_rule(stages: list[str], approvals: list[str]) -> str:
+    """The stages the user set, as the designer is told them (L-400): kept word for word, in order."""
+    listed = "\n".join(f"{i + 1}. {label}" for i, label in enumerate(stages))
+    wanted = "; ".join(approvals)
+    return (
+        f"THE STAGES THE USER SET — use exactly these {len(stages)} stage{'s' if len(stages) != 1 else ''}, in this order, "
+        "with these labels word for word:\n"
+        f"{listed}\n"
+        "Never add, merge, split, rename or reorder a stage, and never add a closing or checking stage of your own. "
+        "Give each the kind, purpose and instruction its name and the request imply; the first is the first of "
+        "these, whatever it is about."
+        + (
+            f"\nAPPROVALS THE USER REQUIRES: {wanted}. Each is an approval in the first person on the stage it names "
+            "(the last stage when it names none), with approval_kind \"decision\"."
+            if wanted
+            else ""
+        )
+    )
+
+
+def build_workflow_prompt(
+    description: str, objective: str, web_access: str | None = None, depth: str | None = None,
+    stages: list[str] | None = None, approvals: list[str] | None = None,
+) -> tuple[str, str]:
     low, high = STAGE_RANGE.get(depth or "", (MIN_STAGES, MAX_STAGES - 2))
+    if stages:
+        low = high = len(stages)
     sized = {
         "standard": " This is work of ordinary size: keep to the fewest stages that do the work, and mark "
         "\"required\": false on any stage it could be finished without.",
@@ -175,11 +200,12 @@ def build_workflow_prompt(description: str, objective: str, web_access: str | No
     }.get(depth or "", "")
     kinds = "\n".join(f'- "{k}": {v}' for k, v in KINDS.items())
     web = {"on": WEB_ON_RULE, "off": WEB_OFF_RULE}.get(web_access or "", "")
+    how_many = stages_rule(stages, approvals or []) if stages else f"Design {low} to {high} stages for this kind of work.{sized}"
     user = (
         f"THE KIND OF WORK: {description.strip()}\n"
         f"THE USER'S OBJECTIVE: {objective.strip() or '(not given yet)'}\n\n"
         + (f"{web}\n\n" if web else "")
-        + f"Design {low} to {high} stages for this kind of work.{sized}\n"
+        + f"{how_many}\n"
         "The first stage states the objective and what success looks like. The last "
         "stage produces the finished deliverable, ready to use. Put a check stage after "
         "the work it checks, never first — after EVERY stage whose output it checks: a final "
@@ -351,8 +377,37 @@ def _unversioned(text: str) -> str:
     return _VERSION_IN_NAME.sub("", text).strip()
 
 
-def parse_workflow(result: object) -> DesignedWorkflow:
-    """Keep what is usable; refuse what cannot become a workflow."""
+def stage_for_approval(approval: str, labels: list[str]) -> int:
+    """The stage an approval is about: the one it names (the longest name found), else the last."""
+    text = approval.lower()
+    best = -1
+    for i, label in enumerate(labels):
+        if label.lower() in text and (best < 0 or len(label) > len(labels[best])):
+            best = i
+    return best if best >= 0 else len(labels) - 1
+
+
+def keep_stated(stages: list[DesignedStage], stated: list[str], approvals: list[str]) -> list[DesignedStage]:
+    """The design with the user's stages exactly as they set them (L-400), or a ValueError when it
+    has a different number: the browser then builds them itself. Each approval the user requires is
+    theirs, on its stage."""
+    if len(stages) != len(stated):
+        raise ValueError("The design did not keep the stages you set.")
+    for stage, label in zip(stages, stated):
+        stage.label = label
+        stage.short_label = label if len(label) <= 24 else label[:24]
+    for approval in approvals:
+        stage = stages[stage_for_approval(approval, stated)]
+        if not stage.approval:
+            name = stage.label[:1].lower() + stage.label[1:]
+            stage.approval = f"I approve the {name} as final." if stage is stages[-1] else f"I approve the {name}."
+        stage.approval_kind = "decision"
+    return stages
+
+
+def parse_workflow(result: object, stated: list[str] | None = None, approvals: list[str] | None = None) -> DesignedWorkflow:
+    """Keep what is usable; refuse what cannot become a workflow. With the stages the user set,
+    those stages and no others (L-400)."""
     if not isinstance(result, dict):
         raise ValueError("The design came back in a form that could not be read.")
     stages: list[DesignedStage] = []
@@ -382,22 +437,30 @@ def parse_workflow(result: object) -> DesignedWorkflow:
             )
         )
     stages = stages[:MAX_STAGES]
-    # Nor can an assessment: it judges against criteria a stage before it sets.
-    while stages and stages[0].kind == "assess":
-        stages.pop(0)
-    # A check cannot open the work. One that closes it — a final verification
-    # — is kept, with a stage after it that produces the finished work (9 Oct:
-    # Sean's verification of four deliverables was silently dropped here).
-    while stages and stages[0].kind == "check":
-        stages.pop(0)
-    stages = fix_chapters(with_closing_stage(stages))
+    if stated:
+        # The user's stages stand as they set them: nothing dropped from the front, no Finalise
+        # added; a first stage that would check or assess writes instead.
+        stages = keep_stated(stages, stated, approvals or [])
+        if stages[0].kind in ("assess", "check", "chapters"):
+            stages[0] = stages[0].model_copy(update={"kind": "write"})
+        stages = fix_chapters(stages)
+    else:
+        # Nor can an assessment: it judges against criteria a stage before it sets.
+        while stages and stages[0].kind == "assess":
+            stages.pop(0)
+        # A check cannot open the work. One that closes it — a final verification
+        # — is kept, with a stage after it that produces the finished work (9 Oct:
+        # the client's verification of four deliverables was silently dropped here).
+        while stages and stages[0].kind == "check":
+            stages.pop(0)
+        stages = fix_chapters(with_closing_stage(stages))
     for i, stage in enumerate(stages):
         stage.approval = signoff_for_the_work(stage.approval, stage.label, last=i == len(stages) - 1)
     # The sign-off on the finished work is the user's, whatever the design said (8 Nov):
     # routine sign-offs are the ones before it.
     if stages and stages[-1].approval:
         stages[-1].approval_kind = "decision"
-    if len(stages) < MIN_STAGES:
+    if len(stages) < (len(stated) if stated else MIN_STAGES):
         raise ValueError("The design had too few usable stages. Try describing the work in more detail.")
     stages[0].required = True
     stages[-1].required = True
@@ -474,13 +537,13 @@ def fix_loops(stages: list[DesignedStage], execution: Execution) -> list[Designe
 
 async def design_workflow(
     client: OpenRouterClient, model: str | None, description: str, objective: str, web_access: str | None = None,
-    depth: str | None = None,
+    depth: str | None = None, stages: list[str] | None = None, approvals: list[str] | None = None,
 ) -> DesignedWorkflow:
-    system, user = build_workflow_prompt(description, objective, web_access, depth)
+    system, user = build_workflow_prompt(description, objective, web_access, depth, stages, approvals)
     # 3,000 tokens cut a seven-stage design short on 24 Oct; the repair pass
     # rescued it, but a design should not depend on that.
     result, _usage = await client.generate_json(prompt=user, system=system, temperature=0.4, max_tokens=6_000, model=model)
-    return parse_workflow(result)
+    return parse_workflow(result, stages or None, approvals or None)
 
 
 FINALISE_LABEL = "Finalise"
