@@ -1321,6 +1321,12 @@ export interface NeedContext {
    * version"): an approval is said with the version it is for.
    */
   versionOf?: Record<string, number>;
+  /**
+   * By stage: the earlier stages whose required approval is not on their current version, said with
+   * it ("Draft manuscript v4 (approved v1)"). An approval rests on them (L-409, a client's Ticket Stamp:
+   * Fact-check's approval was asked while the Manuscript it checked still needed re-approval).
+   */
+  awaitingBefore?: Record<string, string[]>;
 }
 
 const norm = (text: string) =>
@@ -1447,7 +1453,9 @@ export function describeNeed(
       const sections = need.sections
         ? t('need.approvalSections', { since: need.sections.since, changed: listWords(need.sections.changed), unchanged: listWords(need.sections.unchanged) })
         : '';
-      const message = [t('need.approval', { label: word(need.label) }), on ? t('need.approvalOn', { stage: stageLabel(need.stageId), version: on }) : '', sections, failed, why, need.hint ? word(need.hint) : ''].filter(Boolean).join(' ');
+      const before = ctx.awaitingBefore?.[need.stageId] ?? [];
+      const sources = before.length ? t('need.sourcesAwaiting', { list: listWords(before) }) : '';
+      const message = [t('need.approval', { label: word(need.label) }), on ? t('need.approvalOn', { stage: stageLabel(need.stageId), version: on }) : '', sources, sections, failed, why, need.hint ? word(need.hint) : ''].filter(Boolean).join(' ');
       const open = need.openRows ?? [];
       if (open.length === 0) return { message, action: t('need.approveResume') };
       // A finding still undecided elsewhere is named before the approval, and

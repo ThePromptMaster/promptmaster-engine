@@ -7,6 +7,7 @@ export const zh: Record<keyof typeof en, string> = {
   'progress.skipped': '已跳过 {count} 个',
   'progress.leftOpen': '{count} 个未完成',
   'progress.reapprove': '{count} 个待重新批准',
+  'progress.awaiting': '{count} 个等待您批准',
   'progress.toGo': '还剩 {count} 个',
   'progress.stillOpen': '{count} 个仍未完成',
   'progress.objectiveNotRechecked': '目标尚未重新检查',

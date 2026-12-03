@@ -35,7 +35,8 @@ interface Options {
 }
 
 export function useFinalCheck({ project, template, state, stage, bundles, enabled, writing, appendStageVersion }: Options): FinalCheckState | null {
-  const [result, setResult] = useState<{ stageId: string; state: FinalCheckState } | null>(null);
+  // Each result is about one version: the one checked, or the corrected one saved from it (L-408).
+  const [result, setResult] = useState<{ stageId: string; versionId: string; state: FinalCheckState } | null>(null);
   /** Versions this page has checked or written itself. */
   const seen = useRef(new Set<string>());
   /** Set while a draft is being written: the head it started from, so only what came after is read. */
@@ -65,8 +66,8 @@ export function useFinalCheck({ project, template, state, stage, bundles, enable
     const controller = new AbortController();
     running.current = controller;
     const { signal } = controller;
-    const show = (next: FinalCheckState) => {
-      if (!signal.aborted) setResult({ stageId: stage.id, state: next });
+    const show = (next: FinalCheckState, versionId: string = head.id) => {
+      if (!signal.aborted) setResult({ stageId: stage.id, versionId, state: next });
     };
     const check = async (content: string) => {
       const o = latest.current;
@@ -103,7 +104,7 @@ export function useFinalCheck({ project, template, state, stage, bundles, enable
         const id = (created as { id?: unknown } | null)?.id;
         if (typeof id === 'string') known.add(id);
         const left = await check(content).catch(() => [] as string[]);
-        show(left.length ? { status: 'open', fixed: issues, left } : { status: 'corrected', fixed: issues });
+        show(left.length ? { status: 'open', fixed: issues, left } : { status: 'corrected', fixed: issues }, typeof id === 'string' ? id : head.id);
       } catch {
         show({ status: 'failed' });
       } finally {
@@ -114,5 +115,8 @@ export function useFinalCheck({ project, template, state, stage, bundles, enable
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [applies, stage?.id, head?.id, writing]);
 
-  return applies && stage && result?.stageId === stage.id ? result.state : null;
+  if (!applies || !stage || result?.stageId !== stage.id) return null;
+  // A check of an earlier version says nothing about this one: the draft on the page is not checked yet.
+  if (head && result.versionId !== head.id && result.state.status !== 'checking') return { status: 'unchecked', version: head.version_number };
+  return result.state;
 }

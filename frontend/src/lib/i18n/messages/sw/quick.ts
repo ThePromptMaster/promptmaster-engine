@@ -40,6 +40,7 @@ export const sw: Record<keyof typeof en, string> = {
   "fc.corrected": "Imekaguliwa dhidi ya ulichotoa na kusahihishwa: {count}. Toleo la awali limehifadhiwa kwenye historia.",
   "fc.open": "Imekaguliwa dhidi ya ulichotoa. Baadhi ya mambo bado yako wazi kwako kuyaangalia.",
   "fc.failed": "Rasimu hii haikuweza kukaguliwa sasa. Bonyeza Kagua ili kujaribu tena.",
+  'fc.unchecked': "v{version} bado haijakaguliwa: yaliyosemwa hapa yalihusu toleo la awali.",
   "fc.fixedTitle": "Imesahihishwa",
   "fc.leftTitle": "Bado wazi",
 };

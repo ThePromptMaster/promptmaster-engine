@@ -15,6 +15,7 @@ export const zh: Record<keyof typeof en, string> = {
   "tw:Your change reopened later stages": "你的修改重新打开了后续阶段",
   "tw:Checked after a change and kept": "改动后已检查并保留",
   "tw:Revision saved; approval pending": "修订已保存；批准待定",
+  "tw:Revision checked; your approval pending": "修订已检查；等待您批准",
   'tw:Objective is stated': '目标已写明',
   'tw:I am satisfied it says what success looks like': '我确认它说明了成功是什么样子',
   'tw:I am satisfied it says what is out of scope': '我确认它说明了哪些不在范围内',

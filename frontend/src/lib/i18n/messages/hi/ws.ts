@@ -7,6 +7,7 @@ export const hi: Record<keyof typeof en, string> = {
   'progress.skipped': '{count} छोड़े गए',
   'progress.leftOpen': '{count} खुले छोड़े गए',
   'progress.reapprove': '{count} फिर से स्वीकृत करने हैं',
+  'progress.awaiting': '{count} आपकी स्वीकृति की प्रतीक्षा में',
   'progress.toGo': '{count} बाकी',
   'progress.stillOpen': '{count} अभी खुले',
   'progress.objectiveNotRechecked': 'उद्देश्य की दोबारा जाँच नहीं हुई',

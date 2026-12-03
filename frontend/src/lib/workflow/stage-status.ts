@@ -26,6 +26,11 @@ export interface StageStatusSummary {
   declined?: { version: number; by: string };
   /** With a decline: the earlier version the approval stays on ("approved v1"). */
   approvedBefore?: number;
+  /**
+   * The latest version Go gave a routine approval on, said apart from the check (L-408, a client's
+   * Cedar Span: Objective v2 was re-confirmed by Go with only v1 checked, and the line said "checked v2").
+   */
+  goApproved?: number;
 }
 
 export function stageStatusSummary(input: {
@@ -46,20 +51,21 @@ export function stageStatusSummary(input: {
   const head = input.versions.at(-1);
   if (!head) return null;
   const numberOf = (id: unknown) => input.versions.find((v) => v.id === id)?.version_number;
-  const checkedNumbers = [
-    ...input.versions.filter((v) => input.checkedVersionIds.has(v.id)).map((v) => v.version_number),
-    ...input.events
-      .filter((e) => e.type === 'criterion_committed' && e.stage_id === input.stage.id && e.payload?.reconfirmed === true)
-      .map((e) => numberOf(e.payload?.evidence_version_id))
-      .filter((n): n is number => typeof n === 'number'),
-  ];
+  // Only a check of the stage counts as checked; Go's routine approval of a version is said as that (L-408).
+  const checkedNumbers = input.versions.filter((v) => input.checkedVersionIds.has(v.id)).map((v) => v.version_number);
   const checked = checkedNumbers.length ? Math.max(...checkedNumbers) : null;
+  const goNumbers = input.events
+    .filter((e) => e.type === 'criterion_committed' && e.stage_id === input.stage.id)
+    .map((e) => numberOf(e.payload?.evidence_version_id))
+    .filter((n): n is number => typeof n === 'number');
+  const goApproved = goNumbers.length ? Math.max(...goNumbers) : null;
   const reserved = input.stage.exit_criteria.filter((c) => c.check === 'manual' && c.authority !== 'delegable' && input.manualChecks?.[c.id]);
   const approvedNumbers = reserved.map((c) => numberOf(input.manualCheckVersions?.[c.id])).filter((n): n is number => typeof n === 'number');
   const approved = approvedNumbers.length ? Math.min(...approvedNumbers) : null;
   const open = input.actionable.filter((t) => t.origin === 'system' && t.stage === input.stage.id).map((t) => t.title);
   const line: StageStatusSummary = {
     written: head.version_number, checked, approved, openInWorld: open.slice(0, 2), openMore: Math.max(0, open.length - 2),
+    ...(goApproved !== null && goApproved !== checked ? { goApproved } : {}),
     ...(input.sections && approved !== null && approved !== head.version_number ? { sections: input.sections } : {}),
   };
   // Declined (28 Nov, Sean's Northline; L-347): "the original approval should stay on v1".
@@ -71,6 +77,6 @@ export function stageStatusSummary(input: {
     const before = numberOf(input.manualCheckVersions?.[no.criterionId]);
     if (typeof before === 'number' && before !== no.versionNumber) line.approvedBefore = before;
   }
-  const differs = (checked !== null && checked !== line.written) || (approved !== null && approved !== line.written) || open.length > 0 || Boolean(no);
+  const differs = (checked !== null && checked !== line.written) || (approved !== null && approved !== line.written) || open.length > 0 || Boolean(no) || (goApproved !== null && goApproved !== checked);
   return differs ? line : null;
 }

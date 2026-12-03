@@ -166,6 +166,7 @@ export const zh: Record<keyof typeof en, string> = {
   'sst.checked': '已检查 v{n}',
   'sst.notChecked': '未检查',
   'sst.approved': '已批准 v{n}',
+  'sst.goApproved': "Go 已批准 v{n}（常规批准）",
   'sst.openInWorld': '实际仍未完成：{what}',
   'sst.andMore_one': '（另 {count} 项）',
   'sst.andMore_other': '（另 {count} 项）',

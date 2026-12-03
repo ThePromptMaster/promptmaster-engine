@@ -166,6 +166,7 @@ export const ar: Record<keyof typeof en, string> = {
   'sst.checked': 'فُحص v{n}',
   'sst.notChecked': 'لم يُفحص',
   'sst.approved': 'اعتُمد v{n}',
+  'sst.goApproved': "اعتمدها Go v{n} (موافقة روتينية)",
   'sst.openInWorld': 'ما زال مفتوحًا فعليًا: {what}',
   'sst.andMore_one': '(+{count})',
   'sst.andMore_other': '(+{count})',

@@ -336,6 +336,35 @@ async function countSectionCost(ctx: PerformContext, artifactId: string, section
 }
 
 /**
+ * A stage's version checked and the check saved on it: the one check Go runs, whether asked for
+ * (`evaluate`) or after a repair (L-407: a repaired stage was marked complete 17 s before its check,
+ * and a routine approval was re-confirmed on a version only its predecessor's check had read).
+ * Returns what the check says is wrong with the version, or null when it passes.
+ */
+async function checkVersion(
+  ctx: PerformContext,
+  stage: StageDefinition,
+  version: { id: string; content: string; version_number: number }
+): Promise<{ res: Awaited<ReturnType<typeof api.evaluateStageArtifact>>; says: string | null }> {
+  if (!ctx.recordStageEvaluation) throw new Error('This view cannot save evaluations.');
+  const request = evaluationRequest(ctx.project, ctx.template, ctx.state, (await readManuscript(ctx, stage)) ?? ctx.bundles, stage, version.content, ctx.approvedOutline);
+  const res = withoutHandCounts(await api.evaluateStageArtifact(request, ctx.signal), request.measured ?? []);
+  const record = evaluationRecord(res, ctx.project.model, 'manual', [
+    ...figureFindings(version.content, figureSources(ctx.project, ctx.bundles, stage.id)),
+    ...approverFindings(version.content, approverSources(ctx.project)),
+    // Versions it names that the saved stages contradict (L-341).
+    ...(rendererHoldsItems(stage.renderer) ? [] : versionRefFindings(versionConflicts(ctx.template, ctx.bundles, ctx.project, stage.id, version.content).map((c) => (c.kind === 'self' ? { ...c, current: version.version_number } : c)))),
+    // A decision this record still waits on, stated as made (28 Nov, Northline; L-346).
+    ...(rendererHoldsItems(stage.renderer) ? [] : decisionClaimFindings(version.content, pendingOn(ctx.project, stage.label), [ctx.project.objective, ctx.project.constraints].filter(Boolean).join('\n'))),
+    // 18 Oct (Summit): a conclusion the corrected facts no longer support is a finding, not a pass.
+    ...(rendererHoldsItems(stage.renderer) ? [] : await writtenClaimFindings(ctx.project, stage.label, version.content, ctx.signal)),
+  ]);
+  await ctx.recordStageEvaluation(stage.id, version.id, record);
+  const says = sharedCheckVerdict({ version_id: version.id, completeness_status: record.completeness_status, completeness_reason: record.completeness_reason, needs_realignment: record.alignment_score === 'Low' || record.drift_score === 'High' }, version.id, stage);
+  return { res, says };
+}
+
+/**
  * A revision Go chose for itself is an instruction like any the user types:
  * if it contradicts the objective, the constraints or a decision already
  * made, Go stops and asks which takes priority instead of quietly rewriting
@@ -1989,6 +2018,22 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
               ].join(' '),
             });
       }
+      // The repaired version is checked before anything is re-confirmed or closed (L-407, a client's Birch
+      // Studio: v5 was marked complete 17 s before its check; Cedar Span: a routine approval was
+      // re-confirmed on v2 with only v1 checked). A check that finds it wanting leaves the stage reopened,
+      // with the check on the version, for the next repair.
+      const savedNumber = typeof versionId === 'string' ? (ctx.bundles[target.id]?.versions.at(-1)?.version_number ?? 0) + 1 : 0;
+      const repairCheck = typeof versionId === 'string' && ctx.recordStageEvaluation
+        ? await checkVersion(ctx, target, { id: versionId, content, version_number: savedNumber }).catch(() => null)
+        : null;
+      if (repairCheck?.says) {
+        return done(key, {
+          status: 'succeeded', toolsUsed: ['model'],
+          changes: { version_ids: [versionId as string], stage_closed: false },
+          output: [`Repaired ${target.label} (${why}) — saved as v${savedNumber} and checked: ${repairCheck.says}. It stays reopened until a version passes its check.`,
+            ...(recheckNote ? [recheckNote] : [])].join(' '),
+        });
+      }
       // Approvals are re-confirmed before the stage is judged closed: one that
       // is routine, and the only thing keeping it open, is checked against the
       // new version and committed — never left for another repair that cannot
@@ -2012,19 +2057,29 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
           const summary = summariseStageContent(target, content);
           if (summary) await ctx.setStageSummary(target.id, summary).catch(() => undefined);
         }
-        await appendWorkflowEvent(ctx.project.id, ctx.project.user_id, {
-          type: 'stage_marked_complete',
-          stage_id: target.id,
-          actor,
-          agent_run_id: actor === 'system' ? ctx.run.id : null,
-          reason: `Repaired after a change: ${why}`,
-          payload: {
-            evidence_version_id: versionId,
-            repaired_after: why,
-            ...(onlyApprovalLeft ? { awaiting_approval: true } : {}),
-            ...(actor === 'user' && ctx.approvedByUser ? { via: 'go_approve' } : {}),
-          },
-        });
+        // Only the user's approval left: the stage stays open on the checked version, never "complete"
+        // before it is approved (L-406/L-407); the approval closes it. Otherwise it is complete again.
+        await appendWorkflowEvent(ctx.project.id, ctx.project.user_id, onlyApprovalLeft
+          ? {
+              type: 'stage_advanced',
+              stage_id: target.id,
+              actor,
+              agent_run_id: actor === 'system' ? ctx.run.id : null,
+              reason: `Revised${repairCheck ? ' and checked' : ''}; your approval is asked on v${savedNumber}.`,
+              payload: { left_version_id: versionId, repaired_after: why, awaiting_approval: true },
+            }
+          : {
+              type: 'stage_marked_complete',
+              stage_id: target.id,
+              actor,
+              agent_run_id: actor === 'system' ? ctx.run.id : null,
+              reason: `Repaired after a change: ${why}`,
+              payload: {
+                evidence_version_id: versionId,
+                repaired_after: why,
+                ...(actor === 'user' && ctx.approvedByUser ? { via: 'go_approve' } : {}),
+              },
+            });
         await ctx.afterStageEvent();
       }
       return done(key, {
@@ -2033,7 +2088,7 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
         output: [(triaged.length ? `Decided ${triaged.length} routine finding${triaged.length === 1 ? '' : 's'} it raised, under your routine-decision policy. ` : '') + (evaluation.canAdvance
           ? `Repaired ${target.label} (${why}) — saved as a new version and marked complete again; the earlier version is kept.`
           : onlyApprovalLeft
-          ? `Repaired ${target.label} (${why}) — saved as a new version; the revision is finished, and your approval is asked on it: ${evaluation.unmet.filter((c) => c.blocking).map((c) => `"${c.label}"`).join('; ')}.`
+          ? `Repaired ${target.label} (${why}) — saved as v${savedNumber}${repairCheck ? ', checked' : ''}; it stays open until you approve that version: ${evaluation.unmet.filter((c) => c.blocking).map((c) => `"${c.label}"`).join('; ')}.`
           : `Repaired ${target.label} (${why}) — saved as a new version; it stays reopened until: ${evaluation.unmet.filter((c) => c.blocking).map((c) => c.label).join('; ')}.`),
           ...(chunks.length > 1 ? [`It was revised in ${chunks.length} parts, being too long for one pass.`] : []),
           ...(noLongerApply ? [`${noLongerApply} finding${noLongerApply === 1 ? '' : 's'} about an earlier version no longer appl${noLongerApply === 1 ? 'ies' : 'y'} to the text as it is now, and ${noLongerApply === 1 ? 'is' : 'are'} set aside with the words that show it.`] : []),
@@ -2184,21 +2239,7 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
         return done(key, { status: 'failed', output: 'There is no draft to check yet.', toolsUsed: [], changes: {} });
       }
       if (!ctx.recordStageEvaluation) throw new Error('This view cannot save evaluations.');
-      const request = evaluationRequest(ctx.project, ctx.template, ctx.state, (await readManuscript(ctx, ctx.stage)) ?? ctx.bundles, ctx.stage, version.content, ctx.approvedOutline);
-      const res = withoutHandCounts(await api.evaluateStageArtifact(request, ctx.signal), request.measured ?? []);
-      await ctx.recordStageEvaluation(
-        ctx.stage.id, version.id,
-        evaluationRecord(res, ctx.project.model, 'manual', [
-          ...figureFindings(version.content, figureSources(ctx.project, ctx.bundles, ctx.stage.id)),
-          ...approverFindings(version.content, approverSources(ctx.project)),
-          // Versions it names that the saved stages contradict (L-341).
-          ...(rendererHoldsItems(ctx.stage.renderer) ? [] : versionRefFindings(versionConflicts(ctx.template, ctx.bundles, ctx.project, ctx.stage.id, version.content).map((c) => (c.kind === 'self' ? { ...c, current: version.version_number } : c)))),
-          // A decision this record still waits on, stated as made (28 Nov, Northline; L-346).
-          ...(rendererHoldsItems(ctx.stage.renderer) ? [] : decisionClaimFindings(version.content, pendingOn(ctx.project, ctx.stage.label), [ctx.project.objective, ctx.project.constraints].filter(Boolean).join('\n'))),
-          // 18 Oct (Summit): a conclusion the corrected facts no longer support is a finding, not a pass.
-          ...(rendererHoldsItems(ctx.stage.renderer) ? [] : await writtenClaimFindings(ctx.project, ctx.stage.label, version.content, ctx.signal)),
-        ])
-      );
+      const { res } = await checkVersion(ctx, ctx.stage, version);
       const e = res.evaluation;
       return done(key, {
         status: 'succeeded', toolsUsed: ['model'], changes: { version_ids: [version.id] },

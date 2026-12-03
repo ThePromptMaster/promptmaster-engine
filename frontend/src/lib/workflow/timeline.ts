@@ -227,6 +227,7 @@ export function projectTimeline(
     if (e.type === 'stage_marked_complete' && e.payload?.checked_unchanged) title = 'Checked after a change and kept';
     // The revision finished, with the user's approval of it still to give (L-362 follow-up).
     if (e.type === 'stage_marked_complete' && e.payload?.awaiting_approval) title = 'Revision saved; approval pending';
+    if (e.type === 'stage_advanced' && e.payload?.awaiting_approval) title = 'Revision checked; your approval pending';
     if (e.type === 'version_shared') {
       const p = e.payload ?? {};
       if (typeof p.undoes === 'string') title = 'Took back a record of who has a version';

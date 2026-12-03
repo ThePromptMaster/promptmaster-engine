@@ -40,6 +40,7 @@ export const zh: Record<keyof typeof en, string> = {
   "fc.corrected": "已对照你提供的内容检查并更正 {count} 处。之前的版本保留在历史记录中。",
   "fc.open": "已对照你提供的内容检查。仍有几点留待你查看。",
   "fc.failed": "暂时无法检查这份草稿。请按“检查”重试。",
+  'fc.unchecked': "v{version} 尚未检查：此处所说的是关于较早的版本。",
   "fc.fixedTitle": "已更正",
   "fc.leftTitle": "仍待处理",
 };

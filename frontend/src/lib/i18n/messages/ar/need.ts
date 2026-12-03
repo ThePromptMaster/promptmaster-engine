@@ -30,6 +30,8 @@ export const ar: Record<keyof typeof en, string> = {
   'need.approvalRefused': 'إنها موافقة روتينية، وقد تحقّقتُ منها قبل منحها نيابةً عنك. لم يثبت التحقّق: {reason}',
   'need.approval': 'يحتاج إلى موافقتك: «{label}».',
   'need.approvalOn': 'إنها لـ {stage} v{version}، النسخة المعروضة الآن.',
+  'need.sourcesAwaiting': 'تعتمد على عمل ما زال ينتظر موافقتك: {list}.',
+  'need.approvedEarlier': 'اعتُمدت v{version}',
   'need.approvalSections': "منذ أن وافقت على v{since}، لم يتغيّر إلا {changed}: وهذا ما يلزم اعتماده الآن. أمّا {unchanged} فهي كما وافقت عليها حرفيًا وتبقى معتمدة.",
   'need.approveResume': 'وافق واستأنف',
   'need.majorReason': 'ما زالت ملاحظة جوهرية مفتوحة، والموافقة تبقيها مفتوحة. اذكر السبب، وسيُسجَّل مع موافقتك.',

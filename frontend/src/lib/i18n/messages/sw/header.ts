@@ -7,6 +7,7 @@ export const sw: Record<keyof typeof en, string> = {
   'stageHead.skipped': 'Imerukwa',
   'stageHead.stale': 'Inasubiri ukaguzi upya',
   'stageHead.awaitingApproval': 'Inasubiri idhini',
+  'stageHead.notChecked': 'v{version} bado haijakaguliwa',
   'stageHead.awaitingApprovalWhy': 'Idhini ilitolewa kwenye v{version}; v{current} ndiyo ya sasa na inahitaji idhini yake.',
   'stageHead.leftOpen': 'Imeachwa wazi',
   'stageHead.reopened': 'Imefunguliwa tena',

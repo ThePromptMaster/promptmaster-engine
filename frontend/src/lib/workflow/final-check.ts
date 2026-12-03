@@ -68,4 +68,10 @@ export type FinalCheckState =
   | { status: 'corrected'; fixed: string[] }
   /** Found and not settled: shown for the user to decide. */
   | { status: 'open'; fixed: string[]; left: string[] }
-  | { status: 'failed' };
+  | { status: 'failed' }
+  /**
+   * A newer version than the one checked is current, and nothing has checked it yet (L-408, a client's
+   * Cedar Span: v2 showed "nothing to correct" from v1's check, and kept it after v2's own check said
+   * incomplete).
+   */
+  | { status: 'unchecked'; version: number };

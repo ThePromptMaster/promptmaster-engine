@@ -166,6 +166,7 @@ export const hi: Record<keyof typeof en, string> = {
   'sst.checked': 'जाँचा गया v{n}',
   'sst.notChecked': 'जाँचा नहीं गया',
   'sst.approved': 'स्वीकृत v{n}',
+  'sst.goApproved': "Go द्वारा स्वीकृत v{n} (नियमित स्वीकृति)",
   'sst.openInWorld': 'वास्तव में अभी बाकी: {what}',
   'sst.andMore_one': '(+{count})',
   'sst.andMore_other': '(+{count})',

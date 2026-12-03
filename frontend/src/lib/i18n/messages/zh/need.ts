@@ -30,6 +30,8 @@ export const zh: Record<keyof typeof en, string> = {
   'need.approvalRefused': '这是一项常规批准，我在代你批准之前做了检查。检查未通过：{reason}',
   'need.approval': '需要你的批准：“{label}”。',
   'need.approvalOn': '针对的是 {stage} v{version}，即页面上当前的版本。',
+  'need.sourcesAwaiting': '它所依据的工作仍在等待您的批准：{list}。',
+  'need.approvedEarlier': '已批准 v{version}',
   'need.approvalSections': "自您批准 v{since} 以来，只有 {changed} 有改动：现在需要批准的就是这部分。{unchanged} 与您批准的内容逐字相同，仍然有效。",
   'need.approveResume': '批准并继续',
   'need.majorReason': '仍有重大问题未解决，批准后它仍未解决。请说明原因，原因将与你的批准一起记录。',

@@ -4,7 +4,7 @@ import { useT } from '@/lib/i18n/i18n-provider';
 import type { FinalCheckState } from '@/lib/workflow/final-check';
 
 const ICON: Record<FinalCheckState['status'], string> = {
-  checking: 'progress_activity', clean: 'verified', corrected: 'auto_fix_high', open: 'rule', failed: 'error',
+  checking: 'progress_activity', clean: 'verified', corrected: 'auto_fix_high', open: 'rule', failed: 'error', unchecked: 'pending',
 };
 
 /**
@@ -20,6 +20,7 @@ export function FinalCheckNote({ state }: { state: FinalCheckState | null }) {
   const line =
     state.status === 'corrected' ? t('fc.corrected', { count: fixed.length })
     : state.status === 'open' ? t('fc.open')
+    : state.status === 'unchecked' ? t('fc.unchecked', { version: state.version })
     : t(`fc.${state.status}`);
   return (
     <div role="status" data-final-check={state.status} className="mb-3 rounded-lg bg-[var(--surface-container-low)] px-4 py-2 text-label text-[var(--on-surface-variant)]">

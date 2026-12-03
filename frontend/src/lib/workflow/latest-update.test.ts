@@ -73,9 +73,12 @@ describe('written, checked, approved, done in the world (L-321)', () => {
     expect(line).toEqual({ written: 9, checked: 8, approved: 8, openInWorld: ['Deliver carton B2 and record its acceptance.'], openMore: 0 });
   });
 
-  it("counts Go's re-confirmation after a change as a check, and says nothing when all agree", () => {
+  it("says Go's re-confirmation apart from the check, and nothing when all agree (L-408)", () => {
     const events = [{ type: 'criterion_committed', stage_id: 'finalise', payload: { reconfirmed: true, evidence_version_id: 'v9' } }] as never;
-    const same = stageStatusSummary({ stage, versions, checkedVersionIds: new Set(), events, manualChecks: { 'finalise.approved': true }, manualCheckVersions: { 'finalise.approved': 'v9' }, actionable: [] });
+    // Re-confirmed by Go on v9 with no check of v9: "not checked · approved by Go v9", never "checked v9".
+    const unchecked = stageStatusSummary({ stage, versions, checkedVersionIds: new Set(), events, manualChecks: { 'finalise.approved': true }, manualCheckVersions: { 'finalise.approved': 'v9' }, actionable: [] });
+    expect(unchecked).toMatchObject({ written: 9, checked: null, goApproved: 9 });
+    const same = stageStatusSummary({ stage, versions, checkedVersionIds: new Set(['v9']), events, manualChecks: { 'finalise.approved': true }, manualCheckVersions: { 'finalise.approved': 'v9' }, actionable: [] });
     expect(same).toBeNull();
   });
 });

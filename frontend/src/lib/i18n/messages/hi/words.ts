@@ -15,6 +15,7 @@ export const hi: Record<keyof typeof en, string> = {
   "tw:Your change reopened later stages": "आपके बदलाव ने बाद के चरण फिर से खोले",
   "tw:Checked after a change and kept": "बदलाव के बाद जाँचा गया और रखा गया",
   "tw:Revision saved; approval pending": "संशोधन सहेजा गया; स्वीकृति बाकी",
+  "tw:Revision checked; your approval pending": "संशोधन जाँचा गया; आपकी स्वीकृति बाकी",
   "tw:Objective is stated": "उद्देश्य बताया गया है",
   "tw:I am satisfied it says what success looks like": "मैं संतुष्ट हूँ कि यह बताता है कि सफलता कैसी दिखती है",
   "tw:I am satisfied it says what is out of scope": "मैं संतुष्ट हूँ कि यह बताता है कि क्या दायरे से बाहर है",

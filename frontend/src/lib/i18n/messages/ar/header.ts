@@ -7,6 +7,7 @@ export const ar: Record<keyof typeof en, string> = {
   'stageHead.skipped': 'متخطاة',
   'stageHead.stale': 'بانتظار إعادة التحقق',
   'stageHead.awaitingApproval': 'بانتظار الموافقة',
+  'stageHead.notChecked': 'v{version} لم تُفحص بعد',
   'stageHead.awaitingApprovalWhy': 'أُعطيت الموافقة على v{version}؛ النسخة الحالية v{current} تحتاج إلى موافقتها الخاصة.',
   'stageHead.leftOpen': 'تُركت مفتوحة',
   'stageHead.reopened': 'أُعيد فتحها',
