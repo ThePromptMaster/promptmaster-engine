@@ -559,6 +559,19 @@ labelled `discussed` ("Analyzed") with `tools_used: ['search']`: it read an inde
 code, and read no source. A tool the run does not have is not offered as a move
 (`policy.ts`, `AgentTools`), so adding one is a performer plus a registry entry.
 
+**A repair is checked before it closes anything** (3 Dec, L-407). The repair path (`recheck`) saves the
+version, checks it with the same `checkVersion` Go's `evaluate` uses, and only then re-confirms routine
+approvals or closes the stage. A failed check leaves the stage reopened for the next repair. With only the
+user's approval left, the stage is left open on the checked version (`stage_advanced` with
+`awaiting_approval`, which clears its recheck), so the rail, counts and exports show it open until the
+user's approval closes it. Findings and assessment stages are not checked there: their new rows are
+decided next, by triage.
+
+**A stage the user asks for** (L-401) is added where they said ("between X and Y" is after X), entered
+only once the stages before it are done, and an approval stop ends while one is missing
+(`needStillHolds`, `askedStageMissing`).
+
+
 ## Governance layer and autonomy (2026-10-04)
 
 The client asked (3–4 Oct) whether the stages sit on top of an authoritative project
