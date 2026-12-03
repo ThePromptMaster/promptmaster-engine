@@ -46,7 +46,7 @@ import { RefusedRevision } from '@/lib/workflow/commit-check';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { api, type AnswerContradiction } from '@/lib/api/client';
-import { ANSWER_OBJECTIVE_REASON, FIX_OBJECTIVE_REASON } from '@/lib/agent/objective-fixes';
+import { ANSWER_OBJECTIVE_REASON, FIX_CHECK_REASON, FIX_OBJECTIVE_REASON } from '@/lib/agent/objective-fixes';
 import { deliverableDocument } from '@/lib/workflow/deliverable';
 import { actionFor, actionLabel, AWAIT_SECTIONS_STEP, INTERPRET_STEP, LEFT_TO_GO_STEP, ROUTINE_DEFAULT_STEP, SETTLED_STEP, USER_ANSWER_STEP, whatApprovalDoes } from '@/lib/agent/actions';
 import { askedIds, decisionsFromAnswer, namedRows, type NamedRow, type RowDecision } from '@/lib/agent/left-to-go';
@@ -2144,7 +2144,7 @@ export function useGoLoop(opts: Options) {
    * repair revises it (L-64). Returns the unmet assessment, or null when
    * there is none to act on.
    */
-  const reopenJudged = useCallback(async (title: string, why: string, stageId?: string) => {
+  const reopenJudged = useCallback(async (title: string, why: string, stageId?: string, stageCheck = false) => {
     const o = latest.current;
     const unmet = objectiveUnmet(o.events);
     // The stage the items are about, when the card names one (18 Nov: a memo's
@@ -2153,13 +2153,16 @@ export function useGoLoop(opts: Options) {
     const judged = (stageId ? o.template.stages.find((s) => s.id === stageId) : undefined)
       ?? o.template.stages.find((s) => s.id === unmet?.basis?.stage_id) ?? deliverableDocument(o.template, o.bundles)?.stage;
     const judgedStatus = judged ? o.state.stages[judged.id]?.status : undefined;
-    if (judged && unmet && (isDone(judgedStatus) || judgedStatus === 'in_progress')) {
+    // The stage's own check found the gap, not the objective check (3 Dec second pass, Maple Hall: "Fix
+    // it first" reopened nothing, and Go stopped again on the same approval card).
+    const reopen = judged && (unmet || (stageCheck && stageId)) && (isDone(judgedStatus) || judgedStatus === 'in_progress');
+    if (reopen) {
       await appendWorkflowEvent(o.project.id, o.project.user_id, {
         type: 'brief_changed', stage_id: judged.id, actor: 'user', reason: title,
         payload: { field: 'facts', kind: 'answer', affected: [{ stage_id: judged.id, reason: why }] },
       });
     }
-    return unmet;
+    return unmet ?? (reopen ? true : null);
   }, []);
 
   /**
@@ -2182,7 +2185,7 @@ export function useGoLoop(opts: Options) {
   );
 
   const fixObjective = useCallback(
-    async (items: readonly string[], stageId?: string) => {
+    async (items: readonly string[], stageId?: string, opts?: { stageCheck?: boolean }) => {
       const o = latest.current;
       if (phaseRef.current === 'watching') {
         setError(WATCHING_ELSEWHERE);
@@ -2191,11 +2194,18 @@ export function useGoLoop(opts: Options) {
       if (abortRef.current) return;
       await pressRef.current.run(async () => {
         try {
-          const unmet = await reopenJudged(
-            FIX_OBJECTIVE_REASON,
-            `the objective check found these unmet — fix each, keep everything else the brief asks for: ${items.join('; ').slice(0, 800)}`,
-            stageId
-          );
+          const unmet = opts?.stageCheck
+            ? await reopenJudged(
+                FIX_CHECK_REASON,
+                `the check of the current version found ${items.join('; ').slice(0, 800)} — fix that, and keep everything else the brief asks for`,
+                stageId,
+                true
+              )
+            : await reopenJudged(
+                FIX_OBJECTIVE_REASON,
+                `the objective check found these unmet — fix each, keep everything else the brief asks for: ${items.join('; ').slice(0, 800)}`,
+                stageId
+              );
           if (unmet) await Promise.all([o.onRefresh?.(), o.reloadEvents()]);
           await go();
         } catch (e) {

@@ -13,6 +13,11 @@ import { USER_CHOSEN_OPERATIONS } from '@/lib/workflow/fact-reconcile';
 
 /** The reason recorded when "Have Go fix it" reopens what the check judged. */
 export const FIX_OBJECTIVE_REASON = 'Fix what the objective check found unmet';
+/**
+ * The reason recorded when "Fix it first" on an approval card reopens a stage whose own check found it
+ * incomplete (L-411; 3 Dec second pass, Maple Hall: nothing reopened, and Go stopped on the same card).
+ */
+export const FIX_CHECK_REASON = 'Fix what the check of this version found';
 /** The reason recorded when the user answers the check in their own words. */
 export const ANSWER_OBJECTIVE_REASON = 'Your answer to the objective check';
 export const MAX_OBJECTIVE_FIXES = 2;
