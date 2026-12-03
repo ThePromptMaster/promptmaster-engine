@@ -133,7 +133,7 @@ import { ProjectFacts } from './project-facts';
 import { buildChatContext, chatContentFor, stageStatusLine } from '@/lib/workflow/chat-context';
 import { pageChanges, pageSnapshot, type PageSnapshot } from '@/lib/workflow/chat-changes';
 import { starterQuestions } from '@/lib/workflow/chat-starters';
-import { keepFinishedVersion, stageContentForSummary, stageEvidence, writtenFrom } from '@/lib/workflow/evidence';
+import { keepFinishedVersion, stageContentForSummary, stageEvidence, writtenBefore, writtenFrom } from '@/lib/workflow/evidence';
 import { api } from '@/lib/api/client';
 import { inputsFrom } from './use-stage-generation';
 import { delegationSentences } from '@/lib/agent/delegation';
@@ -679,8 +679,11 @@ export function WorkflowWorkspace({
     bundles: stageBundles,
     approvedOutline,
     // Same guard as drafting: never spend a call on a stage the user is only
-    // looking at, and never before the event log says which stage that is.
-    enabled: Boolean(recordStageEvaluation) && isCurrent && events !== null,
+    // looking at, and never before the event log says which stage that is. A stage
+    // reopened or left open is worked here, not only looked at: Mark complete checks
+    // its version first (L-409; 3 Dec second pass, Oak Hall: a reopened Draft labels
+    // closed on an unchecked v2, because the check ran only on the current stage).
+    enabled: Boolean(recordStageEvaluation) && isEditable && events !== null,
     recordStageEvaluation,
   });
 
@@ -1223,6 +1226,15 @@ export function WorkflowWorkspace({
     }
   }, [stage, appendEvent, t]);
 
+  // What a user's close of a stage records beside its version: the later stages already written from it
+  // (`read_by`, L-409) and the drafts in progress written before it, which it reopens (`written_before`).
+  const closingPayload = useCallback((id: string, evidenceId: string | undefined) => {
+    if (!evidenceId) return {};
+    const readBy = writtenFrom(template, stageBundles, id, evidenceId);
+    const before = writtenBefore(template, stageBundles, state, id, evidenceId);
+    return { payload: { evidence_version_id: evidenceId, ...(readBy.length ? { read_by: readBy } : {}), ...(before.length ? { written_before: before } : {}) } };
+  }, [template, stageBundles, state]);
+
   // The version a stage is closed on is checked first when nothing has checked it (L-409, a client's
   // Ticket Stamp: Manuscript was finished on v4 and went on saying "Checked v1 · v4 not yet checked"):
   // by Mark complete, and by the tick that closes a stage left open (3 Dec second pass).
@@ -1230,7 +1242,11 @@ export function WorkflowWorkspace({
     if (!stage) return;
     const shown = stageBundles[stage.id]?.versions.at(-1);
     const e = shown ? evaluations?.[shown.id] : undefined;
-    if (shown?.content.trim() && (!e || isFailedEvaluation(e)) && stage.renderer !== 'long_form' && stage.renderer !== 'outline' && stageEvaluation.evaluate) {
+    // Not a review or an assessment: its rows' decisions are what closes it, and a check reads a deferred row
+    // as missing work (3 Dec second pass, Ticket Stamp: "Four of the ten rows are marked deferred"), as Go's
+    // own check of a repair already knows (L-409).
+    const byRows = stage.renderer === 'review' || stage.renderer === 'assess';
+    if (shown?.content.trim() && (!e || isFailedEvaluation(e)) && stage.renderer !== 'long_form' && stage.renderer !== 'outline' && !byRows && stageEvaluation.evaluate) {
       await stageEvaluation.evaluate().catch(() => undefined);
     }
   }, [stage, stageBundles, evaluations, stageEvaluation]);
@@ -1242,16 +1258,11 @@ export function WorkflowWorkspace({
       if (!evidence) await checkHeadFirst();
       // The version just approved, when there is one: the page's copy hasn't caught up with it (8 Nov).
       const evidenceId = evidence ?? await stageEvidence({ template, stage, bundles: stageBundles, project, appendStageVersion });
-      const readBy = writtenFrom(template, stageBundles, stage.id, evidenceId);
-      await appendEvent({
-        type: 'stage_marked_complete',
-        stage_id: stage.id,
-        ...(evidenceId ? { payload: { evidence_version_id: evidenceId, ...(readBy.length ? { read_by: readBy } : {}) } } : {}),
-      });
+      await appendEvent({ type: 'stage_marked_complete', stage_id: stage.id, ...closingPayload(stage.id, evidenceId) });
     } catch (e) {
       setTransitionError(e instanceof Error && e.message ? t('wsa.failedWhy', { message: e.message }) : t('wsa.failed'));
     }
-  }, [stage, template, stageBundles, project, appendStageVersion, appendEvent, t, checkHeadFirst]);
+  }, [stage, template, stageBundles, project, appendStageVersion, appendEvent, t, checkHeadFirst, closingPayload]);
 
   useEffect(() => {
     let live = true;
@@ -1533,17 +1544,12 @@ export function WorkflowWorkspace({
         const evidenceId = stage
           ? await stageEvidence({ template, stage, bundles: stageBundles, project, appendStageVersion })
           : undefined;
-        const readBy = writtenFrom(template, stageBundles, stageId, evidenceId);
-        await appendEvent({
-          type: 'stage_marked_complete',
-          stage_id: stageId,
-          ...(evidenceId ? { payload: { evidence_version_id: evidenceId, ...(readBy.length ? { read_by: readBy } : {}) } } : {}),
-        });
+        await appendEvent({ type: 'stage_marked_complete', stage_id: stageId, ...closingPayload(stageId, evidenceId) });
       } catch (e) {
         setTransitionError(e instanceof Error && e.message ? t('wsa.notClosedWhy', { message: e.message }) : t('wsa.notClosed'));
       }
     },
-    [project, onPatchProject, template, state, stageId, stage, context, flushProject, stageBundles, appendEvent, appendStageVersion, t, outstanding, checkHeadFirst]
+    [project, onPatchProject, template, state, stageId, stage, context, flushProject, stageBundles, appendEvent, appendStageVersion, t, outstanding, checkHeadFirst, closingPayload]
   );
 
   // "Routine decisions" (5 Oct). Written through before the event, because the
@@ -2162,12 +2168,10 @@ export function WorkflowWorkspace({
         }
         const ev = evaluateStage(template, s.id, context);
         if (ev.canAdvance) {
+          // The stage on the page, changed by the user: its version is checked before it closes (L-409).
+          if (s.id === stageId && !assessedId) await checkHeadFirst();
           const evidenceId = assessedId ?? (await stageEvidence({ template, stage: s, bundles: stageBundles, project, appendStageVersion }));
-          await appendEvent({
-            type: 'stage_marked_complete',
-            stage_id: s.id,
-            ...(evidenceId ? { payload: { evidence_version_id: evidenceId } } : {}),
-          });
+          await appendEvent({ type: 'stage_marked_complete', stage_id: s.id, ...closingPayload(s.id, evidenceId) });
         } else {
           const unmet = ev.unmet.filter((c) => c.blocking).map((c) => c.label).join('; ');
           await appendEvent({
@@ -2188,7 +2192,7 @@ export function WorkflowWorkspace({
     } catch (e) {
       setTransitionError(e instanceof Error && e.message ? t('wsa.failedWhy', { message: e.message }) : t('wsa.failed'));
     }
-  }, [template, state, context, stageBundles, project, appendStageVersion, appendEvent, go, t, assessFor]);
+  }, [template, state, context, stageBundles, project, appendStageVersion, appendEvent, go, t, assessFor, stageId, checkHeadFirst, closingPayload]);
 
   /** Stages a change left waiting for an update, by label: the next-step bar and the "Revision applied" note both say it. */
   const awaitingLabels = [...(briefChange?.stageIds ?? []), ...(briefChange?.alsoWaiting ?? [])].map(

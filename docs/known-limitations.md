@@ -7580,18 +7580,35 @@ Seen by hand: version, then check, then left open with "Revised and checked; you
 - Marking a stage complete checks an unchecked version first.
 - An approval card names earlier stages still waiting for approval.
 
-All three are unit-only.
+Second hand pass (3 Dec, a Ticket Stamp rebuild):
+- The card read "It rests on work still waiting for your approval: Draft manuscript v5 (approved v3)".
+- Marking the manuscript complete wrote `read_by: ["fact_check"]`, and Fact-check stayed on its approval.
+- Approving Fact-check v5, which no check had read, checked it before the stage closed.
+
+The pass also found three gaps, now fixed:
+- The page's stage check ran only on the current stage, so Mark complete on a reopened earlier stage (the client's case) closed it unchecked. It now runs wherever the stage can be edited.
+- Apply and continue checks the stage on the page before closing it, and the tick that closes a stage left open checks it too (`checkHeadFirst`).
+- Review and assess stages are closed by their rows' decisions, so they are not checked first: a check read deferred rows as missing work.
 
 ### L-410 — Approve only what is on screen (2026-12-03)
 With an earlier version open, the checklist box, Go's approval card and Send for review are replaced by "You are reading v2. Open v3 to approve it" (or to send it). Go's card says "the current version". Seen by hand on Cedar Span.
 
-Still open: the "Also waiting on you" list's Approve acts on the current version without that check.
+The "Also waiting on you" list does the same: with an earlier version open, an approval there reads "Open v3 to approve" (second hand pass, 3 Dec).
 
 ### L-411 — A required thing missing is fixed first, or approved over on purpose (2026-12-03)
-When the version's check says it is incomplete (Maple Hall's missing closure statement), the approval card offers Fix it first, or Approve anyway, which records the check's words on the approval. A wording finding keeps the plain approval. Unit-only.
+When the version's check says it is incomplete (Maple Hall's missing closure statement), the approval card offers Fix it first, or Approve anyway, which records the check's words on the approval. A wording finding keeps the plain approval.
+
+Second hand pass, 3 Dec (a Maple Hall rebuild; the check's verdict was forced, the card and buttons real). The pass found and fixed three faults:
+- The card offered Approve and resume over "The required Gallery B closure sentence is missing": a one-stage workflow's only stage is its first, and the move-on gate leaves a first stage's completeness out. It is now read from the check itself.
+- Fix it first reopened nothing when only the stage's own check had failed. It now reopens the stage with the check's words as the reason.
+- The repair still left the sentence out, because the user had removed it in v3. A removed sentence that one of the user's own requirements states is now asked back by that press: named in the reason and recorded as `asked_back`.
+
+After the fixes, Fix it first gave v6 with the sentence back, and its real check was complete. Approve anyway recorded "Approved over the check, which said it is incomplete (…)" on the approval and as a decision, and the stage closed.
 
 ### L-412 — No routine approval over a check that found something (2026-12-03)
-Go gives no routine approval while the head's check says the version is incomplete, or has findings about what it says rather than its wording (Oak Hall's Draft labels). It puts the approval to the user instead. Unit-only.
+Go gives no routine approval while the head's check says the version is incomplete, or has findings about what it says rather than its wording (Oak Hall's Draft labels). It puts the approval to the user instead. Unit-only: on the second hand pass Go never came to give one.
+
+What the pass did see on an Oak Hall rebuild: when the user changes such a stage and closes it themselves, Go's routine approval carries to the new version under "handle them for me" (by design, Go's to re-confirm), and the version is checked on close (L-409). A later draft still in progress, written before the new version, was left as it was: Go asked for approval of a Final handoff assembled from Draft labels v1 after v3 was completed. A user's close now reopens such drafts too (`written_before`).
 
 ### L-413 — A blocked plan is not approved as it stands (2026-12-03)
 The stage check may now say "blocked": the work rightly finds that the requirements cannot all be met. Willow's case was 18 seats for 24 attendees. Go then asks whether to change a constraint or leave the plan blocked. No approval is offered in Go's question, the queue or the rail, and the stage is not counted as awaiting approval. Seen by hand on the Willow reversal: both stages reopened, the six-seat shortfall reported, no Approve anywhere.
@@ -7616,9 +7633,16 @@ From the versions recorded on each save (`read_versions`).
 The account-search decision is shown the project's facts and saved draft, and told not to search for what is there. Search words still come only from the person's own words. Nothing is shown while the project holds items others wrote (L-200). Seen by hand on Maple Room's timing question: answered from the handoff, no search.
 
 ### L-418 — A deferred finding is open work, not Go's to rewrite for (2026-12-03)
-After a major Critique finding was deferred, Go kept reopening Drafting. Rows the user deferred stay listed but are not carried into Go's repairs, from the review or from the objective check (`rowsGoRepairs`). Unit-only: a full book run was not repeated.
+After a major Critique finding was deferred, Go kept reopening Drafting. Rows the user deferred stay listed but are not carried into Go's repairs, from the review or from the objective check (`rowsGoRepairs`). Seen by hand on the second pass (3 Dec, a short book): with a finding deferred, no new chapter versions were written, Fact-check went ahead, and Go stopped for the final approval.
 
 ### L-419 — The folders column widens and pulls in (2026-12-03)
 /projects' folders column can be dragged or arrowed wider (220–520 px), pulled in to a strip, and is remembered per viewer. Seen by hand.
 
 Still open: the project cards beside a wide column crowd their titles. That was already so at the default width.
+
+### L-420 — A sign-off not yet given is not missing work (2026-12-03)
+After the Ticket Stamp code changed, Go repaired the manuscript. The stage check called the repair "incomplete (Your approval covered v3; your decision on v4 is pending)", and Go repaired it again. The check is now told which criteria are the user's sign-offs, and that one not yet given never makes the work incomplete. A completeness reason only about a pending sign-off is not read as a failure (`signOffOnly`). Seen by hand on the rebuild after the fix.
+
+### L-421 — Counts keep "left open" apart from "awaiting your approval" (2026-12-03)
+A stage the user moved past is counted as left open. Only a stage Go left for the approval of its repair counts as awaiting approval (`awaiting_approval` on the stage). Found by main CI (`left-open.spec.ts`).
+
