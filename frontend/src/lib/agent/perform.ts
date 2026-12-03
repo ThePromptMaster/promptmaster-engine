@@ -2023,7 +2023,9 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
       // re-confirmed on v2 with only v1 checked). A check that finds it wanting leaves the stage reopened,
       // with the check on the version, for the next repair.
       const savedNumber = typeof versionId === 'string' ? (ctx.bundles[target.id]?.versions.at(-1)?.version_number ?? 0) + 1 : 0;
-      const repairCheck = typeof versionId === 'string' && ctx.recordStageEvaluation
+      // Not a findings or assessment table: its new rows are decided next, by triage, and a check before
+      // that only says they are undecided (3 Dec production pass, Cedar Span's Check dates).
+      const repairCheck = typeof versionId === 'string' && ctx.recordStageEvaluation && target.renderer !== 'review' && target.renderer !== 'assess'
         ? await checkVersion(ctx, target, { id: versionId, content, version_number: savedNumber }).catch(() => null)
         : null;
       if (repairCheck?.says) {
