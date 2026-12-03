@@ -793,6 +793,8 @@ class StageExitCriterion(BaseModel):
     id: str = Field(default="")
     label: str = Field(default="")
     blocking: bool = Field(default=False)
+    #: The user's own sign-off (L-420): never judged, and one not yet given never makes the work incomplete.
+    manual: bool = Field(default=False)
 
 
 class StageDescriptor(BaseModel):

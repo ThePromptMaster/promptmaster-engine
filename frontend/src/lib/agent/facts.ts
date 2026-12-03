@@ -39,7 +39,7 @@ import { actionFor } from './actions';
 import type { OutcomeProof } from './outcome';
 import type { StepOutcome } from './perform';
 import { isFailedEvaluation } from '@/lib/workflow/evaluation-failure';
-import { checkVerdict as sharedCheckVerdict } from '@/lib/workflow/check-verdict';
+import { checkVerdict as sharedCheckVerdict, formatOnly, signOffOnly } from '@/lib/workflow/check-verdict';
 
 export interface OutlineFacts {
   artifact: Artifact;
@@ -392,7 +392,14 @@ export async function readStageFacts(input: {
     facts.evaluationFindings = {
       count: latestEvaluation.findings?.length ?? 0,
       aboutHead,
-      ...(says && /incomplete/.test(says) ? { incomplete: says } : {}),
+      // Read from the check itself, not through the move-on gate, which leaves a first stage's completeness
+      // out (3 Dec second pass, Maple Hall: a one-stage workflow's only stage is its first, and the card
+      // offered "Approve and resume" over "The required Gallery B closure sentence is missing").
+      ...(says && /incomplete/.test(says)
+        ? { incomplete: says }
+        : aboutHead && (latestEvaluation.completeness_status ?? '').toLowerCase() === 'incomplete' && !formatOnly(stage, latestEvaluation.completeness_reason) && !signOffOnly(latestEvaluation.completeness_reason)
+          ? { incomplete: `it is incomplete${latestEvaluation.completeness_reason ? ` (${latestEvaluation.completeness_reason.trim().replace(/\.$/, '')})` : ''}` }
+          : {}),
       ...(aboutHead && (latestEvaluation.completeness_status ?? '').toLowerCase() === 'blocked' ? { blocked: (latestEvaluation.completeness_reason ?? '').trim() || 'no version can meet the requirements as they stand' } : {}),
       ...(substantive ? { substantive } : {}),
       ...(latestEvaluation.created_at ? { at: latestEvaluation.created_at } : {}),

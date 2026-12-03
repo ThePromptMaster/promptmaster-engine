@@ -474,6 +474,7 @@ export function projectState(
           evidence_version_id: typeof evidence === 'string' ? evidence : undefined,
           completed_at: event.created_at,
           left_open: false,
+          awaiting_approval: undefined,
           blocked: undefined,
           stale: undefined,
         });
@@ -492,7 +493,7 @@ export function projectState(
           ...(typeof left === 'string' ? { left_version_id: left } : {}),
           ...(event.reason ? { left_reason: event.reason } : {}),
           // A repaired stage left for the user's approval is no longer waiting for its recheck (L-407).
-          ...(event.payload?.awaiting_approval ? { stale: undefined } : {}),
+          ...(event.payload?.awaiting_approval ? { stale: undefined, awaiting_approval: true } : { awaiting_approval: undefined }),
         });
         if (event.to_stage_id) {
           enter(event.to_stage_id, event.created_at);
@@ -719,7 +720,8 @@ export function progressSummary(
     const st = state.stages[stage.id];
     const status = st?.status;
     if (isDone(status) && reapprove?.[stage.id]) reapproveIds.push(stage.id);
-    else if (awaiting?.has(stage.id) && (isDone(status) || status === 'in_progress')) awaitingIds.push(stage.id);
+    // A stage the user moved past stays "left open"; one Go left for the approval of a repair is awaiting it.
+    else if (awaiting?.has(stage.id) && (isDone(status) || (status === 'in_progress' && (!st?.left_open || st.awaiting_approval)))) awaitingIds.push(stage.id);
     else if (isDone(status)) complete += 1;
     else if (status === 'skipped') skipped += 1;
     else if (status === 'in_progress' && st?.left_open) leftOpen += 1;

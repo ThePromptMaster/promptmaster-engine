@@ -650,3 +650,17 @@ def test_a_plan_that_rightly_finds_no_plan_is_blocked_not_incomplete(book_inputs
         "completeness": {"status": "blocked", "reason": "3 tables of 6 seat 18 of 24 attendees."},
     })
     assert parsed.evaluation.completeness.status == "blocked"
+
+
+def test_a_sign_off_is_never_judged_and_never_makes_the_work_incomplete(book_inputs, positioning_stage, book_digest):
+    """L-420 (3 Dec second pass, Ticket Stamp): "incomplete (Your approval covered v3; your decision on v4 is pending)"."""
+    from promptmaster.schemas import StageExitCriterion
+
+    stage = positioning_stage.model_copy(update={"exit_criteria": [
+        StageExitCriterion(id="a", label="I approve this version of the story", blocking=True, manual=True),
+        StageExitCriterion(id="b", label="Story is written", blocking=True),
+    ]})
+    _system, user = build_stage_evaluation_prompt(book_inputs, stage, "Some text", book_digest, [])
+    assert "- I approve this version of the story [the user's own sign-off: never judge it; not yet given is not incomplete]" in user
+    assert "- Story is written [required]" in user
+    assert "never a reason to call the work incomplete" in user

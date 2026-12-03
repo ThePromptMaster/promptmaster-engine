@@ -17,6 +17,19 @@ const CONTENT = /\b(?:missing|lacks?|lacking|omit(?:s|ted)?|leaves? out|does not
 const FORMAT_X = /(?<![\p{L}])(?:tabla|tableau|tabela|tabelle|tabella|tabel|formato|format\p{L}*|lista|liste|lijst|elenco|viñeta\p{L}*|puces|marcadores|aufzählung\p{L}*|opsomming|presentaci\p{L}*|présentation|présenté\p{L}*|apresenta\p{L}*|darstellung|presentazione|presentatie|opmaak|mise en forme)(?![\p{L}])/iu;
 const CONTENT_X = /(?<![\p{L}])(?:falta\p{L}*|omit\p{L}*|omet\p{L}*|omis|omess\p{L}*|ausente|assente|absent\p{L}*|manque\p{L}*|manca\p{L}*|fehl\p{L}*|ausgelassen|auslässt|ontbr\p{L}*|weggelaten|laat weg|niet opgenomen|nicht enthalten|no (?:incluye|cubre|menciona)|não (?:inclui|cobre|menciona)|ne (?:couvre|mentionne) pas|n['’]inclut pas|non (?:include|copre|menziona))(?![\p{L}])/iu;
 
+/**
+ * A completeness reason that is only about a sign-off not yet given: "Your approval covered v3; your
+ * decision on v4 is pending" (L-420, 3 Dec second pass, Ticket Stamp). The approval is the user's to give;
+ * the work is not missing anything, and a repair cannot give it.
+ */
+const SIGN_OFF = /\b(?:approv\w*|sign-?off|signed off|decision|decide[ds]?)\b/i;
+const NOT_GIVEN = /\b(?:pending|not (?:yet )?(?:given|recorded|approved|signed|decided)|awaiting|still to (?:give|approve|decide)|covered v\d+)\b/i;
+const WORK_WORDS = /\b(?:missing|lacks?|omit\w*|does not (?:state|include|name|cover|say)|absent|no (?:mention|statement)|required (?:sentence|statement|section)|contradict\w*|wrong|incorrect)\b/i;
+export function signOffOnly(reason: string | null | undefined): boolean {
+  const text = (reason ?? '').trim();
+  return Boolean(text) && SIGN_OFF.test(text) && NOT_GIVEN.test(text) && !WORK_WORDS.test(text);
+}
+
 export function formatOnly(stage: StageDefinition, reason: string | null | undefined): boolean {
   const text = (reason ?? '').trim();
   const aboutFormat = FORMAT.test(text) || FORMAT_X.test(text);
@@ -48,7 +61,8 @@ export function checkVerdict(
   if (
     (e.completeness_status ?? '').toLowerCase() === 'incomplete' &&
     stage.group !== 'planning' &&
-    !formatOnly(stage, e.completeness_reason)
+    !formatOnly(stage, e.completeness_reason) &&
+    !signOffOnly(e.completeness_reason)
   ) {
     said.push(`it is incomplete${e.completeness_reason ? ` (${e.completeness_reason.trim().replace(/\.$/, '')})` : ''}`);
   }

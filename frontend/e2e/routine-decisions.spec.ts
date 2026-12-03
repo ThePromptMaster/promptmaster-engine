@@ -81,7 +81,9 @@ test('a reserved approval still stops Go, and the card says why it is the user\'
 
   const card = page.getByRole('region', { name: 'Go mode needs you' });
   // The approval names the version it is for (17 Nov, L-247), then says it is the user's.
-  await expect(card).toContainText('"I accept these hypotheses as the working set". It is for Hypothesis v1, the current version. This one is yours alone', { timeout: 30_000 });
+  await expect(card).toContainText('"I accept these hypotheses as the working set". It is for Hypothesis v1, the current version.', { timeout: 30_000 });
+  // An earlier stage still waiting for its approval is named (L-409), before the card says the approval is the user's.
+  await expect(card).toContainText('This one is yours alone');
   await expect(card).toContainText('Needs your approval:');
   await card.scrollIntoViewIfNeeded();
   await page.screenshot({ path: test.info().outputPath('03-reserved-approval-asked.png') });

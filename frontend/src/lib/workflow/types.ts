@@ -332,6 +332,11 @@ export interface StageState {
   left_reason?: string;
   /** The head version when the stage was moved past and left open. */
   left_version_id?: string;
+  /**
+   * Left open by Go after a repair, on a checked version, for the user's approval (L-407): counted as
+   * awaiting approval, where a stage the user moved past is counted as left open.
+   */
+  awaiting_approval?: boolean;
   /** `inputs` is what the stage had to work with when it was marked stuck (lib/workflow/stage-inputs.ts). */
   blocked?: { kind: BlockKind; reason: string; inputs?: unknown; kinds?: BlockKind[] };
   /** The block that was last cleared, so a stage marked stuck again for the same thing can say so. */
