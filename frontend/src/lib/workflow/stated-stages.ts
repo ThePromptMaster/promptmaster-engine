@@ -47,6 +47,22 @@ function usable(label: string): boolean {
   return /^[A-Za-z]/.test(label) && label.length <= 40 && label.split(' ').length <= 6;
 }
 
+/**
+ * A stage's name as the start conversation's outline gives it: the outline writes "Clearance facts:
+ * record the rule that …", and the name is the part before the colon or dash (3 Dec production pass).
+ * '' when what is left does not read as a stage name.
+ */
+export function stageLabelOf(raw: string): string {
+  const name = cleanLabel(raw.split(/\s*:\s+|\s+[—–-]\s+/)[0] ?? '');
+  return usable(name) ? name : '';
+}
+
+/** The outline's stages as names, or [] when any of them does not read as one. */
+export function outlineStageLabels(stages: readonly string[]): string[] {
+  const labels = stages.map(stageLabelOf);
+  return labels.length && labels.every(Boolean) ? labels : [];
+}
+
 function split(list: string, count: number | null): string[] {
   const parts = list.split(/\s*(?:›|→|->|>|,|;|\bthen\b)\s*/i).map((p) => p.trim()).filter(Boolean);
   // "A, B and C" / "A, B, and C": the last part holds two; "A and B" holds two when two are said.
@@ -65,7 +81,7 @@ export function statedStages(text: string): string[] {
   const source = text ?? '';
   const discussed = DISCUSSED.exec(source);
   if (discussed) {
-    const labels = discussed[1].split(/\s*(?:›|→|->|>)\s*/).map(cleanLabel).filter(Boolean);
+    const labels = discussed[1].split(/\s*(?:›|→|->|>)\s*/).map(stageLabelOf).filter(Boolean);
     if (labels.length && labels.length <= 10 && labels.every(usable)) return labels;
   }
   const listed = LISTED.exec(source);

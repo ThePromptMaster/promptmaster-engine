@@ -326,3 +326,8 @@ def test_named_stages_are_never_concise():
 def test_an_explicit_human_approval_and_an_approvals_line_require_approval():
     assert requires_approval("Require my explicit human approval on the exact final version.")
     assert requires_approval("Objective: x\nApprovals wanted: Final handoff, by me")
+
+
+def test_outline_stages_with_descriptions_are_read_by_name():
+    text = "Stages discussed: Clearance facts: record the rule that Gallery B stays closed › Final handoff: write a two-sentence note"
+    assert stated_stages(text) == ["Clearance facts", "Final handoff"]

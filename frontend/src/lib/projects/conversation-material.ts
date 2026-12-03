@@ -13,6 +13,8 @@
  * or plainly agreed to) — never PromptMaster's replies.
  */
 
+import { outlineStageLabels } from '@/lib/workflow/stated-stages';
+
 export interface BriefForSetup {
   objective: string;
   audience: string;
@@ -39,7 +41,7 @@ export function conversationMaterial(
     audience: brief.audience,
     material: [lines.join('\n'), said.trim() && `What the user said:\n${said.trim()}`].filter(Boolean).join('\n\n'),
     // The outline's stages and approvals as the user confirmed them: the designer keeps them (L-400).
-    stages: [...brief.stages],
+    stages: outlineStageLabels(brief.stages),
     approvals: [...brief.approvals],
   };
 }
