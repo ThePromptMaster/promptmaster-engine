@@ -101,3 +101,20 @@ describe('a record in every assembled document (L-402)', () => {
     expect(stageSequence(t, events)).toBe('Inventory → Draft labels → Lender clearance → Final handoff (Lender clearance added 1 Dec, at your request)');
   });
 });
+
+describe('a stage of rows reads as a table in every export (3 Dec production pass, Oak Hall Inventory)', () => {
+  it('prints the rows, never the JSON they are stored as', async () => {
+    const { rowsAsMarkdown } = await import('@/lib/export/project-export');
+    const inventory = { ...oak.stages[0], renderer: 'list' as const, expected_artifacts: [{ kind: 'research_notes', cardinality: 'one' as const, primary: true }] };
+    const content = JSON.stringify({ kind: 'stage_items', items: [
+      { id: 'v1', claim: 'Blue vase V1, on loan from Cedar Gallery', source: 'Your brief', confidence: 'Supplied', status: 'candidate_source' },
+      { id: 'b2', claim: 'Red bowl B2 | lender: Cedar Gallery', source: 'Your brief', confidence: 'Supplied' },
+    ] });
+    const table = rowsAsMarkdown(inventory as never, content)!;
+    expect(table).not.toContain('stage_items');
+    expect(table.split('\n')[0]).toMatch(/^\| # \|/);
+    expect(table).toContain('| v1 | Blue vase V1, on loan from Cedar Gallery |');
+    expect(table).toContain('Red bowl B2 \\| lender: Cedar Gallery');
+    expect(rowsAsMarkdown(oak.stages[1], 'Plain prose')).toBeNull();
+  });
+});

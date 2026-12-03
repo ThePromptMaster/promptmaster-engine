@@ -35,7 +35,7 @@ import { versionHref, withVersionLinks } from '@/lib/workflow/version-refs';
 import { recordFlags } from '@/lib/workflow/record-flags';
 import { decisionsPending } from '@/lib/workflow/pending-decisions';
 import { formatManuscript } from '@/lib/workflow/digest';
-import { isProposed, parseItems, primaryArtifactKind, statusOption, itemSchemaFor } from '@/lib/workflow/stage-artifact';
+import { isProposed, parseItems, primaryArtifactKind, rendererHoldsItems, statusOption, itemSchemaFor } from '@/lib/workflow/stage-artifact';
 import { STAMP_NOTE, stampFor } from '@/lib/workflow/version-stamp';
 import { forReader } from '@/lib/workflow/reader-text';
 import { sourcesSection, withoutSourcesList } from '@/lib/workflow/sources';
@@ -136,6 +136,34 @@ function carriedSection(bundle: ExportBundle): string {
   return `\n## ${CARRIED_HEADING}\n\n${open.map((o) => `- ${o.item}${o.reason ? ` — ${o.reason}` : ''}`).join('\n')}\n`;
 }
 
+/**
+ * A stage that holds rows (a list, a check's findings) as a table to read, not the JSON it is stored
+ * as (3 Dec production pass: Oak Hall's Inventory printed as `{ "kind": "stage_items", …` in the
+ * handoff and Word; a client's Check dates findings did the same in Markdown). Each field the rows
+ * use is a column, and a row's decision is its last. Null for a stage that holds no rows.
+ */
+export function rowsAsMarkdown(stage: StageDefinition, content: string | null | undefined): string | null {
+  if (!rendererHoldsItems(stage.renderer) || stage.renderer === 'assess' || stage.renderer === 'outreach') return null;
+  const items = parseItems(content);
+  if (!items?.length) return null;
+  const schema = itemSchemaFor(stage);
+  const has = (key: string) => items.some((it) => typeof it[key] === 'string' && String(it[key]).trim());
+  const known = schema.fields.filter((f) => has(f.key));
+  const fields = known.length ? known : [...new Set(items.flatMap((it) => Object.keys(it)))].filter((k) => !['id', 'status', 'reason', 'status_source', 'status_history', 'settled_by', 'settled_source', 'settled_ref'].includes(k) && has(k)).map((key) => ({ key, label: key }));
+  const decided = items.some((it) => it.status);
+  const cell = (v: unknown) => String(v ?? '').replace(/\r?\n+/g, ' ').replace(/\|/g, '\\|').trim();
+  const decision = (it: (typeof items)[number]) => {
+    if (!it.status) return '';
+    const label = statusOption(schema, it.status)?.label ?? it.status;
+    return `${isProposed(it) ? `Proposed: ${label}` : label}${it.reason ? ` — ${String(it.reason).trim()}` : ''}`;
+  };
+  return [
+    `| ${['#', ...fields.map((f) => f.label || f.key), ...(decided ? ['Decision'] : [])].map(cell).join(' | ')} |`,
+    `|${['---', ...fields.map(() => '---'), ...(decided ? ['---'] : [])].join('|')}|`,
+    ...items.map((it, i) => `| ${[it.id ? String(it.id) : String(i + 1), ...fields.map((f) => it[f.key]), ...(decided ? [decision(it)] : [])].map(cell).join(' | ')} |`),
+  ].join('\n');
+}
+
 /** A saved text for its reader: no notes about the revision (28 Oct) unless asked for; a list stage's JSON as stored. */
 function readerBody(project: Project, raw: string): string {
   return /^\s*[{[]/.test(raw) ? raw : withoutSourcesList(forReader(raw, asksForChangeLog(project), asksForReviewNote(project)));
@@ -225,7 +253,8 @@ function recordSetMarkdown(bundle: ExportBundle, records: readonly StageDefiniti
   for (const stage of records) {
     const status = statuses[stage.id];
     const shown = head(stages[stage.id]?.versions);
-    const body = readerBody(project, linkedText(bundle, stage.id, decidedText(bundle, stage, shown, shown?.content ?? ''))).trim();
+    const rows = rowsAsMarkdown(stage, shown?.content);
+    const body = rows ?? readerBody(project, linkedText(bundle, stage.id, decidedText(bundle, stage, shown, shown?.content ?? ''))).trim();
     if (body) written += 1;
     parts.push(`## ${stage.label}`, '', `_${status.line}_`, '', ...flagLines(body, pending, project), body ? nestHeadings(body) : '_Not written yet._', '');
   }
@@ -265,7 +294,7 @@ export function toManuscriptMarkdown(bundle: ExportBundle): string {
   const doc = deliverableDocument(template, stages as Parameters<typeof deliverableDocument>[1]);
   if (!doc) return '';
   const raw = doc.text;
-  const body = readerBody(project, doc.version ? decidedText(bundle, doc.stage, doc.version as ArtifactVersion, raw) : raw);
+  const body = rowsAsMarkdown(doc.stage, raw) ?? readerBody(project, doc.version ? decidedText(bundle, doc.stage, doc.version as ArtifactVersion, raw) : raw);
   if (!body.trim()) return '';
   // The sources the work cites, listed once at the end (31 Oct).
   const cited = /^\s*[{[]/.test(raw) ? '' : sourcesSection(body, project.sources);
@@ -389,7 +418,7 @@ export function toMarkdown(bundle: ExportBundle): string {
         ''
       );
     } else {
-      lines.push(decidedText(bundle, stage, current, current.content).trim(), '');
+      lines.push(rowsAsMarkdown(stage, current.content) ?? decidedText(bundle, stage, current, current.content).trim(), '');
     }
 
     // Provenance sits under the content, not above it: the reader came for the
