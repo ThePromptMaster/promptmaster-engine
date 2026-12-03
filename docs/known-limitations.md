@@ -7507,3 +7507,118 @@ Still open: when Go goes back to a chapter plan that already has its chapters, i
 - **A routine approval on a chapters stage is checked against its chapters.** Book retest: the three chapters were written, and Go's routine approval "I approve these three chapters as the draft manuscript" failed with "There is nothing on Draft chapters to check … against yet": the check read the stage's saved versions, and a chapters stage keeps its text in the manuscript. The stage could not finish, so Continuity, Critique and Fact-check never ran, and Go judged the whole objective instead ("no continuity check was carried out … I can fix Chapters"), the shape of Sean's earlier book report. The approval is now checked against the manuscript.
 - **The user's answer to Go's question gives a routine approval too.** Book retest: Go asked "Are these three chapters ready to approve …? If yes, tick 'I approve these three chapters as the draft manuscript'", an approval delegable under "Handle them for me". The answer "I accept the three chapters as they stand" was kept as a note, because reading a question for an approval skips delegable ones (rightly, when deciding what Go may answer itself). Reading the user's own answer, a quoted approval of either kind is now the one asked.
 
+
+### L-400 — The stages a request names are the workflow (2026-12-03)
+A client's Cedar Span ("Use four stages in order: Objective, Step dates, Check dates, Schedule") was sized concise and opened as a one-stage Quick answer. Birch Room's "Require my explicit human approval" was not read as an approval, so its one-stage request also became a Quick answer with "Approved: Not asked for". Its two-stage request was refused by the designer (fewer than three stages), and setup fell back to the five-stage Single output.
+
+Now:
+- The stages a request sets out are read in code, in both stacks (`stated-stages.ts`, `request_size.stated_stages`). That covers the outline's "Stages discussed" line, read by name before its colon, "use N … stages …: A, B, C", and "one … stage called X".
+- Named stages are never sized concise.
+- The designer is told to keep them word for word, any count from one.
+- The browser checks the design against them and builds the stages in code when the design drifts (`designFromStages`).
+- Each required approval is the user's, blocking, on the stage it names.
+
+Seen by hand on Birch Room's one- and two-stage requests and Cedar Span's four stages. Willow Room's two stages take the same path and were not run separately.
+
+### L-401 — A stage asked for mid-run goes where asked, under the name asked, in order (2026-12-03)
+Oak Hall's "add Lender clearance … between Draft labels and Final handoff" became a stage called "Lender clearance as a separate clickable project". It was placed after Inventory, started at once, and run before Draft labels. Maple Room's requirement listing four stages never read as asking for one, and Go asked for the final approval instead.
+
+Now:
+- "between X and Y" places the stage after X. A bare name that says where also counts.
+- A later stage list with one new name asks for that stage.
+- Titles stop at the words around the name.
+- The stage starts only once the stages before it are done. Placed before finished work, it reopens that work.
+- Every answer and fact is read; the newest twelve were the cut before.
+- Under Ask me, Go proposes the stage with an Add it button.
+- An approval stop ends, with a note naming the stage, when an asked-for stage is missing.
+
+Seen by hand on Oak Hall (event order) and Maple Room (stop cleared, Readiness check added after Setup plan).
+
+### L-402 — A stage the user asked for is a record in every document (2026-12-03)
+Print, the split view and chapter jobs read the effective template. A user-asked stage is a record (`recordStages`), so the handoff, Word and the reader carry it in order. The Markdown header names the stage sequence and what was added. Row stages (lists, findings) read as tables in every export, not the JSON they are stored as (`rowsAsMarkdown`); Oak Hall's Inventory printed as raw JSON before this.
+
+Still open: Markdown's Constraints keep the brief's original stage list, with "Stages" and "Changed since setup" lines beside it (L-415).
+
+### L-403 — A revision never brings back what a change moved (2026-12-03)
+After Cedar Span's delivery moved, both Go's repair and the side chat's Apply and record put back the old Inspection row beside the new one. Another run put back "All steps fall in one working week, so no weekend days are crossed."
+
+Now:
+- A dropped table row is never restored when the revision wrote a new row about the same thing (`rowSubject`).
+- After a change (a fact or the brief since the version, or an instruction that sets a value), a dropped line is not restored if it holds a date, time or figure the revision no longer has, or makes a whole-schedule claim.
+- The chat path has Go's guard.
+
+Trade-off: after a change, a dropped unrelated line with a figure the revision lost is reported, not restored.
+
+### L-404 — A retired fact written in words still finds the stages built on it (2026-12-03)
+Willow's reversal retired "Exactly four tables … at most six people" and found no stage using it: the plan said 4 and 6, and the fact's "replaces the three-table limit" added a 3. Number words are now read as figures, and a retired fact is matched on what it stated. Seen by hand: both stages reopened.
+
+### L-405 — A requirement that names stages reopens each of them (2026-12-03)
+Maple Room's "In both Setup plan and Final handoff, label that milestone …" reopened only Setup plan. Stages a new requirement names are now reopened in code. A one-word stage name counts only when it is not the first word of the sentence. A requirement that lists or adds stages is about the workflow and reopens nothing.
+
+### L-406 — Awaiting approval is not done (2026-12-03)
+"3 done · 0 to go · 1 still open" was shown while the last stage's version was being checked and its approval was pending. A stage whose only required item left is the user's approval is now counted "awaiting your approval". It is never counted done or "still open" twice, and the rail does not say "done". Seen by hand on Cedar Span.
+
+### L-407 — A repaired version is checked before anything closes it (2026-12-03)
+Birch Studio recorded `stage_marked_complete` 17 s before its check. Cedar Span re-confirmed a routine approval on a version only its predecessor's check had read.
+
+Now:
+- The repair path checks the new version first (`checkVersion`, shared with Go's own check).
+- A failing check leaves the stage reopened.
+- With only the user's approval left, the stage stays open on the checked version (`stage_advanced`, left open, `awaiting_approval`; no migration), and the user's approval closes it.
+- Findings and assessment stages are not checked there; their rows are decided next.
+
+Seen by hand: version, then check, then left open with "Revised and checked; your approval is asked on v3".
+
+### L-408 — Labels belong to the version they are about (2026-12-03)
+- The one-stage final check's "nothing to correct" is kept per version. A newer one reads "v2 is not checked yet".
+- A finished stage whose newer version nothing checked reads "v2 not checked yet", not Complete.
+- The status line counts only checks as checked, and says Go's routine approval apart ("approved by Go v2").
+- The overall status is not "Complete" while the current version's check falls short.
+
+### L-409 — Ticket Stamp: completion, sources and approvals across stages (2026-12-03)
+- Completing Manuscript v4 no longer reopens a Fact-check written from it (`read_by`, `writtenFrom`).
+- Marking a stage complete checks an unchecked version first.
+- An approval card names earlier stages still waiting for approval.
+
+All three are unit-only.
+
+### L-410 — Approve only what is on screen (2026-12-03)
+With an earlier version open, the checklist box, Go's approval card and Send for review are replaced by "You are reading v2. Open v3 to approve it" (or to send it). Go's card says "the current version". Seen by hand on Cedar Span.
+
+Still open: the "Also waiting on you" list's Approve acts on the current version without that check.
+
+### L-411 — A required thing missing is fixed first, or approved over on purpose (2026-12-03)
+When the version's check says it is incomplete (Maple Hall's missing closure statement), the approval card offers Fix it first, or Approve anyway, which records the check's words on the approval. A wording finding keeps the plain approval. Unit-only.
+
+### L-412 — No routine approval over a check that found something (2026-12-03)
+Go gives no routine approval while the head's check says the version is incomplete, or has findings about what it says rather than its wording (Oak Hall's Draft labels). It puts the approval to the user instead. Unit-only.
+
+### L-413 — A blocked plan is not approved as it stands (2026-12-03)
+The stage check may now say "blocked": the work rightly finds that the requirements cannot all be met. Willow's case was 18 seats for 24 attendees. Go then asks whether to change a constraint or leave the plan blocked. No approval is offered in Go's question, the queue or the rail, and the stage is not counted as awaiting approval. Seen by hand on the Willow reversal: both stages reopened, the six-seat shortfall reported, no Approve anywhere.
+
+### L-414 — Why Go could accept a finding (2026-12-03)
+A finding Go accepts because a fact of the user's decides it is named in the version's summary with its severity and the fact. Unit-only.
+
+### L-415 — Exports agree with the record and say what they are (2026-12-03)
+- **Full record:** built from every version of every stage, whatever is open, with every saved check and the accepted facts. From v2 and from the current view the two files were identical apart from `exported_at`, seen by hand.
+- **Markdown:**
+  - A chosen version reads "version 2 of 4 — an earlier version, chosen".
+  - The facts now and the facts changed since setup follow the brief. That includes a fact a later one replaces in its own words ("…, replacing Monday, March 1").
+  - Row stages are tables.
+  - "Decision pending" with no approver named reads as the decision on record.
+- **Print and the reader:** they show a chosen stage the document does not hold.
+- **Word and Excel:** they stay the finished document; the menu says what each format exports. Excel has an About sheet with each record's version and approval.
+
+### L-416 — What this used lists the earlier stages it read (2026-12-03)
+From the versions recorded on each save (`read_versions`).
+
+### L-417 — Ask answers from the project before searching accounts (2026-12-03)
+The account-search decision is shown the project's facts and saved draft, and told not to search for what is there. Search words still come only from the person's own words. Nothing is shown while the project holds items others wrote (L-200). Seen by hand on Maple Room's timing question: answered from the handoff, no search.
+
+### L-418 — A deferred finding is open work, not Go's to rewrite for (2026-12-03)
+After a major Critique finding was deferred, Go kept reopening Drafting. Rows the user deferred stay listed but are not carried into Go's repairs, from the review or from the objective check (`rowsGoRepairs`). Unit-only: a full book run was not repeated.
+
+### L-419 — The folders column widens and pulls in (2026-12-03)
+/projects' folders column can be dragged or arrowed wider (220–520 px), pulled in to a strip, and is remembered per viewer. Seen by hand.
+
+Still open: the project cards beside a wide column crowd their titles. That was already so at the default width.
