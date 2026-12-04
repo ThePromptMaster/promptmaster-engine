@@ -607,7 +607,9 @@ def _format_state(inputs: PMInput, state: AgentState) -> str:
             f"EXECUTION: {'ongoing — rounds continue until the criterion is met or a stop condition holds' if ex.kind == 'ongoing' else 'finite'}."
             + (f" Done means: {ex.success_criterion.strip()}." if ex.success_criterion.strip() else "")
             + (f" Stop short of it when: {'; '.join(ex.stop_conditions)} (a stop condition ends the work by "
-               "finishing the document with the gap stated, never by asking the user)." if ex.stop_conditions else "")
+               "finishing the document with the gap stated, never by asking the user; a choice it keeps for the "
+               "user, such as which source governs or whether to approve an exception, is asked of them by the page "
+               "once the document states it as open, so never decide it and never write it as decided)." if ex.stop_conditions else "")
             + " Reaching the last stage does not by itself meet the objective."
         )
     return "\n".join([

@@ -213,3 +213,118 @@ async def decision_options(client: OpenRouterClient, req: DecisionOptionsRequest
     system, user = build_options_prompt(req)
     result, _usage = await client.generate_json(prompt=user, system=system, temperature=0, max_tokens=1200, model=OPTIONS_MODEL)
     return parse_options(result, req.content, requirements_of(req.inputs))
+
+
+# --- A choice the document leaves open for the user (4 Dec, L-422) ------------------------------
+#
+# A client's Marsh Point and Granite Quay tests (3 Dec). Two signed sources disagreed on the pickup's
+# dock and time; a schedule came out $410 over a hard cap. The handoff kept both pairs unconfirmed
+# and asked "Which source governs: Source A or Source B?"; the plan laid out "A. Approve exception"
+# and "B. Hold the cap". Each brief said "ask me which source governs", "ask for the budget
+# decision". Go stopped instead on the document's own sign-off, "I approve this handoff as it
+# stands", which approves the text with the choice still open, and never asked the choice. Above,
+# a sign-off is never given options (a document's options are often its reader's), so the choice
+# is read here on its own: it is asked only when the user's own words keep it for them, and the
+# answer is recorded as the user's decision, never as the approval.
+
+OPEN_CHOICE_INSTRUCTION = (
+    "A project document has been written for its user, and the run is about to stop and ask the user to approve it. "
+    "Before that, find whether the DOCUMENT leaves open a choice that is THE USER'S OWN to make, so it can be asked "
+    "as a question with the options as buttons.\n\n"
+    "It counts only when all three hold:\n"
+    "1. The DOCUMENT says the choice is still open: pending, unconfirmed, awaiting a decision, a question put to "
+    "the requester. Give pending: a passage copied exactly from the DOCUMENT that says so.\n"
+    "2. The USER'S OWN WORDS (the objective, the constraints, the accepted facts, the stop conditions, all below) keep "
+    "that choice for the user: \"ask me which source governs\", \"only the requester can approve a budget exception\", "
+    "\"I decide the venue\". Give kept_by: that passage, copied exactly from THE USER'S OWN WORDS. When nothing there "
+    "keeps it for the user, there is no choice to ask.\n"
+    "3. The DOCUMENT itself lays out at least two options for it. For each give label (the option as the user would "
+    "say it, at most 18 words, with the names, places, times or figures that tell it apart, in the document's own "
+    "words) and quote (a passage copied exactly from the DOCUMENT that states the option, 8 to 300 characters).\n\n"
+    "Not a choice to ask: approving or signing off the document itself; options the document offers its own reader or "
+    "another party (a client's packages, a board's alternatives); a choice the document has already settled; work a "
+    "person must still do (book, confirm, send). Never write an option the document does not state, never add "
+    "\"neither\" or \"defer\" unless the document offers it, and never recommend one.\n\n"
+    "AN OPTION THAT FAILS A REQUIREMENT. When the DOCUMENT itself says or shows that an option fails one of the "
+    "REQUIREMENTS listed below, give that option fails: {\"requirement\": copied exactly from REQUIREMENTS, \"quote\": "
+    "the passage of the DOCUMENT, copied exactly, that shows it}. Otherwise leave fails out. An option that is the "
+    "exception THE USER'S OWN WORDS let them grant (approving spending above a cap that only they can lift) does not "
+    "fail that requirement: granting it is the choice.\n\n"
+    "question: the choice as one short direct question that names every option with what tells it apart, as the "
+    "user would be asked it (\"Source A, Dock 2 at 10:00 a.m. Central, or Source B, Dock 4 at 2:00 p.m. Central?\").\n\n"
+    "Return JSON only: {\"question\": \"...\" or \"\", \"pending\": \"...\", \"kept_by\": \"...\", "
+    f"\"options\": [{{\"label\": \"...\", \"quote\": \"...\", \"fails\": {{...}} or omitted}}]}} with at most {MAX_OPTIONS} options, "
+    "or {\"question\": \"\", \"options\": []} when there is no such choice."
+)
+
+
+class OpenChoiceRequest(BaseModel):
+    inputs: PMInput
+    stage_label: str = Field(default="", max_length=300)
+    #: The stage's current text.
+    content: str = Field(default="", max_length=400_000)
+    #: The workflow's stop conditions, written from the user's request by the designer.
+    stop_conditions: list[str] = Field(default_factory=list, max_length=8)
+    model: str = Field(default="", max_length=200)
+
+
+class OpenChoiceResponse(BaseModel):
+    #: "" when the document leaves no choice of the user's open.
+    question: str = ""
+    options: list[DecisionOption] = Field(default_factory=list)
+    #: The user's own words that keep the choice for them.
+    kept_by: str = ""
+    #: The document's words that say it is still open.
+    pending: str = ""
+
+
+def users_own_words(inputs: PMInput, stop_conditions: list[str]) -> list[str]:
+    """What the user said, as the request carries it: the brief, their facts, and the stop
+    conditions the designer wrote from their request. Never a stage's text."""
+    out = [inputs.objective or "", inputs.constraints or "", inputs.output_format or ""]
+    out += [f.statement for f in (inputs.facts or []) if f.statement.strip()]
+    out += [s for s in stop_conditions if s.strip()]
+    return [t for t in out if t.strip()]
+
+
+def build_open_choice_prompt(req: OpenChoiceRequest) -> tuple[str, str]:
+    requirements = requirements_of(req.inputs)
+    facts = [f.statement.strip() for f in (req.inputs.facts or []) if f.statement.strip()]
+    stops = [s.strip() for s in req.stop_conditions if s.strip()]
+    user = (
+        "THE USER'S OWN WORDS:\n"
+        f"OBJECTIVE: {req.inputs.objective}\n"
+        + (f"CONSTRAINTS: {req.inputs.constraints}\n" if req.inputs.constraints else "")
+        + (f"FORMAT: {req.inputs.output_format}\n" if req.inputs.output_format else "")
+        + ("ACCEPTED FACTS:\n" + "\n".join(f"- {f}" for f in facts) + "\n" if facts else "")
+        + ("STOP CONDITIONS:\n" + "\n".join(f"- {s}" for s in stops) + "\n" if stops else "")
+        + ("\nREQUIREMENTS:\n" + "\n".join(f"- {r}" for r in requirements) + "\n" if requirements else "")
+        + f"\nTHE STAGE: {req.stage_label or '(unnamed)'}\n\n"
+        f"DOCUMENT:\n<<<\n{_shown(req.content)}\n>>>"
+    )
+    return OPEN_CHOICE_INSTRUCTION, user
+
+
+def parse_open_choice(result: object, content: str, own_words: list[str], requirements: list[str] | None = None) -> OpenChoiceResponse:
+    """Kept only when the document's "still open" passage is found in it, the passage
+    that keeps the choice for the user is found in the user's own words, and at least
+    two options are found in the document. Anything less is no question."""
+    if not isinstance(result, dict):
+        return OpenChoiceResponse()
+    pending = " ".join(str(result.get("pending") or "").split()).strip("\"“”")[:300]
+    kept_by = " ".join(str(result.get("kept_by") or "").split()).strip("\"“”")[:300]
+    question = " ".join(str(result.get("question") or "").split())[:300]
+    if not question or not _found(pending, content) or not _found(kept_by, *own_words):
+        return OpenChoiceResponse()
+    options = parse_options({**result, "approval_asks": "choice"}, content, requirements).options
+    if len(options) < 2:
+        return OpenChoiceResponse()
+    return OpenChoiceResponse(question=question, options=options, kept_by=kept_by, pending=pending)
+
+
+async def open_choice(client: OpenRouterClient, req: OpenChoiceRequest) -> OpenChoiceResponse:
+    if not req.content.strip():
+        return OpenChoiceResponse()
+    system, user = build_open_choice_prompt(req)
+    result, _usage = await client.generate_json(prompt=user, system=system, temperature=0, max_tokens=1400, model=OPTIONS_MODEL)
+    return parse_open_choice(result, req.content, users_own_words(req.inputs, req.stop_conditions), requirements_of(req.inputs))

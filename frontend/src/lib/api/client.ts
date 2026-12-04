@@ -1081,6 +1081,18 @@ export const api = {
   },
 
   /**
+   * A choice the stage's text leaves open that the user's own words keep for them, with the
+   * options the text lays out (4 Dec, L-422). Asked before the document's approval; nothing on
+   * any failure.
+   */
+  async agentOpenChoice(
+    req: { inputs: PMInput; stage_label: string; content: string; stop_conditions: string[]; model?: string },
+    signal?: AbortSignal
+  ): Promise<{ question: string; kept_by: string; pending: string; options: { label: string; quote: string; fails?: { requirement: string; quote: string } | null }[] }> {
+    return apiFetch('/api/agent/open-choice', { method: 'POST', body: JSON.stringify(req), signal });
+  },
+
+  /**
    * Which of the things waiting on the user one answer would settle together,
    * each group with the one question to ask (12 Nov). No groups on any failure.
    */

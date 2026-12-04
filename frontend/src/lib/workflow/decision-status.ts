@@ -30,8 +30,13 @@ const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** The words the writers are told to use for a decision still to be made. */
 export function pendingWords(approver: string): string {
   const name = approverName(approver);
-  return name ? `${name} decision pending.` : 'Decision pending.';
+  // With nobody named it is the document's own approval (L-424): "Decision pending." was written under a
+  // choice the handoff left open, and shown as "Approved on v2" beside that unanswered question.
+  return name ? `${name} decision pending.` : 'Approval pending.';
 }
+
+/** Words of approving on the line a bare "Decision pending." stands on: only then is it the approval's. */
+const ABOUT_APPROVAL = /\bapprov|\bsign[- ]?off\b/i;
 
 /**
  * The record with its pending decision written as made, or `changed: false` when it states none.
@@ -45,15 +50,26 @@ export function decisionWritten(
   date: string
 ): { content: string; changed: boolean } {
   const name = approverName(approver);
-  // With no approver named the writers say "Decision pending." (L-415, a client's Ticket Stamp: the finished
-  // export said "v4 current · approved" above "Approval of the fact-check: Decision pending.").
-  const said = new RegExp(`(?<![\\p{L}\\p{N}])${name ? `${esc(name)}\\s+decision` : 'decision'}\\s+pending\\b\\.?`, 'giu');
+  // With no approver named the writers say "Approval pending." (L-424); before 4 Dec they said "Decision
+  // pending." (L-415, a client's Ticket Stamp: the finished export said "v4 current · approved" above
+  // "Approval of the fact-check: Decision pending."). That older bare phrase is the approval's only on a line
+  // about approving: a client's Marsh Point wrote it under the source question the handoff left open, and the page
+  // showed "Approved on v2" beside the unanswered question.
+  const said = name
+    ? new RegExp(`(?<![\\p{L}\\p{N}])${esc(name)}\\s+decision\\s+pending\\b\\.?`, 'giu')
+    : /(?<![\p{L}\p{N}])(?:approval|decision)\s+pending\b\.?/giu;
   const plain = name ? `${name} ${outcome} v${version}${date ? ` (${date})` : ''}.` : `${outcome === 'approved' ? 'Approved' : 'Declined'} on v${version}${date ? ` (${date})` : ''}.`;
   let changed = false;
-  const next = content.replace(said, () => {
-    changed = true;
-    return plain;
-  });
+  const next = content
+    .split('\n')
+    .map((line) =>
+      line.replace(said, (m) => {
+        if (!name && /^decision/i.test(m) && !ABOUT_APPROVAL.test(line.replace(m, ''))) return m;
+        changed = true;
+        return plain;
+      })
+    )
+    .join('\n');
   return { content: next, changed };
 }
 

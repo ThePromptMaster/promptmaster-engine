@@ -65,7 +65,7 @@ import { effectiveRenderer } from '@/lib/workflow/stage-artifact';
 import { listRecommendations, recordDecision } from '@/lib/supabase/recommendations';
 import { projectMemory } from '@/lib/agent/memory';
 import { requestProjectCancel } from '@/lib/supabase/jobs';
-import { recordFacts } from '@/lib/supabase/facts';
+import { listProjectFacts, recordFacts, supersedeFact } from '@/lib/supabase/facts';
 import { appendWorkflowEvent } from '@/lib/supabase/workflow';
 import { answerAsFact, answerDocuments, measuredDocument, delegatedWhy, isDelegatedAnswer, settlesInTheText } from '@/lib/workflow/answers';
 import { authorizeRun, DEFAULT_AUTO_WINDOWS } from '@/lib/agent/authorize';
@@ -118,6 +118,8 @@ import type { AgentRun, AgentRunStatus, AgentStep, ExecutionPolicy } from '@/typ
 import type { OutlineSection } from '@/types';
 import type { Evaluation, Project } from '@/types/project';
 import { repeatedQuestion, repeatPause } from '@/lib/agent/repeat-question';
+import { answeredOpenChoice, cachedOpenChoice, mayAskOpenChoice, openChoiceAsFact, openChoiceNeed, openChoiceOn, openChoiceReason } from '@/lib/agent/open-choice';
+import { failingChoice, unstopped } from '@/lib/workflow/decision-options';
 import { drivingHere, onePress } from '@/lib/agent/one-press';
 
 export const HEARTBEAT_MS = 10_000;
@@ -1407,7 +1409,22 @@ export function useGoLoop(opts: Options) {
               params: { title: askedPlacement.title, work: askedPlacement.text.slice(0, 1_500), after: askedPlacement.after, asked: true, reason: `You asked: ${askedPlacement.text}`.slice(0, 1_000) } as Record<string, unknown>,
             }
           : null;
-        const need = repair || merge || heldHere || askedAdd ? null : needsUser(needInput);
+        let need = repair || merge || heldHere || askedAdd ? null : needsUser(needInput);
+        // A choice the document leaves open that the user's own words keep for them is asked before
+        // its sign-off, and apart from it (L-422, a client's Marsh Point: Go asked "I approve this handoff
+        // as it stands" while the handoff asked which source governs). Read once per version.
+        const openHead = o.bundles[o.stage.id]?.versions.at(-1) ?? null;
+        if (need && mayAskOpenChoice(need, { id: o.stage.id, renderer: effectiveRenderer(o.stage) }, openHead)) {
+          const stageNow = o.stage;
+          const choice = await openChoiceOn(stageNow.id, openHead!.id, () =>
+            api.agentOpenChoice({
+              inputs: inputsForStage(o.project, stageNow), stage_label: stageNow.label, content: openHead!.content.slice(0, 400_000),
+              stop_conditions: o.template.execution?.stop_conditions ?? [], model: o.project.model,
+            }, signal)
+          );
+          if (signal.aborted) throw new Stopped();
+          if (choice && !answeredOpenChoice(o.project.facts, stageNow.id, choice.options)) need = openChoiceNeed(choice, stageNow.label);
+        }
         if (need) {
           await setRunStatus('awaiting_decision', describeNeed(need, stageLabelFor).message, need);
           break;
@@ -2242,6 +2259,14 @@ export function useGoLoop(opts: Options) {
       // a second press would record it twice and start a second loop (12 Nov).
       if (abortRef.current) return;
       const stage = o.stage;
+      // A choice the document left open (L-422): an option its text shows failing one of the user's
+      // requirements is not recorded, as on an approval's options (L-274).
+      const openAsked = current.needs?.kind === 'answer_question' ? current.needs.openChoice : undefined;
+      const openFailing = openAsked ? failingChoice(text, cachedOpenChoice(openAsked.stageId, openAsked.versionId)?.options) : null;
+      if (openFailing?.fails) {
+        setError(`${openFailing.label} is not recorded: the stage shows it fails "${unstopped(openFailing.fails.requirement)}" ("${unstopped(openFailing.fails.quote)}"). Change that requirement first to choose it.`);
+        return;
+      }
       await pressRef.current.run(async () => {
         try {
           const step = await startAgentStep({
@@ -2250,6 +2275,30 @@ export function useGoLoop(opts: Options) {
             rationale: '', expectedOutcome: '', needsDecision: false, decisionQuestion: null,
           });
           upsertStep(await finishAgentStep(step.id, { status: 'succeeded', label: null, output: text.trim() }));
+          // The answer to a choice the document left open is the user's decision of record, written into the
+          // stage by Go's revision; it approves nothing, and the approval is asked of the version that
+          // records it (L-422). Answered again, the new answer replaces the earlier one.
+          if (openAsked && !isDelegatedAnswer(text)) {
+            const askedQ = current.needs?.kind === 'answer_question' ? current.needs.question : current.stop_reason ?? '';
+            const fact = openChoiceAsFact(askedQ, text, openAsked, { run_id: current.id, step_id: step.id });
+            if (fact) {
+              const freshFacts = await listProjectFacts(o.project.id).catch(() => o.project.facts ?? []);
+              const offered = cachedOpenChoice(openAsked.stageId, openAsked.versionId)?.options ?? openAsked.options.map((label) => ({ label, quote: '' }));
+              const earlier = answeredOpenChoice(freshFacts, openAsked.stageId, offered);
+              if (earlier) await supersedeFact(o.project, earlier, fact.statement, fact.source_ref ?? {}, 'user_edit');
+              else await recordFacts(o.project, [fact]);
+            }
+            const target = o.template.stages.find((s) => s.id === openAsked.stageId);
+            if (target && o.bundles[target.id]?.versions.length) {
+              await appendWorkflowEvent(o.project.id, o.project.user_id, {
+                type: 'brief_changed', stage_id: target.id, actor: 'user', reason: `Your decision: ${text.trim()}`.slice(0, 300),
+                payload: { field: 'facts', kind: 'answer', open_choice: true, affected: [{ stage_id: target.id, reason: openChoiceReason(askedQ, text) }] },
+              });
+            }
+            await Promise.all([o.onRefresh?.(), o.reloadEvents()]);
+            await go();
+            return;
+          }
           // The answer is a decision of record, not only a line in this run
           // (Sean, 7 Oct, emails 8 and 11): evaluation, the final review and the
           // objective check read the project's facts, never the run's steps.
