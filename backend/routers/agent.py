@@ -43,7 +43,9 @@ from promptmaster.criterion_check import CriterionCheck, check_criterion
 from promptmaster.measured import MAX_LINES as MAX_MEASURED, MeasuredLine
 from promptmaster.answer_check import CheckAnswerRequest, CheckAnswerResponse, check_answer
 from promptmaster.question_screen import ScreenQuestionRequest, ScreenQuestionResponse, screen_question
-from promptmaster.decision_options import DecisionOptionsRequest, DecisionOptionsResponse, decision_options
+from promptmaster.decision_options import (
+    DecisionOptionsRequest, DecisionOptionsResponse, OpenChoiceRequest, OpenChoiceResponse, decision_options, open_choice,
+)
 from promptmaster.commitments import CommitmentsRequest, CommitmentsResponse, check_commitments
 from promptmaster.delegated_approvals import ApprovalDelegatedRequest, ApprovalDelegatedResponse, approvals_delegated
 from promptmaster.settled_items import SettlesRequest, SettlesResponse, settled_items
@@ -507,6 +509,19 @@ async def api_decision_options(req: DecisionOptionsRequest, client: OpenRouterCl
     except Exception:  # noqa: BLE001 - no options is the safe answer to any failure here
         logger.warning("Decision options could not be read; the plain approval is shown", exc_info=True)
         return DecisionOptionsResponse()
+
+
+@router.post("/open-choice", response_model=OpenChoiceResponse)
+async def api_open_choice(req: OpenChoiceRequest, client: OpenRouterClient = Depends(get_client)) -> OpenChoiceResponse:
+    """A choice the stage's text leaves open that the user's own words keep for them, with
+    the options the text lays out (4 Dec, L-422). Asked before the document's approval and
+    recorded as the user's decision, never as that approval. 1 small LLM call; commits
+    nothing. Any failure answers with none, and the approval is asked as before."""
+    try:
+        return await open_choice(client, req)
+    except Exception:  # noqa: BLE001 - no question is the safe answer to any failure here
+        logger.warning("Open choice could not be read; the approval is asked as before", exc_info=True)
+        return OpenChoiceResponse()
 
 
 @router.post("/check-commitments", response_model=CommitmentsResponse)

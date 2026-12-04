@@ -738,6 +738,9 @@ def _json_reply(system: str, prompt: str) -> dict:
             "approval_asks": asks,
             "question": "Which option do you choose?" if named else "", "options": [{"label": ln[:120], "quote": ln[:300]} for ln in named],
         }
+    if system.startswith(decision_options.OPEN_CHOICE_INSTRUCTION[:60]):
+        # No choice left open: the scripted stages are signed off as before (L-422).
+        return {"question": "", "options": []}
     if system.startswith(deliverable_check._INSTRUCTION[:60]):
         # Nothing missing, nothing contradictory: the scripted deliverable passes.
         return {"findings": [], "contradictions": []}

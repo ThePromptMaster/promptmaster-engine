@@ -605,7 +605,7 @@ export function GoPanel({
                 go.run.needs?.kind === 'answer_question' ? go.run.needs.choices ?? [] : [],
                 [...Object.values(decisionOffers ?? {}), ...Object.values(queue?.offers ?? {})].filter((o) => !o.loading).map((o) => o.options)
               )}
-              canLeaveToGo={!(go.run.needs?.kind === 'answer_question' && go.run.needs.repeat) && !asksForApproval(go.run.stop_reason)}
+              canLeaveToGo={!(go.run.needs?.kind === 'answer_question' && (go.run.needs.repeat || go.run.needs.openChoice)) && !asksForApproval(go.run.stop_reason)}
               reviewWaiting={needsActions?.reviewWaitingFor?.(go.run.needs?.kind === 'answer_question' ? go.run.needs.question : go.run.stop_reason) ?? null}
               change={latestChange ?? undefined}
               onAnswer={async (t, contradicted) => {

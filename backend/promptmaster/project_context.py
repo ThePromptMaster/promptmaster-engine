@@ -407,13 +407,18 @@ def _pending_line(d) -> str:
     # Sean's words for the Northline case: "The $62M bid passes the valuation test. Committee decision pending."
     # The exact words, so the page can write them as the decision when it is made (L-346 follow-up).
     name = re.sub(r"^the\s+", "", who, flags=re.I)
-    pending = f"{name[:1].upper()}{name[1:]} decision pending" if name else "Decision pending"
+    # With nobody named it is the document's own approval (4 Dec, L-424, a client's Marsh Point): told to
+    # write "Decision pending.", the writer put it under the source choice the handoff left open, and
+    # the page then showed "Approved on v2" beside that unanswered question.
+    pending = f"{name[:1].upper()}{name[1:]} decision pending" if name else "Approval pending"
+    only = ("" if name else " Use those words for this approval only, never for any other choice the record leaves "
+            "open (which source governs, which option is taken): that choice is written as open in its own words.")
     if d.given_on:
         since = f"approved on v{d.given_on} only" if d.current and d.given_on != d.current else "approved on an earlier text only"
         return (f"- {where}: \"{approval}\" — {since}; a newer version awaits {whose} decision. Where the record "
-                f"states the decision, write \"{pending}.\"")
+                f"states the decision, write \"{pending}.\"{only}")
     return (f"- {where}: \"{approval}\" — not given yet. Where the record states the decision, write \"{pending}.\" "
-            f"(it is written as the decision when it is made); never that it has {whose} approval.")
+            f"(it is written as the decision when it is made); never that it has {whose} approval.{only}")
 
 
 def pending_decisions_block(inputs: PMInput) -> str:

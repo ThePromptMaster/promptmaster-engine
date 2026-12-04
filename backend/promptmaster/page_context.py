@@ -376,7 +376,11 @@ def format_chat_context(ctx: ChatContext | None) -> str:
     if ctx.stage_status.strip():
         lines.append(f"This stage's status: {ctx.stage_status.strip()}")
     if ctx.stage_instruction.strip():
-        lines.append(f"What this stage produces: {ctx.stage_instruction.strip()}")
+        # The workflow wrote it, so it ranks below the brief, the facts and the user's own decisions (L-425).
+        lines.append(
+            f"What the workflow's instruction for this stage says (the brief, the accepted facts and the user's own "
+            f"decisions outrank it; what they took out stays out): {ctx.stage_instruction.strip()}"
+        )
     if ctx.prior_stages:
         lines.append("What the earlier stages established:")
         lines.append(format_prior_documents(StageDigest(prior_stages=ctx.prior_stages)))

@@ -87,6 +87,15 @@ _STAGE_EVAL_INSTRUCTION = (
     "An artifact that answers the project objective beautifully but does not do "
     "what this stage asked for has FAILED, and you must say so. Equally, do not "
     "penalise an artifact for omitting work that belongs to a later stage.\n\n"
+    # 4 Dec (L-425, a client's Marsh Point): the user had accepted findings that took an outside
+    # confirmation step out of the handoff, as neither source nor the brief asked for it. This check
+    # raised a finding putting it back because the stage instruction mentioned it, Go applied it, and
+    # the side chat then told him the step was still needed.
+    "WHAT OUTRANKS THE STAGE INSTRUCTION. The project's objective and constraints, its accepted facts and the "
+    "decisions the user made (findings they accepted or rejected, answers they gave) outrank the stage instruction, "
+    "which the workflow wrote. When the user's own decisions took something out of the work (a step, a gate, a "
+    "condition), the draft leaving it out is not a defect even if the stage instruction mentions it: never raise a "
+    "finding that puts it back. Say the difference in your explanation instead.\n\n"
     "DRIFT is measured against five things, and only these five:\n"
     + "\n".join(f"  {i + 1}. the {axis}" for i, axis in enumerate(DRIFT_AXES))
     + "\n"

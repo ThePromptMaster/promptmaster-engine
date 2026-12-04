@@ -13,7 +13,7 @@ describe('the decision status written from the decision', () => {
     expect(approverName('the committee')).toBe('Committee');
     expect(approverName('the operations lead')).toBe('Operations lead');
     expect(pendingWords('the committee')).toBe('Committee decision pending.');
-    expect(pendingWords('')).toBe('Decision pending.');
+    expect(pendingWords('')).toBe('Approval pending.');
   });
   it('approved: only the pending words change', () => {
     const out = decisionWritten(v3, 'the committee', 'approved', 3, '28 Nov');
@@ -28,3 +28,18 @@ describe('the decision status written from the decision', () => {
     expect(decisionWritten('Board decision pending.', 'the committee', 'approved', 3, '').changed).toBe(false);
   });
 });
+
+// 4 Dec, L-424, a client's Marsh Point: "Approved on v2" appeared beside the source question the handoff left open.
+describe('a bare pending line is the approval’s only where it says so', () => {
+  const draft = 'Decision owner: the requester of this handoff. Decision pending.\n\n**Which source governs the pickup dock and time: Source A or Source B?**';
+  it('leaves an open choice’s "Decision pending." alone', () => {
+    expect(decisionWritten(draft, '', 'approved', 2, '')).toEqual({ content: draft, changed: false });
+    expect(decisionWritten('Plan status: Decision pending.', '', 'approved', 4, '').changed).toBe(false);
+  });
+  it('writes the approval where the record says it', () => {
+    expect(decisionWritten('Approval of the fact-check: Decision pending.', '', 'approved', 4, '').content).toBe('Approval of the fact-check: Approved on v4.');
+    expect(decisionWritten('Status: Approval pending.\nDecision owner: the requester. Decision pending.', '', 'approved', 2, '').content)
+      .toBe('Status: Approved on v2.\nDecision owner: the requester. Decision pending.');
+  });
+});
+

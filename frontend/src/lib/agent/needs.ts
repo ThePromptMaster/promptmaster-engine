@@ -9,6 +9,7 @@
  * the panel can render the message and the one button that clears it.
  */
 
+import type { OpenChoiceAsked } from './open-choice';
 import { isOutgoing } from '@/lib/workflow/left-to-go-approvals';
 import type { FixToCarry } from './manuscript-fixes';
 import { isLargeJob } from '@/components/workflow/large-job-warning';
@@ -94,6 +95,12 @@ type Need =
        * to Go (24 Nov pass: "Do whatever is best" was offered and could only bring it back).
        */
       folderChoice?: string;
+      /**
+       * A choice the document leaves open that the user's own words keep for them (L-422): the
+       * answer is recorded as their decision and written in, and the document's approval is asked
+       * separately, of the version that records it. Never answered by "Do whatever is best".
+       */
+      openChoice?: OpenChoiceAsked;
     }
   | { kind: 'wait_for_jobs'; stageId: string; pending: number; complete: number; total: number }
   /**
@@ -1262,6 +1269,9 @@ export function needStillHolds(
     case 'set_objective':
       return !input.objective.trim();
     case 'answer_question':
+      // An open choice asked of a version the stage no longer holds is asked again of the one it does (L-422).
+      if (need.openChoice && input.facts.headVersionId && need.onStage === need.openChoice.stageId && need.openChoice.versionId !== input.facts.headVersionId) return false;
+      return true;
     case 'skip_stage':
     case 'next_round':
     case 'add_stage':
