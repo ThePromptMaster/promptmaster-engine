@@ -255,9 +255,43 @@ export function effectiveManualChecks(
 ): Record<string, boolean> {
   const ticks = project.manual_checks ?? {};
   const earlier = approvalsOnEarlierVersion(project, template, bundles);
-  if (!earlier.length) return ticks;
+  const routine = routineOnEarlierText(project, template, bundles);
+  if (!earlier.length && !routine.length) return ticks;
   const out = { ...ticks };
   for (const a of earlier) delete out[a.criterionId];
+  for (const id of routine) delete out[id];
+  return out;
+}
+
+/**
+ * Routine approvals Go gave on an earlier text than the stage holds now (4 Dec, L-426; a client's Alder
+ * Park: Go approved draft packet v2, revised it after a downstream check, checked v3 with no findings
+ * and marked the stage complete; the page said "approved v2 · current v3" beside "2 of 2 done"). Under
+ * "handle them for me" such an approval is Go's to give again, not the user's to re-give, so it is left
+ * out of the user's lists (`approvalsOnEarlierVersion`); but it does not stand for the new text either.
+ * Left unmet, Go's own commit re-checks it on the current version and records it there. A decision made
+ * by choosing, which only Go's routine repairs have written in since, still stands.
+ */
+export function routineOnEarlierText(
+  project: Pick<Project, 'manual_checks' | 'manual_check_versions' | 'routine_decisions' | 'facts'>,
+  template: Pick<WorkflowTemplate, 'stages'>,
+  bundles: Record<string, StageArtifactBundle> | null | undefined
+): string[] {
+  if (project.routine_decisions !== 'handle') return [];
+  const ticked = project.manual_checks ?? {};
+  const given = project.manual_check_versions ?? {};
+  const out: string[] = [];
+  for (const stage of template.stages) {
+    const versions = bundles?.[stage.id]?.versions ?? [];
+    const head = versions.at(-1);
+    if (!head) continue;
+    for (const c of stage.exit_criteria) {
+      if (c.check !== 'manual' || c.authority !== 'delegable' || !ticked[c.id]) continue;
+      const on = versions.find((v) => v.id === given[c.id]);
+      if (!on || on.id === head.id || on.content === head.content) continue;
+      out.push(c.id);
+    }
+  }
   return out;
 }
 

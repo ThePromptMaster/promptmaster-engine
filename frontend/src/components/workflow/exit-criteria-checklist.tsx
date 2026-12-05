@@ -22,6 +22,12 @@ interface Props {
   manualIds?: Set<string>;
   onToggleManual: (id: string, checked: boolean, reason?: string) => void;
   /**
+   * An approval the check of its version holds (L-428): being checked first, or what the check found.
+   * Given anyway, it is given with what the check said as its reason.
+   */
+  held?: { criterionId: string; version: number; checking?: boolean; says?: string } | null;
+  onDismissHeld?: () => void;
+  /**
    * The options an approval that is a decision offers, by criterion id (12
    * Nov). With options, the approval is given by choosing one, not by the box.
    */
@@ -187,6 +193,8 @@ export function ExitCriteriaChecklist({
   criteria,
   manualIds = new Set(),
   onToggleManual,
+  held = null,
+  onDismissHeld,
   readOnly = false,
   collapsible = false,
   committedByPolicy = {},
@@ -469,6 +477,34 @@ export function ExitCriteriaChecklist({
                 {t('cl.notYet')}
               </button>
             </div>
+          </div>
+        )}
+        {held?.criterionId === c.id && (
+          <div data-approval-held className="ms-6 mt-2 rounded-lg bg-[var(--surface-container)] px-3 py-2" role={held.checking ? 'status' : 'alert'}>
+            {held.checking ? (
+              <p className="text-label text-[var(--on-surface-variant)]">{t('cl.checkingFirst', { n: held.version })}</p>
+            ) : (
+              <>
+                <p className="text-label text-[var(--on-surface)]">{t('cl.heldByCheck', { n: held.version, says: held.says ?? '' })}</p>
+                <div className="mt-2 flex items-center gap-3">
+                  <button
+                    type="button"
+                    data-approve-over-check
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onToggleManual(c.id, true, `Approved v${held.version} over its check, which said ${held.says ?? ''}`.slice(0, 300));
+                      onDismissHeld?.();
+                    }}
+                    className="rounded-lg bg-[var(--surface-container-high)] px-3 py-1.5 text-label font-semibold text-[var(--on-surface)]"
+                  >
+                    {t('cl.approveOverCheck')}
+                  </button>
+                  <button type="button" onClick={(e) => { e.preventDefault(); onDismissHeld?.(); }} className="text-label text-[var(--on-surface-variant)]">
+                    {t('cl.fixFirst')}
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         )}
         {declining === c.id && onDecline && (

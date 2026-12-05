@@ -37,7 +37,7 @@ describe('a major finding open asks why before approving (8 Nov)', () => {
   it('with no major finding the tick goes through, and says which version it is for', () => {
     const onToggle = vi.fn();
     render(<ExitCriteriaChecklist criteria={[approval]} onToggleManual={onToggle} headVersion={7} />);
-    expect(screen.getByText('Ticking records your approval on version 7.')).toBeTruthy();
+    expect(screen.getByText('Ticking records your approval on version 7. Nothing is sent.')).toBeTruthy();
     fireEvent.click(screen.getByRole('checkbox'));
     expect(onToggle).toHaveBeenCalledWith('a', true);
   });

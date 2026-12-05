@@ -17,10 +17,15 @@ describe('an approval stands for the version it was given on (L-362)', () => {
     const versions = [v(9, 'agent_draft'), v(10, 'agent_revise'), v(11, 'agent_apply')];
     expect(effectiveManualChecks(project as never, tpl, { final: { artifact: null, versions } } as never)).toEqual({});
   });
-  it('a routine approval under "handle them for me" is Go\'s to re-confirm, and stays', () => {
+  it('a routine approval under "handle them for me" is Go\'s to re-confirm: not the user\'s to re-give, and not standing for the new text (L-426, Alder Park)', () => {
     const delegable = { ...stage, exit_criteria: [{ ...stage.exit_criteria[0], authority: 'delegable' }] } as never;
     const versions = [v(9, 'agent_draft'), v(10, 'agent_revise')];
-    expect(effectiveManualChecks({ ...project, routine_decisions: 'handle' } as never, { stages: [delegable] }, { final: { artifact: null, versions } } as never)).toEqual({ ok: true });
+    const handle = { ...project, routine_decisions: 'handle' } as never;
+    const bundles = { final: { artifact: null, versions } } as never;
+    expect(effectiveManualChecks(handle, { stages: [delegable] }, bundles)).toEqual({});
+    expect(approvalsOnEarlierVersion(handle, { stages: [delegable] }, bundles)).toEqual([]);
+    // Given on the current text, it stands.
+    expect(effectiveManualChecks({ ...project, routine_decisions: 'handle', manual_check_versions: { ok: 'v10' } } as never, { stages: [delegable] }, bundles)).toEqual({ ok: true });
   });
   it('a tick with no version on record is not guessed at', () => {
     const versions = [v(9, 'agent_draft'), v(10, 'agent_revise')];

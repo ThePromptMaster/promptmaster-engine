@@ -210,6 +210,7 @@ import { freshOrPage } from '@/lib/workflow/fresh-manuscript';
 import { addedSignature, designAddedStage, effectiveTemplate, startsNow } from '@/lib/workflow/added-stages';
 import { approvalsToRead, leavesChoiceToGo, leftToGoSignature, reservedApprovalAsked, withApprovalsLeftToGo, LEFT_TO_GO } from '@/lib/workflow/left-to-go-approvals';
 import { answeredText, answersReplacedBy, approvalsOnEarlierVersion, chosenFor, earlierDecision, replacedReason, withApprovals } from '@/lib/workflow/approvals';
+import { checkHoldsApproval, needsCheckBeforeApproval } from '@/lib/workflow/approval-check';
 import {
   asksForDecision, choosesAnOption, ChoiceRefused, decisionCandidates, decisionForAnswer, decisionTargets, decisionText, failingChoice, recordDecisionReason, unstopped,
   type PendingDecision,
@@ -1238,6 +1239,10 @@ export function WorkflowWorkspace({
   // The version a stage is closed on is checked first when nothing has checked it (L-409, a client's
   // Ticket Stamp: Manuscript was finished on v4 and went on saying "Checked v1 · v4 not yet checked"):
   // by Mark complete, and by the tick that closes a stage left open (3 Dec second pass).
+  // An approval the check of its version held (L-428): checking, or what the check said.
+  const [heldApproval, setHeldApproval] = useState<{ criterionId: string; version: number; checking?: boolean; says?: string } | null>(null);
+  useEffect(() => setHeldApproval(null), [stageId]);
+
   const checkHeadFirst = useCallback(async () => {
     if (!stage) return;
     const shown = stageBundles[stage.id]?.versions.at(-1);
@@ -1496,6 +1501,24 @@ export function WorkflowWorkspace({
       // another stage is on the page, and the tick used to be stamped with the
       // viewed stage's version (12 Nov).
       const at = onStageId ?? stageId;
+      // An approval is given on a version a check has read (L-428, a client's Harbor Lantern: v1 restored as v6
+      // and approved on v1's copied check). Ticked on the page with no check of the current version, the
+      // check runs first; what it finds holds the approval until the user gives it anyway, on purpose.
+      // A reason means it already was (approve anyway, a decision chosen, Go's question of a checked version).
+      if (checked && !reason && at === stageId && stage && stageEvaluation.evaluate) {
+        const shown = stageBundles[at]?.versions.at(-1);
+        const byRows = stage.renderer === 'review' || stage.renderer === 'assess' || stage.renderer === 'long_form' || stage.renderer === 'outline';
+        if (shown?.content.trim() && !byRows && (!versionId || versionId === shown.id) && needsCheckBeforeApproval(useProjectStore.getState().evaluations?.[shown.id] ?? evaluations?.[shown.id])) {
+          setHeldApproval({ criterionId: id, version: shown.version_number, checking: true });
+          await stageEvaluation.evaluate().catch(() => undefined);
+          const says = checkHoldsApproval(useProjectStore.getState().evaluations?.[shown.id], stage, shown.id);
+          if (says) {
+            setHeldApproval({ criterionId: id, version: shown.version_number, says });
+            return;
+          }
+          setHeldApproval(null);
+        }
+      }
       // From the store's latest copy, as commitCriterion does: a tick built on
       // this render's \`project\` wiped an approval Go had committed since (2 Nov,
       // prod: "This list matches the requirements I gave" vanished after three
@@ -1549,7 +1572,7 @@ export function WorkflowWorkspace({
         setTransitionError(e instanceof Error && e.message ? t('wsa.notClosedWhy', { message: e.message }) : t('wsa.notClosed'));
       }
     },
-    [project, onPatchProject, template, state, stageId, stage, context, flushProject, stageBundles, appendEvent, appendStageVersion, t, outstanding, checkHeadFirst, closingPayload]
+    [project, onPatchProject, template, state, stageId, stage, context, flushProject, stageBundles, appendEvent, appendStageVersion, t, outstanding, checkHeadFirst, closingPayload, stageEvaluation, evaluations]
   );
 
   // "Routine decisions" (5 Oct). Written through before the event, because the
@@ -4235,6 +4258,8 @@ export function WorkflowWorkspace({
               committedByPolicy={committedByPolicy}
               approvedVersions={approvedVersions(stageBundles[stageId]?.versions ?? [], project.manual_check_versions)}
               onToggleManual={(id, checked, reason) => void handleToggleManual(id, checked, reason)}
+              held={heldApproval}
+              onDismissHeld={() => setHeldApproval(null)}
               offers={decisionOffers}
               decided={decidedChoices}
               onDecide={(id, choice) => decideApproval(id, stageId, choice)}

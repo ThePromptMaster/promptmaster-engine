@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { isDelegatedAnswer } from './answers';
-import { approvalsLeftToGo, approvalsToRead, approvalTheQuestionIsAbout, leavesChoiceToGo, mayBeLeftToGo, withApprovalsLeftToGo } from './left-to-go-approvals';
+import { approvalsLeftToGo, approvalsToRead, approvalTheQuestionIsAbout, isOutgoing, leavesChoiceToGo, mayBeLeftToGo, withApprovalsLeftToGo } from './left-to-go-approvals';
 import { evaluateStage } from './engine';
 import type { WorkflowTemplate } from './types';
 
@@ -78,5 +78,21 @@ describe('"You choose" typed where the decision is asked for (19 Nov)', () => {
     expect(leavesChoiceToGo('Vendor A', 'handle', TEMPLATE, rec, rec.exit_criteria[0])).toBe(false);
     expect(leavesChoiceToGo('You choose', 'handle', TEMPLATE, pkg, pkg.exit_criteria[0])).toBe(false);
     expect(leavesChoiceToGo('You choose', 'handle', TEMPLATE, costs, costs.exit_criteria[0])).toBe(false);
+  });
+});
+
+// 4 Dec, L-427, a client's Alder Park: the card said the final approval "sends something outside the
+// project" and the exports said "permission to send pending", for "… with release blocked".
+describe('isOutgoing reads what the approval lets out, not the words it holds back', () => {
+  it('a document named for a release, and a release held back, send nothing', () => {
+    expect(isOutgoing('I approve this release packet as it stands, with release blocked')).toBe(false);
+    expect(isOutgoing('I approve this handoff as it stands. Do not send or schedule anything.')).toBe(false);
+    expect(isOutgoing('I approve this draft of the release packet')).toBe(false);
+  });
+  it('an approval to send, release, spend or authorise lets something out', () => {
+    expect(isOutgoing('I approve this proposal to send to the client')).toBe(true);
+    expect(isOutgoing('I approve the packet for release to the carrier')).toBe(true);
+    expect(isOutgoing('I authorise the $2,400 carrier spend')).toBe(true);
+    expect(isOutgoing('I approve sending the email')).toBe(true);
   });
 });

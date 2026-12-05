@@ -228,9 +228,10 @@ function linkedText(bundle: Pick<ExportBundle, 'project' | 'template' | 'stages'
   return withVersionLinks(text, { projectId: bundle.project.id, template: bundle.template, current, ownStageId: stageId });
 }
 
-/** The stage waits for a recheck in the state the bundle carries (L-378). */
-function isStaleIn(bundle: Partial<Pick<ExportBundle, 'state'>>, stageId: string): boolean {
-  return bundle.state?.stages?.[stageId]?.status === 'stale';
+/** The stage waits for a recheck in the state the bundle carries (L-378): the reason it was reopened, or false. */
+function isStaleIn(bundle: Partial<Pick<ExportBundle, 'state'>>, stageId: string): string | false {
+  const st = bundle.state?.stages?.[stageId];
+  return st?.status === 'stale' ? st.stale?.reason?.trim() || 'something it used has changed' : false;
 }
 
 /** Each record's saved approval status, by stage id: what the packet prints under every record (L-355). */
@@ -272,7 +273,7 @@ function recordSetMarkdown(bundle: ExportBundle, records: readonly StageDefiniti
       const st = statuses[s.id];
       const current = st.current ? `[v${st.current}](${versionHref(project.id, s.id, st.current)})` : 'not written yet';
       const approved = st.approvedOn && st.approvedOn !== st.current ? ` ([open v${st.approvedOn}](${versionHref(project.id, s.id, st.approvedOn)}))` : '';
-      return `| ${cell(s.label)} | ${current} | ${cell(st.approval || '—')}${approved} | ${recordReady(st) ? 'Ready' : st.stale ? 'Not yet: awaiting recheck' : 'Not yet: awaiting approval'} |`;
+      return `| ${cell(s.label)} | ${current} | ${cell(st.approval || '—')}${approved} | ${recordReady(st) ? 'Ready' : st.stale ? 'Not yet: outdated' : 'Not yet: awaiting approval'} |`;
     }),
   ];
   const all = parts.join('\n');
@@ -302,7 +303,7 @@ export function chosenStageDocument(bundle: ExportBundle, stageId: string): stri
   if (!shown?.content.trim()) return null;
   const status = recordStatus(stage, versions, project, declinesIn(bundle), isStaleIn(bundle, stageId), stages[stageId]?.latest_version);
   const body = rowsAsMarkdown(stage, shown.content) ?? readerBody(project, decidedText(bundle, stage, shown, shown.content));
-  return `# ${project.title || 'Untitled project'}\n\n## ${stage.label}\n\n${status.kind !== 'none' ? `_${status.line}_\n\n` : ''}${body.trim()}\n`;
+  return `# ${project.title || 'Untitled project'}\n\n## ${stage.label}\n\n${status.kind !== 'none' || status.stale ? `_${status.line}_\n\n` : ''}${body.trim()}\n`;
 }
 
 /**
@@ -323,8 +324,9 @@ export function toManuscriptMarkdown(bundle: ExportBundle): string {
   // The sources the work cites, listed once at the end (31 Oct).
   const cited = /^\s*[{[]/.test(raw) ? '' : sourcesSection(body, project.sources);
   // The approval the deliverable asks for, as saved, when it asks for one (L-355).
-  const status = doc.stage.renderer === 'prose' || doc.stage.renderer === 'list' ? recordStatus(doc.stage, stages[doc.stage.id]?.versions ?? [], project, declinesIn(bundle), isStaleIn(bundle, doc.stage.id), stages[doc.stage.id]?.latest_version) : null;
-  const line = status && status.kind !== 'none' ? `_${status.line}_\n\n` : '';
+  // Every renderer: a table or a manuscript that is out of date says so too (L-429).
+  const status = recordStatus(doc.stage, stages[doc.stage.id]?.versions ?? [], project, declinesIn(bundle), isStaleIn(bundle, doc.stage.id), stages[doc.stage.id]?.latest_version);
+  const line = status && (status.kind !== 'none' || status.stale) ? `_${status.line}_\n\n` : '';
   const flags = /^\s*[{[]/.test(raw) ? [] : flagLines(body, pendingIn(bundle), project);
   return `# ${project.title || 'Untitled project'}
 
@@ -512,7 +514,7 @@ export function toMarkdown(bundle: ExportBundle): string {
     lines.push(`_${provenance.join(' · ')}_`, '', `_${stampFor(stage.id, current)}_`, '');
     // The approval as saved, the line every export prints (L-355).
     const approval = recordStatus(stage, versions, project, declinesIn(bundle), isStaleIn(bundle, stage.id), stages[stage.id]?.latest_version);
-    if (approval.kind !== 'none') lines.push(`_Approval: ${approval.approval}_`, '');
+    if (approval.kind !== 'none' || approval.stale) lines.push(`_Approval: ${approval.approval}_`, '');
     // A record's own words, not a review's table quoting them.
     if (stage.renderer === 'prose' || stage.renderer === 'list') lines.push(...flagLines(current.content, pending, project));
 
@@ -588,7 +590,10 @@ export function toJson(bundle: ExportBundle): string {
         renderer: s.renderer,
         status: stageStatus(state, s),
         skipped_reason: state.stages[s.id]?.skipped_reason ?? null,
-        approval_status: (({ kind, current, approvedOn, line }) => ({ kind, current, approved_on: approvedOn, line }))(recordStatus(s, stages[s.id]?.versions ?? [], project, declinesIn(bundle), false, stages[s.id]?.latest_version)),
+        approval_status: (({ kind, current, approvedOn, line }) => ({ kind, current, approved_on: approvedOn, line }))(recordStatus(s, stages[s.id]?.versions ?? [], project, declinesIn(bundle), isStaleIn(bundle, s.id), stages[s.id]?.latest_version)),
+        // Out of date: something it used changed after it was written (L-429).
+        outdated: isStaleIn(bundle, s.id) !== false,
+        stale_reason: isStaleIn(bundle, s.id) || null,
       })),
     },
     // The record itself. `projects.stage` is a denormalised cursor; this is
