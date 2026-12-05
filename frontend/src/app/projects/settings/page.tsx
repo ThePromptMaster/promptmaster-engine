@@ -13,6 +13,8 @@ export default function SettingsPage() {
   return (
     <main className="mx-auto w-full max-w-[720px] px-4 py-8 sm:px-6 sm:py-12">
       <h1 className="text-display text-[var(--on-surface)]">{t('conn.settingsTitle')}</h1>
+      {/* Settings, not only accounts (4 Dec, L-436: the Go switch below could not be found under "Connected accounts"). */}
+      <h2 className="mt-6 text-title font-semibold text-[var(--on-surface)]">{t('conn.accountsHeading')}</h2>
       <p className="mt-3 text-body text-[var(--on-surface-variant)]">{t('conn.settingsLead')}</p>
       <p className="mt-3 text-label text-[var(--on-surface-variant)]">{t('conn.composioNote')}</p>
       <div className="mt-6">

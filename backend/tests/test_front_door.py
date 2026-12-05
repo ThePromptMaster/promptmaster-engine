@@ -128,3 +128,13 @@ def test_the_router_passes_the_questions_flag_into_the_prompt():
         assert "Do NOT ask a question" in stub.generate_json.call_args.kwargs["prompt"]
     finally:
         app.dependency_overrides.pop(get_client, None)
+
+
+def test_a_question_left_to_promptmaster_is_answered_as_a_suggestion_not_a_requirement():
+    """4 Dec, L-435: "Do whatever is best" on the start conversation's questions. PromptMaster says what it
+    would choose; the brief never records it as the user's own requirement (L-266)."""
+    _, user = build_front_door_prompt(TURNS, DraftBrief(), questions=True)
+    assert "Do whatever is best" in user
+    assert "never write it into the brief as something the user said or required" in user
+    _, plain = build_front_door_prompt(TURNS, DraftBrief())
+    assert "Do whatever is best" not in plain

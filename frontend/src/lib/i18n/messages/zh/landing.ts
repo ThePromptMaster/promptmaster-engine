@@ -71,5 +71,6 @@ export const zh: Record<keyof typeof en, string> = {
   'print.notFound': '无法加载此项目。',
   'print.print': '打印或另存为 PDF',
   'print.hint': '请选择“另存为 PDF”作为打印机。',
+  'print.partOnly': '仅{label}：省略其标签行和所有仅限员工的部分。',
   'print.empty': '目前还没有任何内容。',
 };

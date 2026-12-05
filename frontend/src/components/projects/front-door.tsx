@@ -14,6 +14,7 @@ import type { MessageKey } from '@/lib/i18n/messages/en';
 import type { GuideQuestion, ThirdPartyItem } from '@/types';
 import { titlesOnly } from '@/lib/connections/items';
 import { GuideQuestionCard } from './guide-question-card';
+import { GoAutostartCheck } from './go-autostart-check';
 
 export interface DraftBrief {
   objective: string;
@@ -126,6 +127,7 @@ export function FrontDoor({
   foldWhy = false,
   carried = [],
   goStarts = true,
+  goStartsFor,
 }: {
   opening: string;
   /** `said`: the user's own turns, to tell what they said from what the brief's drafter assumed. */
@@ -151,6 +153,8 @@ export function FrontDoor({
   carried?: ThirdPartyItem[];
   /** Whether Go starts by itself once the project is made: the person's setting (17 Nov hand pass). */
   goStarts?: boolean;
+  /** The person's own id and a change of the Go default, to offer the choice beside "Make it a project" (L-436). */
+  goStartsFor?: { userId: string; onChange: (on: boolean) => void };
 }) {
   const t = useT();
   const [turns, setTurns] = useState<Turn[]>(initialState?.turns ?? []);
@@ -342,6 +346,7 @@ export function FrontDoor({
                     onAnswer={(a) => void answer(a)}
                     onSkip={() => skip(i)}
                     onStop={() => setAsking(false)}
+                    onWhateverBest={() => void answer([lbl('guide.whateverBestAnswer')])}
                   />
                 ) : (
                   <div className="rounded-xl bg-[var(--surface-container-low)] px-4 py-2 text-body text-[var(--on-surface)]">
@@ -454,6 +459,7 @@ export function FrontDoor({
             <p className="mt-1.5 text-label text-[var(--on-surface-variant)]">
               {ready ? `${t('door.enough')} ` : ''}{t('door.record')}{goStarts ? ` ${t('start.goStarts')}` : ''}
             </p>
+            {goStartsFor && <GoAutostartCheck userId={goStartsFor.userId} on={goStarts} onChange={goStartsFor.onChange} />}
             {onReview && (
               <button
                 onClick={() => onReview(brief, transcript, said, turns)}

@@ -38,6 +38,9 @@ export const zh: Record<keyof typeof en, string> = {
   'export.wordHint': '仅含{noun}——标题和{units}。',
   'export.pdf': 'PDF（打印视图）',
   'export.pdfHint': '打开{noun}以便打印；选择“另存为 PDF”。',
+  'export.partWord': 'Word：仅{label}',
+  'export.partPrint': '打印预览：仅{label}',
+  'export.partHint': '不含其标签行，也不含{internal}。',
   'export.json': '完整记录 (JSON)',
   'export.jsonHint': '项目、阶段历史、每个版本以及每次评估。',
 };

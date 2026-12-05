@@ -41,6 +41,9 @@ export const en = {
   'export.wordHint': 'The {noun} alone — title and {units}.',
   'export.pdf': 'PDF (print view)',
   'export.pdfHint': 'Opens the {noun} to print; choose “Save as PDF”.',
+  'export.partWord': "Word: {label} only",
+  'export.partPrint': "Preview to print: {label} only",
+  'export.partHint': "Without its label line, and without {internal}.",
   'export.json': 'Full record (JSON)',
   'export.jsonHint': 'Project, stage history, every version and every evaluation.',
 } as const;
@@ -84,6 +87,9 @@ export const es: Keys = {
   'export.wordHint': 'Solo el contenido ({noun}): título y {units}.',
   'export.pdf': 'PDF (vista de impresión)',
   'export.pdfHint': 'Abre el contenido ({noun}) para imprimir; elige «Guardar como PDF».',
+  'export.partWord': "Word: solo {label}",
+  'export.partPrint': "Vista para imprimir: solo {label}",
+  'export.partHint': "Sin su línea de etiqueta y sin {internal}.",
   'export.json': 'Registro completo (JSON)',
   'export.jsonHint': 'Proyecto, historial de etapas, todas las versiones y todas las evaluaciones.',
 };
@@ -125,6 +131,9 @@ export const fr: Keys = {
   'export.wordHint': 'Le contenu seul ({noun}) — titre et {units}.',
   'export.pdf': 'PDF (vue d’impression)',
   'export.pdfHint': 'Ouvre le contenu ({noun}) pour l’imprimer ; choisissez « Enregistrer au format PDF ».',
+  'export.partWord': "Word : {label} seulement",
+  'export.partPrint': "Aperçu à imprimer : {label} seulement",
+  'export.partHint': "Sans sa ligne d’étiquette, et sans {internal}.",
   'export.json': 'Dossier complet (JSON)',
   'export.jsonHint': 'Projet, historique des étapes, chaque version et chaque évaluation.',
 };
@@ -166,6 +175,9 @@ export const pt: Keys = {
   'export.wordHint': 'Só o conteúdo ({noun}) — título e {units}.',
   'export.pdf': 'PDF (visualização de impressão)',
   'export.pdfHint': 'Abre o conteúdo ({noun}) para imprimir; escolha “Salvar como PDF”.',
+  'export.partWord': "Word: só {label}",
+  'export.partPrint': "Visualizar para imprimir: só {label}",
+  'export.partHint': "Sem a linha do rótulo e sem {internal}.",
   'export.json': 'Registro completo (JSON)',
   'export.jsonHint': 'Projeto, histórico de etapas, todas as versões e todas as avaliações.',
 };

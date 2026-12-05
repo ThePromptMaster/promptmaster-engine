@@ -38,6 +38,9 @@ export const hi: Record<keyof typeof en, string> = {
   'export.wordHint': 'केवल {noun} — शीर्षक और {units}।',
   'export.pdf': 'PDF (प्रिंट व्यू)',
   'export.pdfHint': 'प्रिंट करने के लिए {noun} खोलता है; “Save as PDF” चुनें।',
+  'export.partWord': 'Word: केवल {label}',
+  'export.partPrint': 'प्रिंट पूर्वावलोकन: केवल {label}',
+  'export.partHint': 'अपनी लेबल पंक्ति के बिना, और {internal} के बिना।',
   'export.json': 'पूरा रिकॉर्ड (JSON)',
   'export.jsonHint': 'प्रोजेक्ट, चरणों का इतिहास, हर संस्करण और हर मूल्यांकन।',
 };

@@ -38,6 +38,9 @@ export const ar: Record<keyof typeof en, string> = {
   'export.wordHint': '{noun} وحده — العنوان و{units}.',
   'export.pdf': 'PDF (عرض الطباعة)',
   'export.pdfHint': 'يفتح {noun} للطباعة؛ اختر «حفظ بصيغة PDF».',
+  'export.partWord': 'Word: {label} فقط',
+  'export.partPrint': 'معاينة للطباعة: {label} فقط',
+  'export.partHint': 'بدون سطر التسمية، وبدون {internal}.',
   'export.json': 'السجل الكامل (JSON)',
   'export.jsonHint': 'المشروع، وسجل المراحل، وكل نسخة، وكل تقييم.',
 };

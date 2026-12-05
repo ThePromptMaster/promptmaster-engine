@@ -25,6 +25,7 @@ export function GuideQuestionCard({
   onAnswer,
   onSkip,
   onStop,
+  onWhateverBest,
 }: {
   question: GuideQuestion;
   /** Which question this is, from 1. */
@@ -37,6 +38,8 @@ export function GuideQuestionCard({
   onAnswer: (answers: string[]) => void;
   onSkip: () => void;
   onStop: () => void;
+  /** Leaves this one to PromptMaster, which says what it chose (4 Dec, L-435: it was offered only on Go's questions). */
+  onWhateverBest?: () => void;
 }) {
   const t = useT();
   const [picked, setPicked] = useState<string[]>([]);
@@ -155,6 +158,11 @@ export function GuideQuestionCard({
         >
           {t('guide.next')}
         </button>
+        {onWhateverBest && (
+          <button type="button" data-whatever-best onClick={onWhateverBest} disabled={disabled} className="rounded-lg bg-[var(--surface-container-high)] px-3 py-2 text-label text-[var(--on-surface)] hover:bg-[var(--surface-container-highest)] disabled:opacity-40">
+            {t('guide.whateverBest')}
+          </button>
+        )}
         <button type="button" onClick={onSkip} disabled={disabled} className="px-2 py-2 text-label text-[var(--on-surface-variant)] hover:text-[var(--on-surface)] disabled:opacity-40">
           {t('guide.skip')}
         </button>

@@ -2,8 +2,9 @@ import type { en } from '../areas/conn';
 
 /** Arabic for `areas/conn.ts`. */
 export const ar: Record<keyof typeof en, string> = {
-  'conn.headerItem': 'الحسابات المتصلة',
-  'conn.settingsTitle': 'الحسابات المتصلة',
+  'conn.headerItem': 'الإعدادات',
+  'conn.settingsTitle': 'الإعدادات',
+  'conn.accountsHeading': 'الحسابات المتصلة',
   'conn.settingsLead': 'صِل بريدك وتقويمك وملفاتك ونظام CRM ليتمكن PromptMaster من الاطلاع عليها من تلقاء نفسه: عند فتح "اقترح عملًا من حساباتي"، وفي محادثة المشروع، وعند صياغة مرحلة. كل ما يقرؤه يظهر في قائمة لتتمكن من إزالته. ويمكنك أيضًا إيقاف البحث داخل المشروع.',
   'conn.composioNote': 'تعرض Google وMicrosoft اسم "Composio" على شاشتيهما: Composio هي الخدمة التي تحتفظ بالاتصال لصالح PromptMaster. تطلب شاشة Gmail وصولًا كاملًا إلى بريدك. PromptMaster يقرأ، ولا يرسل إلا الرسائل التي توافق عليها. ولا يغيّر شيئًا ولا يحذفه أبدًا.',
   'conn.reads.gmail': 'يبحث في بريدك كله ويقرأ الرسائل المطابقة.',

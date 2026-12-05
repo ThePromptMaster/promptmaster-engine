@@ -36,6 +36,9 @@ export const sw: Record<keyof typeof en, string> = {
   'export.wordHint': '{noun} pekee — kichwa na {units}.',
   'export.pdf': 'PDF (mwonekano wa kuchapisha)',
   'export.pdfHint': 'Inafungua {noun} ili kuchapisha; chagua “Save as PDF”.',
+  'export.partWord': 'Word: {label} pekee',
+  'export.partPrint': 'Onyesho la kuchapisha: {label} pekee',
+  'export.partHint': 'Bila mstari wa lebo yake, na bila {internal}.',
   'export.json': 'Rekodi kamili (JSON)',
   'export.jsonHint': 'Mradi, historia ya hatua, kila toleo na kila tathmini.',
 };
