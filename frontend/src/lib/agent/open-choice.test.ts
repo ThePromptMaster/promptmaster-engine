@@ -6,7 +6,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ProjectFact } from '@/types/project';
-import { answeredOpenChoice, cachedOpenChoice, forgetOpenChoices, mayAskOpenChoice, openChoiceAsFact, openChoiceNeed, openChoiceOn, openChoiceReason, type OpenChoice } from './open-choice';
+import { answeredOpenChoice, cachedOpenChoice, forgetOpenChoices, mayAskOpenChoice, openChoiceAsFact, openChoiceNeed, openChoiceOn, openChoiceReason, type OpenChoice, choiceMadeOn } from './open-choice';
 import { needStillHolds, type NeedsUser } from './needs';
 
 const tick = (over: Partial<Extract<NeedsUser, { kind: 'tick_criterion' }>> = {}): NeedsUser => ({
@@ -110,5 +110,18 @@ describe('reading it once per version', () => {
     expect(cachedOpenChoice('final_handoff', 'v4')?.options).toHaveLength(2);
     expect(await openChoiceOn('final_handoff', 'v5', () => Promise.reject(new Error('down')))).toBeNull();
     expect(await openChoiceOn('final_handoff', 'v6', async () => ({ question: 'x', kept_by: '', options: MARSH.options.slice(0, 1) }))).toBeNull();
+  });
+});
+
+describe('the approval asked after a choice says the choice is in the version (L-433)', () => {
+  it('reads the choice made on that stage', () => {
+    const fact = { id: 'f', statement: 'Decided by the user', created_at: '2026-12-05T12:13:39Z', retired_at: null, source_ref: { open_choice: true, stage_id: 'final_handoff', choice: 'Source B, signed carrier dispatch confirmation: Dock 4 at 2:00 p.m. Central' } } as never;
+    expect(choiceMadeOn([fact], 'final_handoff')).toBe('Source B, signed carrier dispatch confirmation: Dock 4 at 2:00 p.m. Central');
+    expect(choiceMadeOn([fact], 'handoff_draft')).toBeNull();
+  });
+  it('the card says what ticking means', async () => {
+    const { describeNeed } = await import('./needs');
+    const need = { kind: 'tick_criterion', stageId: 'final_handoff', criterionId: 'final_handoff.approved', label: 'I approve this handoff as it stands, with the pickup left unconfirmed', authority: 'reserved', choiceMade: 'Source B' } as never;
+    expect(describeNeed(need, (id) => id).message).toContain('You chose: Source B. This version records it.');
   });
 });

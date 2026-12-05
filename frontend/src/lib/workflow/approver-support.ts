@@ -70,6 +70,11 @@ const NOT_NAMES = new Set([
   'Earlier', 'Previously', 'Newly', 'Recently', 'Fully', 'Only', 'Once', 'Now', 'Then', 'Still', 'Both', 'All', 'Each', 'Every', 'Any', 'Our', 'Your', 'Their', 'Its',
   // What a log writes where it has no approver: "Approver: Unknown".
   'Unknown', 'Unspecified', 'Unrecorded', 'Pending', 'Awaiting', 'Tbd', 'Tbc',
+  // A place or a part of one, named for what it holds (4 Dec, L-431, a client's Juniper Terrace: "North Room's
+  // approval" read as a person called Room, and "North's sign-off cannot cover South" as North approving).
+  'North', 'South', 'East', 'West', 'Northern', 'Southern', 'Eastern', 'Western', 'Central', 'Upper', 'Lower', 'Main',
+  'Room', 'Rooms', 'Hall', 'Building', 'Site', 'Floor', 'Wing', 'Office', 'Suite', 'Studio', 'Venue', 'Dock', 'Warehouse', 'Store',
+  'Team', 'Department', 'Section', 'Rule', 'Stage', 'Draft', 'Source', 'Phase', 'Zone', 'Area', 'Unit', 'Lot', 'Site',
 ]);
 /** A person's name as written: a capital, then lower case. "Approver: unknown" and "Approver: TBD" name nobody. */
 const isName = (word: string) => /^[A-Z][a-z]/.test(word) && !NOT_NAMES.has(word);
@@ -93,7 +98,12 @@ function describesWhatFollows(sentence: string, match: RegExpMatchArray): boolea
   return Boolean(next) && /^[a-z]/.test(next!) && !/ing$/.test(next!) && !AFTER_A_VERB.has(next!);
 }
 /** A sentence that says someone has NOT approved names no approver. */
-const NEGATED = /\b(?:not|never|hasn['’]t|hadn['’]t|no one|nobody|without|pending|awaiting|unapproved)\b/i;
+const NEGATED = /\b(?:not|never|cannot|can['’]t|hasn['’]t|hadn['’]t|no one|nobody|without|pending|awaiting|unapproved)\b/i;
+/**
+ * A rule about approvals, not a record of one: "each room requires its own signed approval", "only the
+ * requester may approve" (L-431). It says who may or must approve, never who did.
+ */
+const RULE = /\b(?:requires?|required|must|may only|may not|needs? (?:its|their|a|an) own|rule|policy)\b|\bonly\b[^.]{0,60}\bmay\b/i;
 const APPROVING = /\b(?:approv|authori[sz]|sign(?:ed)?[- ]?off)/i;
 
 function sentences(text: string): string[] {
@@ -154,7 +164,7 @@ function words(s: string): Set<string> {
  * comes back with the source sentence that records the approval.
  */
 export function missedApprovals(content: string, sources: readonly string[]): { line: string; source: string }[] {
-  const approving = sources.flatMap(sentences).filter((s) => APPROVING.test(s) && !NEGATED.test(s) && (approversNamed(s).length || rolesNamed(s).length));
+  const approving = sources.flatMap(sentences).filter((s) => APPROVING.test(s) && !NEGATED.test(s) && !RULE.test(s) && (approversNamed(s).length || rolesNamed(s).length));
   const out: { line: string; source: string }[] = [];
   // A line, not a sentence: a decision log puts the item and "Approver:
   // unknown" in one row, with a full stop between them.

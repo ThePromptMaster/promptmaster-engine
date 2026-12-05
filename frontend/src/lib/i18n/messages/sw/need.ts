@@ -31,6 +31,7 @@ export const sw: Record<keyof typeof en, string> = {
   'need.approval': 'Inahitaji idhini yako: "{label}".',
   'need.approvalOn': 'Ni kwa {stage} v{version}, toleo la sasa.',
   'need.approvalIncomplete': "Ukaguzi wa toleo hili unasema {says}. Lirekebishe kwanza, au uliidhinishe hata hivyo kwa makusudi.",
+  'need.choiceMade': "Ulichagua: {choice}. Toleo hili linarekodi hilo. Maneno ya idhini yaliwekwa wakati mtiririko wa kazi ulipoundwa, kabla hujachagua; kuweka alama kunaidhinisha toleo hili kama linavyosomeka sasa. Hakuna kinachotumwa.",
   'need.fixFirst': "Rekebisha kwanza",
   'need.approveAnyway': "Idhinisha hata hivyo",
   'need.sourcesAwaiting': 'Inategemea kazi ambayo bado inasubiri idhini yako: {list}.',

@@ -154,12 +154,23 @@ export function stagesUsingFacts(removed: readonly string[], stages: readonly St
  * and the answer kept 20 seats and 40 in total with nothing saying so). Read in code, as a repair's
  * leftovers are.
  */
-export function stagesStatingReplaced(added: readonly string[], stages: readonly StageText[]): { stage_id: string; reason: string }[] {
-  const replaced = added.flatMap((statement) => {
+function replacedBy(added: readonly string[]) {
+  return added.flatMap((statement) => {
     const clause = replacedClause(statement);
     if (!clause) return [];
     return supersededValues(withoutPlaces(clause.was), clause.now).map((v) => ({ ...v, now: statement, stated: clause.now, ...(clause.scope ? { scope: clause.scope } : {}) }));
   });
+}
+
+/** Every sentence of `text` that still states a value one of `added` names as replaced (L-430). */
+export function sentencesStatingReplaced(added: readonly string[], text: string): string[] {
+  const replaced = replacedBy(added);
+  if (!replaced.length || !text.trim()) return [];
+  return [...new Set(leftoverMentions(text, replaced).map((l) => l.sentence))];
+}
+
+export function stagesStatingReplaced(added: readonly string[], stages: readonly StageText[]): { stage_id: string; reason: string }[] {
+  const replaced = replacedBy(added);
   if (!replaced.length) return [];
   return stages.flatMap((stage) => {
     const [left] = leftoverMentions(stage.text, replaced);

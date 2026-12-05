@@ -48,8 +48,24 @@ type Kind = 'percent' | 'money' | 'plain';
 function kindOf(currency: string | undefined, unit: string | undefined, rest = ''): Kind {
   const u = (unit ?? '').toLowerCase();
   if (u === '%' || u === 'percent' || u === 'pp' || u === 'bps') return 'percent';
-  if (currency || /[$€£]/.test(rest) || ['bn', 'b', 'mn', 'm', 'k', 'million', 'billion', 'thousand'].includes(u)) return 'money';
+  // A single letter is a magnitude only beside a currency sign (4 Dec, L-432, a client's Briar Crossing:
+  // section labels "2B" and "4B" were read as 2 and 4 billion).
+  if (currency || /[$€£]/.test(rest) || ['bn', 'mn', 'million', 'billion', 'thousand'].includes(u)) return 'money';
   return 'plain';
+}
+
+/**
+ * The section labels a text gives itself: "**2.1 Customer-permitted facts.**", "### 4B. Staff-only
+ * handoff", "Section 3.2" (L-432). Each is a name, not a figure, here and wherever the text cites it
+ * ("| 2.1 |" in a table's rule column).
+ */
+const LABEL_AT_START = /^[ \t]*(?:#{1,6}[ \t]*|[-*+][ \t]+|\|[ \t]*)?(?:\*\*|__)?[ \t]*(?:(?:section|part|rule|clause|step|item|appendix|§)[ \t]*)?(\d+(?:\.\d+)+|\d+[A-Z])(?=[.):]?(?:\s|\*\*|__|\||$))/gim;
+const LABEL_CITED = /\b(?:section|sections|part|rule|rules|clause|step|item|appendix|§)[ \t]*(\d+(?:\.\d+)*[A-Z]?)\b/gi;
+export function sectionLabels(text: string): Set<string> {
+  const out = new Set<string>();
+  for (const m of text.matchAll(LABEL_AT_START)) out.add(m[1].toUpperCase());
+  for (const m of text.matchAll(LABEL_CITED)) out.add(m[1].toUpperCase());
+  return out;
 }
 
 interface Figure {
@@ -159,8 +175,11 @@ export function unsupportedFigures(content: string, sources: readonly string[]):
   // A result the text works out in front of the reader from figures that are themselves supported.
   const anyKind = new Set([...known, ...derived].map((k) => k.split('|')[0]));
   const worked = workedResults(content, (n) => anyKind.has(n));
+  const labels = sectionLabels(content);
   for (const f of figuresIn(content)) {
     if (!f.quantitative) continue;
+    // A section's own name, wherever the text uses it (L-432).
+    if (labels.has(f.text.replace(/[\s.]+$/, '').toUpperCase())) continue;
     // A plain decimal (6.1) may be written as any kind in the source.
     const has = (key: string) => known.has(key) || derived.has(key) || worked.has(key.split('|')[0]);
     const supported = (n: string) =>
