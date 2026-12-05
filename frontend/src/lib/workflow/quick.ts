@@ -24,7 +24,7 @@ const ANSWER_FOR_DESIGN = 4_000;
  * What the designer and the setup are told: the ask, and the answer so far,
  * so the workflow fits the work already made rather than the ask alone.
  */
-export function switchBrief(objective: string, answer: string, max = 8_000): string {
+export function switchBrief(objective: string, answer: string, max = 8_000, facts = ''): string {
   const draft = answer.trim();
   // Only the opening of a long draft fits here, and it has to say so. Shown cut
   // with no word about it, the setup read the draft as unfinished and wrote
@@ -37,9 +37,34 @@ export function switchBrief(objective: string, answer: string, max = 8_000): str
       draft.slice(0, ANSWER_FOR_DESIGN) +
       (cut ? '\n[The draft goes on from here to its end. It is complete, not cut off: nothing has to be continued or supplied.]' : '')
     : '';
+  // The facts the user has given since, which outrank the ask and the draft (4 Dec, L-430, a client's Granite
+  // Quay: delivery moved from Thursday to Friday before the switch, and the constraints and every stage's
+  // instruction it wrote still said Thursday).
+  const said = facts.trim()
+    ? `What the user has said since, which replaces anything above or in the draft that disagrees (write the values below, never the ones they replace):\n${facts.trim().slice(0, 2_000)}`
+    : '';
   // The note about the cut outranks the last lines of the opening when room is short.
-  const head = objective.trim();
+  const head = [objective.trim(), said].filter(Boolean).join('\n\n');
   return [head, so_far].filter(Boolean).join('\n\n').slice(0, Math.max(max, head.length + so_far.length));
+}
+
+/** What the full process is prepared from: a change to any of it prepares it again (L-430). */
+export function preparedKey(objective: string, answer: string, facts: string): string {
+  return [objective.trim(), answer.trim(), facts.trim()].join('\n\u0000\n');
+}
+
+/**
+ * The setup's constraints without a sentence that still states a value a fact replaced (L-430). The facts
+ * travel with every request and say the new value; a constraint saying the old one would contradict them
+ * on every stage.
+ */
+export function withoutReplaced(constraints: string, replaced: readonly { sentence: string }[]): string {
+  let out = constraints;
+  for (const r of replaced) {
+    const sentence = r.sentence.trim();
+    if (sentence && out.includes(sentence)) out = out.replace(sentence, ' ');
+  }
+  return out.replace(/[ \t]+([.;,])/g, '$1').replace(/^[\s;.,]+/, '').replace(/[ \t]{2,}/g, ' ').trim();
 }
 
 /**

@@ -8,7 +8,7 @@
  * current facts."
  *
  * So a restore keeps the old check only when nothing it read has changed since it was made
- * (`evaluationStillHolds`), and a tick on a version with no check of its own runs the check first:
+ * (`evaluationStillHolds`), and a tick on a restore with no check of its own runs the check first:
  * what that check says stands in the way (`checkHoldsApproval`) holds the approval, which the user
  * may then give anyway, on purpose, or not yet.
  */
@@ -41,8 +41,18 @@ export function evaluationStillHolds(evaluationAt: string | null | undefined, ch
   return !Number.isNaN(e) && e > at(changedAt);
 }
 
-/** Whether the version being approved needs a check of its own first: none has read it, or the last one failed to run. */
-export function needsCheckBeforeApproval(evaluation: Evaluation | null | undefined): boolean {
+/**
+ * Whether the version being approved needs a check of its own first: a restored version that no check has
+ * read since, or whose last check failed to run. Only a restore (5 Dec, main CI after L-428 went live: a
+ * check before every tick of a never-checked draft held approvals the user gives by hand on purpose, and
+ * spent a model call on a press that spends nothing). A draft written now is written from the facts as
+ * they stand; a restore is text written before them.
+ */
+export function needsCheckBeforeApproval(
+  evaluation: Evaluation | null | undefined,
+  version: { restored_from_version_id?: string | null } | null | undefined
+): boolean {
+  if (!version?.restored_from_version_id) return false;
   return !evaluation || isFailedEvaluation(evaluation);
 }
 

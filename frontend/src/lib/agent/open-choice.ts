@@ -165,3 +165,12 @@ export async function openChoiceOn(
   }
   return pending;
 }
+
+/** The choice the user already made on this stage, in their words, for the approval card (L-433). */
+export function choiceMadeOn(facts: readonly ProjectFact[] | undefined, stageId: string): string | null {
+  for (const f of [...currentFacts(facts as ProjectFact[] | undefined)].reverse()) {
+    const ref = (f.source_ref ?? {}) as { open_choice?: unknown; stage_id?: unknown; choice?: unknown };
+    if (ref.open_choice && ref.stage_id === stageId && typeof ref.choice === 'string' && ref.choice.trim()) return ref.choice.trim().slice(0, 300);
+  }
+  return null;
+}

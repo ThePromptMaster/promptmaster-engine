@@ -118,7 +118,7 @@ import type { AgentRun, AgentRunStatus, AgentStep, ExecutionPolicy } from '@/typ
 import type { OutlineSection } from '@/types';
 import type { Evaluation, Project } from '@/types/project';
 import { repeatedQuestion, repeatPause } from '@/lib/agent/repeat-question';
-import { answeredOpenChoice, cachedOpenChoice, mayAskOpenChoice, openChoiceAsFact, openChoiceNeed, openChoiceOn, openChoiceReason } from '@/lib/agent/open-choice';
+import { answeredOpenChoice, cachedOpenChoice, choiceMadeOn, mayAskOpenChoice, openChoiceAsFact, openChoiceNeed, openChoiceOn, openChoiceReason } from '@/lib/agent/open-choice';
 import { failingChoice, unstopped } from '@/lib/workflow/decision-options';
 import { drivingHere, onePress } from '@/lib/agent/one-press';
 
@@ -1424,6 +1424,11 @@ export function useGoLoop(opts: Options) {
           );
           if (signal.aborted) throw new Stopped();
           if (choice && !answeredOpenChoice(o.project.facts, stageNow.id, choice.options)) need = openChoiceNeed(choice, stageNow.label);
+        }
+        // The approval asked after the user's choice says the choice is in the version (L-433).
+        if (need?.kind === 'tick_criterion' && need.authority === 'reserved') {
+          const made = choiceMadeOn(o.project.facts, need.stageId);
+          if (made) need = { ...need, choiceMade: made };
         }
         if (need) {
           await setRunStatus('awaiting_decision', describeNeed(need, stageLabelFor).message, need);

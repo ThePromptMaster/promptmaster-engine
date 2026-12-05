@@ -31,6 +31,7 @@ export const ar: Record<keyof typeof en, string> = {
   'need.approval': 'يحتاج إلى موافقتك: «{label}».',
   'need.approvalOn': 'إنها لـ {stage} v{version}، النسخة الحالية.',
   'need.approvalIncomplete': "يقول فحص هذه النسخة إن {says}. أصلحها أولًا، أو اعتمدها رغم ذلك عن قصد.",
+  'need.choiceMade': "اخترت: {choice}. هذه النسخة تسجّل ذلك. صيغة الموافقة وُضعت عند تصميم سير العمل، قبل اختيارك؛ والتأشير عليها يعتمد هذه النسخة كما تُقرأ الآن. لا يُرسَل أي شيء.",
   'need.fixFirst': "أصلحها أولًا",
   'need.approveAnyway': "اعتمدها رغم ذلك",
   'need.sourcesAwaiting': 'تعتمد على عمل ما زال ينتظر موافقتك: {list}.',

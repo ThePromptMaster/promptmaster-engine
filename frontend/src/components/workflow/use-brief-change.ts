@@ -205,6 +205,10 @@ export function useBriefChange({
             if (field === 'facts') {
               const onlyOffered = onlyFromTheChat(before, step.facts);
               await append({ type: 'brief_changed', stage_id: at, payload: { field, kind: 'fact', presentation_only: false, affected: onlyOffered ? [] : series, ...(onlyOffered && series.length ? { proposed: series } : {}), ...(onlyOffered ? { offered: true } : {}), ...texts } });
+            } else {
+              // So is an edit of the brief itself, with what it said before (L-430, a client's Granite Quay:
+              // the delivery date changed in the objective of a quick answer, and its history kept nothing).
+              await append({ type: 'brief_changed', stage_id: at, payload: { field, kind: 'intent', presentation_only: false, affected: [], ...texts } });
             }
             continue;
           }
