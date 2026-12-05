@@ -69,6 +69,12 @@ type Need =
       /** The check of this version says it is incomplete (L-411): fix it first, or approve anyway on purpose. */
       checkIncomplete?: string;
       /**
+       * The choice the user made on this stage before its approval (L-433, from the Marsh Point pass on
+       * production: Source B was chosen and written in, and the approval still read "with the pickup left
+       * unconfirmed"). The label is the workflow's, set before the choice; the card says what ticking means.
+       */
+      choiceMade?: string;
+      /**
        * Undecided findings on other stages that block finishing (2 Nov, after
        * Sean's 1 Nov recruitment plan: Go asked "I approve this plan" while
        * Check's i11 was still open, and the request did not say so). They are
@@ -1480,7 +1486,8 @@ export function describeNeed(
       const before = ctx.awaitingBefore?.[need.stageId] ?? [];
       const sources = before.length ? t('need.sourcesAwaiting', { list: listWords(before) }) : '';
       const incomplete = need.checkIncomplete ? t('need.approvalIncomplete', { says: need.checkIncomplete }) : '';
-      const message = [t('need.approval', { label: word(need.label) }), on ? t('need.approvalOn', { stage: stageLabel(need.stageId), version: on }) : '', sources, sections, incomplete || failed, why, need.hint ? word(need.hint) : ''].filter(Boolean).join(' ');
+      const chosen = need.choiceMade ? t('need.choiceMade', { choice: need.choiceMade }) : '';
+      const message = [t('need.approval', { label: word(need.label) }), on ? t('need.approvalOn', { stage: stageLabel(need.stageId), version: on }) : '', chosen, sources, sections, incomplete || failed, why, need.hint ? word(need.hint) : ''].filter(Boolean).join(' ');
       const open = need.openRows ?? [];
       // A required thing missing is fixed first, or the approval is given over it on purpose (L-411).
       if (need.checkIncomplete && open.length === 0) {

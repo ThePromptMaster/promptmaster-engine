@@ -23,7 +23,9 @@ import { useWorkflowWords } from '@/components/projects/workflow-picker';
 import { templateFromDesign } from '@/lib/workflow/custom';
 import { validateTemplate } from '@/lib/workflow/validate';
 import { CARRIED_FROM_QUICK } from '@/lib/workflow/digest';
-import { carriedCopies, carriedShares, carryTarget, switchBrief } from '@/lib/workflow/quick';
+import { carriedCopies, carriedShares, carryTarget, preparedKey, switchBrief, withoutReplaced } from '@/lib/workflow/quick';
+import { factsText, currentFacts } from '@/lib/workflow/facts';
+import { sentencesStatingReplaced } from '@/lib/workflow/fact-dependencies';
 import { designDepth, keepSize, outgrowsOneStage, readSize, sizeKey, type RequestSize } from '@/lib/workflow/request-size';
 import { appendWorkflowEvent, getLatestTemplate, listWorkflowEvents, publishUserTemplate } from '@/lib/supabase/workflow';
 import { appendVersion, createArtifact } from '@/lib/supabase/versions';
@@ -96,12 +98,27 @@ export function TakeFullProcess({ project, stageId, answer, versions, onSwitched
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [outgrown, answer]);
 
+  // What it was prepared from (L-430, a client's Granite Quay: prepared on opening, then the delivery date
+  // changed, and the switch saved the constraints and stage instructions written for the old date).
+  const facts = factsText(project.facts);
+  const key = preparedKey(project.objective, answer, facts);
+  const [preparedFor, setPreparedFor] = useState<string | null>(null);
+  useEffect(() => {
+    if (!choices || preparedFor === key || busy) return;
+    setChoices(null);
+    setSuggestion(null);
+    if (open) void prepare();
+    // Prepared again only when what it reads has changed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+
   async function prepare() {
     setOpen(true);
-    if (choices) return;
+    if (choices && preparedFor === key) return;
     setBusy('preparing');
     setError(null);
-    const brief = switchBrief(project.objective, answer);
+    setPreparedFor(key);
+    const brief = switchBrief(project.objective, answer, undefined, facts);
     try {
       // The same pair the start screen offers (23 Oct): a workflow designed for
       // the work by default, the standard one the setup picks beside it.
@@ -134,6 +151,12 @@ export function TakeFullProcess({ project, stageId, answer, versions, onSwitched
   async function confirm() {
     const choice = choices?.[picked];
     if (!choice) return;
+    // Prepared from an earlier brief: prepared again, and pressed again once the user has seen it.
+    if (preparedFor !== key) {
+      setChoices(null);
+      void prepare();
+      return;
+    }
     setBusy('switching');
     setError(null);
     try {
@@ -194,7 +217,8 @@ export function TakeFullProcess({ project, stageId, answer, versions, onSwitched
       const setup = suggestion
         ? {
             ...(project.audience?.trim() && project.audience !== 'General' ? {} : { audience: suggestion.audience || 'General' }),
-            ...(project.constraints?.trim() ? {} : { constraints: suggestion.constraints }),
+            // Never a value a fact has replaced: the facts say the new one in every prompt (L-430).
+            ...(project.constraints?.trim() ? {} : { constraints: withoutReplaced(suggestion.constraints, sentencesStatingReplaced(currentFacts(project.facts).map((f) => f.statement), suggestion.constraints).map((sentence) => ({ sentence }))) }),
             ...(project.output_format?.trim() ? {} : { output_format: suggestion.output_format }),
             mode: suggestion.mode,
           }

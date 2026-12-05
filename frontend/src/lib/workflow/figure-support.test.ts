@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { derivedNumbers, figureFindings, unsupportedFigures, workedResults } from './figure-support';
+import { derivedNumbers, figureFindings, unsupportedFigures, workedResults, sectionLabels } from './figure-support';
 
 const brief = 'Northstar: revenue $412m in FY25, up from $388.5m. Gross margin fell from 31.2% to 24.6%. Plant 3 runs at 61% utilisation.';
 
@@ -81,5 +81,29 @@ describe('three figures, one taken away from two or two from one', () => {
     expect(workedResults('Headroom: $300 − $120 − $80 = $90.', () => true).size).toBe(0);
     // An operand from nowhere does not make its result supported.
     expect(workedResults('Headroom: $300 − $125 = $175.', (n) => n !== '125').size).toBe(0);
+  });
+});
+
+// 4 Dec, L-432, a client's Briar Crossing: the brief check flagged "2.1, 2.2, 4.1, 4.2, 4.3" and, once the
+// labels were renamed, "2B, 4B" as figures with no source.
+describe('a section label is a name, not a figure (L-432, Briar Crossing)', () => {
+  const v1 = [
+    '**2.1 Customer-permitted facts.** The email may state these and nothing else of substance:',
+    '**2.2 Internal facts.** The handoff must retain all three:',
+    '**4.1 Customer email: read every line, including the subject, greeting and sign-off.**',
+    '| E10 | Are C1, C2 and C3 each stated? | Yes | 2.1 |',
+    '**4.2 Staff-only handoff: read every line.**',
+    '**4.3 Whole-set check**',
+    'The replacement costs $850, as supplied.',
+  ].join('\n');
+  const v2 = '### 2B. Internal facts\n\n### 4B. Staff-only handoff\n\nThe replacement costs $850.';
+  it('labels and the cells that cite them are not checked', () => {
+    expect(unsupportedFigures(v1, ['The replacement costs $850.'])).toEqual([]);
+    expect(unsupportedFigures(v2, ['The replacement costs $850.'])).toEqual([]);
+    expect(sectionLabels(v1)).toEqual(new Set(['2.1', '2.2', '4.1', '4.2', '4.3']));
+  });
+  it('a figure is still checked, and a magnitude letter beside a currency sign is still money', () => {
+    expect(unsupportedFigures(v1, ['The replacement costs $900.']).map((f) => f.replace(/,$/, ''))).toEqual(['$850']);
+    expect(unsupportedFigures('Revenue reached $2B and margin 4.1%.', ['Revenue was $3B.'])).toEqual(['$2B', '4.1%']);
   });
 });

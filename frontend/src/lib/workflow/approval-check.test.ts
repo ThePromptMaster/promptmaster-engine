@@ -30,10 +30,16 @@ describe('a restored version keeps its old check only while nothing that check r
 });
 
 describe('an approval waits for a check of its version, and what the check finds holds it (L-428)', () => {
-  it('a version nothing has checked, or whose check failed to run, is checked first', () => {
-    expect(needsCheckBeforeApproval(undefined)).toBe(true);
-    expect(needsCheckBeforeApproval(ev({ failed: true }))).toBe(true);
-    expect(needsCheckBeforeApproval(ev())).toBe(false);
+  it('a restore nothing has checked, or whose check failed to run, is checked first', () => {
+    const restored = { restored_from_version_id: 'v1' };
+    expect(needsCheckBeforeApproval(undefined, restored)).toBe(true);
+    expect(needsCheckBeforeApproval(ev({ failed: true }), restored)).toBe(true);
+    expect(needsCheckBeforeApproval(ev(), restored)).toBe(false);
+  });
+  it('a draft written now is ticked as it always was: no check first, nothing spent (main CI, 5 Dec)', () => {
+    expect(needsCheckBeforeApproval(undefined, { restored_from_version_id: null })).toBe(false);
+    expect(needsCheckBeforeApproval(undefined, {})).toBe(false);
+    expect(needsCheckBeforeApproval(ev({ failed: true }), undefined)).toBe(false);
   });
   it('a clean check, or wording-only findings, hold nothing', () => {
     expect(checkHoldsApproval(ev(), stage, 'v6')).toBeNull();

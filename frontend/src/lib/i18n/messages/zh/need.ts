@@ -31,6 +31,7 @@ export const zh: Record<keyof typeof en, string> = {
   'need.approval': '需要你的批准：“{label}”。',
   'need.approvalOn': '针对的是 {stage} v{version}，即当前版本。',
   'need.approvalIncomplete': "此版本的检查显示 {says}。请先修正，或明知如此仍予批准。",
+  'need.choiceMade': "你选择了：{choice}。此版本已记录这一选择。批准的措辞是在设计工作流程时、你做出选择之前确定的；勾选即批准此版本当前的内容。不会发送任何内容。",
   'need.fixFirst': "先修正",
   'need.approveAnyway': "仍然批准",
   'need.sourcesAwaiting': '它所依据的工作仍在等待您的批准：{list}。',

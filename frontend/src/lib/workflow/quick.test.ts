@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { ASSESSMENT_V1, BOOK_V1, EXPLORATION_V1, QUICK_V1, RESEARCH_V1, SINGLE_OUTPUT_V1, liveEvents, projectState } from './index';
-import { carriedCopies, carriedShares, carryTarget, isQuickAnswer, switchBrief } from './quick';
+import { carriedCopies, carriedShares, carryTarget, isQuickAnswer, preparedKey, switchBrief, withoutReplaced } from './quick';
+import { sentencesStatingReplaced } from './fact-dependencies';
 import type { WorkflowEvent } from './types';
 
 const ev = (type: WorkflowEvent['type'], stage_id: string, to_stage_id?: string): WorkflowEvent => ({
@@ -96,5 +97,34 @@ describe('the quick answer keeps its history in the full process (28 Nov, Junipe
     // A record taken back is not carried.
     const undone: WorkflowEvent = { ...shared, created_at: '2026-11-28T16:54:30Z', payload: { undoes: 'r1', version_id: 'q1' } };
     expect(carriedShares([shared, undone], 'answer', 'final_records', copies)).toEqual([]);
+  });
+});
+
+// 4 Dec, L-430, a client's Granite Quay: delivery moved from Thursday December 10 to Friday December 11
+// before "Take this into the full process"; the constraints and stage instructions it saved said Thursday.
+describe('the full process is prepared from the brief as it stands (L-430, Granite Quay)', () => {
+  const fact = 'Delivery has moved to Friday, December 11, 2026, replacing the original delivery date of Thursday, December 10, 2026.';
+  const constraints = 'Delivery is Thursday December 10, 2026; installation is exactly the next calendar day after delivery. Four technicians for six hours each. Materials cost a fixed $600. Total budget cap $1,750.';
+  it('the designer and the setup are told the facts, as outranking the ask and the draft', () => {
+    const brief = switchBrief('Granite Quay installation plan. Delivery is Thursday December 10, 2026.', 'A draft.', 8_000, `- ${fact}`);
+    expect(brief).toContain('replaces anything above or in the draft that disagrees');
+    expect(brief).toContain(fact);
+    expect(brief.indexOf(fact)).toBeLessThan(brief.indexOf('A draft.'));
+  });
+  it('a change to the objective, the answer or the facts prepares it again', () => {
+    const before = preparedKey('Delivery is Thursday.', 'A draft.', '');
+    expect(preparedKey('Delivery is Thursday.', 'A draft.', `- ${fact}`)).not.toBe(before);
+    expect(preparedKey('Delivery is Friday.', 'A draft.', '')).not.toBe(before);
+    expect(preparedKey('Delivery is Thursday.', 'A draft.', '')).toBe(before);
+  });
+  it('a constraint still stating the replaced date is left out; the rest stands', () => {
+    const stale = sentencesStatingReplaced([fact], constraints);
+    expect(stale.length).toBeGreaterThan(0);
+    expect(stale.join(' ')).toContain('Thursday December 10');
+    const kept = withoutReplaced(constraints, stale.map((sentence) => ({ sentence })));
+    expect(kept).not.toContain('Thursday');
+    expect(kept).toContain('Four technicians for six hours each.');
+    expect(kept).toContain('Total budget cap $1,750.');
+    expect(withoutReplaced('Delivery is Friday December 11, 2026.', sentencesStatingReplaced([fact], 'Delivery is Friday December 11, 2026.').map((sentence) => ({ sentence })))).toBe('Delivery is Friday December 11, 2026.');
   });
 });

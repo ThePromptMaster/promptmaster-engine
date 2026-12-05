@@ -97,3 +97,24 @@ describe('"approved" in front of the thing it describes names nobody', () => {
     expect(approversNamed('Approver: Priya')).toEqual(['Priya']);
   });
 });
+
+// 4 Dec, L-431, a client's Juniper Terrace: "Signed, signer unspecified" was flagged on every version,
+// because the brief's rule sentence was read as a record of who approved North, and "North Room's
+// approval" named a person called Room.
+describe('a rule about approvals is not a record of one (L-431, Juniper Terrace)', () => {
+  const brief = 'Juniper Terrace (fictional). Draft an internal installation handoff with separate release statuses for North Room and South Room. North has all 20 display panels and the signed mounting-plan approval. South has all 12 panels but no signed mounting-plan approval. The sole release rule is that each room requires its own signed mounting-plan approval, and North’s sign-off cannot cover South. North is authorized to proceed independently. South must stay on hold.';
+  const v3 = [
+    '- North Room has its own signed mounting-plan approval, so it meets rule 1.1. The approver is not specified.',
+    '| North Room | Yes, signed. Approver not specified. | Released. Authorized to proceed independently. | Not started | All 20 |',
+    "1. Obtain a signed mounting-plan approval that is specific to South Room. North Room's approval cannot be used in its place. Owner: to confirm.",
+    "4. Keep all North Room work, materials and records separate from South Room. North's approval covers North Room only.",
+  ].join('\n');
+  it('"signed, signer unspecified" passes when the brief names no signer', () => {
+    expect(approverFindings(v3, [brief])).toEqual([]);
+  });
+  it('a named approver the material records is still asked for', () => {
+    const findings = approverFindings('| Budget | $40,000 | Approver not specified |', ['The $40,000 budget was approved by Elena on 2 Nov.']);
+    expect(findings.map((f) => f.id)).toEqual(['missed-approver-1']);
+    expect(approverFindings('The plan was approved by Marcus.', [brief]).map((f) => f.id)).toEqual(['unsupported-approvers']);
+  });
+});
