@@ -16,6 +16,7 @@
  * settles are closed by the user's own words (`settle.ts`), and what relied on
  * the opposite is reopened by the change check.
  */
+import { asksForDecision } from '@/lib/workflow/decision-options';
 import type { OutstandingItem } from '@/lib/workflow/engine';
 import { isDone, type WorkflowState, type WorkflowTemplate } from '@/lib/workflow/types';
 import type { StageArtifactBundle } from '@/lib/workflow/digest';
@@ -250,6 +251,18 @@ export function restOfQueue(queue: readonly QueueItem[], asking: { criterionId?:
     if (asked && q.kind === 'kept_question' && asked.includes(q.text.toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 80))) return false;
     return true;
   });
+}
+
+/**
+ * While Go asks a choice the document leaves open (L-422), that stage's plain sign-off waits for the
+ * version that records the answer, so it is not offered beside the question. 5 Dec, production pass
+ * on Marsh Point: the source question's stop listed "I approve this final handoff — Approve" under
+ * "Also waiting on you", on the version before the choice was written in. An approval worded as the
+ * decision stays: the answer can be that decision.
+ */
+export function heldForOpenChoice(queue: readonly QueueItem[], openChoice: { stageId: string } | null | undefined): QueueItem[] {
+  if (!openChoice) return [...queue];
+  return queue.filter((q) => !(q.kind === 'approval' && q.stageId === openChoice.stageId && !asksForDecision(q.text)));
 }
 
 /** What an item holds up, in a few words: "holds up Cap decision, Final pack and the finish". */

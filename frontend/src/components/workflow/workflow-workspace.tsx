@@ -178,7 +178,7 @@ import type { OutlineDocument } from '@/types/outline';
 import { carriedRows, carriedText, decideRow, effectiveRenderer, isTriaged, proposableStatuses, stageDrafts, itemSchemaFor, parseItems, rendererHoldsItems, serializeItems, type StageItem } from '@/lib/workflow/stage-artifact';
 import { keptOpen, markSettled } from '@/lib/workflow/settled-rows';
 import { describeSettled, settleMarks, userStatements, withMarks } from '@/lib/agent/settle';
-import { answerItems, answeredKept, closedByAnswer, mergeQueue, restOfQueue, userQueue, type QueueEntry, type QueueItem } from '@/lib/agent/user-queue';
+import { answerItems, answeredKept, closedByAnswer, heldForOpenChoice, mergeQueue, restOfQueue, userQueue, type QueueEntry, type QueueItem } from '@/lib/agent/user-queue';
 import { keptQuestions, leftForGo } from '@/lib/agent/account';
 import { useQuestionGroups } from './agent/use-question-groups';
 import type { QueueAnswer } from './agent/question-queue';
@@ -2701,9 +2701,12 @@ export function WorkflowWorkspace({
         : { question: goStopReason };
     // A stop on a stage's own table is about its rows already.
     const ownTable = goNeed?.kind === 'decide_rows' || goNeed?.kind === 'triage_findings' ? goNeed.stageId : null;
-    return restOfQueue(
-      userQueue({ template, state, outstanding, bundles: stageBundles, manualChecks: context.manualChecks, routine: project.routine_decisions, kept: keptNow, blocked: blockedStageIds }),
-      asking
+    return heldForOpenChoice(
+      restOfQueue(
+        userQueue({ template, state, outstanding, bundles: stageBundles, manualChecks: context.manualChecks, routine: project.routine_decisions, kept: keptNow, blocked: blockedStageIds }),
+        asking
+      ),
+      goNeed?.kind === 'answer_question' ? goNeed.openChoice : null
     ).filter((q) => !(ownTable && q.kind === 'finding' && q.stageId === ownTable));
   }, [queueStopHere, goNeed, goStopReason, template, state, outstanding, stageBundles, context.manualChecks, project.routine_decisions, project.status, keptNow]);
   const questionGroups = useQuestionGroups(project, waitingQueue, queueStopHere);

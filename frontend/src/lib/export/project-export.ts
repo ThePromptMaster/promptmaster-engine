@@ -29,7 +29,7 @@ import { parseAssessment, sortByVerdict } from '@/lib/workflow/assess';
 import { isCutSection } from '@/lib/jobs/continuation';
 import { deliverableDocument } from '@/lib/workflow/deliverable';
 import { recordStages } from '@/lib/workflow/record-set';
-import { recordReady, recordStatus, type RecordStatus } from '@/lib/workflow/record-status';
+import { approvalsGivenByUser, recordReady, recordStatus, type RecordStatus } from '@/lib/workflow/record-status';
 import { withRecordedDecision } from '@/lib/workflow/decision-status';
 import { versionHref, withVersionLinks } from '@/lib/workflow/version-refs';
 import { recordFlags } from '@/lib/workflow/record-flags';
@@ -198,6 +198,11 @@ export function nestHeadings(text: string, top = 3): string {
     .join('\n');
 }
 
+/** The approvals the user gave themselves, read from the bundle's events: a record says whose approval it is. */
+function byUserIn(bundle: { events?: ExportBundle['events']; project?: ExportBundle['project'] }) {
+  return approvalsGivenByUser(bundle.events ?? [], bundle.project?.manual_check_versions);
+}
+
 /** The declines that stand, read from the bundle's events (L-347). */
 function declinesIn(bundle: { stages: ExportBundle['stages']; events?: ExportBundle['events']; project?: ExportBundle['project'] }) {
   return declinedNow(bundle.events ?? [], bundle.stages as unknown as Parameters<typeof declinedNow>[1], bundle.project);
@@ -238,7 +243,7 @@ function isStaleIn(bundle: Partial<Pick<ExportBundle, 'state'>>, stageId: string
 export function recordStatuses(bundle: Pick<ExportBundle, 'project' | 'template' | 'stages'> & Partial<Pick<ExportBundle, 'events' | 'state'>>): Record<string, RecordStatus> {
   const out: Record<string, RecordStatus> = {};
   const declines = declinesIn(bundle);
-  for (const stage of bundle.template.stages) out[stage.id] = recordStatus(stage, bundle.stages[stage.id]?.versions ?? [], bundle.project, declines, isStaleIn(bundle, stage.id), bundle.stages[stage.id]?.latest_version);
+  for (const stage of bundle.template.stages) out[stage.id] = recordStatus(stage, bundle.stages[stage.id]?.versions ?? [], bundle.project, declines, isStaleIn(bundle, stage.id), bundle.stages[stage.id]?.latest_version, byUserIn(bundle));
   return out;
 }
 
@@ -301,7 +306,7 @@ export function chosenStageDocument(bundle: ExportBundle, stageId: string): stri
   const versions = stages[stageId]?.versions ?? [];
   const shown = head(versions);
   if (!shown?.content.trim()) return null;
-  const status = recordStatus(stage, versions, project, declinesIn(bundle), isStaleIn(bundle, stageId), stages[stageId]?.latest_version);
+  const status = recordStatus(stage, versions, project, declinesIn(bundle), isStaleIn(bundle, stageId), stages[stageId]?.latest_version, byUserIn(bundle));
   const body = rowsAsMarkdown(stage, shown.content) ?? readerBody(project, decidedText(bundle, stage, shown, shown.content));
   return `# ${project.title || 'Untitled project'}\n\n## ${stage.label}\n\n${status.kind !== 'none' || status.stale ? `_${status.line}_\n\n` : ''}${body.trim()}\n`;
 }
@@ -325,7 +330,7 @@ export function toManuscriptMarkdown(bundle: ExportBundle): string {
   const cited = /^\s*[{[]/.test(raw) ? '' : sourcesSection(body, project.sources);
   // The approval the deliverable asks for, as saved, when it asks for one (L-355).
   // Every renderer: a table or a manuscript that is out of date says so too (L-429).
-  const status = recordStatus(doc.stage, stages[doc.stage.id]?.versions ?? [], project, declinesIn(bundle), isStaleIn(bundle, doc.stage.id), stages[doc.stage.id]?.latest_version);
+  const status = recordStatus(doc.stage, stages[doc.stage.id]?.versions ?? [], project, declinesIn(bundle), isStaleIn(bundle, doc.stage.id), stages[doc.stage.id]?.latest_version, byUserIn(bundle));
   const line = status && (status.kind !== 'none' || status.stale) ? `_${status.line}_\n\n` : '';
   const flags = /^\s*[{[]/.test(raw) ? [] : flagLines(body, pendingIn(bundle), project);
   return `# ${project.title || 'Untitled project'}
@@ -513,7 +518,7 @@ export function toMarkdown(bundle: ExportBundle): string {
     ].filter(Boolean);
     lines.push(`_${provenance.join(' · ')}_`, '', `_${stampFor(stage.id, current)}_`, '');
     // The approval as saved, the line every export prints (L-355).
-    const approval = recordStatus(stage, versions, project, declinesIn(bundle), isStaleIn(bundle, stage.id), stages[stage.id]?.latest_version);
+    const approval = recordStatus(stage, versions, project, declinesIn(bundle), isStaleIn(bundle, stage.id), stages[stage.id]?.latest_version, byUserIn(bundle));
     if (approval.kind !== 'none' || approval.stale) lines.push(`_Approval: ${approval.approval}_`, '');
     // A record's own words, not a review's table quoting them.
     if (stage.renderer === 'prose' || stage.renderer === 'list') lines.push(...flagLines(current.content, pending, project));
@@ -590,7 +595,7 @@ export function toJson(bundle: ExportBundle): string {
         renderer: s.renderer,
         status: stageStatus(state, s),
         skipped_reason: state.stages[s.id]?.skipped_reason ?? null,
-        approval_status: (({ kind, current, approvedOn, line }) => ({ kind, current, approved_on: approvedOn, line }))(recordStatus(s, stages[s.id]?.versions ?? [], project, declinesIn(bundle), isStaleIn(bundle, s.id), stages[s.id]?.latest_version)),
+        approval_status: (({ kind, current, approvedOn, line }) => ({ kind, current, approved_on: approvedOn, line }))(recordStatus(s, stages[s.id]?.versions ?? [], project, declinesIn(bundle), isStaleIn(bundle, s.id), stages[s.id]?.latest_version, byUserIn(bundle))),
         // Out of date: something it used changed after it was written (L-429).
         outdated: isStaleIn(bundle, s.id) !== false,
         stale_reason: isStaleIn(bundle, s.id) || null,

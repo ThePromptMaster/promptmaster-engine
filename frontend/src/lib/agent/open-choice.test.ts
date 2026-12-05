@@ -119,6 +119,11 @@ describe('the approval asked after a choice says the choice is in the version (L
     expect(choiceMadeOn([fact], 'final_handoff')).toBe('Source B, signed carrier dispatch confirmation: Dock 4 at 2:00 p.m. Central');
     expect(choiceMadeOn([fact], 'handoff_draft')).toBeNull();
   });
+  it('and a decision approval given on that stage by choosing an option', () => {
+    const fact = { id: 'g', statement: 'Decided by the user', created_at: '2026-12-05T15:10:00Z', retired_at: null, source_ref: { criterion_id: 'final_handoff.decision', choice: 'Source B governs: Dock 4, 2:00 p.m. Central' } } as never;
+    expect(choiceMadeOn([fact], 'final_handoff')).toBe('Source B governs: Dock 4, 2:00 p.m. Central');
+    expect(choiceMadeOn([fact], 'final')).toBeNull();
+  });
   it('the card says what ticking means', async () => {
     const { describeNeed } = await import('./needs');
     const need = { kind: 'tick_criterion', stageId: 'final_handoff', criterionId: 'final_handoff.approved', label: 'I approve this handoff as it stands, with the pickup left unconfirmed', authority: 'reserved', choiceMade: 'Source B' } as never;

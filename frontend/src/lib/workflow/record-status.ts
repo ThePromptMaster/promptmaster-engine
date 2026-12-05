@@ -71,9 +71,15 @@ export function recordStatus(
    * The stage's current version when `versions` ends at an earlier one the user chose to read or export (L-382;
    * 1 Dec production pass, Copper Fern: v4 chosen read "v4 current · pending approval" while v8 was current).
    */
-  latest?: number
+  latest?: number,
+  /**
+   * The approvals whose standing tick the user gave, on the version it stands on (`approvalsGivenByUser`). A routine
+   * approval Go stopped to ask about and the user gave is the user's (5 Dec, hand pass on Willow Room: the export
+   * said "approved by Go" of an approval given on Go's card).
+   */
+  byUser: ReadonlySet<string> = new Set()
 ): RecordStatus {
-  const base = recordStatusOnly(stage, versions, project, declines);
+  const base = recordStatusOnly(stage, versions, project, declines, byUser);
   if (latest && base.current && latest > base.current) {
     const approval = base.kind === 'approved' ? 'approved' : base.kind === 'none' ? '' : 'not approved';
     return { ...base, approval, line: [`v${base.current} (an earlier version; v${latest} is current)`, approval].filter(Boolean).join(' · ') };
@@ -91,6 +97,27 @@ export function recordStatus(
   return { ...base, approval, line: [here, approval].filter(Boolean).join(' · '), ...(stale ? { stale: true } : {}) };
 }
 
+/**
+ * The criteria whose standing approval the user gave: the latest record of who approved each one, read from the
+ * events, is the user's `approval_given` on the version the tick now stands on. Go's commits are
+ * `criterion_committed` events, so a later commit by Go makes it Go's again.
+ */
+export function approvalsGivenByUser(
+  events: readonly { type: string; actor?: string | null; payload?: unknown }[],
+  versionsByCriterion: Readonly<Record<string, string>> | null | undefined
+): Set<string> {
+  const last = new Map<string, { user: boolean; version: unknown }>();
+  for (const e of events) {
+    const p = (e.payload ?? {}) as { criterion_id?: unknown; version_id?: unknown; evidence_version_id?: unknown };
+    if (typeof p.criterion_id !== 'string') continue;
+    if (e.type === 'approval_given') last.set(p.criterion_id, { user: e.actor === 'user', version: p.version_id });
+    else if (e.type === 'criterion_committed') last.set(p.criterion_id, { user: false, version: p.evidence_version_id });
+  }
+  const out = new Set<string>();
+  for (const [id, l] of last) if (l.user && l.version && versionsByCriterion?.[id] === l.version) out.add(id);
+  return out;
+}
+
 /** An approval that lets the work go out, not only says the wording is right. */
 const SENDING = /\b(?:send|sending|sent|release|publish|distribut\w*|issue|circulat\w*|go out)\b/i;
 
@@ -103,7 +130,8 @@ function recordStatusOnly(
   stage: Pick<StageDefinition, 'exit_criteria'>,
   versions: readonly Pick<ArtifactVersion, 'id' | 'version_number' | 'content' | 'source_operation'>[],
   project: Partial<Pick<Project, 'manual_checks' | 'manual_check_versions' | 'routine_decisions' | 'facts'>>,
-  declines: Readonly<Record<string, Decline>> = {}
+  declines: Readonly<Record<string, Decline>> = {},
+  byUser: ReadonlySet<string> = new Set()
 ): RecordStatus {
   const head = versions.at(-1);
   const current = head?.version_number ?? 0;
@@ -120,7 +148,9 @@ function recordStatusOnly(
     const routine = stage.exit_criteria.filter((c) => c.check === 'manual');
     if (!routine.length || !current) return status('none', current ? 'no approval asked' : '');
     const byGo = routine.map((c) => versions.find((v) => v.id === project.manual_check_versions?.[c.id] && project.manual_checks?.[c.id]));
-    if (byGo.every((v) => v && (v.id === head!.id || v.content === head!.content))) return status('approved', 'approved by Go (a routine approval left to it)');
+    if (byGo.every((v) => v && (v.id === head!.id || v.content === head!.content))) {
+      return routine.every((c) => byUser.has(c.id)) ? status('approved', 'approved by you') : status('approved', 'approved by Go (a routine approval left to it)');
+    }
     const on = byGo.filter((v): v is NonNullable<typeof v> => Boolean(v)).map((v) => v.version_number);
     return on.length
       // Not "checked": the version's check is a separate record, which the same export can show passing (L-426).

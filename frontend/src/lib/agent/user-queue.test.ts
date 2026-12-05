@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { keptQuestions } from './account';
-import { holdsUpLine, queueLines, restOfQueue, userQueue, QUEUE_MAX } from './user-queue';
+import { heldForOpenChoice, holdsUpLine, queueLines, restOfQueue, userQueue, QUEUE_MAX } from './user-queue';
 import type { OutstandingItem } from '@/lib/workflow/engine';
 import type { WorkflowState, WorkflowTemplate } from '@/lib/workflow/types';
 import type { AgentStep } from '@/types/agent';
@@ -230,5 +230,22 @@ describe('a finished record never approved on its current version waits on the u
     expect(queue.filter((q) => q.kind === 'approval').map((q) => q.criterionId).sort()).toEqual(['final.accept', 'options.choice']);
     const approved = userQueue({ ...base, state: done, manualChecks: { 'options.choice': true } });
     expect(approved.filter((q) => q.kind === 'approval').map((q) => q.criterionId)).toEqual(['final.accept']);
+  });
+});
+
+// 5 Dec, production pass on Marsh Point (L-422): the source question's stop also listed
+// "I approve this final handoff — Approve", on the version before the choice was written in.
+describe('a sign-off waits behind the open choice on its stage', () => {
+  const item = (id: string, text: string, stageId = 'final_handoff') => ({ id: `approval:${stageId}:${id}`, kind: 'approval' as const, stageId, stageLabel: 'Final handoff', text, criterionId: id, holdsUp: [], blocksFinish: true });
+  const queue = [
+    item('final_handoff.approved', 'I approve this final handoff'),
+    item('final_handoff.decision', 'I decide which source governs the dock and time'),
+    item('draft.approved', 'I approve this draft', 'draft'),
+  ];
+  it('holds the plain sign-off on that stage only', () => {
+    expect(heldForOpenChoice(queue, { stageId: 'final_handoff' }).map((q) => q.criterionId)).toEqual(['final_handoff.decision', 'draft.approved']);
+  });
+  it('holds nothing without an open choice', () => {
+    expect(heldForOpenChoice(queue, null)).toHaveLength(3);
   });
 });
