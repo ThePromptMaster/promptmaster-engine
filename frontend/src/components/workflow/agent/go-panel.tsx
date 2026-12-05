@@ -621,7 +621,7 @@ export function GoPanel({
                 return go.answer(t, contradicted, decided ? { decided: true } : undefined);
               }}
               checkAnswer={go.checkAnswer}
-              approvals={approvalsAskedFor(go.run.stop_reason, needContext?.openApprovals)}
+              approvals={approvalsAskedFor(go.run.stop_reason, needContext?.openApprovals, { openChoice: go.run.needs?.kind === 'answer_question' && Boolean(go.run.needs.openChoice) })}
               onTick={
                 needsActions
                   ? async (a) => {
@@ -631,7 +631,7 @@ export function GoPanel({
                       here.ids.add(a.id);
                       here.labels.push(a.label);
                       tickedHere.current = here;
-                      const asked = approvalsAskedFor(go.run?.stop_reason ?? '', needContext?.openApprovals);
+                      const asked = approvalsAskedFor(go.run?.stop_reason ?? '', needContext?.openApprovals, { openChoice: go.run?.needs?.kind === 'answer_question' && Boolean(go.run.needs.openChoice) });
                       const notYet = asked.filter((x) => !here.ids.has(x.id));
                       const answer = () => go.answer(`I ticked ${here.labels.map((l) => `“${l}”`).join(' and ')}.`);
                       const others = queue ? stillWaiting(queue.entries, { criterionIds: [...here.ids, ...notYet.map((x) => x.id)] }) : [];

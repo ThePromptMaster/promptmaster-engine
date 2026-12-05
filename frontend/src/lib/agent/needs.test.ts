@@ -849,3 +849,15 @@ describe('an approval asked on a version whose check missed the objective says s
     expect(describeNeed(need!, label).message).toContain("The check of this version found 14 problem(s) Go has not fixed, for example: The Loading Schedule approval line says 'covers v5'");
   });
 });
+
+// 5 Dec, production pass on Granite Quay (L-422): the open budget choice offered the document's approval as a tick.
+describe('an open choice offers no approval tick', () => {
+  const q = "Do you approve the $410 exception, so the Saturday, December 12, 2026 installation at $2,160 can go ahead, or keep the $1,750 cap, so no installation is booked? Your answer is recorded as your decision and written into Finished installation plan. Approving the document is asked separately, of the version that records it.";
+  const plan = [{ id: 'finished_installation_plan.approved', label: 'I approve this installation plan as it stands' }];
+  it('the choice is asked alone; the plan is approved later, on the version that records it', () => {
+    expect(approvalsAskedFor(q, plan, { openChoice: true })).toEqual([]);
+  });
+  it('a question that asks for the approval still offers it', () => {
+    expect(approvalsAskedFor('Do you approve this installation plan as it stands (v6)?', plan)).toEqual(plan);
+  });
+});
