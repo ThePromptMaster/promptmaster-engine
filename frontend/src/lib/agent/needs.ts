@@ -1179,8 +1179,12 @@ export function needsUser(input: {
   // still to draft (L-379): the approval waits in the list of what waits on the user.
   if (input.holdApprovals && blockingUnmet.length > 0 && blockingUnmet.every((c) => c.manual) && allowed.includes('advance_stage')) return null;
   if (blockingUnmet.length > 0 && blockingUnmet.every((c) => c.manual) && !workLeft && !repairable) {
-    // The user's own decisions first; a routine one is asked only when the policy says ask.
-    const c = [...blockingUnmet].sort((a, b) => Number(authorityOf(stage, a.id) === 'delegable') - Number(authorityOf(stage, b.id) === 'delegable'))[0];
+    // The user's own decisions first; a routine one is asked only when the policy says ask. Of the user's,
+    // an approval worded as the choice comes before the stage's plain sign-off (L-422, 5 Dec, production pass
+    // on Marsh Point: "I decide which source governs the dock and time" waited behind "I approve this final
+    // handoff", so the choice was asked as an open question and its own approval was left to ask again).
+    const rank = (x: { id: string; label: string }) => (authorityOf(stage, x.id) === 'delegable' ? 2 : asksForDecision(x.label) ? 0 : 1);
+    const c = [...blockingUnmet].sort((a, b) => rank(a) - rank(b))[0];
     const authority = authorityOf(stage, c.id) === 'delegable' ? (input.routine === 'handle' ? undefined : 'policy_ask') : 'reserved';
     // A sign-off on later work waits for the choice it records: that is the question to ask.
     if (input.earlierChoice && authority === 'reserved') {

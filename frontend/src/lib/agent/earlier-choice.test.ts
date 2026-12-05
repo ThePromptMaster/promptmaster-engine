@@ -39,3 +39,32 @@ describe('the choice before the sign-off', () => {
     expect(needsUser({ ...input, earlierChoice: null })).toMatchObject({ kind: 'tick_criterion', stageId: 'final', criterionId: 'final.approved' });
   });
 });
+
+// 5 Dec, production pass on Marsh Point (L-422): the final stage held both "I approve this final handoff"
+// and "I decide which source governs the dock and time". Go asked the sign-off first, so the choice went
+// out as an open question and its own approval was left waiting to be asked again.
+describe('on one stage, the choice before the sign-off', () => {
+  const stage = {
+    id: 'final_handoff', label: 'Final handoff', renderer: 'prose',
+    exit_criteria: [
+      { id: 'final_handoff.approved', label: 'I approve this final handoff', check: 'manual', blocking: true, authority: 'reserved' },
+      { id: 'final_handoff.decision', label: 'I decide which source governs the dock and time', check: 'manual', blocking: true, authority: 'reserved' },
+    ],
+  } as never;
+  const unmet = [
+    { id: 'final_handoff.approved', label: 'I approve this final handoff', manual: true, blocking: true },
+    { id: 'final_handoff.decision', label: 'I decide which source governs the dock and time', manual: true, blocking: true },
+  ];
+  const input = {
+    state: { stages: { final_handoff: { status: 'in_progress' } } } as never, stage, facts: {} as never, policy: 'autonomous' as const,
+    outlineStageId: null, allowed: [] as string[], routine: 'handle' as const,
+    stageEvaluation: { stageId: 'final_handoff', canAdvance: false, criteria: [], unmet } as never,
+  };
+  it('asks the decision first', () => {
+    expect(needsUser(input)).toMatchObject({ kind: 'tick_criterion', criterionId: 'final_handoff.decision', authority: 'reserved' });
+  });
+  it('then the sign-off, once the decision is given', () => {
+    const left = { ...input, stageEvaluation: { stageId: 'final_handoff', canAdvance: false, criteria: [], unmet: [unmet[0]] } as never };
+    expect(needsUser(left)).toMatchObject({ kind: 'tick_criterion', criterionId: 'final_handoff.approved' });
+  });
+});

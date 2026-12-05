@@ -170,6 +170,18 @@ A project pins a **workflow template version** (`projects.workflow_template_id`)
 
 **Approve only what is on screen, and only what can pass** (L-410–L-414): an earlier version on screen turns the approval controls and Send for review into "Open vN"; an incomplete check offers Fix it first / Approve anyway; no routine approval over substantive findings; a check that says "blocked" offers no approval anywhere. Exports (L-415): the full record is built from every version whatever is open (`exportBase`), with every saved check; Markdown labels a chosen version and the brief's changes (`briefSinceSetup`); print shows a chosen stage the document does not hold (`chosenStageDocument`).
 
+**A choice the document leaves open is asked as a question, apart from its approval** (4–5 Dec, L-422–L-436):
+- **The open choice.** `POST /api/agent/open-choice` reads it from the head before a plain sign-off. Its options are quoted from the stage, and it offers no tick. The same stage's sign-off is held out of the queue (`heldForOpenChoice`).
+- **The answer** is a fact with `source_ref.open_choice`. The sign-off is asked of the version that records it.
+- **A decision-worded approval** on the same stage is asked first instead.
+- **Routine approvals** stand only on the text they were given on, and Go re-confirms them on the checked head.
+- **A restored version** with no check of its own is checked before a tick counts.
+- **Exports** print "Outdated: <reason>", and say "approved by you" for a routine approval the user gave (`approvalsGivenByUser`).
+- **Taking a quick answer into the full process** re-prepares when the objective, answer or facts change (`preparedKey`).
+- **One part exports alone** when a part is labelled internal (`lib/export/parts.ts`).
+- **"Do whatever is best"** is on the start conversation's questions.
+- **Go's auto-start** is a checkbox beside "Make it a project" and Start.
+
 **Linked projects reach every check, and Go makes a separate deliverable the user chose** (L-367–L-369): claim support, approver and dependent-claims checks read `references`, and `lib/agent/linked-project.ts` creates and links the project. **Go drafts record sets past held approvals** (L-379): a change judges left-open records (L-387), and a check's refused routine approval goes back to its records, never to a user-approved head (L-388).
 
 **What PromptMaster can verify is a rule; what is left is the user's approval, worded in the first person** ("I approve this analysis plan for execution"). The checklist groups them as "PromptMaster verified" and "You approve".
