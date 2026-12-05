@@ -1503,12 +1503,13 @@ export function WorkflowWorkspace({
       const at = onStageId ?? stageId;
       // An approval is given on a version a check has read (L-428, a client's Harbor Lantern: v1 restored as v6
       // and approved on v1's copied check). Ticked on the page with no check of the current version, the
-      // check runs first; what it finds holds the approval until the user gives it anyway, on purpose.
+      // check runs first, for a restored version (text written before the facts as they stand); what it
+      // finds holds the approval until the user gives it anyway, on purpose.
       // A reason means it already was (approve anyway, a decision chosen, Go's question of a checked version).
       if (checked && !reason && at === stageId && stage && stageEvaluation.evaluate) {
         const shown = stageBundles[at]?.versions.at(-1);
         const byRows = stage.renderer === 'review' || stage.renderer === 'assess' || stage.renderer === 'long_form' || stage.renderer === 'outline';
-        if (shown?.content.trim() && !byRows && (!versionId || versionId === shown.id) && needsCheckBeforeApproval(useProjectStore.getState().evaluations?.[shown.id] ?? evaluations?.[shown.id])) {
+        if (shown?.content.trim() && !byRows && (!versionId || versionId === shown.id) && needsCheckBeforeApproval(useProjectStore.getState().evaluations?.[shown.id] ?? evaluations?.[shown.id], shown)) {
           setHeldApproval({ criterionId: id, version: shown.version_number, checking: true });
           await stageEvaluation.evaluate().catch(() => undefined);
           const says = checkHoldsApproval(useProjectStore.getState().evaluations?.[shown.id], stage, shown.id);
