@@ -71,5 +71,6 @@ export const sw: Record<keyof typeof en, string> = {
   'print.notFound': 'Mradi huu haukuweza kupakiwa.',
   'print.print': 'Chapisha au hifadhi kama PDF',
   'print.hint': 'Chagua “Save as PDF” kama printa.',
+  'print.partOnly': '{label} pekee: mstari wa lebo yake na kila sehemu ya wafanyakazi pekee vimeachwa.',
   'print.empty': 'Bado hakuna kilichoandikwa.',
 };

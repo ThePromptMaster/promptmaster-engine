@@ -2,8 +2,9 @@ import type { en } from '../areas/conn';
 
 /** Swahili for `areas/conn.ts`. */
 export const sw: Record<keyof typeof en, string> = {
-  'conn.headerItem': 'Akaunti zilizounganishwa',
-  'conn.settingsTitle': 'Akaunti zilizounganishwa',
+  'conn.headerItem': 'Mipangilio',
+  'conn.settingsTitle': 'Mipangilio',
+  'conn.accountsHeading': 'Akaunti zilizounganishwa',
   'conn.settingsLead': 'Unganisha barua pepe, kalenda, faili na CRM yako ili PromptMaster iweze kuziangalia yenyewe: unapofungua "Pendekeza kazi kutoka kwa akaunti zangu", kwenye gumzo la mradi, na inapoandika rasimu ya hatua. Kila inachosoma kinaorodheshwa ili uweze kukiondoa. Kwenye mradi unaweza pia kuzima utafutaji.',
   'conn.composioNote': 'Google na Microsoft huonyesha "Composio" kwenye skrini zao: Composio ni huduma inayoshikilia muunganisho kwa ajili ya PromptMaster. Skrini ya Gmail inaomba ufikiaji kamili wa barua pepe zako. PromptMaster husoma, na hutuma tu barua unazoidhinisha. Haibadilishi wala haifuti chochote.',
   'conn.reads.gmail': 'Hutafuta barua pepe zako zote na kusoma zinazolingana.',

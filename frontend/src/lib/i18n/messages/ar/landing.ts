@@ -71,5 +71,6 @@ export const ar: Record<keyof typeof en, string> = {
   'print.notFound': 'تعذّر تحميل هذا المشروع.',
   'print.print': 'طباعة أو حفظ بصيغة PDF',
   'print.hint': 'اختر «حفظ بصيغة PDF» طابعةً.',
+  'print.partOnly': '{label} فقط: حُذف سطر التسمية وكل الأجزاء المخصصة للموظفين.',
   'print.empty': 'لم يُكتب شيء بعد.',
 };

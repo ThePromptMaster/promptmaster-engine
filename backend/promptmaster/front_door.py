@@ -127,6 +127,9 @@ QUESTIONS_ON = (
     "THE USER IS ANSWERING PROMPTMASTER'S QUESTIONS ONE AT A TIME. The last USER turn answers the question "
     "just before it. In your reply, acknowledge the answer in one or two sentences and say what it changes. "
     "Do NOT ask a question and do not suggest what to answer next: the next question is asked separately. "
+    "If the answer leaves the choice to PromptMaster (\"Do whatever is best\", \"you choose\"), say in one sentence "
+    "what you would choose for this project and why, as your suggestion; never write it into the brief as something "
+    "the user said or required. "
     "Update the brief as usual."
 )
 

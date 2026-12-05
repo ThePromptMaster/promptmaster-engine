@@ -4,8 +4,9 @@
  * (components/personalize/*, app/projects/{settings,connect,from-accounts}).
  */
 export const en = {
-  'conn.headerItem': 'Connected accounts',
-  'conn.settingsTitle': 'Connected accounts',
+  'conn.headerItem': 'Settings',
+  'conn.settingsTitle': 'Settings',
+  'conn.accountsHeading': 'Connected accounts',
   'conn.settingsLead': 'Connect your mail, calendar, files and CRM so PromptMaster can look through them by itself: when you open "Suggest work from my accounts", in a project\'s chat, and when it drafts a stage. Everything it reads is listed, so you can remove it. In a project you can also turn searching off.',
   'conn.composioNote': 'Google and Microsoft show "Composio" on their screen: Composio is the service that holds the connection for PromptMaster. Gmail\'s screen asks for full access to your mail. PromptMaster reads, and sends only the emails you approve. It never changes or deletes anything.',
   'conn.reads.gmail': 'Searches all of your mail and reads the emails that match.',
@@ -95,8 +96,9 @@ export const en = {
 type Keys = Record<keyof typeof en, string>;
 
 export const es: Keys = {
-  'conn.headerItem': 'Cuentas conectadas',
-  'conn.settingsTitle': 'Cuentas conectadas',
+  'conn.headerItem': 'Ajustes',
+  'conn.settingsTitle': 'Ajustes',
+  'conn.accountsHeading': 'Cuentas conectadas',
   'conn.settingsLead': 'Conecta tu correo, calendario, archivos y CRM para que PromptMaster pueda revisarlos por sí mismo: al abrir "Sugerir trabajo a partir de mis cuentas", en el chat de un proyecto y al redactar una etapa. Todo lo que lee aparece en una lista, para que puedas quitarlo. En un proyecto también puedes desactivar la búsqueda.',
   'conn.composioNote': 'Google y Microsoft muestran "Composio" en su pantalla: Composio es el servicio que mantiene la conexión para PromptMaster. La pantalla de Gmail pide acceso completo a tu correo. PromptMaster lee y solo envía los correos que apruebas. Nunca cambia ni borra nada.',
   'conn.reads.gmail': 'Busca en todo tu correo y lee los mensajes que coinciden.',
@@ -184,8 +186,9 @@ export const es: Keys = {
 };
 
 export const fr: Keys = {
-  'conn.headerItem': 'Comptes connectés',
-  'conn.settingsTitle': 'Comptes connectés',
+  'conn.headerItem': 'Paramètres',
+  'conn.settingsTitle': 'Paramètres',
+  'conn.accountsHeading': 'Comptes connectés',
   'conn.settingsLead': 'Connectez votre messagerie, votre agenda, vos fichiers et votre CRM pour que PromptMaster puisse les parcourir de lui-même : à l\'ouverture de « Proposer du travail à partir de mes comptes », dans le chat d\'un projet et à la rédaction d\'une étape. Tout ce qu\'il lit est listé, pour que vous puissiez le retirer. Dans un projet, vous pouvez aussi désactiver la recherche.',
   'conn.composioNote': 'Google et Microsoft affichent « Composio » sur leur écran : Composio est le service qui détient la connexion pour PromptMaster. L\'écran de Gmail demande un accès complet à votre messagerie. PromptMaster lit, et n\'envoie que les e-mails que vous approuvez. Il ne modifie et ne supprime jamais rien.',
   'conn.reads.gmail': 'Cherche dans tous vos messages et lit ceux qui correspondent.',
@@ -273,8 +276,9 @@ export const fr: Keys = {
 };
 
 export const pt: Keys = {
-  'conn.headerItem': 'Contas conectadas',
-  'conn.settingsTitle': 'Contas conectadas',
+  'conn.headerItem': 'Configurações',
+  'conn.settingsTitle': 'Configurações',
+  'conn.accountsHeading': 'Contas conectadas',
   'conn.settingsLead': 'Conecte seu e-mail, agenda, arquivos e CRM para que o PromptMaster possa examiná-los por conta própria: ao abrir "Sugerir trabalho a partir das minhas contas", no chat de um projeto e ao redigir uma etapa. Tudo o que ele lê fica listado, para que você possa remover. Em um projeto, você também pode desativar a busca.',
   'conn.composioNote': 'O Google e a Microsoft mostram "Composio" na tela: a Composio é o serviço que mantém a conexão para o PromptMaster. A tela do Gmail pede acesso total ao seu e-mail. O PromptMaster lê e só envia os e-mails que você aprova. Nunca altera nem apaga nada.',
   'conn.reads.gmail': 'Pesquisa em todo o seu e-mail e lê as mensagens que correspondem.',

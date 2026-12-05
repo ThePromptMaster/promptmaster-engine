@@ -71,5 +71,6 @@ export const hi: Record<keyof typeof en, string> = {
   'print.notFound': 'यह प्रोजेक्ट लोड नहीं किया जा सका।',
   'print.print': 'प्रिंट करें या PDF के रूप में सहेजें',
   'print.hint': 'प्रिंटर के रूप में “Save as PDF” चुनें।',
+  'print.partOnly': 'केवल {label}: इसकी लेबल पंक्ति और कर्मचारियों के लिए हर भाग छोड़ दिया गया है।',
   'print.empty': 'अभी तक कुछ नहीं लिखा गया है।',
 };

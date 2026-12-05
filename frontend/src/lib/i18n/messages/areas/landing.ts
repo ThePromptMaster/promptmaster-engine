@@ -73,6 +73,7 @@ export const en = {
   'print.notFound': "This project could not be loaded.",
   'print.print': "Print or save as PDF",
   'print.hint': "Choose “Save as PDF” as the printer.",
+  'print.partOnly': "Only {label}: its label line and every staff-only part are left out.",
   'print.empty': "Nothing has been written yet.",
 } as const;
 
@@ -148,6 +149,7 @@ export const es: Keys = {
   'print.notFound': "No se pudo cargar este proyecto.",
   'print.print': "Imprimir o guardar como PDF",
   'print.hint': "Elige «Guardar como PDF» como impresora.",
+  'print.partOnly': "Solo {label}: se omiten su línea de etiqueta y todas las partes solo para el personal.",
   'print.empty': "Todavía no hay nada escrito.",
 };
 
@@ -221,6 +223,7 @@ export const fr: Keys = {
   'print.notFound': "Ce projet n'a pas pu être chargé.",
   'print.print': "Imprimer ou enregistrer en PDF",
   'print.hint': "Choisissez « Enregistrer au format PDF » comme imprimante.",
+  'print.partOnly': "{label} seulement : sa ligne d’étiquette et toutes les parties réservées au personnel sont omises.",
   'print.empty': "Rien n'a encore été écrit.",
 };
 
@@ -294,5 +297,6 @@ export const pt: Keys = {
   'print.notFound': "Não foi possível carregar este projeto.",
   'print.print': "Imprimir ou salvar como PDF",
   'print.hint': "Escolha “Salvar como PDF” como impressora.",
+  'print.partOnly': "Só {label}: a linha do rótulo e todas as partes só para a equipe ficam de fora.",
   'print.empty': "Nada foi escrito ainda.",
 };

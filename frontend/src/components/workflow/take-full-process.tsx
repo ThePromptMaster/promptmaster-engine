@@ -108,9 +108,11 @@ export function TakeFullProcess({ project, stageId, answer, versions, onSwitched
     setChoices(null);
     setSuggestion(null);
     if (open) void prepare();
-    // Prepared again only when what it reads has changed.
+    // Prepared again when what it reads has changed, and when a change landed while it was preparing
+    // (5 Dec, production pass on Granite Quay: the fact and the objective edit were saved a moment apart,
+    // the second while the first re-prepare ran, and Continue had to prepare once more).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [key, busy]);
 
   async function prepare() {
     setOpen(true);

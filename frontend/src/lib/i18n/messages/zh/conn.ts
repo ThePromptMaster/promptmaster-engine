@@ -2,8 +2,9 @@ import type { en } from '../areas/conn';
 
 /** Chinese for `areas/conn.ts`. */
 export const zh: Record<keyof typeof en, string> = {
-  'conn.headerItem': '已连接的账户',
-  'conn.settingsTitle': '已连接的账户',
+  'conn.headerItem': '设置',
+  'conn.settingsTitle': '设置',
+  'conn.accountsHeading': '已连接的账户',
   'conn.settingsLead': '连接你的邮件、日历、文件和 CRM 后，PromptMaster 就能自行查看它们：在你打开“根据我的账户推荐工作”时、在项目聊天中，以及起草阶段时。它读取的所有内容都会列出，你可以移除。在项目中你还可以关闭搜索。',
   'conn.composioNote': 'Google 和 Microsoft 的页面上会显示“Composio”：Composio 是为 PromptMaster 保管连接的服务。Gmail 的页面会请求对你邮件的完全访问权限。PromptMaster 会读取，并且只发送你批准的邮件。绝不会更改或删除任何内容。',
   'conn.reads.gmail': '搜索你的全部邮件，并读取匹配的邮件。',

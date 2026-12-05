@@ -2,8 +2,9 @@ import type { en } from '../areas/conn';
 
 /** Hindi for `areas/conn.ts`. */
 export const hi: Record<keyof typeof en, string> = {
-  'conn.headerItem': 'जुड़े हुए खाते',
-  'conn.settingsTitle': 'जुड़े हुए खाते',
+  'conn.headerItem': 'सेटिंग्स',
+  'conn.settingsTitle': 'सेटिंग्स',
+  'conn.accountsHeading': 'जुड़े हुए खाते',
   'conn.settingsLead': 'अपना मेल, कैलेंडर, फ़ाइलें और CRM कनेक्ट करें, ताकि PromptMaster ख़ुद उन्हें देख सके: जब आप "मेरे खातों से काम सुझाएँ" खोलें, प्रोजेक्ट की चैट में और किसी चरण का मसौदा लिखते समय। वह जो भी पढ़ता है, उसकी सूची दिखती है, ताकि आप उसे हटा सकें। प्रोजेक्ट में आप खोज बंद भी कर सकते हैं।',
   'conn.composioNote': 'Google और Microsoft अपनी स्क्रीन पर "Composio" दिखाते हैं: Composio वह सेवा है जो PromptMaster के लिए कनेक्शन रखती है। Gmail की स्क्रीन आपके मेल की पूरी पहुँच माँगती है। PromptMaster पढ़ता है, और केवल वही ईमेल भेजता है जिन्हें आप स्वीकृत करें। वह कभी कुछ बदलता या मिटाता नहीं।',
   'conn.reads.gmail': 'आपके पूरे मेल में खोजता है और मेल खाने वाले ईमेल पढ़ता है।',

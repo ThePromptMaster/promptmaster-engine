@@ -3,6 +3,7 @@
 import { isQuickAnswer } from '@/lib/workflow/quick';
 import { hasConnectedAccount } from '@/lib/connections/account-found';
 import { loadGoAutostart } from '@/lib/supabase/preferences';
+import { GoAutostartCheck } from '@/components/projects/go-autostart-check';
 import { designDepth, oneStageFor } from '@/lib/workflow/request-size';
 import { formOf } from '@/lib/workflow/work-form';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -775,7 +776,8 @@ export default function NewProjectPage() {
       await clearSetupDraft(user.id).catch(() => undefined);
       // 17 Nov (Sean): Go starts by itself once the project is made, unless the person turned
       // it off in Settings. Not the one-stage quick route: it drafts and checks itself.
-      const goStarts = selected.stages.length > 1 && !isQuickAnswer(selected) && (await loadGoAutostart(user.id).catch(() => true));
+      // As ticked beside Start or "Make it a project" (L-436), which is the saved default as loaded on arrival.
+      const goStarts = selected.stages.length > 1 && !isQuickAnswer(selected) && goAutostart;
       router.push(`/projects/${project.id}${goStarts ? '?go=start' : ''}`);
     } catch (e) {
       // Four writes, not one transaction: a failure part-way left a project
@@ -825,6 +827,7 @@ export default function NewProjectPage() {
     </div>
   );
   const startButton = (
+    <div className="flex flex-col items-start gap-1">
     <button
       onClick={() => void handleCreate()}
       disabled={!selected || working !== null || !user || !draft.objective.trim() || createdWithFailures !== null}
@@ -832,6 +835,8 @@ export default function NewProjectPage() {
     >
       {working === 'creating' ? t('start.creating') : selected ? t('start.startNamed', { name: words.name(selected) }) : t('start.startProject')}
     </button>
+    {user && selected && selected.stages.length > 1 && !isQuickAnswer(selected) && <GoAutostartCheck userId={user.id} on={goAutostart} onChange={setGoAutostart} />}
+    </div>
   );
 
   return (
@@ -1133,6 +1138,7 @@ export default function NewProjectPage() {
             material={material}
             carried={startItems}
             goStarts={goAutostart}
+            goStartsFor={user ? { userId: user.id, onChange: setGoAutostart } : undefined}
             busyLabel={
               working === 'setup' ? t('start.workingTheSetup')
                 : working === 'creating' ? t('start.creatingProject')

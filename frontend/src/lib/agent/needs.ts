@@ -1373,8 +1373,13 @@ const norm = (text: string) =>
  */
 export function approvalsAskedFor(
   question: string,
-  approvals: readonly { id: string; label: string }[] = []
+  approvals: readonly { id: string; label: string }[] = [],
+  options: { openChoice?: boolean } = {}
 ): { id: string; label: string }[] {
+  // A choice the document leaves open is never an approval of the document (L-422). 5 Dec, production
+  // pass on Granite Quay: "Do you approve the $410 exception … or keep the $1,750 cap?" also offered
+  // "Tick: I approve this installation plan as it stands" on the version before the choice.
+  if (options.openChoice) return [];
   const q = norm(question);
   const named = approvals.filter((a) => {
     const label = norm(a.label);

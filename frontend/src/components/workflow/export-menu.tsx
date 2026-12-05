@@ -23,6 +23,8 @@ import { downloadBlob, downloadFile } from '@/lib/utils';
 import { deckFromMarkdown, deckToPptx, isDeck } from '@/lib/export/pptx-export';
 import { workbookFrom } from '@/lib/export/xlsx-export';
 import { listEvaluations } from '@/lib/supabase/versions';
+import { exportParts, outwardParts, withInternalNote, type ExportPart } from '@/lib/export/parts';
+import { deliverableDocument } from '@/lib/workflow/deliverable';
 import {
   exportFilename,
   toJson,
@@ -87,10 +89,19 @@ export function ExportMenu({
     setOpen(false);
   }
 
+  // The parts written for different readers (L-434, a client's Briar Crossing: a customer email and a
+  // staff-only handoff in one document). The whole says it is internal; each outward part exports alone.
+  const parts = useMemo(
+    () => exportParts(deliverableDocument(bundle.template, bundle.stages as Parameters<typeof deliverableDocument>[1])?.text),
+    [bundle]
+  );
+  const outward = outwardParts(parts);
+  const internalLabels = parts.filter((p) => p.internal).map((p) => p.label).join('; ');
+
   // The document as its reader gets it: no version stamp (28 Oct, Sean: the
   // final documents carried internal version terms). The Markdown record keeps
   // the stamps, for a revision made elsewhere and pasted back.
-  const manuscript = toManuscriptMarkdown(bundle);
+  const manuscript = withInternalNote(toManuscriptMarkdown(bundle), parts);
   const nouns = deliverableNouns(bundle.template, bundle.project);
   const noun = nounText(locale, nouns.deliverable);
   const units = unitsText(locale, nouns.unit);
@@ -102,6 +113,18 @@ export function ExportMenu({
     onExported?.();
     setOpen(false);
   }
+
+  // One part alone, as its reader gets it: the body without its label line (L-434).
+  async function exportPartWord(part: ExportPart) {
+    const { manuscriptToDocx } = await import('@/lib/export/docx-export');
+    const { imagesForDocx } = await import('@/lib/export/images-export');
+    const blob = await manuscriptToDocx(part.body, part.label, await imagesForDocx(part.body, bundle.project.data_files));
+    const slug = part.label.toLowerCase().replace(/\([^)]*\)/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || `part-${part.index + 1}`;
+    downloadBlob(blob, exportFilename(bundle.project, 'md').replace(/\.md$/, `-${slug}.docx`));
+    onExported?.();
+    setOpen(false);
+  }
+  const printQuery = selected ? `stage=${encodeURIComponent(selectedStageId ?? '')}&v=${selected.version}` : '';
 
   // A deliverable laid out as slides, whichever workflow wrote it (4 Nov).
   const deck = isDeck(manuscript);
@@ -244,7 +267,7 @@ export function ExportMenu({
               )}
               <a
                 role="menuitem"
-                href={`/projects/${bundle.project.id}/print${selected ? `?stage=${encodeURIComponent(selectedStageId ?? '')}&v=${selected.version}` : ''}`}
+                href={`/projects/${bundle.project.id}/print${printQuery ? `?${printQuery}` : ''}`}
                 target="_blank"
                 rel="noreferrer"
                 onClick={() => setOpen(false)}
@@ -255,6 +278,28 @@ export function ExportMenu({
                   {t('export.pdfHint', { noun })}
                 </span>
               </a>
+              {outward.map((part) => (
+                <div key={part.index} data-export-part={part.index}>
+                  <button
+                    role="menuitem"
+                    onClick={() => void exportPartWord(part)}
+                    className="block w-full px-4 py-3 text-start transition-colors hover:bg-[var(--surface-container-low)]"
+                  >
+                    <span className="block text-body text-[var(--on-surface)]">{t('export.partWord', { label: part.label })}</span>
+                    <span className="mt-0.5 block text-label text-[var(--on-surface-variant)]">{t('export.partHint', { internal: internalLabels })}</span>
+                  </button>
+                  <a
+                    role="menuitem"
+                    href={`/projects/${bundle.project.id}/print?part=${part.index}${printQuery ? `&${printQuery}` : ''}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={() => setOpen(false)}
+                    className="block w-full px-4 py-3 text-start transition-colors hover:bg-[var(--surface-container-low)]"
+                  >
+                    <span className="block text-body text-[var(--on-surface)]">{t('export.partPrint', { label: part.label })}</span>
+                  </a>
+                </div>
+              ))}
             </>
           )}
           <button

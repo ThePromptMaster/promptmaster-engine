@@ -7,6 +7,8 @@ import { use, useEffect, useMemo, useState } from 'react';
 import { MarkdownOutput } from '@/components/shared/markdown-output';
 import { ProjectImagesProvider } from '@/components/shared/project-images';
 import { chosenStageDocument, toManuscriptMarkdown } from '@/lib/export/project-export';
+import { exportParts, outwardParts, withInternalNote } from '@/lib/export/parts';
+import { deliverableDocument } from '@/lib/workflow/deliverable';
 import { getLatestTemplate, getTemplateById, listWorkflowEvents } from '@/lib/supabase/workflow';
 import { initialState, projectState } from '@/lib/workflow/engine';
 import type { WorkflowEvent, WorkflowTemplate } from '@/lib/workflow/types';
@@ -43,8 +45,8 @@ export default function PrintPage({ params }: { params: Promise<{ id: string }> 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project?.workflow_template_id, project?.workflow]);
 
-  const markdown = useMemo(() => {
-    if (!project || !pinned) return '';
+  const printView = useMemo((): { text: string; part: string | null } => {
+    if (!project || !pinned) return { text: '', part: null };
     // The workflow as the project runs it, stages added at the user's request in place (L-402): the
     // pinned version alone printed Oak Hall without its Lender clearance.
     const template = withApprovalsLeftToGo(effectiveTemplate(pinned, events), events);
@@ -66,10 +68,16 @@ export default function PrintPage({ params }: { params: Promise<{ id: string }> 
       ? `_Printed: ${template.stages.find((x) => x.id === chosenStage)?.label ?? chosenStage} v${chosenV}, the version chosen; v${own.versions.at(-1)?.version_number} is current._\n\n`
       : '';
     const bundle = { project, template, state, events, stages: printed, evaluations: {} };
+    // One part alone, as its reader gets it (L-434): its body, no title, label, note or status line.
+    const parts = exportParts(deliverableDocument(template, printed as Parameters<typeof deliverableDocument>[1])?.text);
+    const partAt = q?.get('part');
+    const part = partAt !== null && partAt !== undefined ? outwardParts(parts).find((p) => String(p.index) === partAt) : undefined;
+    if (part) return { text: part.body, part: part.label };
     // A chosen stage the document does not hold prints itself, so the body is what the note names (L-415).
-    const doc = (printed !== stages && chosenStageDocument(bundle, chosenStage)) || toManuscriptMarkdown(bundle);
-    return doc && note ? doc.replace(/^(# [^\n]*\n\n)/, `$1${note}`) : doc;
+    const doc = withInternalNote((printed !== stages && chosenStageDocument(bundle, chosenStage)) || toManuscriptMarkdown(bundle), parts);
+    return { text: doc && note ? doc.replace(/^(# [^\n]*\n\n)(_Internal record[^\n]*\n\n)?/, `$1$2${note}`) : doc, part: null as string | null };
   }, [project, pinned, stages, events]);
+  const markdown = printView.text;
 
   if (loading || (!project && !error)) return <p className="p-8 text-body">{t('print.loading')}</p>;
   if (error || !project) return <p className="p-8 text-body">{t('print.notFound')}</p>;
@@ -86,6 +94,9 @@ export default function PrintPage({ params }: { params: Promise<{ id: string }> 
           {t('print.print')}
         </button>
         <span className="text-label text-[var(--on-surface-variant)]">{t('print.hint')}</span>
+        {printView.part && (
+          <span data-print-part className="w-full text-label text-[var(--on-surface-variant)]">{t('print.partOnly', { label: printView.part })}</span>
+        )}
       </div>
       {markdown ? (
         <ProjectImagesProvider files={files}>
