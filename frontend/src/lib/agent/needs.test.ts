@@ -817,7 +817,7 @@ describe('why a stop is the user\'s (26 Nov, Sean: "what decision is needed, why
     expect(isOutgoing('I approve this commitment to send to Bayview Grocers')).toBe(true);
     expect(isOutgoing('I approve this analysis plan for execution')).toBe(false);
     const need = { kind: 'tick_criterion', stageId: 'commitment', criterionId: 'commitment.approved', label: 'I approve this commitment to send to Bayview Grocers', authority: 'reserved' } as never;
-    expect(describeNeed(need, (id) => id).message).toContain('it sends something to people outside this project');
+    expect(describeNeed(need, (id) => id).message).toContain('it is your permission for something to leave this project. Ticking it records that permission; PromptMaster sends nothing');
   });
 });
 

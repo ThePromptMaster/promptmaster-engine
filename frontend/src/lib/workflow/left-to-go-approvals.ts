@@ -33,9 +33,33 @@ type EventLike = Pick<WorkflowEvent, 'type' | 'payload'> & { seq?: number };
 /** Authorising a spend, a purchase, a payment, a signature or something going out: never Go's. */
 const AUTHORISES = /\b(?:authori[sz]\w*|purchas\w*|spend\w*|pay\w*|sign\w*|send\w*|sent|releas\w*|publish\w*|contract\w*|hire|hiring|order\w*)\b/i;
 
-/** Whether an approval sends, signs, spends or authorises something outside the project (26 Nov). */
+/**
+ * What an approval says is held back: "with release blocked", "do not send", "nothing is sent". Taken out
+ * before the label is read for what it lets out (4 Dec, L-427).
+ */
+const HELD_BACK = [
+  /\b(?:no|not|never|without|don'?t|do not|nothing (?:is |will be |gets )?)\s+(?:\w+\s+){0,2}?(?:send|sent|releas|publish|issu|distribut|circulat|sign|pay|spend|order|hir)\w*/gi,
+  /\b(?:send|sending|release|releasing|publication|publishing|issue|distribution|payment|spend|signature)\s+(?:is\s+|stays\s+|remains\s+|kept\s+|left\s+)?(?:blocked|on hold|held|withheld|paused|pending|not (?:yet )?(?:authori[sz]ed|allowed))\b/gi,
+];
+/**
+ * An act that lets something out of the project: sending, releasing, publishing, signing, paying,
+ * ordering or hiring, said as what the approval does ("to send to the client", "for release", "and
+ * publish"), or an authorisation, a spend or a purchase. A document's own name ("this release packet")
+ * is not an act.
+ */
+const LETS_OUT = /\bauthori[sz]\w*|\bpermission to\b|\b(?:to|for|and|then)\s+(?:be\s+)?(?:send\w*|sent|releas\w*|publish\w*|issu\w*|distribut\w*|circulat\w*|sign\w*|pay\w*|purchas\w*|order\w*|hir\w*|spend\w*)\b|\b(?:sending|releasing|publishing|signing|paying|purchasing|ordering|hiring|spending)\b|\b(?:purchase|spend|payment|contract|signature)s?\b|\bgo(?:es)? out\b/i;
+
+/**
+ * Whether an approval lets something out of the project: sends, releases, signs, spends or authorises it
+ * (26 Nov). One reading for Go's card, the checklist and every export (4 Dec, L-427, a client's Alder
+ * Park: "I approve this release packet as it stands, with release blocked" was called a send on the
+ * card and "permission to send pending" in the exports, from two patterns that both read "release").
+ * Ticking it never sends anything: it records the user's approval, or their permission.
+ */
 export function isOutgoing(label: string): boolean {
-  return AUTHORISES.test(label);
+  let said = label;
+  for (const re of HELD_BACK) said = said.replace(re, ' ');
+  return LETS_OUT.test(said);
 }
 
 /** Whether this approval could ever be left to Go: reserved, not the last stage's, not a commitments sign-off. */

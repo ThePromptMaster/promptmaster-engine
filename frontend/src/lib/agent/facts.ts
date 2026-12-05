@@ -39,7 +39,7 @@ import { actionFor } from './actions';
 import type { OutcomeProof } from './outcome';
 import type { StepOutcome } from './perform';
 import { isFailedEvaluation } from '@/lib/workflow/evaluation-failure';
-import { checkVerdict as sharedCheckVerdict, formatOnly, signOffOnly } from '@/lib/workflow/check-verdict';
+import { checkVerdict as sharedCheckVerdict, formatOnly, signOffOnly, WORDING_ONLY } from '@/lib/workflow/check-verdict';
 
 export interface OutlineFacts {
   artifact: Artifact;
@@ -86,7 +86,6 @@ export interface ManuscriptBrief {
 }
 
 /** Finding categories about how the work reads, not what it says: these never hold up an approval (L-412). */
-const WORDING_ONLY = /^(?:clarity|structure|tone|style|wording|format(?:ting)?|readability|register|voice|length|jargon|plain language|audience)$/i;
 
 export interface EvaluationFacts {
   count: number;

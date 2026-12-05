@@ -22,8 +22,13 @@ describe('a record says whether it is ready to use (L-378, Cedar Span)', () => {
   });
   it('a record awaiting a recheck says so beside its version', () => {
     const s = recordStatus(advisory, [v(1, 'a'), v(2, 'b')], project, {}, true);
-    expect(s.line).toContain('awaiting recheck');
+    expect(s.line).toContain('Outdated: something it used has changed');
     expect(s.stale).toBe(true);
+  });
+  it('an export of a record the change reopened says Outdated, with why (L-429, Willow Room)', () => {
+    const s = recordStatus(advisory, [v(1, 'a'), v(2, 'b')], project, {}, 'The fourth table is no longer available; the plan now seats 42 of 48.');
+    expect(s.line).toBe('v2 current · wording approved by Go (routine) · permission to send pending · Outdated: The fourth table is no longer available; the plan now seats 42 of 48');
+    expect(recordReady(s)).toBe(false);
   });
 });
 

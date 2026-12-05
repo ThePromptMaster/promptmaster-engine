@@ -1,5 +1,7 @@
 'use client';
 
+import { inputsChangedAt } from '@/lib/workflow/approval-check';
+import { lastBriefChangeAt } from '@/lib/agent/policy';
 import { create } from 'zustand';
 import { modeForStage } from '@/lib/workflow/stage-mode';
 import { listProjectFiles } from '@/lib/supabase/project-files';
@@ -969,7 +971,14 @@ export const useProjectStore = create<ProjectState>()((set, get) => ({
 
     // Restore appends rather than mutating, so restoring is itself undoable.
     // Its record of what it was made with comes with it (L-281); read here, not loaded with the list.
-    const created = await restoreVersionRow(bundle.artifact, { ...target, inputs_used: await getInputsUsed(target.id).catch(() => null) });
+    // Its check comes with it only when nothing that check read has changed since (L-428).
+    const { template: tpl, events: log, project: p, stages: all } = get();
+    const changedAt = inputsChangedAt(
+      tpl?.stages.map((x) => x.id) ?? [], stageId,
+      (id) => all[id]?.versions.at(-1)?.created_at,
+      lastBriefChangeAt(log ?? [], p?.facts ?? [])
+    );
+    const created = await restoreVersionRow(bundle.artifact, { ...target, inputs_used: await getInputsUsed(target.id).catch(() => null) }, changedAt);
     void get().retireStageProposals(stageId);
     set((s) => ({
       stages: {

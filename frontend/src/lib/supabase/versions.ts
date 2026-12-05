@@ -1,4 +1,5 @@
 import { createClient } from './client';
+import { evaluationStillHolds } from '@/lib/workflow/approval-check';
 import type { InputsUsed } from '@/lib/folders/inputs-used';
 import type { Artifact, ArtifactVersion, Evaluation } from '@/types/project';
 import type { AuditFinding } from '@/types';
@@ -215,11 +216,17 @@ export async function appendVersion(
  *
  * The evaluation is copied forward rather than re-run: the content is
  * byte-identical, so a second evaluator call would cost money and could return
- * a different score for the same text, which reads to a user as a bug.
+ * a different score for the same text, which reads to a user as a bug. Only
+ * while it still holds, though (4 Dec, L-428, a client's Harbor Lantern: v1
+ * restored as v6 after a fact changed showed v1's check and was approved on
+ * it). When the brief, the facts or an earlier stage changed after that check
+ * (`checkedAfter`), the restored version has no check until one reads it.
  */
 export async function restoreVersion(
   artifact: Artifact,
-  target: ArtifactVersion
+  target: ArtifactVersion,
+  /** The newest change a check of this stage reads; an older check is not copied. */
+  checkedAfter?: string
 ): Promise<ArtifactVersion> {
   const created = await appendVersion(artifact, {
     content: target.content,
@@ -235,7 +242,7 @@ export async function restoreVersion(
   });
 
   const previous = await getEvaluation(target.id);
-  if (previous) {
+  if (previous && evaluationStillHolds(previous.created_at, checkedAfter)) {
     await saveEvaluation(created, {
       alignment_score: previous.alignment_score,
       alignment_explanation: previous.alignment_explanation,

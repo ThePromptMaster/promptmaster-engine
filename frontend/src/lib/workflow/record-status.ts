@@ -15,6 +15,7 @@
  */
 import type { ArtifactVersion, Project } from '@/types/project';
 import { chosenFor } from './approvals';
+import { isOutgoing } from './left-to-go-approvals';
 import type { Decline } from './declines';
 import type { StageDefinition } from './types';
 
@@ -60,8 +61,12 @@ export function recordStatus(
   project: Partial<Pick<Project, 'manual_checks' | 'manual_check_versions' | 'routine_decisions' | 'facts'>>,
   /** Standing declines by criterion (`declinedNow`): a declined record says so (L-347). */
   declines: Readonly<Record<string, Decline>> = {},
-  /** The stage waits for a recheck because something it used changed (L-378). */
-  stale = false,
+  /**
+   * The stage waits for a recheck because something it used changed (L-378): true, or the reason the stage
+   * was reopened. Said as "Outdated" (4 Dec, L-429, a client's Willow Room: an export of the four-table draft
+   * after the change took the fourth table away read as current).
+   */
+  stale: boolean | string = false,
   /**
    * The stage's current version when `versions` ends at an earlier one the user chose to read or export (L-382;
    * 1 Dec production pass, Copper Fern: v4 chosen read "v4 current · pending approval" while v8 was current).
@@ -73,7 +78,7 @@ export function recordStatus(
     const approval = base.kind === 'approved' ? 'approved' : base.kind === 'none' ? '' : 'not approved';
     return { ...base, approval, line: [`v${base.current} (an earlier version; v${latest} is current)`, approval].filter(Boolean).join(' · ') };
   }
-  const sends = usersApprovals(stage, project.routine_decisions).some((c) => SENDING.test(c.label));
+  const sends = usersApprovals(stage, project.routine_decisions).some((c) => isOutgoing(c.label) && SENDING.test(c.label));
   let approval = base.approval;
   if (sends) approval = approval.replace(/\bpending approval\b/, 'permission to send pending').replace(/^approved$/, 'approved to send');
   // The wording approved by Go under the routine policy, said beside a permission still the user's.
@@ -81,7 +86,7 @@ export function recordStatus(
   const head = versions.at(-1);
   const wordingByGo = sends && routine.length && head && routine.every((c) => project.manual_checks?.[c.id] && versions.find((v) => v.id === project.manual_check_versions?.[c.id])?.content === head.content);
   if (wordingByGo) approval = `wording approved by Go (routine) · ${approval}`;
-  if (stale) approval = `${approval ? `${approval} · ` : ''}awaiting recheck: something it used has changed`;
+  if (stale) approval = `${approval ? `${approval} · ` : ''}Outdated: ${typeof stale === 'string' && stale.trim() ? stale.trim().replace(/\.$/, '') : 'something it used has changed'}`;
   const here = base.current ? `v${base.current} current` : 'not written yet';
   return { ...base, approval, line: [here, approval].filter(Boolean).join(' · '), ...(stale ? { stale: true } : {}) };
 }
@@ -118,7 +123,8 @@ function recordStatusOnly(
     if (byGo.every((v) => v && (v.id === head!.id || v.content === head!.content))) return status('approved', 'approved by Go (a routine approval left to it)');
     const on = byGo.filter((v): v is NonNullable<typeof v> => Boolean(v)).map((v) => v.version_number);
     return on.length
-      ? status('pending', `approved by Go on v${Math.min(...on)} (routine) · v${current} not yet checked by Go`)
+      // Not "checked": the version's check is a separate record, which the same export can show passing (L-426).
+      ? status('pending', `approved by Go on v${Math.min(...on)} (routine) · v${current} awaiting Go's re-approval`)
       : status('pending', 'routine approval left to Go, not given yet');
   }
   if (!head) return status('pending', 'pending approval');

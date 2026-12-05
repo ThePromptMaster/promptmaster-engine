@@ -2,7 +2,7 @@ import type { en } from '../areas/need';
 
 /** Chinese for `areas/need.ts` (Sean, 24 Oct: "…and then Mandarin"). */
 export const zh: Record<keyof typeof en, string> = {
-  "need.reservedOutgoing": "这只能由你决定：它会把内容发给本项目之外的人，发出什么只由你决定。",
+  "need.reservedOutgoing": "这只能由你决定：这是你允许某些内容离开本项目的许可。勾选只会记录这项许可；PromptMaster 不会发送任何内容。",
   "need.approvalCheckFailed": "对这个版本的检查认为它尚未达到目标：{finding} Go 已停止继续修改。批准即按现状接受；如需先修改，请说明要改什么。",
   "need.approvalCheckFound": "对这个版本的检查发现了 {count} 个 Go 尚未修正的问题，例如：{finding} Go 在本次运行中已停止继续修改。批准即按现状接受；如需先修改，请说明要改什么。",
   'need.setObjective': '我需要先有一个目标，才能选择下一步。请在上方设置目标。',

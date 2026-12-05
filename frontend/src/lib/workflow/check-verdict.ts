@@ -25,6 +25,9 @@ const CONTENT_X = /(?<![\p{L}])(?:falta\p{L}*|omit\p{L}*|omet\p{L}*|omis|omess\p
 const SIGN_OFF = /\b(?:approv\w*|sign-?off|signed off|decision|decide[ds]?)\b/i;
 const NOT_GIVEN = /\b(?:pending|not (?:yet )?(?:given|recorded|approved|signed|decided)|awaiting|still to (?:give|approve|decide)|covered v\d+)\b/i;
 const WORK_WORDS = /\b(?:missing|lacks?|omit\w*|does not (?:state|include|name|cover|say)|absent|no (?:mention|statement)|required (?:sentence|statement|section)|contradict\w*|wrong|incorrect)\b/i;
+/** A check finding's category that is about wording alone: never a problem that holds the work or an approval. */
+export const WORDING_ONLY = /^(?:clarity|structure|tone|style|wording|format(?:ting)?|readability|register|voice|length|jargon|plain language|audience)$/i;
+
 export function signOffOnly(reason: string | null | undefined): boolean {
   const text = (reason ?? '').trim();
   return Boolean(text) && SIGN_OFF.test(text) && NOT_GIVEN.test(text) && !WORK_WORDS.test(text);

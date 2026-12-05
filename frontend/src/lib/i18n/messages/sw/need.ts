@@ -2,7 +2,7 @@ import type { en } from '../areas/need';
 
 /** Swahili for `areas/need.ts` (Sean, 24 Oct: "Arabic and Swahili"). */
 export const sw: Record<keyof typeof en, string> = {
-  "need.reservedOutgoing": "Hii ni yako peke yako: inatuma kitu kwa watu nje ya mradi huu, na wewe pekee ndiye unaamua kinachotoka.",
+  "need.reservedOutgoing": "Hii ni yako peke yako: ni ruhusa yako kwa kitu kutoka nje ya mradi huu. Kuweka alama kunarekodi ruhusa hiyo; PromptMaster haitumi chochote.",
   "need.approvalCheckFailed": "Ukaguzi wa toleo hili unasema bado halitimizi lengo: {finding} Go imeacha kulirekebisha. Kuidhinisha kunalikubali kama lilivyo; ili kulibadilisha kwanza, sema la kubadilisha.",
   "need.approvalCheckFound": "Ukaguzi wa toleo hili ulipata matatizo {count} ambayo Go haijarekebisha, kwa mfano: {finding} Go imeacha kulirekebisha katika mzunguko huu. Kuidhinisha kunalikubali kama lilivyo; ili kulibadilisha kwanza, sema la kubadilisha.",
   'need.setObjective': 'Ninahitaji lengo kabla sijachagua hatua ya kuchukua. Weka moja hapo juu.',
