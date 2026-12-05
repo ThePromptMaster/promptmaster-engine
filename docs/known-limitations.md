@@ -3784,6 +3784,8 @@ an empty key once more before moving on. Nothing records which key paid for a ca
 OpenRouter's own dashboard. A switch shows only in the backend's logs
 (`openrouter_key_refused_for_credit`), so nothing on screen says a key has run out until both have.
 
+- **The second key was never set on production until 5 Dec.** The code shipped on 9 Nov, but `OPENROUTER_API_KEY_2` was missing from the backend's Vercel project. When the first key ran out at 15:17 UTC on 5 Dec, every call failed for about four hours. The key was added and the backend redeployed, which is needed because a new variable loads only at deploy. Go then ran again. Check `vercel env ls` on `promptmaster-api` whenever a key changes.
+
 ### L-232 — What "Handle them for me" decides, and what it never does (2026-11-11)
 
 Choosing "Handle them for me" now sets the level to Autonomous when it was Guided (`policy.levelFor`), and
@@ -7653,6 +7655,10 @@ Marsh Point and Granite Quay (a client's tests, 3 Dec): the only things left wer
   - The question card also offered the document's approval as a tick, on the version before the choice. An open choice now offers no tick (`approvalsAskedFor(…, { openChoice })`).
   - "Also waiting on you" listed the stage's plain sign-off with an Approve button beside the question. It is held until the answer is written in (`heldForOpenChoice`).
   - A stage whose own approval is worded as the choice ("I decide which source governs the dock and time") had it asked after its plain sign-off, so the choice went out as an open question and its approval waited to be asked again. A decision-worded approval is now asked first (`needsUser`), on the existing decision path.
+- **Second hand pass (5 Dec, after #924 was deployed):**
+  - On the Granite Quay rebuild, while Go asked the budget choice, its card held only the two options and "Answer and continue". No approval tick, and no "Also waiting on you" list with the plan's Approve.
+  - On the Marsh Point rebuild, Go asked "I decide which source governs the dock and time" first. After it was approved, Go asked only "I approve this final handoff", on the same checked v6, naming the choice.
+  - The stage's own checklist still lets the user tick the plain sign-off on the version before the choice. Only Go's card and the queue hold it.
 
 ### L-423 — The answer to an open choice is the user's fact, not an approval (2026-12-04)
 It is recorded with `source_ref.open_choice`, so nothing reads it as a ticked criterion. It reopens the stage like any fact, and an earlier answer is retired. Go revises, checks, then asks the document approval of that version. Seen by hand: on Marsh Point v7 wrote "Source B … Decided by the requester"; on Granite Quay final v9 wrote "The decision has been made: decline the exception and keep the $1,750 cap", with approval asked separately on each.
@@ -7662,6 +7668,7 @@ A plain sign-off pending writes "Approval of this document pending."; an open ch
 
 ### L-425 — Ask and the stage check rank the user's decisions above the stage instruction (2026-12-04)
 The check had brought back a step the user's decided findings removed, because the designer's stage instruction asked for it. The brief, the facts and the user's decisions now outrank it in the check and in the side chat's page context. Seen by hand (5 Dec): asked "what if Source A governed instead?" on the Marsh Point rebuild, Ask gave Dock 2 at 10:00, changed nothing, and named no confirmation step the handoff does not carry.
+- **The check half, seen by hand (5 Dec):** the Marsh Point final handoff's stage instruction says to keep the note that both sources are equally authorized. "Change it" took that sentence out (v7). The stage check on v7 had no findings and said the user's instruction outranks the stage instruction.
 
 ### L-426 — A routine approval stands only for the text it was given on (2026-12-04)
 Alder Park: a routine approval given on v2 counted for v3, so the stage read done and Go never re-confirmed it. `effectiveManualChecks` drops a routine approval whose version is not the head and whose text differs (`routineOnEarlierText`), and Go's commit re-confirms it on the checked head. The status line reads "approved by Go on v2 (routine) · v3 awaiting Go's re-approval".
