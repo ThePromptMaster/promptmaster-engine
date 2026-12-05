@@ -571,6 +571,23 @@ decided next, by triage.
 only once the stages before it are done, and an approval stop ends while one is missing
 (`needStillHolds`, `askedStageMissing`).
 
+**A choice before its approval** (4–5 Dec, L-422–L-433). When a stage's only open item is the user's plain
+sign-off, Go first asks `POST /api/agent/open-choice` whether the text leaves a choice open that the brief,
+facts or stop conditions keep for the user, read once per version (`openChoiceOn`). If one comes back, the
+stop is an `answer_question` with `openChoice`: its options are quoted from the stage, no approval tick is
+offered on it (`approvalsAskedFor`), and the same stage's plain sign-off is held out of "Also waiting on
+you" (`heldForOpenChoice`). The answer is a fact with `source_ref.open_choice`, never a ticked criterion. It
+reopens the stage, and the sign-off is asked of the checked version that records it, saying what was chosen
+(`choiceMade`). A stage whose own reserved approval is worded as the choice asks that one first (`needsUser`
+ranks it before the plain sign-off), on the ordinary decision path, and the open-choice reader is not
+called.
+
+**An approval stands on a checked current version** (L-426–L-428). `effectiveManualChecks` drops a routine
+approval given on earlier text, and Go re-confirms it on the checked head. A restored version keeps its old
+check only while nothing it read has changed (`evaluationStillHolds`). A tick on a restored head with no
+check of its own runs the check first, and what the check finds holds the approval (Fix it first / Approve
+anyway).
+
 
 ## Governance layer and autonomy (2026-10-04)
 

@@ -7646,3 +7646,71 @@ After the Ticket Stamp code changed, Go repaired the manuscript. The stage check
 ### L-421 — Counts keep "left open" apart from "awaiting your approval" (2026-12-03)
 A stage the user moved past is counted as left open. Only a stage Go left for the approval of its repair counts as awaiting approval (`awaiting_approval` on the stage). Found by main CI (`left-open.spec.ts`).
 
+### L-422 — A choice the document leaves open is asked before its approval (2026-12-04)
+Marsh Point and Granite Quay (a client's tests, 3 Dec): the only things left were plain "I approve … as it stands" sign-offs, so Go asked for document approval with the source or budget choice still open in the text. `POST /api/agent/open-choice` (`promptmaster/decision_options.py`, open-choice mode, one small call) reads the head, the brief, the facts and the stop conditions. It returns a question and at least two options, each quoted from the stage, plus a `kept_by` passage showing the choice is the user's. Anything it cannot find is dropped, and any failure returns nothing. Go asks it as a question before the sign-off (`openChoiceNeed`), with no "Do whatever is best" on a choice the brief keeps for the user.
+- **Seen by hand** on the Marsh Point rebuilds (source) and the Granite Quay rebuild (budget: "approve the $410 exception … or keep the $1,750 cap").
+- **Found in the hand passes and fixed (5 Dec):**
+  - The question card also offered the document's approval as a tick, on the version before the choice. An open choice now offers no tick (`approvalsAskedFor(…, { openChoice })`).
+  - "Also waiting on you" listed the stage's plain sign-off with an Approve button beside the question. It is held until the answer is written in (`heldForOpenChoice`).
+  - A stage whose own approval is worded as the choice ("I decide which source governs the dock and time") had it asked after its plain sign-off, so the choice went out as an open question and its approval waited to be asked again. A decision-worded approval is now asked first (`needsUser`), on the existing decision path.
+
+### L-423 — The answer to an open choice is the user's fact, not an approval (2026-12-04)
+It is recorded with `source_ref.open_choice`, so nothing reads it as a ticked criterion. It reopens the stage like any fact, and an earlier answer is retired. Go revises, checks, then asks the document approval of that version. Seen by hand: on Marsh Point v7 wrote "Source B … Decided by the requester"; on Granite Quay final v9 wrote "The decision has been made: decline the exception and keep the $1,750 cap", with approval asked separately on each.
+
+### L-424 — "Approved on vN" is written only beside an approval (2026-12-04)
+A plain sign-off pending writes "Approval of this document pending."; an open choice is its own NOT YET DECIDED entry until answered. "Decision pending." is replaced only for a choice-worded or chosen criterion; "requester" is a role. Seen by hand on the Marsh Point and Granite Quay rebuilds ("Plan approval: Approval pending.").
+
+### L-425 — Ask and the stage check rank the user's decisions above the stage instruction (2026-12-04)
+The check had brought back a step the user's decided findings removed, because the designer's stage instruction asked for it. The brief, the facts and the user's decisions now outrank it in the check and in the side chat's page context. Seen by hand (5 Dec): asked "what if Source A governed instead?" on the Marsh Point rebuild, Ask gave Dock 2 at 10:00, changed nothing, and named no confirmation step the handoff does not carry.
+
+### L-426 — A routine approval stands only for the text it was given on (2026-12-04)
+Alder Park: a routine approval given on v2 counted for v3, so the stage read done and Go never re-confirmed it. `effectiveManualChecks` drops a routine approval whose version is not the head and whose text differs (`routineOnEarlierText`), and Go's commit re-confirms it on the checked head. The status line reads "approved by Go on v2 (routine) · v3 awaiting Go's re-approval".
+- **Seen by hand** on the Alder Park rebuild: the objective, approved by Go on v2, was rewritten as v3 after a decision. Go re-confirmed on v3 (`criterion_committed`, `reconfirmed: true`) before the stage closed again.
+- **Fixed in the 5 Dec hand pass:** a routine approval the user gave on Go's card exported as "approved by Go". It now reads "approved by you" when the standing tick is the user's `approval_given` on that version (`approvalsGivenByUser`).
+
+### L-427 — An approval that holds something back is not permission to send (2026-12-04)
+"release blocked" read as a send. `isOutgoing` takes negations and holds out of the label first. Every approval card and checkbox says "Nothing is sent." Seen by hand on the Alder Park rebuild:
+- The checkbox reads "Ticking records your approval on version 2. Nothing is sent."
+- Neither the page nor the Markdown export says "permission to send"; the final record reads "pending approval".
+- Ticking recorded `approval_given` on v2, closed the stage and created no job.
+
+### L-428 — A restored version is checked before it can be approved (2026-12-04)
+Harbor Lantern: v1 restored as v6 after an inspection fact changed, and was approved on v1's copied check. A restore keeps the old check only when nothing it read has changed since (`evaluationStillHolds`). A tick on a restored head with no check of its own runs the check first; what it finds holds the approval, with Fix it first / Approve anyway. Main CI (5 Dec): the first cut ran a check before every tick of a never-checked draft, which left checkboxes unflipped in eight browser tests and spent a call on presses that spend nothing. It is now only a restore (`needsCheckBeforeApproval(evaluation, version)`).
+- **Seen by hand:** v1 restored as v11 had no check. The tick ran one, which said "the decision that Source B governs is missing", and held the approval. "Approve anyway" then recorded the approval on v11, with the check's words as its note and a `finalize` decision.
+
+### L-429 — Exports say Outdated (2026-12-04)
+Willow: a draft a change made out of date exported as if current. `recordStatus` takes the stage's stale reason and prints "Outdated: <reason>" in Word, Markdown and print; the JSON has `outdated` and `stale_reason`; a single deliverable shows its status line whatever its renderer. Seen by hand in all four (5 Dec):
+- On the Marsh Point rebuild: "Outdated: Handoff draft was changed (now v5) after this stage used it".
+- On the Willow reversal: both stages read "Outdated: It states "Exactly four tables…", which changed".
+
+### L-430 — Taking a quick answer into the full process carries what changed (2026-12-04)
+Granite Quay: the offer was prepared on opening, then the delivery date moved from Thursday to Friday, and the switch saved the constraints and stage instructions written for Thursday. It is prepared again when the objective, the answer or the facts change (`preparedKey`); the setup and the designer are told the facts as outranking the ask (`switchBrief`); a constraint still stating a replaced value is left out (`sentencesStatingReplaced`, `withoutReplaced`). An edit of the brief is recorded with what it said before even when nothing is finished.
+- **Seen by hand twice.** After "Change it" to Friday, one press of Continue switched the workflow. The constraints read "Friday December 11, 2026 (replacing Thursday, December 10, 2026)", and every stage instruction names Friday. The only "December 10" left says not to use it.
+- **The first pass found that Continue had to prepare twice** while two saves landed. It now re-prepares on its own (`[key, busy]`), which a component test covers.
+
+### L-431 — A rule about approvals is not a record of one (2026-12-04)
+Juniper Terrace: "Signed, signer unspecified" was flagged on every version. The brief's rule ("each room requires its own signed approval, and North's sign-off cannot cover South") was read as a record of who approved, and "North Room's approval" as a person called Room. Rule sentences are not approving sources, and places are not names.
+- **On the client's texts:** the deployed code finds nothing on any of their versions, where the earlier code reproduced the findings.
+- **Seen by hand:** a revision reading "Signed (signer not specified)" was checked with no findings.
+
+### L-432 — A section label is not a figure (2026-12-04)
+Briar Crossing: "2.1", "4.1" and then "2B", "4B" were flagged as figures with no source. A label at the start of a heading, bold line, list item or cell, or after Section/rule/§, is a name wherever the text cites it; a single B/M/K is a magnitude only beside a currency sign.
+- **On the client's texts:** the deployed code finds nothing on them.
+- **Seen by hand** on the Briar rebuild: no label among F1–F6, 4.1 and T16 was flagged.
+
+### L-433 — An approval asked after a choice says the choice is in it (2026-12-04)
+The workflow's approval wording was written before the choice ("with the pickup left unconfirmed"). The card now says what was chosen, that this version records it, and that ticking approves the version as it now reads. The label itself is not rewritten. A decision approval given by choosing an option counts as the choice too. Seen by hand on Granite Quay and Marsh Point ("You chose: Source B … This version records it.").
+
+### L-434 — A part meant to leave exports alone (2026-12-04)
+Briar Crossing: a customer email and a staff-only handoff in one document, and every export carried both. `exportParts` splits at `---` between labelled pieces, or at the top headings; a part is internal when its label says so (staff-only, internal, do not forward, confidential). The menu offers each outward part as Word and as a print preview, body only. The whole export says "Internal record: includes staff-only parts." Nothing judges the body: an unlabelled internal paragraph inside the customer part goes with it. Seen by hand on the Briar rebuild:
+- The customer Word file and the `?part=0` preview held the subject and body only, with no BC-7419, packaging or $850.
+- The full Word file opened with the internal-record line.
+
+### L-435 — "Do whatever is best" at the start (2026-12-04)
+The start conversation's question cards offer it beside Skip. PromptMaster says what it would choose, as its suggestion; it is never written into the brief as the user's requirement (L-266). Seen by hand: the answer read "I'd cover …", and the outline's fields were unchanged.
+
+### L-436 — Go's auto-start is chosen where the project is made (2026-12-04)
+"Start Go as soon as the project opens" sits beside "Make it a project" and beside Start, and saves the same default as the switch in Settings. The menu item and the page are now "Settings", with Connected accounts as a section. Seen by hand:
+- Unticked at "Make it a project", it saved `go_autostart = false` and the project opened with no run. Settings showed the switch off.
+- Ticked at Start, Go started by itself.
+
