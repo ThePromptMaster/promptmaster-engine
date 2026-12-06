@@ -19,8 +19,10 @@ import { listedAmongParts } from './measurable';
 import { listsSeveralDeliverables } from './request-size';
 import type { StageDefinition, WorkflowTemplate } from './types';
 
-/** Renderers a record is written in: prose and lists, never a review, an assessment table, chapters or emails. */
+/** Renderers a record is written in: prose and lists, never chapters or emails. */
 const RECORD_RENDERERS: ReadonlySet<string> = new Set(['prose', 'list']);
+/** A check's findings or an assessment's table: a record when the brief names it among the records (L-446). */
+const CHECK_RENDERERS: ReadonlySet<string> = new Set(['review', 'assess']);
 
 /** Whether two words differ by at most one letter added, dropped or changed. */
 function nearly(a: string, b: string): boolean {
@@ -78,7 +80,7 @@ export function recordStages(
   if (!base || base.renderer === 'long_form' || base.renderer === 'outreach') return null;
   // A stage the user asked for by name while the project ran is a record of its own, in order (L-402,
   // the client's Oak Hall: the handoff and Word left Lender clearance out, while the handoff sent readers to it).
-  const asked = template.stages.filter((s) => s.asked && RECORD_RENDERERS.has(s.renderer));
+  const asked = template.stages.filter((s) => s.asked && (RECORD_RENDERERS.has(s.renderer) || CHECK_RENDERERS.has(s.renderer)));
   const withAsked = (records: StageDefinition[] | null): StageDefinition[] | null => {
     if (!asked.length) return records;
     const ids = new Set([...(records ?? [base]).map((s) => s.id), ...asked.map((s) => s.id)]);
@@ -91,7 +93,12 @@ export function recordStages(
     return as ? [{ stage: s, as }] : [];
   });
   if (found.length < 2) return withAsked(null);
-  const records = found.map((f) => f.stage);
   const listed = found.filter((f) => listedAmongParts(f.as, brief)).length;
-  return withAsked(listsSeveralDeliverables(brief) || listed >= 2 ? records : null);
+  if (!(listsSeveralDeliverables(brief) || listed >= 2)) return withAsked(null);
+  // A check the brief names among them is a record too, its decided findings printed as a table (L-446, the
+  // client's Maple library move and Cedar Span: the handoff and Word left Reconciliation and Check dates out,
+  // while Markdown printed them). It joins a set the written records make; it never makes one by itself.
+  const ids = new Set(found.map((f) => f.stage.id));
+  for (const s of template.stages) if (s.required && CHECK_RENDERERS.has(s.renderer) && namedAs(s.label, brief)) ids.add(s.id);
+  return withAsked(template.stages.filter((s) => ids.has(s.id)));
 }

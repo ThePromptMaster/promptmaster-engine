@@ -126,6 +126,8 @@ export const hi: Record<keyof typeof en, string> = {
   "cl.approvesVersion": "टिक करने से संस्करण {n} पर आपकी स्वीकृति दर्ज होती है। कुछ भी भेजा नहीं जाता।",
   "cl.openToApprove": "आप v{shown} पढ़ रहे हैं। स्वीकृत करने के लिए v{n} खोलें",
   "ap.openStageToApprove": "स्वीकृत करने के लिए {stage} v{n} खोलें",
+  "ap.outsideParty": "टिक करने से {party} की स्वीकृति दर्ज नहीं होती: वह उन्हें ही देनी है।",
+  "cl.permitsSendVersion": "टिक करने से संस्करण {n} भेजने की आपकी अनुमति दर्ज होती है। भेजते आप हैं; PromptMaster कुछ नहीं भेजता।",
   "ap.awaitingRecheck": "बदलाव के बाद v{n} दोबारा जाँच की प्रतीक्षा में है। अपडेट और जाँच होने पर स्वीकृति खुलेगी।",
   "ap.awaitingRecheckWhy": "v{n} दोबारा जाँच की प्रतीक्षा में है: {reason}। अपडेट और जाँच होने पर स्वीकृति खुलेगी।",
   "ap.recheckFirst": "स्वीकृति से पहले v{n} दोबारा जाँचें",

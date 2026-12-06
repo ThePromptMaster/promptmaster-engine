@@ -12,6 +12,7 @@ import { figureChanges } from '@/lib/workflow/figure-changes';
 import type { CriterionResult, OpenFindingRow } from '@/lib/workflow/types';
 
 import { DecisionChoices } from './agent/decision-options';
+import type { ApprovalWording } from '@/lib/workflow/left-to-go-approvals';
 
 interface Props {
   criteria: CriterionResult[];
@@ -102,6 +103,11 @@ interface Props {
   staleReason?: string | null;
   /** Rechecks the stage now, from the note that replaces its approval. */
   onRecheck?: () => void;
+  /**
+   * What each approval records, by criterion (L-450, the client's North Pier): a permission to send, which the
+   * user carries out, and another party's approval it does not record. Absent: an approval, nothing sent.
+   */
+  wording?: Record<string, ApprovalWording>;
 }
 
 /**
@@ -200,6 +206,7 @@ export function ExitCriteriaChecklist({
   onOpenCurrent,
   staleReason = null,
   onRecheck,
+  wording = {},
   criteria,
   manualIds = new Set(),
   onToggleManual,
@@ -427,7 +434,10 @@ export function ExitCriteriaChecklist({
               <span className="mt-0.5 block text-label leading-snug text-[var(--on-surface-variant)]">{templateWord(locale, c.hint)}</span>
             )}
             {manual && !c.satisfied && !locked && c.authority !== 'delegable' && headVersion !== undefined && (
-              <span data-approves-version className="mt-0.5 block text-label leading-snug text-[var(--on-surface-variant)]">{t('cl.approvesVersion', { n: headVersion })}</span>
+              <span data-approves-version className="mt-0.5 block text-label leading-snug text-[var(--on-surface-variant)]">
+                {wording[c.id]?.sends ? t('cl.permitsSendVersion', { n: headVersion }) : t('cl.approvesVersion', { n: headVersion })}
+                {wording[c.id]?.party ? ` ${t('ap.outsideParty', { party: wording[c.id].party! })}` : ''}
+              </span>
             )}
             {manual && !c.satisfied && viewingOlder && !readOnly && onOpenCurrent && (
               <button

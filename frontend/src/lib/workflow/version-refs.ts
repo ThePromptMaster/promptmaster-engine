@@ -189,9 +189,14 @@ export function refreshVersionRefs(text: string, conflicts: readonly VersionConf
   return { text: lines.join('\n'), changed };
 }
 
-/** A link to one saved version of a stage: opens the project on that stage, at that version (L-381). */
-export function versionHref(projectId: string, stageId: string, version: number): string {
-  return `/projects/${projectId}?stage=${encodeURIComponent(stageId)}&v=${version}`;
+/**
+ * A link to one saved version of a stage: opens the project on that stage, at that version (L-381). With
+ * `origin` it is a full address, which a copy, a Word file or a Markdown file can be opened from outside the
+ * app (L-449, the client's Cedar Span: "the links should be full URLs").
+ */
+export function versionHref(projectId: string, stageId: string, version: number, origin?: string | null): string {
+  const path = `/projects/${projectId}?stage=${encodeURIComponent(stageId)}&v=${version}`;
+  return origin && /^https?:\/\//.test(origin) ? `${origin.replace(/\/+$/, '')}${path}` : path;
 }
 
 /**
@@ -210,6 +215,8 @@ export function withVersionLinks(
     current: Readonly<Record<string, number>>;
     /** The stage whose text this is: its own version label is its own. */
     ownStageId?: string;
+    /** The app's address, for full links (L-449). */
+    origin?: string | null;
   }
 ): string {
   if (!text || /\\(?:documentclass|begin\{)|```/.test(text)) return text;
@@ -226,7 +233,7 @@ export function withVersionLinks(
     const n = Number(num);
     const now = input.current[target.id];
     if (!now || n > now) return whole;
-    const link = `[${name}${gap}${prefix}${num}](${versionHref(input.projectId, target.id, n)})`;
-    return n < now ? `${link} (now [v${now}](${versionHref(input.projectId, target.id, now)}))` : link;
+    const link = `[${name}${gap}${prefix}${num}](${versionHref(input.projectId, target.id, n, input.origin)})`;
+    return n < now ? `${link} (now [v${now}](${versionHref(input.projectId, target.id, now, input.origin)}))` : link;
   });
 }

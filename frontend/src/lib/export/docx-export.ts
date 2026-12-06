@@ -41,6 +41,8 @@ export interface DocImage {
 }
 
 const IMAGE_LINE = /^!\[([^\]]*)\]\(project-file:([0-9a-f-]{8,})\)$/i;
+/** A Markdown link to a full address: `[v3](https://…/projects/…?stage=…&v=3)`. */
+const FULL_LINK = /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g;
 /** Word's text width on an A4/Letter page at default margins, in pixels. */
 const PAGE_WIDTH_PX = 600;
 
@@ -49,7 +51,9 @@ export function markdownToBlocks(markdown: string): DocBlock[] {
   const blocks: DocBlock[] = [];
   let paragraph: string[] = [];
   const flush = () => {
-    if (paragraph.length) blocks.push({ kind: 'paragraph', text: inline(paragraph.join(' ')) });
+    // A line written on its own line stays on its own line (L-447, the client's Larch: four approved lines
+    // reached Word as one): each is read alone and they are joined with a line break, not a space.
+    if (paragraph.length) blocks.push({ kind: 'paragraph', text: paragraph.map((l) => inline(l)).join('\n') });
     paragraph = [];
   };
   // Code and displayed maths are kept whole and verbatim; everything else
@@ -61,7 +65,7 @@ export function markdownToBlocks(markdown: string): DocBlock[] {
   for (const [at, raw] of lines.entries()) {
     if (table) {
       if (TABLE_ROW.test(raw)) {
-        if (!TABLE_RULE.test(raw)) table.push(cells(raw));
+        if (!TABLE_RULE.test(raw)) table.push(cells(raw, true));
         continue;
       }
       blocks.push({ kind: 'table', rows: table });
@@ -95,7 +99,7 @@ export function markdownToBlocks(markdown: string): DocBlock[] {
     // A header row with a rule row under it starts a table.
     if (TABLE_ROW.test(raw) && TABLE_RULE.test(lines[at + 1] ?? '') && /-/.test(lines[at + 1] ?? '')) {
       flush();
-      table = [cells(raw)];
+      table = [cells(raw, true)];
       continue;
     }
     const line = raw.trimEnd();
@@ -109,13 +113,13 @@ export function markdownToBlocks(markdown: string): DocBlock[] {
     if (heading) {
       flush();
       const level = heading[1].length;
-      blocks.push({ kind: level === 1 ? 'title' : level === 2 ? 'h1' : 'h2', text: inline(heading[2]) });
+      blocks.push({ kind: level === 1 ? 'title' : level === 2 ? 'h1' : 'h2', text: inline(heading[2], false) });
       continue;
     }
     const deeper = /^#{4,6}\s+(.*)$/.exec(line);
     if (deeper) {
       flush();
-      blocks.push({ kind: 'h3', text: inline(deeper[1]) });
+      blocks.push({ kind: 'h3', text: inline(deeper[1], false) });
       continue;
     }
     const bullet = /^\s*(?:[-*+]|\d+[.)])\s+(.*)$/.exec(line);
@@ -149,12 +153,14 @@ export function rightToLeft(text: string): boolean {
   return /[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(first);
 }
 
-function inline(text: string): string {
+function inline(text: string, keepLinks = true): string {
   const kept: string[] = [];
   const keep = (s: string) => `\u0000${kept.push(s) - 1}\u0000`;
   return text
     .replace(/`([^`]+)`/g, (_m, code: string) => keep(code))
     .replace(/\$\$([^$]+)\$\$/g, (_m, tex: string) => keep(`\\(${tex}\\)`))
+    // A full address stays a link, which Word makes clickable (L-449); its underscores are not emphasis.
+    .replace(FULL_LINK, (m: string) => (keepLinks ? keep(m) : m))
     .replace(/\*\*(.+?)\*\*/g, '$1')
     .replace(/__(.+?)__/g, '$1')
     .replace(/(^|[^*])\*([^*]+)\*/g, '$1$2')
@@ -175,7 +181,22 @@ export async function manuscriptToDocx(
   const blocks = markdownToBlocks(markdown);
   // Arabic reads right to left in Word too (Sean, 24 Oct): the paragraph and its run.
   const bidi = (text: string) => (rightToLeft(text) ? { bidirectional: true } : {});
-  const run = (text: string) => new TextRun({ text, ...(rightToLeft(text) ? { rightToLeft: true } : {}) });
+  const { ExternalHyperlink } = docx;
+  /** A block's text as runs: a line break where the text has one, and each full-address link a link (L-447, L-449). */
+  const runs = (text: string, style: { bold?: boolean } = {}) => {
+    const rtl = rightToLeft(text) ? { rightToLeft: true } : {};
+    return text.split('\n').flatMap((line, i) => {
+      const out: (InstanceType<typeof TextRun> | InstanceType<typeof ExternalHyperlink>)[] = i > 0 ? [new TextRun({ text: '', break: 1 })] : [];
+      let at = 0;
+      for (const m of line.matchAll(FULL_LINK)) {
+        if (m.index! > at) out.push(new TextRun({ text: line.slice(at, m.index), ...style, ...rtl }));
+        out.push(new ExternalHyperlink({ link: m[2], children: [new TextRun({ text: m[1], style: 'Hyperlink', ...style, ...rtl })] }));
+        at = m.index! + m[0].length;
+      }
+      if (at < line.length || !out.length) out.push(new TextRun({ text: line.slice(at), ...style, ...rtl }));
+      return out;
+    });
+  };
   const children = blocks.flatMap((b): (InstanceType<typeof Paragraph> | InstanceType<typeof Table>)[] | InstanceType<typeof Paragraph> => {
     switch (b.kind) {
       case 'table': {
@@ -185,7 +206,7 @@ export async function manuscriptToDocx(
             new TableRow({
               tableHeader: i === 0,
               children: Array.from({ length: width }, (_, c) =>
-                new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: r[c] ?? '', bold: i === 0, ...(rightToLeft(r[c] ?? '') ? { rightToLeft: true } : {}) })] })] })
+                new TableCell({ children: [new Paragraph({ children: runs(r[c] ?? '', { bold: i === 0 }) })] })
               ),
             })
         );
@@ -219,7 +240,7 @@ export async function manuscriptToDocx(
       case 'h3':
         return new Paragraph({ text: b.text, heading: HeadingLevel.HEADING_3, ...bidi(b.text) });
       case 'bullet':
-        return new Paragraph({ children: [run(b.text)], bullet: { level: 0 }, ...bidi(b.text) });
+        return new Paragraph({ children: runs(b.text), bullet: { level: 0 }, ...bidi(b.text) });
       case 'code':
       case 'math':
         // One run per line, in a fixed-width font, so indentation and every
@@ -230,7 +251,7 @@ export async function manuscriptToDocx(
           ...(b.kind === 'math' ? { alignment: docx.AlignmentType.CENTER } : {}),
         });
       default:
-        return new Paragraph({ children: [run(b.text)], spacing: { after: 200 }, ...bidi(b.text) });
+        return new Paragraph({ children: runs(b.text), spacing: { after: 200 }, ...bidi(b.text) });
     }
   });
   const doc = new Document({

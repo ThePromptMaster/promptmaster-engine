@@ -126,6 +126,8 @@ export const sw: Record<keyof typeof en, string> = {
   'cl.approvesVersion': 'Kuweka alama kunarekodi idhini yako kwenye toleo la {n}. Hakuna kinachotumwa.',
   'cl.openToApprove': "Unasoma v{shown}. Fungua v{n} ili uiidhinishe",
   "ap.openStageToApprove": "Fungua {stage} v{n} ili uiidhinishe",
+  "ap.outsideParty": "Kuweka alama hakurekodi idhini ya {party}: hiyo ni yao kutoa.",
+  "cl.permitsSendVersion": "Kuweka alama kunarekodi ruhusa yako ya kutuma toleo {n}. Wewe ndiye unatuma; PromptMaster haitumi chochote.",
   "ap.awaitingRecheck": "v{n} inasubiri ukaguzi upya baada ya mabadiliko. Idhini itafunguka itakaposasishwa na kukaguliwa.",
   "ap.awaitingRecheckWhy": "v{n} inasubiri ukaguzi upya: {reason}. Idhini itafunguka itakaposasishwa na kukaguliwa.",
   "ap.recheckFirst": "Kagua upya v{n} kabla ya kuidhinisha",

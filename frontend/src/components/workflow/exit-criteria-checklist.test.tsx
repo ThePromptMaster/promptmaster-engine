@@ -299,3 +299,19 @@ describe('a stage awaiting its recheck after a change', () => {
     expect(screen.getByRole('checkbox')).not.toBeDisabled();
   });
 });
+
+describe('what a tick records, said under the approval (L-450, the client\'s North Pier)', () => {
+  const release = { id: 'release_handoff.approved', label: 'I approve this release handoff for NP-17 as it stands, marked HOLD until the customer approves proof R2 in writing.', satisfied: false, blocking: true, manual: true };
+
+  it("an approval: nothing is sent, and the customer's approval is not recorded", () => {
+    render(<ExitCriteriaChecklist criteria={[release]} onToggleManual={() => {}} headVersion={2} wording={{ [release.id]: { sends: false, party: 'the customer' } }} />);
+    const line = document.querySelector('[data-approves-version]')!.textContent!;
+    expect(line).toContain('Ticking records your approval on version 2. Nothing is sent.');
+    expect(line).toContain("Ticking does not record the customer's approval");
+  });
+
+  it('a permission to send says the user sends it', () => {
+    render(<ExitCriteriaChecklist criteria={[{ ...release, label: 'I approve sending v2 to the client' }]} onToggleManual={() => {}} headVersion={2} wording={{ [release.id]: { sends: true, party: null } }} />);
+    expect(document.querySelector('[data-approves-version]')!.textContent).toBe('Ticking records your permission to send version 2. You send it; PromptMaster sends nothing.');
+  });
+});

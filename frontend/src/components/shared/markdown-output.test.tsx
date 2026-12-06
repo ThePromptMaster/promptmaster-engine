@@ -47,3 +47,11 @@ describe('images (the client\'s call, 4 Nov: mail is about to reach prompts)', (
   });
 });
 
+
+describe('a line on its own line (L-447, the client\'s Larch)', () => {
+  it('four lines draw as four lines', () => {
+    const { container } = render(<MarkdownOutput content={'DRAFT: Internal equipment note, record LW-24\nJob LW-24 needs 16 clamps.\nOn hand: 12 bench clamps and 2 portable clamps, 14 in total.\nShortfall: 2 more clamps are needed to cover the job.'} />);
+    expect(container.querySelectorAll('p').length).toBe(1);
+    expect(container.querySelectorAll('p br').length).toBe(3);
+  });
+});

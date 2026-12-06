@@ -35,7 +35,7 @@ import { versionHref, withVersionLinks } from '@/lib/workflow/version-refs';
 import { recordFlags } from '@/lib/workflow/record-flags';
 import { factValues } from '@/lib/workflow/fact-values';
 import { replacedClause } from '@/lib/workflow/facts';
-import { decisionsPending } from '@/lib/workflow/pending-decisions';
+import { decisionsPending, type PendingDecision } from '@/lib/workflow/pending-decisions';
 import { formatManuscript } from '@/lib/workflow/digest';
 import { isProposed, parseItems, primaryArtifactKind, rendererHoldsItems, statusOption, itemSchemaFor } from '@/lib/workflow/stage-artifact';
 import { STAMP_NOTE, stampFor } from '@/lib/workflow/version-stamp';
@@ -55,6 +55,8 @@ export interface ExportBundle {
   stages: Record<string, { artifact: Artifact | null; versions: ArtifactVersion[]; latest_version?: number }>;
   /** Stored evaluations, keyed by the version they scored. */
   evaluations: Record<string, Evaluation>;
+  /** The app's address ("https://…"): version links are full addresses a copy or a file opens from (L-449). */
+  origin?: string;
 }
 
 /**
@@ -167,6 +169,23 @@ export function rowsAsMarkdown(stage: StageDefinition, content: string | null | 
   ].join('\n');
 }
 
+/**
+ * An assessment as a table to read, not the JSON it is stored as (15 Nov, Sean: "summarize, and export the
+ * full list"). Best first, everyone in it. Null for any other stage, or one with no scale yet.
+ */
+export function assessmentAsMarkdown(stage: Pick<StageDefinition, 'renderer'>, content: string | null | undefined): string | null {
+  const assessed = stage.renderer === 'assess' && content ? parseAssessment(content) : null;
+  if (!assessed?.scale) return null;
+  const cell = (v: unknown) => String(v ?? '').replace(/\r?\n+/g, ' ').replace(/\|/g, '\\|').trim();
+  return [
+    `${assessed.items.length} assessed.`,
+    '',
+    '| Assessed | Verdict | Why | Gaps |',
+    '|---|---|---|---|',
+    ...sortByVerdict(assessed.scale, assessed.items).map((i) => `| ${cell(i.subject)} | ${cell(i.verdict)} | ${cell(i.rationale)} | ${cell(i.gaps)} |`),
+  ].join('\n');
+}
+
 /** A saved text for its reader: no notes about the revision (28 Oct) unless asked for; a list stage's JSON as stored. */
 function readerBody(project: Project, raw: string): string {
   return /^\s*[{[]/.test(raw) ? raw : withoutSourcesList(forReader(raw, asksForChangeLog(project), asksForReviewNote(project)));
@@ -219,18 +238,33 @@ function flagLines(text: string, pending: ReturnType<typeof pendingIn>, project:
   return recordFlags(text, pending, brief).flatMap((f) => [`**${f.slice(0, 5)}**${f.slice(5)}`, '']);
 }
 
+/**
+ * The approvals still waiting on stages the document does not print, as one line under its status (L-448, the
+ * client's Bay Fern: Final draft review v2 approved while Count v3 waited for its confirmation, and the
+ * handoff said nothing of it). Only stages with a version; a decline is said as one. Empty when nothing waits.
+ */
+export function pendingElsewhereLine(pending: readonly PendingDecision[], printed: ReadonlySet<string>): string {
+  const items = pending.filter((p) => p.current > 0 && !printed.has(p.stage)).map((p) => {
+    const quote = p.approval.trim().replace(/\s+/g, ' ');
+    if (p.declined_on) return `${p.stage} v${p.declined_on} declined${p.declined_by ? ` by ${p.declined_by}` : ''}`;
+    const whose = p.approver ? `${p.approver}'s approval` : 'your approval';
+    return `${p.stage} v${p.current}, ${whose}${quote ? ` ("${quote.length > 160 ? `${quote.slice(0, 157)}…` : quote}")` : ''}`;
+  });
+  return items.length ? `**Still awaiting on other stages:** ${items.join('; ')}.` : '';
+}
+
 /** The shown text with its "… decision pending." read as the decision on record, when made on it (L-364). */
 function decidedText(bundle: Pick<ExportBundle, 'project' | 'stages'> & Partial<Pick<ExportBundle, 'events'>>, stage: StageDefinition, shown: ArtifactVersion | null | undefined, content: string): string {
   return withRecordedDecision(content, { stage, versions: bundle.stages[stage.id]?.versions ?? [], shown, project: bundle.project, declines: declinesIn(bundle) });
 }
 
 /** The text with each other record's "vN" a link to that saved version, and "(now vM)" when newer (L-381). */
-function linkedText(bundle: Pick<ExportBundle, 'project' | 'template' | 'stages'>, stageId: string, text: string): string {
+function linkedText(bundle: Pick<ExportBundle, 'project' | 'template' | 'stages' | 'origin'>, stageId: string, text: string): string {
   const current = Object.fromEntries(bundle.template.stages.flatMap((s) => {
     const n = bundle.stages[s.id]?.versions.at(-1)?.version_number;
     return n ? [[s.id, n]] : [];
   }));
-  return withVersionLinks(text, { projectId: bundle.project.id, template: bundle.template, current, ownStageId: stageId });
+  return withVersionLinks(text, { projectId: bundle.project.id, template: bundle.template, current, ownStageId: stageId, origin: bundle.origin });
 }
 
 /** The stage waits for a recheck in the state the bundle carries (L-378): the reason it was reopened, or false. */
@@ -262,7 +296,7 @@ function recordSetMarkdown(bundle: ExportBundle, records: readonly StageDefiniti
   for (const stage of records) {
     const status = statuses[stage.id];
     const shown = head(stages[stage.id]?.versions);
-    const rows = rowsAsMarkdown(stage, shown?.content);
+    const rows = rowsAsMarkdown(stage, shown?.content) ?? assessmentAsMarkdown(stage, shown?.content);
     const body = rows ?? readerBody(project, linkedText(bundle, stage.id, decidedText(bundle, stage, shown, shown?.content ?? ''))).trim();
     if (body) written += 1;
     parts.push(`## ${stage.label}`, '', `_${status.line}_`, '', ...flagLines(body, pending, project), body ? nestHeadings(body) : '_Not written yet._', '');
@@ -276,17 +310,18 @@ function recordSetMarkdown(bundle: ExportBundle, records: readonly StageDefiniti
     // Each version a link to the saved version itself (L-381): the current one, and the one approved.
     ...records.map((s) => {
       const st = statuses[s.id];
-      const current = st.current ? `[v${st.current}](${versionHref(project.id, s.id, st.current)})` : 'not written yet';
-      const approved = st.approvedOn && st.approvedOn !== st.current ? ` ([open v${st.approvedOn}](${versionHref(project.id, s.id, st.approvedOn)}))` : '';
+      const current = st.current ? `[v${st.current}](${versionHref(project.id, s.id, st.current, bundle.origin)})` : 'not written yet';
+      const approved = st.approvedOn && st.approvedOn !== st.current ? ` ([open v${st.approvedOn}](${versionHref(project.id, s.id, st.approvedOn, bundle.origin)}))` : '';
       return `| ${cell(s.label)} | ${current} | ${cell(st.approval || '—')}${approved} | ${recordReady(st) ? 'Ready' : st.stale ? 'Not yet: outdated' : 'Not yet: awaiting approval'} |`;
     }),
   ];
   const all = parts.join('\n');
   const cited = sourcesSection(all, project.sources);
+  const elsewhere = pendingElsewhereLine(pending, new Set(records.map((r) => r.label)));
   return `# ${project.title || 'Untitled project'}
 
 ${table.join('\n')}
-
+${elsewhere ? `\n${elsewhere}\n` : ''}
 ${all.trim()}
 ${cited ? `\n${cited}` : ''}${carriedSection(bundle)}`;
 }
@@ -307,7 +342,7 @@ export function chosenStageDocument(bundle: ExportBundle, stageId: string): stri
   const shown = head(versions);
   if (!shown?.content.trim()) return null;
   const status = recordStatus(stage, versions, project, declinesIn(bundle), isStaleIn(bundle, stageId), stages[stageId]?.latest_version, byUserIn(bundle));
-  const body = rowsAsMarkdown(stage, shown.content) ?? readerBody(project, decidedText(bundle, stage, shown, shown.content));
+  const body = rowsAsMarkdown(stage, shown.content) ?? assessmentAsMarkdown(stage, shown.content) ?? readerBody(project, decidedText(bundle, stage, shown, shown.content));
   return `# ${project.title || 'Untitled project'}\n\n## ${stage.label}\n\n${status.kind !== 'none' || status.stale ? `_${status.line}_\n\n` : ''}${body.trim()}\n`;
 }
 
@@ -332,10 +367,12 @@ export function toManuscriptMarkdown(bundle: ExportBundle): string {
   // Every renderer: a table or a manuscript that is out of date says so too (L-429).
   const status = recordStatus(doc.stage, stages[doc.stage.id]?.versions ?? [], project, declinesIn(bundle), isStaleIn(bundle, doc.stage.id), stages[doc.stage.id]?.latest_version, byUserIn(bundle));
   const line = status && (status.kind !== 'none' || status.stale) ? `_${status.line}_\n\n` : '';
-  const flags = /^\s*[{[]/.test(raw) ? [] : flagLines(body, pendingIn(bundle), project);
+  const pending = pendingIn(bundle);
+  const flags = /^\s*[{[]/.test(raw) ? [] : flagLines(body, pending, project);
+  const elsewhere = pendingElsewhereLine(pending, new Set([doc.stage.label]));
   return `# ${project.title || 'Untitled project'}
 
-${line}${flags.length ? `${flags.join('\n')}\n` : ''}${body.trim()}
+${line}${elsewhere ? `${elsewhere}\n\n` : ''}${flags.length ? `${flags.join('\n')}\n` : ''}${body.trim()}
 ${cited ? `\n${cited}` : ''}${carriedSection(bundle)}`;
 }
 
@@ -486,19 +523,9 @@ export function toMarkdown(bundle: ExportBundle): string {
       continue;
     }
 
-    // An assessment is a table to read, not the JSON it is stored as (15 Nov,
-    // Sean: "summarize, and export the full list"). Best first, everyone in it.
-    const assessed = stage.renderer === 'assess' ? parseAssessment(current.content) : null;
-    if (assessed?.scale) {
-      const cell = (v: unknown) => String(v ?? '').replace(/\r?\n+/g, ' ').replace(/\|/g, '\\|').trim();
-      lines.push(
-        `${assessed.items.length} assessed.`,
-        '',
-        '| Assessed | Verdict | Why | Gaps |',
-        '|---|---|---|---|',
-        ...sortByVerdict(assessed.scale, assessed.items).map((i) => `| ${cell(i.subject)} | ${cell(i.verdict)} | ${cell(i.rationale)} | ${cell(i.gaps)} |`),
-        ''
-      );
+    const assessed = assessmentAsMarkdown(stage, current.content);
+    if (assessed) {
+      lines.push(assessed, '');
     } else {
       lines.push(rowsAsMarkdown(stage, current.content) ?? decidedText(bundle, stage, current, current.content).trim(), '');
     }
