@@ -153,3 +153,34 @@ describe('findings are applied as the stage thinks (26 Nov hand pass: Compare wa
     expect(sent).toEqual(['analyst', 'architect']);
   });
 });
+
+// 6 Dec, a client's Larch Workshop (L-451, L-452): applying the Objective check's findings sent the
+// Objective text alone, and v2 said "The draft's wording is not supplied here."
+describe('a revision reads what the stage writer read', () => {
+  const draft = 'DRAFT: Internal equipment note, record LW-24\nJob LW-24 needs 16 clamps.\nOn hand: 12 bench clamps and 2 portable clamps, 14 in total.\nShortfall: 2 more clamps are needed to cover the job.';
+  const digest = {
+    objective: 'Larch Workshop',
+    audience: '',
+    manuscript: 'chapter text that travels apart',
+    prior_stages: [{ stage_id: 'final_equipment_note', label: "Final equipment note (the user's first draft, written before this workflow began and carried into it — the existing draft to build on)", summary: '', text: draft, version: 1 }],
+  } as never;
+
+  it('sends the digest without the chapters, and names the stage it revises', async () => {
+    vi.mocked(api.applyRecommendations).mockClear();
+    vi.mocked(api.applyRecommendations).mockResolvedValueOnce({ content: 'revised', instruction: 'block', finish_reason: 'stop' } as never);
+    await reviseWithFindings({ project, content: '## Objective\n\nStarting point: the draft.', findings, source: 's', stageLabel: 'Objective and success', digest });
+    const req = vi.mocked(api.applyRecommendations).mock.calls[0][0];
+    expect(req.digest?.prior_stages[0].text).toBe(draft);
+    expect(req.digest?.manuscript).toBe('');
+    expect(req.inputs.writing_stage).toBe('Objective and success');
+  });
+
+  it('sends no digest when nothing came before', async () => {
+    vi.mocked(api.applyRecommendations).mockClear();
+    vi.mocked(api.applyRecommendations).mockResolvedValueOnce({ content: 'revised', instruction: 'block', finish_reason: 'stop' } as never);
+    await reviseWithFindings({ project, content: 'Text.', findings, source: 's', digest: { objective: 'o', audience: '', prior_stages: [] } as never });
+    const req = vi.mocked(api.applyRecommendations).mock.calls[0][0];
+    expect(req.digest).toBeUndefined();
+    expect(req.inputs.writing_stage).toBeUndefined();
+  });
+});

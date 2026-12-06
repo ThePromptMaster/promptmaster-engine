@@ -223,6 +223,9 @@ class PMInput(BaseModel):
     approvals: list[UserApproval] = Field(default_factory=list, max_length=60)
     # 28 Nov (L-346): the decisions still to be made, so no writer states one as made.
     decisions_pending: list[PendingDecision] = Field(default_factory=list, max_length=20)
+    #: The stage this request writes or revises, by label; "" for a check, the chat or anything else
+    #: (6 Dec, L-451). Only that stage's record states its own pending approval.
+    writing_stage: str = Field(default="", max_length=300)
     mode: ModeType = Field(..., description="Selected operational mode")
     # Custom mode fields (only used when mode == 'custom')
     custom_name: str = Field(default="", max_length=MAX_SHORT_TEXT_CHARS, description="Custom mode persona name")

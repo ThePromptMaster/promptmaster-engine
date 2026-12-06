@@ -13,7 +13,8 @@ import uuid
 from .limits import whole_document_block
 from .conversation import _shared_system
 from .llm_client import OpenRouterClient
-from .schemas import AuditFinding, Iteration, PMInput
+from .saved_documents import format_prior_documents
+from .schemas import AuditFinding, Iteration, PMInput, StageDigest
 from .session_context import format_session_history
 from .project_context import context_block
 from .reader_text import READER_TEXT_RULE, USER_NOTE_MARKER, USER_NOTE_RULE, WRITING_RULES
@@ -133,6 +134,23 @@ def _format_findings_block(findings: list[AuditFinding]) -> str:
     return "\n".join(lines)
 
 
+EARLIER_WORK_HEADER = (
+    "THE WORK BEFORE THIS STAGE, as this stage's writer saw it. Read-only: revise only the previous output "
+    "below. What these documents hold was supplied, so never write that it is missing, not supplied or not "
+    "available here; build on it."
+)
+
+
+def earlier_work_block(digest: StageDigest) -> str:
+    """The earlier stages' saved documents for a revision (6 Dec, L-452).
+
+    A client's Larch Workshop: a first draft carried into the workflow sat in the
+    Objective writer's digest, but applying the Objective check's findings sent only
+    the Objective text, and the revision wrote "The draft's wording is not supplied
+    here." The reviser now reads what the writer read."""
+    return f"{EARLIER_WORK_HEADER}\n\n{format_prior_documents(digest)}"
+
+
 def build_apply_audit_prompt(
     inputs: PMInput,
     source_iteration: Iteration,
@@ -140,6 +158,7 @@ def build_apply_audit_prompt(
     iterations: list[Iteration],
     whole_text: str = "",
     stage_notes: bool = False,
+    digest: StageDigest | None = None,
 ) -> tuple[str, str]:
     """Build (system, user) prompts for the apply-audit LLM call.
 
@@ -156,6 +175,7 @@ def build_apply_audit_prompt(
         f"Output format: {inputs.output_format or '(none)'}\n\n"
         + (f"{context_block(inputs)}\n\n" if context_block(inputs) else "")
         + (f"{whole_document_block(whole_text)}\n\n" if whole_text.strip() else "")
+        + (f"{earlier_work_block(digest)}\n\n" if digest and digest.prior_stages else "")
         + f"PREVIOUS OUTPUT (revise this — do not repeat verbatim):\n"
         f"{source_iteration.output}\n\n"
         f"FINDINGS TO ADDRESS:\n{findings_block}\n\n"

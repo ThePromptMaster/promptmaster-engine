@@ -271,3 +271,41 @@ def test_a_declined_decision_is_written_as_declined():
     assert 'DECLINED on v3 by Investment committee: "No headroom". Write it as declined, never as approved, recommended or pending.' in block
     assert "An approval given on v1 stays on v1 only." in block
     assert "Unless a line says DECLINED" in block
+
+
+# 6 Dec, a client's Larch Workshop (L-451): every writer was told to write "Approval pending." where the
+# record states the decision, and Objective and success v1 said "Approval of the final note is pending."
+LARCH_PENDING = {"stage": "Final equipment note", "approval": "I approve this note as finished", "current": 1}
+
+
+def test_only_the_stage_that_holds_an_approval_states_it():
+    from promptmaster.project_context import context_block
+    from promptmaster.schemas import PMInput
+
+    def block(writing: str) -> str:
+        return context_block(PMInput(objective="Larch Workshop", mode="architect", writing_stage=writing, decisions_pending=[LARCH_PENDING]))
+
+    elsewhere = block("Objective and success")
+    assert '- Final equipment note: "I approve this note as finished" — not given for its current text.' in elsewhere
+    assert "Leave it out here: never write it as given, decided or pending" in elsewhere
+    assert "never make it a requirement, a success test, a step or a task of this stage" in elsewhere
+    assert "Approval pending" not in elsewhere
+
+    own = block("final  equipment NOTE")
+    assert 'write "Approval pending."' in own
+    assert "Leave it out here" not in own
+    assert "Only Final equipment note's own text states this" not in own
+
+    # A check or the chat does not write a stage: told whose text states it.
+    unknown = block("")
+    assert 'write "Approval pending."' in unknown
+    assert "Only Final equipment note's own text states this; any other stage's text leaves it out" in unknown
+
+
+def test_a_decline_elsewhere_is_left_out_too():
+    from promptmaster.project_context import context_block
+    from promptmaster.schemas import PMInput
+
+    block = context_block(PMInput(objective="Larch", mode="architect", writing_stage="Objective and success", decisions_pending=[{**LARCH_PENDING, "declined_on": 1, "declined_by": "you"}]))
+    assert "— DECLINED on v1. It belongs to Final equipment note" in block
+    assert "Write it as declined" not in block

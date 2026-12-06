@@ -77,3 +77,12 @@ describe('every stage may search the web while the switch is on (22 Oct)', () =>
     expect(generationRequest(project('off'), RESEARCH_V1, state, {}, target, '').web_access).toBe('off');
   });
 });
+
+describe('a stage request names the stage it writes (6 Dec, L-451)', () => {
+  it('so only that stage states its own pending approval', () => {
+    const project = { objective: 'o', audience: 'a', constraints: '', mode: 'architect', model: 'm', web_access: 'off' } as never;
+    const target = RESEARCH_V1.stages[0];
+    const req = generationRequest(project, RESEARCH_V1, initialState(RESEARCH_V1), {}, target, '');
+    expect(req.inputs.writing_stage).toBe(target.label);
+  });
+});

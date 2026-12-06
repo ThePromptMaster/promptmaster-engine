@@ -18,7 +18,7 @@ import type { NewVersion } from '@/lib/supabase/versions';
 import { generationContent, inputsFrom } from '@/lib/workflow/stage-requests';
 import { itemSchemaFor, parseItems, saysNotReproduced, serializeItems, type StageItem, type StageItemSchema } from '@/lib/workflow/stage-artifact';
 import type { StageDefinition } from '@/lib/workflow/types';
-import type { AuditFinding, GenerateStageArtifactRequest, PMInput } from '@/types';
+import type { AuditFinding, GenerateStageArtifactRequest, PMInput, StageDigestRequest } from '@/types';
 import type { Project } from '@/types/project';
 import { keepFound, webAccessOf, withWebLine, type WebFound } from '@/lib/workflow/web-found';
 import { headingOutline, joinParts, needsParts, partInstruction, partThatReads, splitIntoParts } from '@/lib/workflow/long-prose';
@@ -119,6 +119,12 @@ export function carryUserFields(before: readonly StageItem[], after: StageItem[]
   });
 }
 
+/** The earlier stages a revision reads, without the chapters (sent apart, as `whole_text`), or undefined when there are none. */
+export function earlierWork(digest: StageDigestRequest | undefined): StageDigestRequest | undefined {
+  if (!digest?.prior_stages?.length) return undefined;
+  return { ...digest, manuscript: '' };
+}
+
 /** Revise `content` against `findings`. One model call; nothing is saved. */
 export async function reviseWithFindings(args: {
   project: Project;
@@ -133,9 +139,18 @@ export async function reviseWithFindings(args: {
   agentRunId?: string | null;
   /** The stage's way of thinking (`modeForStage`); the project's when absent (26 Nov). */
   mode?: PMInput['mode'];
+  /** The stage revised, by label: only it states its own pending approval (6 Dec, L-451). */
+  stageLabel?: string;
+  /**
+   * The stage's digest, as its writer is given it (6 Dec, L-452, a client's Larch Workshop): the
+   * revision of Objective never saw the carried first draft and wrote "The draft's wording is not
+   * supplied here." Its prior documents are shown read-only; the chapters are not sent.
+   */
+  digest?: StageDigestRequest;
 }): Promise<PendingRevision> {
   const { project, content, findings, source, signal, table } = args;
-  const inputs = { ...inputsFrom(project), ...(args.mode ? { mode: args.mode } : {}) };
+  const inputs = { ...inputsFrom(project), ...(args.mode ? { mode: args.mode } : {}), ...(args.stageLabel ? { writing_stage: args.stageLabel } : {}) };
+  const digest = earlierWork(args.digest);
   const where = { stageId: args.stageId ?? table?.stage.id ?? null, agentRunId: args.agentRunId ?? null };
   if (table) {
     const instruction = findingsInstruction(findings);
@@ -161,9 +176,9 @@ export async function reviseWithFindings(args: {
   }
   // A table must never reach the prose revision: what comes back is not rows.
   if (parseItems(content)) throw new Error('This stage is a table and cannot be revised as text');
-  if (needsParts(content)) return reviseInParts({ project, content, findings, source, signal, where, inputs });
+  if (needsParts(content)) return reviseInParts({ project, content, findings, source, signal, where, inputs, digest });
   const res = await api.applyRecommendations(
-    { inputs, content, findings, model: project.model, web_access: webAccessOf(project) },
+    { inputs, content, findings, model: project.model, web_access: webAccessOf(project), ...(digest ? { digest } : {}) },
     signal
   );
   const web = await keepFound(project, res, where);
@@ -202,8 +217,9 @@ async function reviseInParts(args: {
   signal?: AbortSignal;
   where: { stageId: string | null; agentRunId: string | null };
   inputs: PMInput;
+  digest?: StageDigestRequest;
 }): Promise<PendingRevision> {
-  const { project, content, findings, source, signal, where, inputs } = args;
+  const { project, content, findings, source, signal, where, inputs, digest } = args;
   const chunks = splitIntoParts(content);
   const outline = headingOutline(content);
   const results: { text: string; kept: boolean; instruction: string; web: WebFound | null; note: string }[] = new Array(chunks.length);
@@ -213,7 +229,7 @@ async function reviseInParts(args: {
   const revisePart = async (i: number, whole = '') => {
     const scope: AuditFinding = { id: 'part', category: 'Scope', summary: `Part ${i + 1} of ${chunks.length}`, suggested_change: partInstruction(i, chunks.length, outline).trim() };
     const res = await api.applyRecommendations(
-      { inputs, content: chunks[i], findings: [...findings, scope], model: project.model, web_access: i === first ? webAccessOf(project) : 'off', ...(whole ? { whole_text: whole } : {}) },
+      { inputs, content: chunks[i], findings: [...findings, scope], model: project.model, web_access: i === first ? webAccessOf(project) : 'off', ...(whole ? { whole_text: whole } : {}), ...(digest ? { digest } : {}) },
       signal
     );
     const web = i === first ? await keepFound(project, res, where) : null;
