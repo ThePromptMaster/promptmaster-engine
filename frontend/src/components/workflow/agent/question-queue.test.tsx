@@ -130,9 +130,24 @@ describe('an approval in the queue while an older version of its stage is open (
     const entry = { key: 'k', items: [item] };
     const onAnswer = vi.fn();
     const open = vi.fn();
-    render(<QuestionQueue entries={[entry] as never} onAnswer={onAnswer} viewing={{ stageId: 's', shown: 1, current: 2, open }} />);
+    render(<QuestionQueue entries={[entry] as never} onAnswer={onAnswer} blockedFor={(id) => (id === 's' ? { label: 'You are reading v1. Open v2 to approve it', open } : null)} />);
     expect(screen.queryByRole('button', { name: /^Approve$/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Open v2/ }));
+    expect(open).toHaveBeenCalled();
+    expect(onAnswer).not.toHaveBeenCalled();
+  });
+});
+
+describe('an approval in the queue for a stage not on screen, or awaiting its recheck (L-437)', () => {
+  it('takes the reviewer there and records nothing', async () => {
+    const { render, screen, fireEvent } = await import('@testing-library/react');
+    const { QuestionQueue } = await import('./question-queue');
+    const item = { id: 'approval:count:c', kind: 'approval', stageId: 'count', stageLabel: 'Count', text: 'I confirm these counts match what I supplied.', criterionId: 'count.approved', holdsUp: [] };
+    const onAnswer = vi.fn();
+    const open = vi.fn();
+    render(<QuestionQueue entries={[{ key: 'k', items: [item] }] as never} onAnswer={onAnswer} blockedFor={() => ({ label: 'Open Count v3 to approve it', open })} />);
+    expect(screen.queryByRole('button', { name: /^Approve$/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Open Count v3 to approve it' }));
     expect(open).toHaveBeenCalled();
     expect(onAnswer).not.toHaveBeenCalled();
   });

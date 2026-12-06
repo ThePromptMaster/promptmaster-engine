@@ -94,6 +94,14 @@ interface Props {
   viewingVersion?: number;
   /** Opens the current version, from the button that replaces an approval while an earlier one is read. */
   onOpenCurrent?: () => void;
+  /**
+   * Set while the stage waits for its recheck after a change (L-437, a client's Maple library move: the box
+   * stayed enabled on v2, which still listed the boxes the change had swapped): why, in plain words.
+   * Nothing is approved until the version is updated and checked.
+   */
+  staleReason?: string | null;
+  /** Rechecks the stage now, from the note that replaces its approval. */
+  onRecheck?: () => void;
 }
 
 /**
@@ -190,6 +198,8 @@ function ApprovalChanges({ v, byGo = false, criterionId }: { v: ApprovedVersion;
 export function ExitCriteriaChecklist({
   viewingVersion,
   onOpenCurrent,
+  staleReason = null,
+  onRecheck,
   criteria,
   manualIds = new Set(),
   onToggleManual,
@@ -245,7 +255,10 @@ export function ExitCriteriaChecklist({
   // An earlier version is on screen: nothing is approved from here until the current one is opened (L-410,
   // a client's Oak Hall, Maple Room and Birch Studio: the box said it would approve v4 while v3 was read).
   const viewingOlder = viewingVersion !== undefined && headVersion !== undefined && viewingVersion !== headVersion;
-  const locked = readOnly || viewingOlder;
+  // A stage waiting for its recheck is not approved as it stands (L-437): its text may say what the change replaced.
+  const awaitingRecheck = staleReason !== null && staleReason !== undefined;
+  const blocked = viewingOlder || awaitingRecheck;
+  const locked = readOnly || blocked;
 
   const row = ({ c, manual }: { c: CriterionResult; manual: boolean }) => {
     const Row = manual ? 'label' : 'div';
@@ -358,7 +371,7 @@ export function ExitCriteriaChecklist({
             {/* Also on a re-approval (28 Nov, Northline: approved v3, now v5): the new text can be declined. */}
             {/* On the stage being worked too (L-377, 29 Nov, Sean's Copper Fern: "I had to uncheck the earlier
                 approval before ticking it again"): one press approves the version now current. */}
-            {manual && olderApprovals[c.id] && (locked ? (reapprovable && !viewingOlder) : !c.satisfied) && !c.declined && c.authority !== 'delegable' && declining !== c.id && (
+            {manual && olderApprovals[c.id] && (locked ? (reapprovable && !blocked) : !c.satisfied) && !c.declined && c.authority !== 'delegable' && declining !== c.id && (
               <button
                 type="button"
                 data-reapprove-now
@@ -372,7 +385,7 @@ export function ExitCriteriaChecklist({
                 {t('cl.approveVersion', { version: olderApprovals[c.id].current })}
               </button>
             )}
-            {manual && (!c.satisfied || olderApprovals[c.id]) && !c.declined && (!locked || ((reapprovable && !viewingOlder) && olderApprovals[c.id])) && onDecline && c.authority !== 'delegable' && declining !== c.id && (
+            {manual && (!c.satisfied || olderApprovals[c.id]) && !c.declined && (!locked || ((reapprovable && !blocked) && olderApprovals[c.id])) && onDecline && c.authority !== 'delegable' && declining !== c.id && (
               <button
                 type="button"
                 data-decline
@@ -426,6 +439,23 @@ export function ExitCriteriaChecklist({
                 {t('cl.openToApprove', { shown: viewingVersion!, n: headVersion! })}
               </button>
             )}
+            {manual && (!c.satisfied || olderApprovals[c.id]) && awaitingRecheck && !viewingOlder && !c.declined && (
+              <span data-awaiting-recheck className="mt-1 block text-label leading-snug text-[var(--on-surface-variant)]">
+                {staleReason?.trim()
+                  ? t('ap.awaitingRecheckWhy', { n: headVersion ?? 0, reason: staleReason.trim().replace(/\.$/, '') })
+                  : t('ap.awaitingRecheck', { n: headVersion ?? 0 })}
+                {onRecheck && (
+                  <button
+                    type="button"
+                    data-recheck-now
+                    onClick={(e) => { e.preventDefault(); onRecheck(); }}
+                    className="ms-2 rounded-lg bg-[var(--surface-container-high)] px-2.5 py-1 text-label text-[var(--pm-primary)] hover:bg-[var(--surface-container-highest)]"
+                  >
+                    {t('ws.recheckNow')}
+                  </button>
+                )}
+              </span>
+            )}
           </span>
         </Row>
         {offer && (offer.loading || choosing) && (
@@ -448,7 +478,7 @@ export function ExitCriteriaChecklist({
             )}
           </div>
         )}
-        {askingWhy === c.id && (
+        {askingWhy === c.id && !locked && (
           <div data-major-open className="ms-6 mt-2 rounded-lg bg-[var(--surface-container)] px-3 py-2">
             <p className="text-label text-[var(--on-surface)]">
               {t('cl.majorOpen', { list: openMajors.slice(0, 3).map((r) => `${r.id}: "${r.text}"`).join('; ') })}
@@ -487,6 +517,7 @@ export function ExitCriteriaChecklist({
               <>
                 <p className="text-label text-[var(--on-surface)]">{t('cl.heldByCheck', { n: held.version, says: held.says ?? '' })}</p>
                 <div className="mt-2 flex items-center gap-3">
+                  {!locked && (
                   <button
                     type="button"
                     data-approve-over-check
@@ -499,6 +530,7 @@ export function ExitCriteriaChecklist({
                   >
                     {t('cl.approveOverCheck')}
                   </button>
+                  )}
                   <button type="button" onClick={(e) => { e.preventDefault(); onDismissHeld?.(); }} className="text-label text-[var(--on-surface-variant)]">
                     {t('cl.fixFirst')}
                   </button>

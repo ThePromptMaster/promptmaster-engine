@@ -227,6 +227,7 @@ import { createClient as createBrowserClient } from '@/lib/supabase/client';
 import { changeOutcomes } from '@/lib/workflow/change-outcomes';
 import { changeSummary, decisionStillAwaited } from '@/lib/workflow/change-summary';
 import { plainReason } from '@/lib/workflow/plain-reason';
+import { approvalBlocker, approvalBlockLabel, type ApprovalBlock } from '@/lib/workflow/approval-on-screen';
 
 interface Props {
   project: Project;
@@ -890,6 +891,33 @@ export function WorkflowWorkspace({
     const shown = stageVersionList.find((v) => v.id === activeVersionId);
     return shown && headVersion && shown.id !== headVersion.id ? { shown: shown.version_number, current: headVersion.version_number } : null;
   }, [stageVersionList, activeVersionId, headVersion]);
+  // What an approval asked for anywhere would be given from (L-437): the version on screen must be the one
+  // it records, and a stage waiting for its recheck is approved only once its text is updated and checked.
+  const onScreen = useMemo(
+    () => (stage ? { stageId: stage.id, shown: (stageVersionList.find((v) => v.id === activeVersionId) ?? headVersion)?.version_number ?? null } : null),
+    [stage, stageVersionList, activeVersionId, headVersion]
+  );
+  const approvalBlockFor = useCallback(
+    (where: { stageId?: string; criterionId?: string; versionId?: string }): ApprovalBlock | null => {
+      const sid = where.stageId ?? template.stages.find((s) => s.exit_criteria.some((c) => c.id === where.criterionId))?.id;
+      if (!sid) return null;
+      const st = state.stages[sid];
+      const staleReason = st?.status === 'stale' && project.status !== 'finalized' ? shownCheckText(locale, plainReason(st.stale?.reason)) : null;
+      // The version the approval records: the one a question named (L-363), else the stage's current one.
+      const versions = stageBundles[sid]?.versions ?? [];
+      const current = (where.versionId ? versions.find((v) => v.id === where.versionId) : undefined)?.version_number ?? versions.at(-1)?.version_number ?? 0;
+      return approvalBlocker({ stageId: sid, current, staleReason }, onScreen);
+    },
+    [template, state, project.status, locale, stageBundles, onScreen]
+  );
+  const approvalBlockText = useCallback(
+    (b: ApprovalBlock) =>
+      approvalBlockLabel(b, (id) => {
+        const s = template.stages.find((x) => x.id === id);
+        return s ? stageText(locale, template.key, s, 'label') : id;
+      }, t),
+    [locale, template, t]
+  );
   // The reader and the exports read the version chosen on the page, when it is an earlier one (L-382).
   const selectedForReader = useMemo(() => {
     const chosen = stageVersionList.find((v) => v.id === activeVersionId);
@@ -1500,7 +1528,17 @@ export function WorkflowWorkspace({
       // The stage the approval belongs to. Go's card can ask for one while
       // another stage is on the page, and the tick used to be stamped with the
       // viewed stage's version (12 Nov).
-      const at = onStageId ?? stageId;
+      // A criterion ticked with no stage named belongs to its own stage, not to whichever one is open (L-437).
+      const at = onStageId ?? template.stages.find((s) => s.exit_criteria.some((c) => c.id === id))?.id ?? stageId;
+      // Nothing is approved that is not on screen as the version it records, or that waits for its recheck
+      // (L-437, a client's Maple Annex: Go's pinned "Approve and resume" approved v3 while v2 was read).
+      if (checked) {
+        const block = approvalBlockFor({ stageId: at, versionId });
+        if (block) {
+          setTransitionError(t('ap.notOnScreen', { what: approvalBlockText(block) }));
+          return;
+        }
+      }
       // An approval is given on a version a check has read (L-428, a client's Harbor Lantern: v1 restored as v6
       // and approved on v1's copied check). Ticked on the page with no check of the current version, the
       // check runs first, for a restored version (text written before the facts as they stand); what it
@@ -1573,7 +1611,7 @@ export function WorkflowWorkspace({
         setTransitionError(e instanceof Error && e.message ? t('wsa.notClosedWhy', { message: e.message }) : t('wsa.notClosed'));
       }
     },
-    [project, onPatchProject, template, state, stageId, stage, context, flushProject, stageBundles, appendEvent, appendStageVersion, t, outstanding, checkHeadFirst, closingPayload, stageEvaluation, evaluations]
+    [project, onPatchProject, template, state, stageId, stage, context, flushProject, stageBundles, appendEvent, appendStageVersion, t, outstanding, checkHeadFirst, closingPayload, stageEvaluation, evaluations, approvalBlockFor, approvalBlockText]
   );
 
   // "Routine decisions" (5 Oct). Written through before the event, because the
@@ -2218,6 +2256,17 @@ export function WorkflowWorkspace({
     }
   }, [template, state, context, stageBundles, project, appendStageVersion, appendEvent, go, t, assessFor, stageId, checkHeadFirst, closingPayload]);
 
+  // Where a blocked approval takes the reviewer (L-437): the stage at its current version and its approval,
+  // or, for a stage waiting for its recheck, the recheck itself.
+  const openForApproval = useCallback((b: ApprovalBlock) => {
+    if (b.kind === 'stale') {
+      void continueWork();
+      return;
+    }
+    setActiveVersionId(null);
+    showApproval(b.stageId);
+  }, [continueWork, showApproval]);
+
   /** Stages a change left waiting for an update, by label: the next-step bar and the "Revision applied" note both say it. */
   const awaitingLabels = [...(briefChange?.stageIds ?? []), ...(briefChange?.alsoWaiting ?? [])].map(
     (id) => template.stages.find((s) => s.id === id)?.label ?? id
@@ -2306,8 +2355,13 @@ export function WorkflowWorkspace({
     declineRef.current = declineApproval;
   }, [declineApproval]);
   useEffect(() => {
-    approveRef.current = (criterionId, onStageId, note, versionId) => handleToggleManual(criterionId, true, `Approved at Go's question: ${note}`.slice(0, 300), onStageId, versionId);
-  }, [handleToggleManual]);
+    approveRef.current = async (criterionId, onStageId, note, versionId) => {
+      // A typed "I approve" is held like a press (L-437): said, never recorded, while the version is not on screen.
+      const block = approvalBlockFor({ stageId: onStageId, versionId });
+      if (block) throw new Error(t('ap.notOnScreen', { what: approvalBlockText(block) }));
+      return handleToggleManual(criterionId, true, `Approved at Go's question: ${note}`.slice(0, 300), onStageId, versionId);
+    };
+  }, [handleToggleManual, approvalBlockFor, approvalBlockText, t]);
   // What a decline makes untrue is reopened in code, once per decline (L-347 follow-up): a record that
   // still claims the approval, and, for a reviewer's decline written by the database, the declined
   // record's own "… decision pending".
@@ -2356,6 +2410,9 @@ export function WorkflowWorkspace({
       const criterion = target?.exit_criteria.find((c) => c.id === criterionId);
       const text = decisionText(choice);
       if (!target || !criterion || !text) throw new Error(tr('wserr.noChange'));
+      // Decided only on the version on screen, and never while the stage waits for its recheck (L-437).
+      const block = approvalBlockFor({ stageId: onStageId });
+      if (block) throw new Error(tr('ap.notOnScreen', { what: approvalBlockText(block) }));
       // A typed decision that declines is the decline, never an approval (28 Nov, Sean's Northline:
       // "decline the $62m bid" at the approval was recorded as an approval of the head; L-347).
       if (criterion.check === 'manual' && criterion.authority !== 'delegable' && declinesApproval(text)) {
@@ -2443,7 +2500,7 @@ export function WorkflowWorkspace({
       setRecordedDecision({ stageId: onStageId, criterionId, choice: text, replaces, at: Date.now() });
       await onReload?.();
     },
-    [template, stageBundles, project, goRunId, handleToggleManual, appendEvent, onReload, declineApproval]
+    [template, stageBundles, project, goRunId, handleToggleManual, appendEvent, onReload, declineApproval, approvalBlockFor, approvalBlockText]
   );
   // Read for Go's waiting approval, and for a decision-worded approval on the
   // stage in view; a plain sign-off costs no call.
@@ -2944,7 +3001,12 @@ export function WorkflowWorkspace({
     canAdvance: evaluation.canAdvance && !(isCurrent && !stage.transitions.default_next && blockingElsewhere.length > 0),
     checkSays: isCurrent ? currentCheckSays : null,
     isLast: !stage.transitions.default_next,
-    accepted: evaluation.criteria.some((c) => c.manual) && evaluation.criteria.filter((c) => c.manual).every((c) => c.satisfied),
+    // A declined approval is decided, not accepted (L-440).
+    accepted: evaluation.criteria.some((c) => c.manual) && evaluation.criteria.filter((c) => c.manual).every((c) => c.satisfied && !c.declined),
+    declined: (() => {
+      const d = evaluation.criteria.find((c) => c.manual && c.declined)?.declined;
+      return d ? { version: d.versionNumber, note: d.note } : null;
+    })(),
     nextLabel: nextStage ? stageText(locale, template.key, nextStage, 'short') : null,
     panelStep: isCurrent ? (panelSteps[stage.id] ?? null) : null,
     unmetRequired: evaluation.unmet.filter((c) => c.blocking).map((c) => c.label),
@@ -3797,7 +3859,9 @@ export function WorkflowWorkspace({
           {isCurrent && appendStageVersion && project.status !== 'finalized' && !isQuickAnswer(template) && (
             <GoPanel
               go={go}
-              viewing={viewedOlder && stage ? { stageId: stage.id, ...viewedOlder, open: () => setActiveVersionId(null) } : null}
+              approvalBlock={approvalBlockFor}
+              blockText={approvalBlockText}
+              onOpenForApproval={openForApproval}
               folderChoice={(id) => {
                 const mismatch = project.inherited?.mismatches.find((m) => m.conflict.id === id);
                 return mismatch ? <MismatchChoice mismatch={mismatch} userId={project.user_id} projectId={project.id} onDone={() => onReload?.()} /> : null;
@@ -4276,6 +4340,9 @@ export function WorkflowWorkspace({
               // The version on screen, when it is an earlier one: approving waits for the current one (L-410).
               viewingVersion={viewedOlder?.shown}
               onOpenCurrent={() => setActiveVersionId(null)}
+              // Waiting for its recheck after a change: approved only once updated and checked (L-437).
+              staleReason={viewedState?.status === 'stale' && project.status !== 'finalized' ? shownCheckText(locale, plainReason(viewedState.stale?.reason)) : null}
+              onRecheck={() => void continueWork()}
               openElsewhere={finishHere ? blockingElsewhere.length : 0}
               onTakeBack={project.status === 'finalized' ? undefined : (id) =>
                 void appendEvent({

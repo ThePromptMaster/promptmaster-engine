@@ -114,6 +114,11 @@ export interface NextActionInput {
    * accept box … then scroll to the bottom and dropdown for 'accept'").
    */
   accepted?: boolean;
+  /**
+   * An approval on this stage declined on its current version (L-347), with the decline's note: said as
+   * declined, never as accepted (L-440, a client's Sable Pier: "You accepted it" after a decline).
+   */
+  declined?: { version: number; note: string } | null;
   /** Short label of the stage after this one, for the button. */
   nextLabel: string | null;
   /** The step the stage's own panel is waiting on, if it has one. */
@@ -197,6 +202,18 @@ function chooseAction(input: NextActionInput): StageAction {
   if (input.panelStep?.busy) return { kind: 'none', label: '', reason: tr('na.working') };
   if (input.panelStep) {
     return { kind: 'panel', label: input.panelStep.label, reason: input.panelStep.reason };
+  }
+
+  // Declined on the last stage: finishing now is an override, and the bar says it was declined.
+  if (input.isLast && input.declined && input.hasContent) {
+    const note = input.declined.note.trim().replace(/\.$/, '');
+    return {
+      kind: 'finish',
+      label: tr('na.overrideFinish'),
+      reason: note
+        ? tr('na.declinedFinish', { n: input.declined.version, note })
+        : tr('na.declinedFinishPlain', { n: input.declined.version }),
+    };
   }
 
   // Accepted on the last stage: finishing is what is left, whatever a check

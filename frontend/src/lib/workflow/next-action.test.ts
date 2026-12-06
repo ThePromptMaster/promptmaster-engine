@@ -72,6 +72,16 @@ describe('nextStageAction — one primary action per stage (PM-06)', () => {
     expect(kind({ ...unchecked, accepted: true, draftable: true, hasContent: false })).toBe('draft');
   });
 
+  // L-440, a client's Sable Pier (6 Dec): Final handoff v2 declined, and the bar said "You accepted it".
+  it('says a declined approval was declined, never accepted, and finishing is an override', () => {
+    const declined = { ...base, isLast: true, accepted: false, declined: { version: 2, note: 'Add a separate Condition check stage.' } };
+    const action = nextStageAction(declined);
+    expect(action).toMatchObject({ kind: 'finish', label: 'Override and finish' });
+    expect(action.reason).toBe('You declined v2: Add a separate Condition check stage. Revise it, or finish with a reason.');
+    expect(action.reason).not.toMatch(/accepted/);
+    expect(nextStageAction({ ...declined, declined: { version: 2, note: '' } }).reason).toBe('You declined v2. Revise it, or finish with a reason.');
+  });
+
   it('names the next stage, and calls it an override when required items are open', () => {
     expect(nextStageAction(base).label).toBe('Continue to Audience');
     expect(nextStageAction({ ...base, canAdvance: false }).label).toBe('Override and continue to Audience');

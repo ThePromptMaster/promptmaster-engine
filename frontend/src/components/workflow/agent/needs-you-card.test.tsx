@@ -152,3 +152,26 @@ describe('NeedsYouCard: the approval card links to what changed since the approv
     expect(document.querySelector('[data-go-compare]')).toBeNull();
   });
 });
+
+// L-437, a client's Maple Annex (6 Dec): v2 on screen, v3 current, and "Approve and resume" approved v3.
+describe('NeedsYouCard: an approval that cannot be given from what is on screen', () => {
+  const need = { kind: 'tick_criterion', stageId: 'final_handoff', criterionId: 'final_handoff.approved', label: 'I approve this draft handoff as it stands', authority: 'reserved' } as const;
+
+  it('offers only to open the version it is for, and never acts', () => {
+    const onAction = vi.fn(async () => undefined);
+    const open = vi.fn();
+    render(<NeedsYouCard need={need} stageLabel={(id) => id} onAction={onAction} onDecline={async () => undefined} approvalBlocked={{ label: 'You are reading v2. Open v3 to approve it', open }} />);
+    expect(screen.queryByRole('button', { name: /Approve/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Decline' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'You are reading v2. Open v3 to approve it' }));
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(onAction).not.toHaveBeenCalled();
+  });
+
+  it('says a stage awaiting its recheck is approved only once updated and checked', () => {
+    const open = vi.fn();
+    render(<NeedsYouCard need={need} stageLabel={(id) => id} onAction={async () => undefined} approvalBlocked={{ label: 'v2 is awaiting a recheck: two boxes swapped batches. Approval opens once it is updated and checked.', open }} />);
+    fireEvent.click(screen.getByRole('button', { name: /awaiting a recheck/ }));
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+});

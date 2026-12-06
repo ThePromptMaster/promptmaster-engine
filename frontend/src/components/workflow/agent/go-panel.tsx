@@ -29,6 +29,7 @@ import type { LatestUpdate } from '@/lib/workflow/latest-update';
 import { TransparencyPanel } from './transparency-panel';
 import { doingNow } from '@/lib/agent/doing';
 import { failingChoices } from '@/lib/workflow/decision-options';
+import type { ApprovalBlock } from '@/lib/workflow/approval-on-screen';
 
 /**
  * Go mode (PM-17 … PM-20): the four layers side by side — the stage (where),
@@ -93,7 +94,9 @@ export interface NeedsActions {
 }
 
 export function GoPanel({
-  viewing = null,
+  approvalBlock,
+  blockText,
+  onOpenForApproval,
   folderChoice,
   go,
   stageLabel,
@@ -120,8 +123,15 @@ export function GoPanel({
   recordedDecision = null,
   onDismissRecorded,
 }: {
-  /** An earlier version of a stage on screen (L-410): its approval is given from the current version only. */
-  viewing?: { stageId: string; shown: number; current: number; open: () => void } | null;
+  /**
+   * Why an approval cannot be given from what is on screen (L-410, L-437): an earlier version, another
+   * stage, or a stage waiting for its recheck. Every approval control here reads it, the pinned copy too.
+   */
+  approvalBlock?: (where: { stageId?: string; criterionId?: string }) => ApprovalBlock | null;
+  /** What a blocked control says instead ("Open Final handoff v3 to approve it"). */
+  blockText?: (block: ApprovalBlock) => string;
+  /** Takes the reviewer to the version the approval is for, or rechecks a stage waiting for it. */
+  onOpenForApproval?: (block: ApprovalBlock) => void;
   go: ReturnType<typeof useGoLoop>;
   /**
    * The decision just recorded, said here because the page moves on with Go (L-275; 22 Nov,
@@ -247,6 +257,9 @@ export function GoPanel({
     setRecorded(null);
     await resume();
   };
+  // The approval Go's stop asks for, when it cannot be given from what is on screen (L-437).
+  const tickBlock = need?.kind === 'tick_criterion' ? (approvalBlock?.({ stageId: need.stageId }) ?? null) : null;
+  const blocked = (b: ApprovalBlock | null) => (b ? { label: blockText ? blockText(b) : '', open: () => onOpenForApproval?.(b) } : null);
   const act = async (option?: StuckOption, note?: string) => {
     if (!need) return;
     switch (need.kind) {
@@ -279,6 +292,11 @@ export function GoPanel({
         // The check said a required thing is missing (L-411): fixed first, or approved over it on purpose,
         // with the check's words recorded on the approval.
         if (option === 'fix' && need.checkIncomplete) return go.fixObjective([need.checkIncomplete], need.stageId, { stageCheck: true });
+        // Never given from another version, another stage or a stage awaiting its recheck: taken there instead.
+        if (tickBlock) {
+          onOpenForApproval?.(tickBlock);
+          return;
+        }
         if (option === 'approve_anyway' && need.checkIncomplete) {
           await needsActions?.tick(need.criterionId, `Approved over the check, which said ${need.checkIncomplete}.`, need.stageId);
           await resumeUnlessMoreWaits({ criterionIds: [need.criterionId] }, `“${need.label}”`, () => go.go());
@@ -407,8 +425,10 @@ export function GoPanel({
   // "Approve and resume", when something else still waits and the run stays paused.
   const cardPauses = need?.kind === 'tick_criterion' && Boolean(queue) && stillWaiting(queue!.entries, { criterionIds: [need.criterionId] }).length > 0;
   const dockLabel = (label: string) => (cardPauses && label === t('need.approveResume') ? t('qq.approve') : label);
-  const dockAction: { label: string; option?: StuckOption; acts: boolean } | null =
-    choosesOnCard
+  const dockAction: { label: string; option?: StuckOption; acts: boolean; opens?: () => void } | null =
+    tickBlock
+      ? { label: blocked(tickBlock)!.label, acts: false, opens: blocked(tickBlock)!.open }
+      : choosesOnCard
       ? { label: t('nyc.chooseOnCard'), acts: false }
       : needed && needsActions && !needIsDecidedOnStage(need!) && (needed.options?.[0] || needed.action)
       ? { label: dockLabel(needed.options?.[0]?.label ?? needed.action!), option: needed.options?.[0]?.id, acts: true }
@@ -422,7 +442,7 @@ export function GoPanel({
             {/* On a phone or an iPad the pinned copy is one small button, not a
                 bar over the text (Sean, 10 Oct, emails 6.11 and 8). */}
             <button
-              onClick={() => (dockAction?.acts ? void act(dockAction.option).catch(() => sectionRef.current?.scrollIntoView({ block: 'start' })) : sectionRef.current?.scrollIntoView({ block: 'start' }))}
+              onClick={() => (dockAction?.opens ? dockAction.opens() : dockAction?.acts ? void act(dockAction.option).catch(() => sectionRef.current?.scrollIntoView({ block: 'start' })) : sectionRef.current?.scrollIntoView({ block: 'start' }))}
               className={`pointer-events-auto flex max-w-[80vw] items-center gap-1 rounded-full px-3 py-1.5 text-label shadow-[0_4px_12px_rgba(0,0,0,0.15)] lg:hidden ${
                 waiting ? 'bg-[var(--pm-tertiary)] text-white' : 'bg-[var(--surface-container-highest)] text-[var(--on-surface)]'
               }`}
@@ -439,7 +459,7 @@ export function GoPanel({
               </div>
               {dockAction && (
                 <button
-                  onClick={() => (dockAction.acts ? void act(dockAction.option).catch(() => sectionRef.current?.scrollIntoView({ block: 'start' })) : sectionRef.current?.scrollIntoView({ block: 'start' }))}
+                  onClick={() => (dockAction.opens ? dockAction.opens() : dockAction.acts ? void act(dockAction.option).catch(() => sectionRef.current?.scrollIntoView({ block: 'start' })) : sectionRef.current?.scrollIntoView({ block: 'start' }))}
                   title={dockAction.label}
                   className="min-w-0 max-w-full truncate rounded-lg bg-[var(--pm-primary)] px-3 py-1.5 text-label text-[var(--on-primary)] hover:opacity-90"
                 >
@@ -535,7 +555,7 @@ export function GoPanel({
           {need && (
             <NeedsYouCard
               key={`${need.kind}:${go.run?.id}`} need={need} stageLabel={shownStage} onAction={act} context={needContext}
-              viewingOlder={need.kind === 'tick_criterion' && viewing && viewing.stageId === need.stageId ? viewing : null}
+              approvalBlocked={blocked(tickBlock)}
               onCarryOn={need.kind === 'tick_criterion' && canResume && otherWork?.(need.stageId) ? () => void go.go() : undefined}
               nothingElse={need.kind === 'tick_criterion' && canResume && !otherWork?.(need.stageId)}
               meanwhile={need.kind === 'tick_criterion' ? meanwhileFor?.(need.stageId) ?? null : null}
@@ -622,6 +642,7 @@ export function GoPanel({
               }}
               checkAnswer={go.checkAnswer}
               approvals={approvalsAskedFor(go.run.stop_reason, needContext?.openApprovals, { openChoice: go.run.needs?.kind === 'answer_question' && Boolean(go.run.needs.openChoice) })}
+              tickBlocked={(id) => blocked(approvalBlock?.({ criterionId: id }) ?? null)}
               onTick={
                 needsActions
                   ? async (a) => {
@@ -662,7 +683,7 @@ export function GoPanel({
             </div>
           )}
           {queue && showsQueue({ entries: queue.entries.length, active: go.active, pendingStep: Boolean(go.pendingStep), need: Boolean(need), canResume: canResume || Boolean(recorded) }) && (
-            <QuestionQueue entries={queue.entries} offers={queue.offers} onAnswer={queue.onAnswer} viewing={viewing} />
+            <QuestionQueue entries={queue.entries} offers={queue.offers} onAnswer={queue.onAnswer} blockedFor={(stageId) => blocked(approvalBlock?.({ stageId }) ?? null)} />
           )}
           {/* "Use my mode on every stage" was here; how PromptMaster thinks is now chosen on the stage itself (26 Nov). */}
           <LatestUpdateCard update={latestUpdate} stageName={shownStage} onOpenStage={onOpenStage} />

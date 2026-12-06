@@ -15,7 +15,7 @@ import { DecisionChoices } from './decision-options';
  * Resume is hidden while it shows, so Resume can never re-trip the same stop.
  */
 export function NeedsYouCard({
-  viewingOlder = null,
+  approvalBlocked = null,
   need,
   stageLabel,
   onAction,
@@ -77,10 +77,10 @@ export function NeedsYouCard({
   onAction: (option?: StuckOption, note?: string) => Promise<void>;
   context?: NeedContext;
   /**
-   * An earlier version of the stage this approval is for is on screen (L-410): the card sends the
-   * reviewer to the current version rather than approving one they are not reading.
+   * The approval cannot be given from what is on screen (L-410, L-437): an earlier version, another
+   * stage, or a stage waiting for its recheck. The card takes the reviewer there instead, and records nothing.
    */
-  viewingOlder?: { shown: number; current: number; open: () => void } | null;
+  approvalBlocked?: { label: string; open: () => void } | null;
 }) {
   const t = useT();
   const locale = useLocale();
@@ -193,14 +193,14 @@ export function NeedsYouCard({
           />
         </label>
       )}
-      {need.kind === 'tick_criterion' && viewingOlder ? (
+      {need.kind === 'tick_criterion' && approvalBlocked ? (
         <div className="mt-3 flex flex-wrap items-center gap-3" data-open-current-card>
           <button
             type="button"
-            onClick={viewingOlder.open}
+            onClick={approvalBlocked.open}
             className="rounded-lg bg-[var(--pm-primary)] px-4 py-2 text-title text-[var(--on-primary)]"
           >
-            {t('cl.openToApprove', { shown: viewingOlder.shown, n: viewingOlder.current })}
+            {approvalBlocked.label}
           </button>
         </div>
       ) : options ? (
