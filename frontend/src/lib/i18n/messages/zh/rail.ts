@@ -35,4 +35,11 @@ export const zh: Record<keyof typeof en, string> = {
   'rail.legend.blocked': '受阻——正在等待某项内容',
   'rail.legend.stale': '需重新检查——之前的某项内容已更改',
   'rail.legend.reapprove': '在较早的文本上完成——需要您重新批准',
+  'rail.addStage': '添加阶段',
+  'rail.addStageName': '阶段名称',
+  'rail.addStageAfter': '放在其后',
+  'rail.addStageWork': '它应产出什么（可选）',
+  'rail.addStageSubmit': '添加该阶段',
+  'rail.addStageCancel': '取消',
+  'rail.addStageExists': '已经有名为 {stage} 的阶段。',
 };

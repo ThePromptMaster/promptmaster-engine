@@ -12,6 +12,8 @@
  */
 
 import { ADDED_STAGE_PREFIX } from './digest';
+import type { ProjectFact } from '@/types/project';
+import { currentFacts } from './facts';
 import type { ExitCriterion, StageDefinition, WorkflowEvent, WorkflowTemplate } from './types';
 import { withRestatedApprovalsAsChecks } from './triage-approval';
 import { missingStatedStage } from './stated-stages';
@@ -174,7 +176,7 @@ export function startsNow(template: Pick<WorkflowTemplate, 'stages'>, after: str
  */
 export function cleanStageTitle(raw: string): string {
   let title = raw.replace(/\s+/g, ' ').trim().replace(/^["“'‘]+|["”'’]+$/g, '');
-  const cut = /\s+(?:as\s+(?:a|an|its|the|their)\b|between\b|after\b|before\b|so\b|that\b|which\b|where\b|to\s+(?:the|record|check|verify|confirm)\b|in\s+which\b)|\s*[,;:(—–]/i.exec(title);
+  const cut = /\s+(?:as\s+(?:a|an|its|the|their)\b|(?:immediately|directly|right|just)\s+(?:after|before|between)\b|between\b|after\b|before\b|so\b|that\b|which\b|where\b|to\s+(?:the|record|check|verify|confirm)\b|in\s+which\b)|\s*[,;:(—–]/i.exec(title);
   if (cut && cut.index > 0) title = title.slice(0, cut.index);
   title = title.replace(/(?:\s+(?:separate|clickable|project|saved|new|own))+$/i, '').trim();
   return title;
@@ -201,10 +203,20 @@ export function mayAddStages(template: Pick<WorkflowTemplate, 'key' | 'inquiry' 
   return (template.key === 'research' || Boolean(template.inquiry)) && !template.fixed_stages;
 }
 
-/** "Insert a separate Lender clearance stage after Draft labels", "add a stage for lender clearance". */
-const ASKS_FOR_STAGE = /\b(?:[Ii]nsert|[Aa]dd|[Cc]reate|[Pp]ut in)\s+(?:a\s+|an\s+)?(?:separate\s+|new\s+)?(?:stage\s+(?:for|called|named)\s+["“']?([^"”'.\n]{3,60})|["“']?([A-Z][\w'’ -]{2,60}?)["”']?\s+stage)\b/;
+/** Words a request puts before "stage": "an actual separate project", "exactly one new", "a real workflow" (L-441). */
+const STAGE_ADJ = String.raw`(?:(?:separate|new|real|actual|project|workflow|clickable|saved|own|distinct|additional|extra|dedicated|standalone|actionable|proper),?\s+){0,5}`;
+const STAGE_ART = String.raw`(?:(?:[Ee]xactly\s+)?[Oo]ne\s+|[Aa]\s+single\s+|[Aa]n?\s+|[Tt]he\s+|[Aa]nother\s+)?`;
+/**
+ * "Insert a separate Lender clearance stage after Draft labels", "add a stage for lender clearance", and (a client's
+ * Sable Pier and Alder, 6 Dec) "insert exactly one new stage titled Condition check", "Add an actual separate project
+ * stage titled exactly Condition check", "Insert a real workflow stage with the exact title Label check", "add the
+ * Condition check stage".
+ */
+const ASKS_FOR_STAGE = new RegExp(
+  String.raw`\b(?:[Ii]nsert|[Aa]dd|[Cc]reate|[Pp]ut in)\s+${STAGE_ART}${STAGE_ADJ}(?:stage\s+(?:for|called|named|titled|with\s+the\s+(?:exact\s+)?(?:title|name))\s+(?:exactly\s+)?["“'‘]?([^"”'’.\n]{3,60})|["“'‘]?([A-Z][\w'’ -]{2,60}?)["”'’]?\s+stage)\b`
+);
 /** "Insert Readiness check after Setup plan", "add Lender clearance between Draft labels and Final handoff". */
-const ASKS_FOR_NAMED = /\b(?:[Ii]nsert|[Aa]dd|[Pp]ut in)\s+(?:a\s+|an\s+)?(?:separate\s+|new\s+)?["“']?([A-Z][\w'’ -]{2,40}?)["”']?\s+(?:after|before|between)\s+/;
+const ASKS_FOR_NAMED = /\b(?:[Ii]nsert|[Aa]dd|[Pp]ut in)\s+(?:a\s+|an\s+)?(?:separate\s+|new\s+)?["“']?([A-Z][\w'’ -]{2,40}?)["”']?\s+(?:(?:immediately|directly|right|just)\s+)?(?:after|before|between)\s+/;
 
 /**
  * The stage the user asked, in their own words, to be added to the running project, when the workflow has
@@ -214,6 +226,33 @@ const ASKS_FOR_NAMED = /\b(?:[Ii]nsert|[Aa]dd|[Pp]ut in)\s+(?:a\s+|an\s+)?(?:sep
  */
 export function stageAskedFor(texts: readonly string[], template: Pick<WorkflowTemplate, 'stages'>): string | null {
   return stagePlacementAskedFor(texts, template)?.title ?? null;
+}
+
+/**
+ * The index of the stage a new one goes after, from "between A and B", "after A" or "before B" ("immediately"
+ * and the like allowed), among stages the workflow has; null when the text names none of them.
+ */
+function placementIn(text: string, named: (phrase: string | undefined) => number): number | null {
+  // "between Draft labels and Final handoff" is after Draft labels (L-401, the client's Oak Hall: it was
+  // read as no place at all, and the stage was put after the stage in hand).
+  const betweenAt = named(/\bbetween\s+(?:the\s+)?([^,.;:\n]{2,80}?)\s+and\s+/i.exec(text)?.[1]);
+  if (betweenAt >= 0) return betweenAt;
+  const afterAt = named(/\bafter\s+(?:the\s+)?([^,.;:\n]{2,80})/i.exec(text)?.[1]);
+  if (afterAt >= 0) return afterAt;
+  const beforeAt = named(/\bbefore\s+(?:the\s+)?([^,.;:\n]{2,80})/i.exec(text)?.[1]);
+  return beforeAt > 0 ? beforeAt - 1 : null;
+}
+
+/** Where another of the texts that names the same stage puts it. */
+function placeElsewhere(texts: readonly string[], title: string, named: (phrase: string | undefined) => number): number | null {
+  const want = title.toLowerCase();
+  for (const text of [...texts].reverse()) {
+    const at = text.toLowerCase().indexOf(want);
+    if (at < 0) continue;
+    const place = placementIn(text.slice(at + want.length), named);
+    if (place !== null) return place;
+  }
+  return null;
 }
 
 /**
@@ -244,15 +283,94 @@ export function stagePlacementAskedFor(
     const n = m ? null : ASKS_FOR_NAMED.exec(text);
     const title = cleanStageTitle(m?.[1] ?? m?.[2] ?? n?.[1] ?? '');
     if (!title || have.has(title.toLowerCase()) || /^(?:the|a|an|this|that|new|separate)$/i.test(title)) continue;
-    // "between Draft labels and Final handoff" is after Draft labels (L-401, the client's Oak Hall: it was
-    // read as no place at all, and the stage was put after the stage in hand).
-    const betweenAt = named(/\bbetween\s+(?:the\s+)?([^,.;:\n]{2,80}?)\s+and\s+/i.exec(text)?.[1]);
-    const afterAt = named(/\bafter\s+(?:the\s+)?([^,.;:\n]{2,80})/i.exec(text)?.[1]);
-    const beforeAt = named(/\bbefore\s+(?:the\s+)?([^,.;:\n]{2,80})/i.exec(text)?.[1]);
+    // Where it goes, read from the words after the ask, else anywhere in the text: a decline note says
+    // "The user declined Final handoff v2 …: Add … Condition check, after Draft labels …" (L-441).
+    const from = (m ?? n)?.index ?? 0;
+    const place = placementIn(text.slice(from), named) ?? placementIn(text, named);
     // A bare name with no stage word asks only when it says where, among stages the workflow has.
-    if (n && betweenAt < 0 && afterAt < 0 && beforeAt < 0) continue;
-    const at = betweenAt >= 0 ? betweenAt : afterAt >= 0 ? afterAt : beforeAt > 0 ? beforeAt - 1 : -1;
-    return { title, after: at >= 0 ? template.stages[at].id : null, text };
+    if (n && !place) continue;
+    // "Yes, try again to add the Condition check stage" says no place: the earlier words that asked for the
+    // same stage do (the client's Sable Pier, 6 Dec).
+    const at = place ?? placeElsewhere(texts, title, named);
+    return { title, after: at !== null ? template.stages[at].id : null, text };
   }
   return null;
+}
+
+/**
+ * The user's words a stage may be asked for in after the project was set up, oldest first (L-441): a fact or
+ * requirement they recorded (from the Facts panel, a decline note or an answer to Go), and the brief as they
+ * edited it. Not the facts the start conversation recorded with the project, which the workflow was designed
+ * from: a stage named there and missing is the designer's, and opening an older project never adds one.
+ */
+export function stageRequestTexts(
+  facts: readonly ProjectFact[] | undefined,
+  events: readonly Pick<WorkflowEvent, 'type' | 'payload' | 'created_at'>[] | null | undefined
+): string[] {
+  const dated: { at: string; text: string }[] = [];
+  for (const e of events ?? []) {
+    const field = e.payload?.field;
+    const after = e.payload?.after;
+    if (e.type === 'brief_changed' && (field === 'objective' || field === 'constraints' || field === 'output_format') && typeof after === 'string' && after.trim()) {
+      dated.push({ at: e.created_at ?? '', text: after });
+    }
+  }
+  for (const f of currentFacts(facts as ProjectFact[] | undefined)) {
+    if (f.origin === 'model_assumed') continue;
+    if ((f.source_ref as { via?: unknown } | null)?.via === 'front door') continue;
+    dated.push({ at: f.created_at, text: f.statement });
+  }
+  return dated.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)).map((d) => d.text);
+}
+
+/** The words a stage added at the user's request says it was added with: where it went, and that they asked. */
+export function askedStageReason(template: Pick<WorkflowTemplate, 'stages'>, design: Pick<AddedStage, 'label' | 'after'>): string {
+  const at = template.stages.findIndex((s) => s.id === design.after);
+  const after = template.stages[at]?.label;
+  const before = at >= 0 ? template.stages[at + 1]?.label : undefined;
+  const where = after && before ? ` between ${after} and ${before}` : after ? ` after ${after}` : '';
+  return `Added ${design.label}${where}, as your requirement asked.`;
+}
+
+/**
+ * What a stage the user asked for is told to produce: its own record, with their words as the brief for it. Their
+ * words often say what later records do with it too ("In the final handoff include all four stages"), which is
+ * those records' work, not this stage's (L-441).
+ */
+export function askedStageWork(title: string, asked: string): string {
+  return `Write the ${title} stage's own record, as the user asked for it. Their words: "${asked.trim()}" What these words ask of other stages is done in those stages.`.slice(0, 1_500);
+}
+
+/** Words that may ask for a stage the code does not read: a stage, step or phase, and a verb that adds one. */
+const MAY_ASK = /\b(?:insert|add|create|slot|put|introduce)\w*\s+(?:(?:a|an|one|another|the|new|separate|extra)\s+)?[^.\n]{0,80}\b(?:stage|step|phase)\b/i;
+
+/** The newest of the texts that may ask for a stage the code did not find, for the model's reading; null when none. */
+export function mayAskForStage(texts: readonly string[]): string | null {
+  for (const text of [...texts].reverse()) if (MAY_ASK.test(text)) return text;
+  return null;
+}
+
+/**
+ * The stage a request names, placed, from the model's reading (`/api/agent/stage-request`): kept only when it
+ * names a place among the workflow's stages, never a stage the workflow has. Null otherwise.
+ */
+export function placedFromReading(
+  template: Pick<WorkflowTemplate, 'stages'>,
+  read: { title: string; after: string; before: string; quote: string } | null | undefined
+): { title: string; after: string; text: string } | null {
+  if (!read?.title?.trim()) return null;
+  const title = cleanStageTitle(read.title);
+  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  if (!title || template.stages.some((s) => same(s.label, title))) return null;
+  const after = template.stages.findIndex((s) => same(s.label, read.after ?? ''));
+  const before = template.stages.findIndex((s) => same(s.label, read.before ?? ''));
+  const at = after >= 0 ? after : before > 0 ? before - 1 : -1;
+  return at >= 0 ? { title, after: template.stages[at].id, text: read.quote } : null;
+}
+
+/** The sentence of the user's words that names the stage: what the stage page shows as its purpose. */
+export function askedStagePurpose(title: string, asked: string): string {
+  const sentences = asked.split(/(?<=[.!?])\s+/).map((x) => x.trim()).filter(Boolean);
+  const own = sentences.find((x) => x.toLowerCase().includes(title.toLowerCase()));
+  return (own ?? sentences[0] ?? asked).slice(0, 400);
 }

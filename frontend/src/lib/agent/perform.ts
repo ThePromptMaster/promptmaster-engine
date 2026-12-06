@@ -2658,7 +2658,13 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
         return done(key, {
           status: 'succeeded', toolsUsed: [], changes: {},
           output: `Proposed: a stage "${title}" — ${work}`,
-          stop: { status: 'awaiting_decision', reason: `Add a stage for the next task, "${title}"?` },
+          stop: {
+            status: 'awaiting_decision',
+            // Asked for by the user: their requirement, blocking until added (L-441), never Go's suggestion.
+            reason: params.asked === true
+              ? `You asked for a separate "${title}" stage. It is not in the workflow yet, and nothing that needs it can finish until it is added.`
+              : `Add a stage for the next task, "${title}"?`,
+          },
           needs: {
             kind: 'add_stage', stageId: ctx.stage.id, title, stageKind: typeof params.kind === 'string' ? params.kind : 'write', work,
             ...(typeof params.after === 'string' ? { after: params.after } : {}), ...(params.asked === true ? { asked: true } : {}),

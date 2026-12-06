@@ -128,6 +128,7 @@ export const hi: Record<keyof typeof en, string> = {
   "ap.openStageToApprove": "स्वीकृत करने के लिए {stage} v{n} खोलें",
   "ap.awaitingRecheck": "बदलाव के बाद v{n} दोबारा जाँच की प्रतीक्षा में है। अपडेट और जाँच होने पर स्वीकृति खुलेगी।",
   "ap.awaitingRecheckWhy": "v{n} दोबारा जाँच की प्रतीक्षा में है: {reason}। अपडेट और जाँच होने पर स्वीकृति खुलेगी।",
+  "ap.recheckFirst": "स्वीकृति से पहले v{n} दोबारा जाँचें",
   "ap.notOnScreen": "कुछ दर्ज नहीं हुआ। {what}।",
   "cl.majorOpen": "एक बड़ी समस्या अब भी खुली है: {list}। स्वीकृति देने पर यह खुली रहेगी। कारण बताएँ; वह आपकी स्वीकृति के साथ दर्ज होगा।",
   "cl.approveAnyway": "इस कारण के साथ स्वीकृति दें",

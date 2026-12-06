@@ -128,6 +128,7 @@ export const sw: Record<keyof typeof en, string> = {
   "ap.openStageToApprove": "Fungua {stage} v{n} ili uiidhinishe",
   "ap.awaitingRecheck": "v{n} inasubiri ukaguzi upya baada ya mabadiliko. Idhini itafunguka itakaposasishwa na kukaguliwa.",
   "ap.awaitingRecheckWhy": "v{n} inasubiri ukaguzi upya: {reason}. Idhini itafunguka itakaposasishwa na kukaguliwa.",
+  "ap.recheckFirst": "Kagua upya v{n} kabla ya kuidhinisha",
   "ap.notOnScreen": "Hakuna kilichorekodiwa. {what}.",
   'cl.majorOpen': 'Hoja kubwa bado iko wazi: {list}. Kuidhinisha kunaiacha wazi. Sema sababu; itarekodiwa pamoja na idhini yako.',
   'cl.approveAnyway': 'Idhinisha kwa sababu hii',

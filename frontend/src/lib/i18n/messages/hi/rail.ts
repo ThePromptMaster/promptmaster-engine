@@ -35,4 +35,11 @@ export const hi: Record<keyof typeof en, string> = {
   'rail.legend.blocked': 'अटका हुआ — किसी चीज़ की प्रतीक्षा में',
   'rail.legend.stale': 'दोबारा जाँचें — इससे पहले का कुछ बदल गया है',
   'rail.legend.reapprove': 'पुराने पाठ पर पूरा — आपकी स्वीकृति फिर से देनी है',
+  'rail.addStage': 'चरण जोड़ें',
+  'rail.addStageName': 'चरण का नाम',
+  'rail.addStageAfter': 'इसके बाद',
+  'rail.addStageWork': 'इसे क्या बनाना चाहिए (वैकल्पिक)',
+  'rail.addStageSubmit': 'चरण जोड़ें',
+  'rail.addStageCancel': 'रद्द करें',
+  'rail.addStageExists': '{stage} नाम का चरण पहले से है।',
 };

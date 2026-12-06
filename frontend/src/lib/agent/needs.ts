@@ -465,9 +465,10 @@ export function unsettledRepairs(state: WorkflowState, steps: readonly AgentStep
  */
 export function needHeading(need: NeedsUser): 'suggestion' | 'repair' | 'decision' | 'waiting' {
   switch (need.kind) {
+    case 'add_stage':
+      return need.asked ? 'waiting' : 'suggestion';
     case 'skip_stage':
     case 'next_round':
-    case 'add_stage':
       return 'suggestion';
     case 'repair_stuck':
       return 'repair';
@@ -1527,11 +1528,18 @@ export function describeNeed(
         message: t('need.suggestSkip', { stage: stageLabel(need.stageId), reason: word(need.reason.replace(/\s+$/, '')) }),
         action: t('need.skipForNow', { stage: stageLabel(need.stageId) }),
       };
-    case 'add_stage':
+    case 'add_stage': {
+      // A stage the user asked for is theirs, never Go's suggestion (L-441, a client's Sable Pier: "Go suggests a
+      // next task", and Resume asked again): the card names it and where it goes, and nothing finishes without it.
+      if (need.asked) {
+        const where = need.after ? t('need.askedWhere', { stage: stageLabel(need.after) }) : '';
+        return { message: t('need.askedStage', { title: need.title, where }), action: t('need.askedStageAction', { title: need.title, where }) };
+      }
       return {
         message: t('need.addStage', { title: need.title, work: need.work.replace(/\s+$/, '') }),
         action: t('need.addStageAction', { title: need.title }),
       };
+    }
     case 'next_round':
       return {
         message: t('need.roundDone', { reason: need.reason.replace(/\s+$/, ''), stage: stageLabel(need.toStageId) }),

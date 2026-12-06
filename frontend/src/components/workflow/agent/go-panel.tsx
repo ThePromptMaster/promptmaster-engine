@@ -427,7 +427,8 @@ export function GoPanel({
   const dockLabel = (label: string) => (cardPauses && label === t('need.approveResume') ? t('qq.approve') : label);
   const dockAction: { label: string; option?: StuckOption; acts: boolean; opens?: () => void } | null =
     tickBlock
-      ? { label: blocked(tickBlock)!.label, acts: false, opens: blocked(tickBlock)!.open }
+      // The dock is one line: a stage awaiting its recheck says only that; the card above says why (L-437).
+      ? { label: tickBlock.kind === 'stale' ? t('ap.recheckFirst', { n: tickBlock.current }) : blocked(tickBlock)!.label, acts: false, opens: blocked(tickBlock)!.open }
       : choosesOnCard
       ? { label: t('nyc.chooseOnCard'), acts: false }
       : needed && needsActions && !needIsDecidedOnStage(need!) && (needed.options?.[0] || needed.action)

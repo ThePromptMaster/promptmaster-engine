@@ -1150,6 +1150,17 @@ export const api = {
   },
 
   /**
+   * Whether the user's recorded words ask for a new workflow stage, and where (L-441): the fallback when
+   * the browser's own reading (`stagePlacementAskedFor`) found none. Names nothing on any failure.
+   */
+  agentStageRequest(
+    req: { texts: string[]; stages: string[] },
+    signal?: AbortSignal
+  ): Promise<{ stage: { title: string; after: string; before: string; quote: string } | null }> {
+    return apiFetch('/api/agent/stage-request', { method: 'POST', body: JSON.stringify(req), signal });
+  },
+
+  /**
    * Why each task the work moved past was closed (L-315): done (a fact reports
    * it), replaced, or reworded, each with words found where it says. The tasks
    * are already being retired; any failure labels nothing.

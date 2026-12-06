@@ -207,7 +207,7 @@ import { commitOutlineVersion, approvedOutlineVersionId, ensureOutlineArtifact }
 import type { Artifact, ArtifactVersion, Evaluation, Project, ProjectPatch, RoutineDecisions } from '@/types/project';
 import { useExperience } from '@/lib/projects/experience';
 import { freshOrPage } from '@/lib/workflow/fresh-manuscript';
-import { addedSignature, designAddedStage, effectiveTemplate, startsNow } from '@/lib/workflow/added-stages';
+import { addedSignature, askedStagePurpose, askedStageReason, askedStageWork, designAddedStage, effectiveTemplate, mayAskForStage, placedFromReading, stagePlacementAskedFor, stageRequestTexts, startsNow } from '@/lib/workflow/added-stages';
 import { approvalsToRead, leavesChoiceToGo, leftToGoSignature, reservedApprovalAsked, withApprovalsLeftToGo, LEFT_TO_GO } from '@/lib/workflow/left-to-go-approvals';
 import { answeredText, answersReplacedBy, approvalsOnEarlierVersion, chosenFor, earlierDecision, replacedReason, withApprovals } from '@/lib/workflow/approvals';
 import { checkHoldsApproval, needsCheckBeforeApproval } from '@/lib/workflow/approval-check';
@@ -2392,6 +2392,58 @@ export function WorkflowWorkspace({
         .catch(() => rippled.current.delete(key));
     }
   }, [events, project.status, project.objective, project.constraints, project.manual_check_versions, appendStageVersion, template, stageBundles, state, appendEvent, onReload]);
+  // A stage the user asks for is made a stage the moment their words are on record, as theirs (L-441, a
+  // client's Sable Pier and Alder, 6 Dec: "insert exactly one new stage titled Condition check immediately
+  // after Draft labels" became a paragraph of the handoff, and Go said there was no button to add it). Only
+  // where the words say where it goes; otherwise Go asks, naming it (`add_stage`, asked). Once per request.
+  const stageAsked = useRef(new Set<string>());
+  const stageRead = useRef(new Set<string>());
+  const templateRef = useRef(template);
+  templateRef.current = template;
+  const stageRequests = useMemo(() => stageRequestTexts(project.facts, events), [project.facts, events]);
+  useEffect(() => {
+    if (!events || project.status === 'finalized' || !appendStageVersion || project.example_key) return;
+    const add = (ask: { title: string; after: string; text: string }) => {
+    const key = `${ask.title.toLowerCase()}|${ask.after}`;
+    if (stageAsked.current.has(key)) return;
+    stageAsked.current.add(key);
+    const design = designAddedStage(template, state.current_stage_id, { title: ask.title, kind: 'write', work: askedStageWork(ask.title, ask.text), purpose: askedStagePurpose(ask.title, ask.text) }, ask.after, true);
+    // Worked in order: started now only when every stage before it is finished (L-401).
+    const activate = startsNow(template, design.after, (id) => isDone(state.stages[id]?.status) || state.stages[id]?.status === 'skipped');
+    void appendEvent({
+      type: 'stage_added', stage_id: design.id, actor: 'user', reason: askedStageReason(template, design),
+      payload: { stage: design, activate, requested: ask.text.slice(0, 1_000) },
+    }).catch(() => stageAsked.current.delete(key));
+    };
+    const ask = stagePlacementAskedFor(stageRequests, template);
+    if (ask?.after) return add({ title: ask.title, after: ask.after, text: ask.text });
+    if (ask) return; // named with no place: Go asks, naming it
+    // Worded so the code reads nothing, but it may ask: read once by a small model call (L-441).
+    const maybe = mayAskForStage(stageRequests);
+    // Once per wording, across reloads of this tab.
+    const readKey = maybe ? `pm-stage-read:${project.id}:${maybe.length}:${maybe.slice(0, 120)}` : '';
+    if (!maybe || stageRead.current.has(readKey) || (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(readKey))) return;
+    stageRead.current.add(readKey);
+    try { sessionStorage.setItem(readKey, '1'); } catch { /* private mode: once per page instead */ }
+    void api.agentStageRequest({ texts: stageRequests.slice(-12).map((t) => t.slice(0, 4_000)), stages: template.stages.map((s) => s.label) })
+      .then((r) => {
+        const placed = placedFromReading(templateRef.current, r.stage);
+        if (placed) add(placed);
+      })
+      .catch(() => undefined);
+  }, [events, stageRequests, project.id, project.status, project.example_key, appendStageVersion, template, state, appendEvent]);
+
+  // The rail's "Add a stage": the user's change, put where they chose and worked in order (L-441).
+  const addStageByHand = useCallback(
+    async (input: { title: string; after: string; work: string }) => {
+      const design = designAddedStage(template, state.current_stage_id, { title: input.title, kind: 'write', work: input.work || askedStageWork(input.title, input.title), purpose: input.work }, input.after, true);
+      if (template.stages.some((s) => s.label.trim().toLowerCase() === design.label.trim().toLowerCase())) throw new Error(tr('rail.addStageExists', { stage: design.label }));
+      const activate = startsNow(template, design.after, (id) => isDone(state.stages[id]?.status) || state.stages[id]?.status === 'skipped');
+      await appendEvent({ type: 'stage_added', stage_id: design.id, actor: 'user', reason: askedStageReason(template, design), payload: { stage: design, activate } });
+    },
+    [template, state, appendEvent]
+  );
+
   const undoDecline = useCallback(
     async (criterionId: string, onStageId: string) => {
       await appendEvent({ type: DECLINED, stage_id: onStageId, actor: 'user', reason: 'You took back the decline.', payload: { criterion_id: criterionId, undone: true } });
@@ -3483,6 +3535,8 @@ export function WorkflowWorkspace({
             reapprove={reapprove}
             declined={declinedStages}
             compact={compact}
+            viewingId={stage?.id}
+            onAddStage={appendStageVersion && project.status !== 'finalized' && !project.example_key ? addStageByHand : undefined}
           />
         )}
       />
