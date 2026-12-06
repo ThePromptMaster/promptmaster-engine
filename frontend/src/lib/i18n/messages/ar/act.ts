@@ -128,6 +128,7 @@ export const ar: Record<keyof typeof en, string> = {
   "ap.openStageToApprove": "افتح {stage} v{n} لاعتمادها",
   "ap.awaitingRecheck": "v{n} تنتظر إعادة فحص بعد تغيير. يُتاح الاعتماد بعد تحديثها وفحصها.",
   "ap.awaitingRecheckWhy": "v{n} تنتظر إعادة فحص: {reason}. يُتاح الاعتماد بعد تحديثها وفحصها.",
+  "ap.recheckFirst": "أعد فحص v{n} قبل الموافقة",
   "ap.notOnScreen": "لم يُسجَّل شيء. {what}.",
   'cl.majorOpen': 'ما زالت هناك ملاحظة جوهرية مفتوحة: {list}. الموافقة تبقيها مفتوحة. اذكر السبب، وسيُسجَّل مع موافقتك.',
   'cl.approveAnyway': 'وافق بهذا السبب',

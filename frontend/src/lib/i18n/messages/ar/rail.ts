@@ -35,4 +35,11 @@ export const ar: Record<keyof typeof en, string> = {
   'rail.legend.blocked': 'متعثرة — بانتظار أمر ما',
   'rail.legend.stale': 'إعادة تحقق — تغيّر شيء قبلها',
   'rail.legend.reapprove': 'أُنجزت على نص أقدم — موافقتك تحتاج إلى إعطائها من جديد',
+  'rail.addStage': 'أضف مرحلة',
+  'rail.addStageName': 'اسم المرحلة',
+  'rail.addStageAfter': 'بعد',
+  'rail.addStageWork': 'ما الذي يجب أن تنتجه (اختياري)',
+  'rail.addStageSubmit': 'أضف المرحلة',
+  'rail.addStageCancel': 'إلغاء',
+  'rail.addStageExists': 'توجد بالفعل مرحلة باسم {stage}.',
 };

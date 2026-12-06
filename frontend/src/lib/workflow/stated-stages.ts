@@ -18,7 +18,9 @@ import type { WorkflowTemplate } from './types';
 
 const NUM: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 const COUNT = String.raw`(?:one|two|three|four|five|six|seven|eight|nine|ten|\d{1,2})`;
-const ADJ = String.raw`(?:separate(?:ly)?|clickable|saved|project|named|distinct|workflow|new|own)`;
+// "five separately actionable, clickable workflow stages" (a client's Alder, 6 Dec): words a request puts
+// before "stages", commas between them allowed (L-441).
+const ADJ = String.raw`(?:separate(?:ly)?|clickable|saved|project|named|distinct|workflow|new|own|actionable|real|actual|individual|independent|additional|extra|dedicated|standalone|explicit|proper),?`;
 
 /** "Stages discussed: A › B › C", the start conversation's outline as the setup is given it. */
 const DISCUSSED = /^\s*Stages discussed:\s*(.+)$/im;

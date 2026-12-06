@@ -33,6 +33,13 @@ export const en = {
   'rail.legend.blocked': 'Stuck — waiting on something',
   'rail.legend.stale': 'Recheck — something before it changed',
   'rail.legend.reapprove': 'Done on an earlier text — your approval needs giving again',
+  'rail.addStage': 'Add a stage',
+  'rail.addStageName': 'Name of the stage',
+  'rail.addStageAfter': 'After',
+  'rail.addStageWork': 'What it should produce (optional)',
+  'rail.addStageSubmit': 'Add the stage',
+  'rail.addStageCancel': 'Cancel',
+  'rail.addStageExists': 'There is already a stage called {stage}.',
 } as const;
 
 type Keys = Record<keyof typeof en, string>;
@@ -71,6 +78,13 @@ export const es: Keys = {
   'rail.legend.blocked': 'Atascada: esperando algo',
   'rail.legend.stale': 'Revisar: algo anterior cambió',
   'rail.legend.reapprove': 'Hecha sobre un texto anterior: tu aprobación hay que darla de nuevo',
+  'rail.addStage': 'Añadir una etapa',
+  'rail.addStageName': 'Nombre de la etapa',
+  'rail.addStageAfter': 'Después de',
+  'rail.addStageWork': 'Qué debe producir (opcional)',
+  'rail.addStageSubmit': 'Añadir la etapa',
+  'rail.addStageCancel': 'Cancelar',
+  'rail.addStageExists': 'Ya hay una etapa llamada {stage}.',
 };
 
 export const fr: Keys = {
@@ -107,6 +121,13 @@ export const fr: Keys = {
   'rail.legend.blocked': 'Bloquée — en attente de quelque chose',
   'rail.legend.stale': 'À revérifier — quelque chose avant elle a changé',
   'rail.legend.reapprove': 'Terminée sur un texte antérieur — votre approbation est à redonner',
+  'rail.addStage': 'Ajouter une étape',
+  'rail.addStageName': 'Nom de l’étape',
+  'rail.addStageAfter': 'Après',
+  'rail.addStageWork': 'Ce qu’elle doit produire (facultatif)',
+  'rail.addStageSubmit': 'Ajouter l’étape',
+  'rail.addStageCancel': 'Annuler',
+  'rail.addStageExists': 'Il existe déjà une étape nommée {stage}.',
 };
 
 export const pt: Keys = {
@@ -143,4 +164,11 @@ export const pt: Keys = {
   'rail.legend.blocked': 'Travada — aguardando algo',
   'rail.legend.stale': 'Checar de novo — algo anterior mudou',
   'rail.legend.reapprove': 'Concluída sobre um texto anterior — a sua aprovação tem de ser dada de novo',
+  'rail.addStage': 'Adicionar uma etapa',
+  'rail.addStageName': 'Nome da etapa',
+  'rail.addStageAfter': 'Depois de',
+  'rail.addStageWork': 'O que ela deve produzir (opcional)',
+  'rail.addStageSubmit': 'Adicionar a etapa',
+  'rail.addStageCancel': 'Cancelar',
+  'rail.addStageExists': 'Já existe uma etapa chamada {stage}.',
 };

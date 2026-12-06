@@ -3,6 +3,7 @@
 import type { Decline } from '@/lib/workflow/declines';
 import { isDone } from '@/lib/workflow/types';
 import { useLocale, useT } from '@/lib/i18n/i18n-provider';
+import { AddStageForm } from './add-stage-form';
 import { shownCheckText } from '@/lib/i18n/check-text';
 import { plainReason } from '@/lib/workflow/plain-reason';
 import { groupLabel, stageText } from '@/lib/i18n/templates';
@@ -98,9 +99,13 @@ interface Props {
    * colour, and its name and state are its label.
    */
   compact?: boolean;
+  /** Adds a stage after the one chosen, as the user's change (L-441); absent where nothing can be written. */
+  onAddStage?: (input: { title: string; after: string; work: string }) => Promise<void>;
+  /** The stage on screen: a new stage goes after it unless another is chosen. */
+  viewingId?: string;
 }
 
-export function StageRail({ template, state, nextSuggestedId, onSelect, approvalPendingIds, projectOpenOn, openFindings, reapprove, declined, compact = false }: Props) {
+export function StageRail({ template, state, nextSuggestedId, onSelect, approvalPendingIds, projectOpenOn, openFindings, reapprove, declined, compact = false, onAddStage, viewingId }: Props) {
   // Group consecutive stages so the rail reads as phases rather than a flat
   // list of 13. Consecutive, not sorted: a template may legitimately revisit a
   // group later (Research returns to planning for Mechanism).
@@ -332,6 +337,14 @@ export function StageRail({ template, state, nextSuggestedId, onSelect, approval
           </ul>
         </div>
       ))}
+
+      {onAddStage && (
+        <AddStageForm
+          stages={template.stages.map((s) => ({ id: s.id, label: stageText(locale, template.key, s, 'label') }))}
+          defaultAfter={viewingId ?? state.current_stage_id}
+          onAdd={onAddStage}
+        />
+      )}
 
       {/* PM-07: the glyphs, in words. */}
       <details className="mt-4 px-3 text-label text-[var(--on-surface-variant)]">

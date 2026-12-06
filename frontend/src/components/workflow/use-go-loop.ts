@@ -104,7 +104,7 @@ import type { StageFigures } from '@/lib/workflow/figures';
 import type { StageControl } from '@/lib/workflow/stage-controls';
 import { evaluateStage, getStage, nextSuggestedStage, outstandingWork } from '@/lib/workflow/engine';
 import { objectiveUnmet } from '@/lib/workflow/objective';
-import { addedByRun, mayAddStages, MAX_ADDED_PER_RUN, stageAskedFor, stagePlacementAskedFor } from '@/lib/workflow/added-stages';
+import { addedByRun, askedStageWork, mayAddStages, MAX_ADDED_PER_RUN, stageAskedFor, stagePlacementAskedFor, stageRequestTexts } from '@/lib/workflow/added-stages';
 import { rowsGoRepairs } from '@/lib/agent/deferred-rows';
 import { isDone } from '@/lib/workflow/types';
 import { heldStages, lowerPlace, lowerStatement, mismatchLines, mismatchOutstanding, onlyHeldLeft } from '@/lib/folders/holds';
@@ -1224,9 +1224,10 @@ export function useGoLoop(opts: Options) {
         // …and on any workflow, a stage the user asked for by name (L-385, Oak Hall).
         // Every answer and every current fact of the user's, newest last: with twelve facts or more the
         // answers were cut, and a requirement written early was never read (L-401).
+        // Since L-441 the facts and brief edits recorded after setup, as the page reads them (`stageRequestTexts`).
         const askedTexts = [
           ...[...priorStepsRef.current, ...stepsRef.current].filter((st) => st.action_key === USER_ANSWER_STEP).map((st) => st.output ?? ''),
-          ...currentFacts(o.project.facts).filter((f) => f.origin !== 'model_assumed').map((f) => f.statement),
+          ...stageRequestTexts(o.project.facts, o.events),
         ];
         const askedStage = stageAskedFor(askedTexts, o.template);
         const askedPlacement = askedStage ? stagePlacementAskedFor(askedTexts, o.template) : null;
@@ -1406,7 +1407,7 @@ export function useGoLoop(opts: Options) {
               key: 'add_stage',
               rationale: `You asked for a separate "${askedPlacement.title}" stage${askedPlacement.after ? ` after ${o.template.stages.find((s) => s.id === askedPlacement.after)?.label ?? askedPlacement.after}` : ''}. Adding it as its own stage.`,
               expected: `A "${askedPlacement.title}" stage in the workflow, where you asked.`,
-              params: { title: askedPlacement.title, work: askedPlacement.text.slice(0, 1_500), after: askedPlacement.after, asked: true, reason: `You asked: ${askedPlacement.text}`.slice(0, 1_000) } as Record<string, unknown>,
+              params: { title: askedPlacement.title, work: askedStageWork(askedPlacement.title, askedPlacement.text), after: askedPlacement.after, asked: true, reason: `You asked: ${askedPlacement.text}`.slice(0, 1_000) } as Record<string, unknown>,
             }
           : null;
         let need = repair || merge || heldHere || askedAdd ? null : needsUser(needInput);
@@ -1471,8 +1472,9 @@ export function useGoLoop(opts: Options) {
           await setRunStatus('awaiting_decision', question, { kind: 'answer_question', question, folderChoice: first.mismatch.conflict.id });
           break;
         }
-        // Nor is the objective called met while one is still open.
-        if (o.project.inherited?.mismatches.length) {
+        // Nor is the objective called met while one is still open, or while a stage the user asked for is not
+        // in the workflow (L-441, a client's Alder: Reconciliation passed and Go moved on with Label check never made).
+        if (o.project.inherited?.mismatches.length || askedStage) {
           const at = allowed.indexOf('declare_objective_complete');
           if (at >= 0) allowed.splice(at, 1);
         }
@@ -2645,7 +2647,7 @@ export function useGoLoop(opts: Options) {
         // The user's answers and facts, as the planner reads them for a stage they asked for (L-401).
         const askedStageMissing = stageAskedFor([
           ...[...priorStepsRef.current, ...stepsRef.current].filter((st) => st.action_key === USER_ANSWER_STEP).map((st) => st.output ?? ''),
-          ...currentFacts(o.project.facts).filter((f) => f.origin !== 'model_assumed').map((f) => f.statement),
+          ...stageRequestTexts(o.project.facts, o.events),
         ], o.template);
         const holds = needStillHolds(need, {
           state: o.state, stage: o.stage, facts, stageEvaluation: evaluateStage(o.template, o.stage.id, context),

@@ -424,7 +424,10 @@ export function buildStageDigest(
         : pending
           ? `${stage.label} (being revised — latest saved, not yet signed off)`
           : leftOpen ? `${stage.label} (left open)` : stage.label;
-    prior_stages.push({ stage_id: stage.id, label, summary, ...(headVersion?.version_number ? { version: headVersion.version_number } : {}), ...withApproval(stage, bundle?.versions ?? [], project) });
+    // A stage the user asked to be added is the workflow change their words asked for (L-441, a client's Sable
+    // Pier: the handoff took "insert … a new stage titled Condition check" in as a paragraph of its own).
+    const askedNote = stage.asked ? ' — a stage added to the workflow at the user\'s request: the change they asked for is made, and this is its own record' : '';
+    prior_stages.push({ stage_id: stage.id, label: `${label}${askedNote}`, summary, ...(headVersion?.version_number ? { version: headVersion.version_number } : {}), ...withApproval(stage, bundle?.versions ?? [], project) });
     texts.push(text);
   });
 

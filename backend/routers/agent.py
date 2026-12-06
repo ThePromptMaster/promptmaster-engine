@@ -49,6 +49,7 @@ from promptmaster.decision_options import (
 from promptmaster.commitments import CommitmentsRequest, CommitmentsResponse, check_commitments
 from promptmaster.delegated_approvals import ApprovalDelegatedRequest, ApprovalDelegatedResponse, approvals_delegated
 from promptmaster.settled_items import SettlesRequest, SettlesResponse, settled_items
+from promptmaster.stage_request import StageRequestRequest, StageRequestResponse, stage_request
 from promptmaster.findings_recheck import FindingsRecheckRequest, FindingsRecheckResponse, findings_recheck
 from promptmaster.task_outcomes import TaskOutcomesRequest, TaskOutcomesResponse, task_outcomes
 from promptmaster.stages_concerned import StagesConcernedRequest, StagesConcernedResponse, stages_concerned
@@ -578,6 +579,18 @@ async def api_settles(req: SettlesRequest, client: OpenRouterClient = Depends(ge
     except Exception:  # noqa: BLE001 - "still open" is the safe answer to any failure here
         logger.warning("Settled-items check failed; the findings stay open", exc_info=True)
         return SettlesResponse()
+
+
+@router.post("/stage-request", response_model=StageRequestResponse)
+async def api_stage_request(req: StageRequestRequest, client: OpenRouterClient = Depends(get_client)) -> StageRequestResponse:
+    """Whether the user's recorded words ask for a new stage in the workflow, and where (L-441).
+    Used only when the browser's own reading found none. 1 small LLM call; commits nothing, and
+    the browser adds the stage. Any failure names nothing, and Go asks."""
+    try:
+        return await stage_request(client, req)
+    except Exception:  # noqa: BLE001 - "nothing asked" is the safe answer to any failure here
+        logger.warning("Stage-request reading failed; nothing is added", exc_info=True)
+        return StageRequestResponse()
 
 
 @router.post("/task-outcomes", response_model=TaskOutcomesResponse)

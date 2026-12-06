@@ -35,4 +35,11 @@ export const sw: Record<keyof typeof en, string> = {
   'rail.legend.blocked': 'Imekwama — inasubiri kitu',
   'rail.legend.stale': 'Kagua upya — kitu kilichoitangulia kimebadilika',
   'rail.legend.reapprove': 'Imekamilika kwenye maandishi ya awali — idhini yako inahitaji kutolewa tena',
+  'rail.addStage': 'Ongeza hatua',
+  'rail.addStageName': 'Jina la hatua',
+  'rail.addStageAfter': 'Baada ya',
+  'rail.addStageWork': 'Inapaswa kutoa nini (si lazima)',
+  'rail.addStageSubmit': 'Ongeza hatua',
+  'rail.addStageCancel': 'Ghairi',
+  'rail.addStageExists': 'Tayari kuna hatua inayoitwa {stage}.',
 };

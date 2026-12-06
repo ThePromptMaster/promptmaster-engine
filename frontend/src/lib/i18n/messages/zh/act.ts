@@ -128,6 +128,7 @@ export const zh: Record<keyof typeof en, string> = {
   "ap.openStageToApprove": "打开 {stage} v{n} 以批准它",
   "ap.awaitingRecheck": "v{n} 因变更正在等待重新检查。更新并检查后即可批准。",
   "ap.awaitingRecheckWhy": "v{n} 正在等待重新检查：{reason}。更新并检查后即可批准。",
+  "ap.recheckFirst": "批准前先重新检查 v{n}",
   "ap.notOnScreen": "未记录任何内容。{what}。",
   'cl.majorOpen': '仍有重大问题未解决：{list}。批准后它仍未解决。请说明原因，原因将与你的批准一起记录。',
   'cl.approveAnyway': '按此原因批准',
