@@ -2069,7 +2069,11 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
       // pass on Copper Fern: the stage stayed "awaiting recheck", Go repaired it again and stopped as a failed
       // repair). The revision is finished and recorded as such, with the approval pending on it, as Sean
       // asked: "The timeline can record that the revision finished while approval is still pending."
-      const onlyApprovalLeft = !evaluation.canAdvance && evaluation.unmet.filter((c) => c.blocking).every((c) => c.manual && target.exit_criteria.find((x) => x.id === c.id)?.authority !== 'delegable');
+      // A routine approval is the user's too when Go may not commit it (Ask me): 6 Dec hand pass, a client's
+      // Larch rebuilt under Ask me: the brief was repaired twice and Go stopped as a failed repair, with only
+      // the user's approval of "I approve this brief for the note" left on the new version.
+      const goCommitsRoutine = ctx.project.routine_decisions === 'handle' && Boolean(ctx.commitCriterion);
+      const onlyApprovalLeft = !evaluation.canAdvance && evaluation.unmet.filter((c) => c.blocking).every((c) => c.manual && (target.exit_criteria.find((x) => x.id === c.id)?.authority !== 'delegable' || !goCommitsRoutine));
       if ((evaluation.canAdvance || onlyApprovalLeft) && typeof versionId === 'string') {
         if (ctx.setStageSummary) {
           const summary = summariseStageContent(target, content);
