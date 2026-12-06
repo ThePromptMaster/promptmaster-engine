@@ -175,3 +175,19 @@ describe('NeedsYouCard: an approval that cannot be given from what is on screen'
     expect(open).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('a stage the user asked for (L-443, 6 Dec hand pass)', () => {
+  it('names the stage and says Resume holds, never "do this stage after all"', () => {
+    const need = { kind: 'add_stage', stageId: 'final_handoff', title: 'Loading check', stageKind: 'prose', work: 'Check the loading.', asked: true } as never;
+    render(<NeedsYouCard need={need} stageLabel={(id) => id} onAction={async () => undefined} />);
+    expect(screen.getByText(/You asked for a separate “Loading check” stage/)).toBeInTheDocument();
+    expect(screen.getByText('Resume keeps Go stopped here until the stage is added.')).toBeInTheDocument();
+    expect(screen.queryByText(/do this stage after all/)).toBeNull();
+  });
+
+  it('a stage Go only suggests keeps the Resume hint', () => {
+    const need = { kind: 'add_stage', stageId: 'final_handoff', title: 'Risk review', stageKind: 'prose', work: 'Review risks.' } as never;
+    render(<NeedsYouCard need={need} stageLabel={(id) => id} onAction={async () => undefined} />);
+    expect(screen.getByText('Or press Resume to do this stage after all.')).toBeInTheDocument();
+  });
+});

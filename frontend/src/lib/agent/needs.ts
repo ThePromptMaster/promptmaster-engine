@@ -428,11 +428,38 @@ function triedToTheEnd(s: Pick<AgentStep, 'status'>): boolean {
  * stages later). It is the user's next decision, said as one.
  */
 export function exhaustedRepair(template: WorkflowTemplate, state: WorkflowState, tried: readonly string[]): string | null {
-  for (const stage of template.stages) {
+  // Not past a current stage still being written, as `staleRepair` is not: it is done first, and what it
+  // says is what the later repair reads (L-444, 6 Dec hand pass: Label check, asked for between Handoff draft
+  // and Handoff check, was never drafted; Go stopped on Check's repairs, made before Label check existed).
+  const here = template.stages.findIndex((s) => s.id === state.current_stage_id);
+  const writing = ['in_progress', 'not_started'].includes(state.stages[state.current_stage_id]?.status ?? 'not_started');
+  for (const [index, stage] of template.stages.entries()) {
     if (state.stages[stage.id]?.status !== 'stale') continue;
+    if (writing && here >= 0 && index > here) continue;
     if (tried.filter((id) => id === stage.id).length >= REPAIR_TRIES) return stage.id;
   }
   return null;
+}
+
+/**
+ * Go's steps without the repairs of a stage made before a stage was added ahead of it (L-444). Those read a
+ * workflow without the new stage; the inserted stage's work is new input, and the repair that reads it is a
+ * first try, not a third. Other steps are kept as they are.
+ */
+export function withoutTriesBeforeInsertion<S extends Pick<AgentStep, 'action_key' | 'params' | 'stage_id' | 'started_at'>>(
+  steps: readonly S[],
+  template: Pick<WorkflowTemplate, 'stages'>,
+  events: readonly { type: string; stage_id?: string | null; created_at?: string | null }[]
+): S[] {
+  const order = new Map(template.stages.map((s, i) => [s.id, i]));
+  const added = events.flatMap((e) => (e.type === 'stage_added' && e.stage_id && order.has(e.stage_id) && e.created_at ? [{ at: order.get(e.stage_id)!, when: e.created_at }] : []));
+  if (!added.length) return [...steps];
+  return steps.filter((s) => {
+    if (s.action_key !== 'recheck_stage') return true;
+    const i = order.get(String(s.params?.stage_id ?? s.stage_id ?? ''));
+    if (i === undefined || !s.started_at) return true;
+    return !added.some((a) => a.at < i && s.started_at < a.when);
+  });
 }
 
 /**

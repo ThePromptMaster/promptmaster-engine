@@ -167,6 +167,7 @@ export const zh: Record<keyof typeof en, string> = {
   'nyc.failed': '这样不行。',
   'nyc.orWriteUp': '或者从阶段栏进入撰写环节。',
   'nyc.orResume': '或者按“继续”，仍然完成本阶段。',
+  'nyc.askedHolds': '在添加该阶段之前，按“继续”会让 Go 停在这里。',
   'nyc.decideThere': '请在那里逐项定夺。它们都定夺后我会察觉；然后按“继续”。',
   'nyc.orYourself': '或者自己在阶段中完成。我会察觉到，“继续”按钮会出现在这里。',
   'nyc.carryOn': '先处理其他工作',

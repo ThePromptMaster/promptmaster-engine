@@ -306,6 +306,9 @@ export function NeedsYouCard({
           <span className="text-label text-[var(--on-surface-variant)]">
             {need.kind === 'next_round'
               ? t('nyc.orWriteUp')
+              : need.kind === 'add_stage' && need.asked
+              // A stage the user asked for: Resume holds here rather than doing without it (L-443).
+              ? t('nyc.askedHolds')
               : need.kind === 'skip_stage' || need.kind === 'add_stage'
               ? t('nyc.orResume')
               : needIsDecidedOnStage(need)

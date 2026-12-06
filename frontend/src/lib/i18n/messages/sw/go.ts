@@ -167,6 +167,7 @@ export const sw: Record<keyof typeof en, string> = {
   'nyc.failed': 'Hilo halikufanya kazi.',
   'nyc.orWriteUp': 'Au endelea kwenye uandishi wa ripoti kupitia upau wa hatua.',
   'nyc.orResume': 'Au bonyeza Endelea tena ili kufanya hatua hii hata hivyo.',
+  'nyc.askedHolds': 'Kuendelea kunamwacha Go amesimama hapa hadi hatua iongezwe.',
   'nyc.decideThere': 'Amua kila moja hapo. Nitagundua yakishaamuliwa; kisha bonyeza Endelea tena.',
   'nyc.orYourself': 'Au ifanye mwenyewe kwenye hatua. Nitagundua, na Endelea tena itaonekana hapa.',
   'nyc.carryOn': 'Endelea na kazi nyingine kwanza',

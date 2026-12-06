@@ -54,7 +54,9 @@ export function addedStageDefinition(stage: AddedStage): StageDefinition {
     label: stage.label,
     short_label: stage.short_label || stage.label.slice(0, 20),
     group: stage.kind === 'check' ? 'evaluation' : 'drafting',
-    required: false,
+    // A stage Go adds on its own may be left out; one the user asked for by name is their requirement, never
+    // marked optional (L-443, 6 Dec hand pass: Photo record, added from the rail, read "Optional").
+    required: Boolean(stage.asked),
     renderer: RENDERER[stage.kind],
     entry_guidance: stage.purpose,
     entry_prompt_hint: stage.instruction.trim() || `Produce the ${stage.label.trim().toLowerCase()}.`,
