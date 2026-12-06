@@ -392,18 +392,33 @@ PENDING_HEADER = (
 )
 
 
-def _pending_line(d) -> str:
+def _same_stage(a: str, b: str) -> bool:
+    return " ".join(a.lower().split()) == " ".join(b.lower().split())
+
+
+def _pending_line(d, writing: str = "") -> str:
     where = d.stage.strip() or "A stage"
     who = d.approver.strip()
     whose = f"{who}'s" if who else "the approver's"
     approval = " ".join(d.approval.split())
+    # 6 Dec (L-451, a client's Larch Workshop): told on every request to write "Approval pending." where
+    # the record states the decision, the Objective writer wrote the final note's approval into the
+    # Objective, and its check then flagged the line. Only the record that holds the approval says
+    # where it stands; another stage's text leaves it out.
+    if writing.strip() and d.stage.strip() and not _same_stage(writing, d.stage):
+        state = f"DECLINED on v{d.declined_on}" if d.declined_on else "not given for its current text"
+        return (f"- {where}: \"{approval}\" — {state}. It belongs to {where}, which says where it stands; this "
+                f"text is not {where}. Leave it out here: never write it as given, decided or pending, and never "
+                f"make it a requirement, a success test, a step or a task of this stage.")
+    alone = (f" Only {where}'s own text states this; any other stage's text leaves it out, and never makes it a "
+             f"requirement, a success test or a task." if d.stage.strip() and not writing.strip() else "")
     if d.declined_on:
         # 28 Nov, Sean's Northline acceptance test (L-347): the committee declined the $62M bid.
         by = f" by {d.declined_by.strip()}" if d.declined_by.strip() else ""
         why = f": \"{' '.join(d.declined_note.split())}\"" if d.declined_note.strip() else ""
         earlier = f" An approval given on v{d.given_on} stays on v{d.given_on} only." if d.given_on and d.given_on != d.declined_on else ""
         return (f"- {where}: \"{approval}\" — DECLINED on v{d.declined_on}{by}{why}. Write it as declined, never "
-                f"as approved, recommended or pending.{earlier}")
+                f"as approved, recommended or pending.{earlier}{alone}")
     # Sean's words for the Northline case: "The $62M bid passes the valuation test. Committee decision pending."
     # The exact words, so the page can write them as the decision when it is made (L-346 follow-up).
     name = re.sub(r"^the\s+", "", who, flags=re.I)
@@ -416,9 +431,9 @@ def _pending_line(d) -> str:
     if d.given_on:
         since = f"approved on v{d.given_on} only" if d.current and d.given_on != d.current else "approved on an earlier text only"
         return (f"- {where}: \"{approval}\" — {since}; a newer version awaits {whose} decision. Where the record "
-                f"states the decision, write \"{pending}.\"{only}")
+                f"states the decision, write \"{pending}.\"{only}{alone}")
     return (f"- {where}: \"{approval}\" — not given yet. Where the record states the decision, write \"{pending}.\" "
-            f"(it is written as the decision when it is made); never that it has {whose} approval.{only}")
+            f"(it is written as the decision when it is made); never that it has {whose} approval.{only}{alone}")
 
 
 def pending_decisions_block(inputs: PMInput) -> str:
@@ -426,7 +441,7 @@ def pending_decisions_block(inputs: PMInput) -> str:
     pending = [d for d in (inputs.decisions_pending or []) if d.approval.strip()]
     if not pending:
         return ""
-    return f"{PENDING_HEADER}\n" + "\n".join(_pending_line(d) for d in pending)
+    return f"{PENDING_HEADER}\n" + "\n".join(_pending_line(d, inputs.writing_stage) for d in pending)
 
 
 def approvals_block(inputs: PMInput) -> str:

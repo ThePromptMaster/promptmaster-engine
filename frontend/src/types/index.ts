@@ -40,6 +40,8 @@ export interface PMInput {
   approvals?: { stage: string; approval: string; version: number; current: number; choice?: string; by_policy?: boolean }[];
   /** 28 Nov (L-346): the reserved approvals not on record for their stage's current text. */
   decisions_pending?: { stage: string; approval: string; approver: string; given_on: number; current: number; declined_on?: number; declined_by?: string; declined_note?: string }[];
+  /** The stage this request writes or revises (6 Dec, L-451): only that stage states its own pending approval. */
+  writing_stage?: string;
   /** The user's other projects this one draws on, cited as [R1]… (client, 21 Oct, email 5). */
   references?: ReferencedProject[];
   mode: ModeType;
@@ -490,6 +492,8 @@ export interface ApplyAuditRequest {
  * dialog is the one spliced into the prompt.
  */
 export interface ApplyRecommendationsRequest {
+  /** The earlier stages as the stage's writer saw them, read-only (6 Dec, L-452). */
+  digest?: StageDigestRequest;
   /** One part of a long text that reports on the rest: the whole document, read-only (5 Nov). */
   whole_text?: string;
   /** The project's Web access switch: on, the work searches the web first when it needs outside facts (22 Oct). */

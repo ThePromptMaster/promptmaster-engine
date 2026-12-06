@@ -23,7 +23,7 @@ from promptmaster.audit_findings import (
 from promptmaster.errors import PRESERVED_NOTHING_WRITTEN
 from promptmaster.llm_client import OpenRouterClient, OpenRouterError
 from routers._errors import llm_http_error
-from promptmaster.schemas import AuditFinding, Iteration, PMInput
+from promptmaster.schemas import AuditFinding, Iteration, PMInput, StageDigest
 from promptmaster.session_context import _label_trigger
 from routers._pipeline import build_iteration_with_full_pipeline
 
@@ -83,6 +83,9 @@ class ApplyRecommendationsRequest(BaseModel):
     #: One part of a long text that reports on the rest: the whole document as it
     #: now stands, read-only (5 Nov, a book test).
     whole_text: str = Field(default="", max_length=MAX_WHOLE_TEXT_CHARS)
+    #: The earlier stages as the stage's writer saw them, read-only (6 Dec, L-452): a revision
+    #: that never saw a carried first draft wrote that its wording was "not supplied".
+    digest: StageDigest | None = None
 
 
 class ApplyRecommendationsResponse(WebUse):
@@ -221,6 +224,7 @@ async def api_apply_recommendations(
             iterations=[],
             whole_text=req.whole_text,
             stage_notes=True,
+            digest=req.digest,
         )
 
         revised, _usage, finish_reason = await client.generate_with_meta(

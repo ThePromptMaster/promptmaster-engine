@@ -117,7 +117,8 @@ export function generationRequest(
 ): GenerateStageArtifactRequest {
   const schema = itemSchemaFor(target);
   return {
-    inputs: inputsForStage(project, target, existingContent, { user: instruction, step: [target.label, target.entry_prompt_hint ?? ''].join('\n') }),
+    // Only the stage that holds an approval says it is pending (6 Dec, L-451).
+    inputs: { ...inputsForStage(project, target, existingContent, { user: instruction, step: [target.label, target.entry_prompt_hint ?? ''].join('\n') }), writing_stage: target.label },
     // Every stage may search the web first, while the switch is on (22 Oct).
     web_access: webAccessOf(project),
     stage: {

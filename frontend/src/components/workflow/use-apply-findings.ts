@@ -19,7 +19,7 @@ import { useCallback, useRef, useState } from 'react';
 import { type TableRevision, appliedFindingsVersion, reviseWithFindings, type PendingRevision } from '@/lib/workflow/apply-findings';
 import type { StageDefinition } from '@/lib/workflow/types';
 import type { NewVersion } from '@/lib/supabase/versions';
-import type { AuditFinding } from '@/types';
+import type { AuditFinding, StageDigestRequest } from '@/types';
 import type { ArtifactVersion, Project } from '@/types/project';
 import { modeForStage } from '@/lib/workflow/stage-mode';
 
@@ -31,6 +31,7 @@ export function useApplyFindings({
   headVersion,
   appendStageVersion,
   table,
+  digest,
 }: {
   project: Project;
   stage: StageDefinition | undefined;
@@ -38,6 +39,8 @@ export function useApplyFindings({
   appendStageVersion?: (stageId: string, name: string, version: NewVersion) => Promise<unknown>;
   /** Set when the stage's draft is a table: it is revised as rows, not as text. */
   table?: TableRevision;
+  /** The stage's digest as its writer is given it, read when a revision starts (6 Dec, L-452). */
+  digest?: () => StageDigestRequest | undefined;
 }) {
   const [running, setRunning] = useState(false);
   const [pending, setPending] = useState<PendingRevision | null>(null);
@@ -62,7 +65,11 @@ export function useApplyFindings({
       setRunning(true);
       setError(null);
       try {
-        const rev = await reviseWithFindings({ project, content, findings, source: opts.source, signal: controller.signal, table, stageId: stage?.id ?? null, ...(stage ? { mode: modeForStage(project, stage) } : {}) });
+        const rev = await reviseWithFindings({
+          project, content, findings, source: opts.source, signal: controller.signal, table, stageId: stage?.id ?? null,
+          ...(stage ? { mode: modeForStage(project, stage), stageLabel: stage.label } : {}),
+          ...(digest ? { digest: digest() } : {}),
+        });
         if (controller.signal.aborted) return;
         // The before/after preview is a text view; a table is saved as a
         // version straight away, and the one before it is a click to restore.
@@ -77,7 +84,7 @@ export function useApplyFindings({
         setRunning(false);
       }
     },
-    [headVersion, running, project, save, table, stage?.id]
+    [headVersion, running, project, save, table, stage, digest]
   );
 
   const keep = useCallback(async () => {

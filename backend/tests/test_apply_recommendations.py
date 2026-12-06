@@ -232,3 +232,50 @@ def test_the_legacy_apply_audit_keeps_its_prompt(basic_inputs):
     source = Iteration(iteration_number=1, prompt_sent="", output="x", mode=basic_inputs.mode, trigger_source="applied_audit")
     system, user = build_apply_audit_prompt(basic_inputs, source, CAST_RECOMMENDATIONS, [])
     assert USER_NOTE_RULE not in system and user.endswith("Output only the revised answer text.")
+
+
+# 6 Dec, a client's Larch Workshop (L-452): the first draft carried into the workflow sat in the Objective
+# writer's digest; applying the check's findings sent the Objective text alone, and v2 said "The draft's
+# wording is not supplied here."
+LARCH_DRAFT = (
+    "DRAFT: Internal equipment note, record LW-24\nJob LW-24 needs 16 clamps.\n"
+    "On hand: 12 bench clamps and 2 portable clamps, 14 in total.\nShortfall: 2 more clamps are needed to cover the job."
+)
+
+
+def test_the_reviser_reads_the_work_before_its_stage(basic_inputs):
+    client = AsyncMock()
+    client.generate_with_meta = AsyncMock(return_value=("Revised.", {}, "stop"))
+    app.dependency_overrides[get_client] = lambda: client
+    digest = {
+        "objective": basic_inputs.objective,
+        "prior_stages": [{
+            "stage_id": "final_equipment_note", "version": 1, "text": LARCH_DRAFT,
+            "label": "Final equipment note (the user's first draft, written before this workflow began and carried into it — the existing draft to build on)",
+        }],
+    }
+    try:
+        TestClient(app).post(
+            "/api/apply-recommendations",
+            json={"inputs": basic_inputs.model_dump(), "content": "## Objective\n\nStarting point: the draft.", "findings": [f.model_dump() for f in CAST_RECOMMENDATIONS], "digest": digest},
+        )
+    finally:
+        app.dependency_overrides.pop(get_client, None)
+
+    prompt = client.generate_with_meta.await_args.kwargs["prompt"]
+    assert "THE WORK BEFORE THIS STAGE" in prompt
+    assert "never write that it is missing, not supplied or not available here" in prompt
+    assert LARCH_DRAFT in prompt
+    assert prompt.index(LARCH_DRAFT) < prompt.index("PREVIOUS OUTPUT")
+
+
+def test_no_digest_adds_nothing(basic_inputs):
+    from promptmaster.audit_findings import build_apply_audit_prompt
+    from promptmaster.schemas import Iteration, StageDigest
+
+    for digest in (None, StageDigest()):
+        _s, prompt = build_apply_audit_prompt(
+            inputs=basic_inputs, source_iteration=Iteration(iteration_number=1, prompt_sent="", output="A draft.", mode=basic_inputs.mode),
+            findings=CAST_RECOMMENDATIONS, iterations=[], digest=digest,
+        )
+        assert "THE WORK BEFORE THIS STAGE" not in prompt

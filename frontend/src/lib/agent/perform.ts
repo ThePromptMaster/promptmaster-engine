@@ -1469,6 +1469,8 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
             ? [...findings, { id: 'priority', category: 'Priority', summary: 'Which takes priority, under the routine-decision policy', suggested_change: routineKept.precedence }]
             : findings,
         source: 'the stage check', signal: ctx.signal, stageId: ctx.stage.id, agentRunId: ctx.run.id, mode: modeForStage(ctx.project, ctx.stage),
+        // What the stage's writer read, carried first draft included (6 Dec, L-452).
+        stageLabel: ctx.stage.label, digest: buildStageDigest(ctx.template, ctx.state, ctx.project, ctx.bundles, ctx.stage.id),
         // A table is revised as rows, by the generator that drafted it.
         ...(rendererHoldsItems(ctx.stage.renderer)
           ? { table: { stage: ctx.stage, request: async (instruction: string) => generationRequest(ctx.project, ctx.template, ctx.state, (await readManuscript(ctx, ctx.stage)) ?? ctx.bundles, ctx.stage, head.content, instruction) } }

@@ -1408,7 +1408,12 @@ export function WorkflowWorkspace({
         : undefined,
     [stage, project, template, state, stageBundles, headVersion]
   );
-  const applyFindings = useApplyFindings({ project, stage, headVersion, appendStageVersion, table: tableRevision });
+  // The reviser reads what the stage's writer read (6 Dec, L-452).
+  const applyDigest = useCallback(
+    () => (stage ? buildStageDigest(template, state, project, stageBundles, stage.id) : undefined),
+    [stage, template, state, project, stageBundles]
+  );
+  const applyFindings = useApplyFindings({ project, stage, headVersion, appendStageVersion, table: tableRevision, digest: applyDigest });
   // --- side-chat answers as a few actions (1 Oct, items 13, 15, 34) -------------
   const headItems = useMemo(() => parseItems(headVersion?.content) ?? [], [headVersion]);
   const suggestReplyActions = useCallback(
