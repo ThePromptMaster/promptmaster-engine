@@ -96,6 +96,21 @@ describe('a reopened stage is checked before it is rewritten (17 Nov)', () => {
     expect(generateStageArtifact).toHaveBeenCalled();
   });
 
+  // 6 Dec hand pass (a client's Larch, rebuilt under Ask me): the routine approval Go gave on the old version
+  // was the only thing left, Go may not give it under Ask me, and the brief was repaired again and again.
+  it('under Ask me, a routine approval left on the repaired version waits for the user: the stage is not repaired again', async () => {
+    assessChange.mockResolvedValue({ kind: 'fact', affected: [{ stage_id: 'realign', reason: 'It names the chapter.' }], calculations_hold: true });
+    const c = ctx();
+    Object.assign(c.project, { routine_decisions: 'ask', manual_checks: { 'realign.applied': true }, manual_check_versions: { 'realign.applied': 'r2' } });
+    // A blocking routine approval, as Larch's "I approve this brief for the note".
+    c.template = { ...SINGLE_OUTPUT_V1, stages: SINGLE_OUTPUT_V1.stages.map((st) => st.id !== 'realign' ? st : { ...st, exit_criteria: st.exit_criteria.map((x) => x.id === 'realign.applied' ? { ...x, blocking: true } : x) }) };
+    const out = await performStep(c);
+    expect(generateStageArtifact).toHaveBeenCalled();
+    const event = appendWorkflowEvent.mock.calls.map((call) => call[2]).find((e) => e.stage_id === 'realign');
+    expect(event).toMatchObject({ type: 'stage_advanced', payload: { awaiting_approval: true } });
+    expect(out.output).toContain('it stays open until you approve that version: "I am satisfied the correction was applied"');
+  });
+
   it('a check that could not run rewrites as before', async () => {
     assessChange.mockRejectedValue(new Error('down'));
     await performStep(ctx());

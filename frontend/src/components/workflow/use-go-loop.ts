@@ -1144,7 +1144,7 @@ export function useGoLoop(opts: Options) {
         // sign-off still stops it, and so does any approval once nothing else can be done.
         const blockingLeft = stageEvaluation.unmet.filter((c) => c.blocking);
         const holdApprovals = current.policy === 'autonomous' && Boolean(o.stage.transitions.default_next) && recordStages(o.template, o.project) !== null &&
-          blockingLeft.length > 0 && blockingLeft.every((c) => c.manual && o.stage!.exit_criteria.find((x) => x.id === c.id)?.authority !== 'delegable');
+          blockingLeft.length > 0 && blockingLeft.every((c) => c.manual && (o.stage!.exit_criteria.find((x) => x.id === c.id)?.authority !== 'delegable' || o.project.routine_decisions !== 'handle'));
         // Every move the stage offers now, before the polishing cap takes any away.
         const offered = withoutOverride(
           allowedActions(o.template, o.state, o.stage, hasDraft, toolsFor(o.project), facts, !o.deliverableDone && current.policy === 'autonomous' && o.project.routine_decisions === 'handle'), stageEvaluation.canAdvance || holdApprovals, current.policy

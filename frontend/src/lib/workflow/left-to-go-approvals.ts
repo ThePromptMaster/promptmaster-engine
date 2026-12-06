@@ -80,11 +80,37 @@ const OUTSIDE_OWN = new RegExp(String.raw`\b(?:the\s+|a\s+|an\s+|our\s+|their\s+
  * North Pier: the release handoff is held "until the customer approves proof R2 in writing", and ticking it
  * records the user's approval, never the customer's).
  */
-export function outsideParty(label: string): string | null {
+export function outsideParty(label: string, brief?: string | null): string | null {
   const m = OUTSIDE_ACT.exec(label) ?? OUTSIDE_OWN.exec(label);
+  if (m) return `the ${m[1].trim().replace(/\s+/g, ' ').toLowerCase()}`;
+  return passiveParty(label, brief);
+}
+
+/** "until proof R2 is approved": an approval the label waits on without saying whose. */
+const PASSIVE_ACT = /\b(?:until|once|after|when|unless|before|pending)\s+(?:the\s+)?([^.;,]{1,40}?)\s+(?:is|are|has been|have been|gets?)\s+(?:approved|authori[sz]ed|signed(?:\s+off)?|cleared|accepted)\b/i;
+const PARTY_NOUN = 'customer|client|buyer|lender|vendor|supplier|regulator|landlord|tenant|insurer|bank|counterparty|publisher|funder|auditor|licensor';
+/** "explicit written customer approval of proof R2", "the client's sign-off", "approved by the lender", "approval from the customer". */
+const BRIEF_PARTY = new RegExp(String.raw`\b(${PARTY_NOUN})(?:'s)?\s+(?:(?:written|explicit|signed|formal|own|prior|final)\s+)*(?:approval|authori[sz]ation|sign-?off|consent|clearance|go-ahead)\b|\b(?:approved|authori[sz]ed|signed off)\s+by\s+(?:the\s+)?(${PARTY_NOUN})\b|\b(?:approval|authori[sz]ation|sign-?off|consent|clearance)\s+(?:from|by)\s+(?:the\s+)?(${PARTY_NOUN})\b`, 'gi');
+const PASSIVE_STOP = new Set(['the', 'a', 'an', 'this', 'that', 'it', 'its', 'of', 'and', 'or']);
+
+/**
+ * A passive label names no party ("marked HOLD until proof R2 is approved", the 6 Dec North Pier rebuild); the
+ * brief says whose approval it is ("requires explicit written customer approval of proof R2"). Only a brief
+ * sentence about the same thing counts, and only when it names one party.
+ */
+function passiveParty(label: string, brief?: string | null): string | null {
+  if (!brief) return null;
+  const m = PASSIVE_ACT.exec(label);
   if (!m) return null;
-  const who = m[1].trim().replace(/\s+/g, ' ').toLowerCase();
-  return `the ${who}`;
+  const words = (m[1].toLowerCase().match(/[a-z0-9-]+/g) ?? []).filter((w) => !PASSIVE_STOP.has(w));
+  if (!words.length) return null;
+  const parties = new Set<string>();
+  for (const sentence of brief.split(/(?<=[.!?;])\s+|\n+/)) {
+    const said = sentence.toLowerCase();
+    if (!words.some((w) => new RegExp(String.raw`\b${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\b`).test(said))) continue;
+    for (const p of sentence.matchAll(BRIEF_PARTY)) parties.add((p[1] ?? p[2] ?? p[3]).toLowerCase());
+  }
+  return parties.size === 1 ? `the ${[...parties][0]}` : null;
 }
 
 /**
@@ -105,7 +131,7 @@ export interface ApprovalWording {
 }
 
 export function approvalWording(label: string, stageLabel: string | null | undefined, brief?: string | null): ApprovalWording {
-  return { sends: !briefSendsNothing(brief) && isOutgoing(label, stageLabel), party: outsideParty(label) };
+  return { sends: !briefSendsNothing(brief) && isOutgoing(label, stageLabel), party: outsideParty(label, brief) };
 }
 
 /** Whether this approval could ever be left to Go: reserved, not the last stage's, not a commitments sign-off. */

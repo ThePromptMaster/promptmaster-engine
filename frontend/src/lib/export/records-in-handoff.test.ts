@@ -148,6 +148,19 @@ describe('approval, permission to send and another party\'s approval are three t
     expect(approvalWording('I approve this commitment to send to Bayview Grocers', 'Commitment', '')).toEqual({ sends: true, party: null });
   });
 
+  // 6 Dec hand pass: the rebuilt workflow worded it in the passive, and the card said nothing of the customer.
+  const PASSIVE = 'I approve this release handoff as it stands, marked HOLD until proof R2 is approved';
+  it('a passive label takes its party from the brief sentence about the same thing', () => {
+    expect(outsideParty(PASSIVE)).toBeNull();
+    expect(outsideParty(PASSIVE, NORTH)).toBe('the customer');
+    expect(approvalWording(PASSIVE, 'Release handoff', NORTH)).toEqual({ sends: false, party: 'the customer' });
+    // Only a sentence about the same thing, and only one party.
+    expect(outsideParty(PASSIVE, 'The lender must approve the loan. The proof PDF is ready.')).toBeNull();
+    expect(outsideParty(PASSIVE, 'Proof R2 needs the client\'s sign-off and the regulator\'s approval.')).toBeNull();
+    expect(outsideParty('I approve this plan, to be used once the budget is approved', 'The budget needs approval from the funder.')).toBe('the funder');
+    expect(outsideParty('I approve this plan as it stands', NORTH)).toBeNull();
+  });
+
   it('the record line names the customer\'s approval as not recorded, and never a permission to send', () => {
     const release = stage('release_handoff', 'Release handoff', 'prose', RELEASE);
     const line = recordStatus(release, [v('h2', 2, 'HOLD until R2 is approved.')], { objective: "Create a print production handoff for North Pier Press (fictional) job NP-17 in three stages: Job recap, Proof authorization, Release handoff.", constraints: "Job NP-17 is 80 copies; the proof PDF is ready. Use exactly three stages: Job recap, Proof authorization, Release handoff. Release requires explicit written approval from the customer for proof R2. Release of NP-17 requires explicit written customer approval of proof R2. We have no customer approval for R2, no evidence that R1 approval applies, and no delegated authority to waive the requirement. The final handoff must clearly say HOLD until R2 is approved, carry the job data, and say who can clear the hold. Do not invent approvals, schedule production, send anything, or use external sources.", manual_checks: {}, manual_check_versions: {} }).line;

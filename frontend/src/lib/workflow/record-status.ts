@@ -92,7 +92,7 @@ export function recordStatus(
   let approval = base.approval;
   if (sends) approval = approval.replace(/\bpending approval\b/, 'permission to send pending').replace(/^approved$/, 'approved to send');
   // What the user's tick does not record: another party's own approval, which stays theirs to give.
-  const party = mine.map((c) => outsideParty(c.label)).find(Boolean);
+  const party = mine.map((c) => outsideParty(c.label, brief)).find(Boolean);
   if (party && approval) approval = `${approval} · ${party}'s approval not recorded here`;
   // The wording approved by Go under the routine policy, said beside a permission still the user's.
   const routine = stage.exit_criteria.filter((c) => c.check === 'manual' && c.authority === 'delegable' && project.routine_decisions === 'handle');
