@@ -259,3 +259,43 @@ describe('no button but the version pill is named by a bare version (E2E, 29 Nov
     expect(screen.queryAllByRole('button', { name: /\bv2\b/ })).toHaveLength(0);
   });
 });
+
+// L-437, a client's Maple library move (6 Dec): after two boxes swapped batches the handoff read
+// "Awaiting recheck", and its approval box was still enabled on v2, which listed the old assignments.
+describe('a stage awaiting its recheck after a change', () => {
+  const handoff = { id: 'crew_handoff.approved', label: 'I approve this handoff plan for the receiving librarian', satisfied: false, blocking: true, manual: true };
+
+  it('offers no approval, says why, and offers the recheck', async () => {
+    const user = userEvent.setup();
+    const onToggleManual = vi.fn();
+    const onRecheck = vi.fn();
+    render(
+      <ExitCriteriaChecklist
+        criteria={[handoff]} onToggleManual={onToggleManual} onDecline={async () => {}} headVersion={2}
+        staleReason="MRR-24 and MRR-25 swapped batches." onRecheck={onRecheck}
+      />
+    );
+    expect(screen.getByRole('checkbox')).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Decline' })).not.toBeInTheDocument();
+    expect(screen.getByText(/v2 is awaiting a recheck: MRR-24 and MRR-25 swapped batches\. Approval opens once it is updated and checked\./)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Recheck the changed stages' }));
+    expect(onRecheck).toHaveBeenCalled();
+    expect(onToggleManual).not.toHaveBeenCalled();
+  });
+
+  it('offers no re-approval on a viewed stage awaiting its recheck either', () => {
+    render(
+      <ExitCriteriaChecklist
+        criteria={[{ ...handoff, satisfied: true }]} onToggleManual={() => {}} onDecline={async () => {}} readOnly reapprovable
+        approvedVersions={{ [handoff.id]: { approved: 1, current: 2 } }} staleReason=""
+      />
+    );
+    expect(screen.queryByRole('button', { name: 'Approve version 2' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Decline' })).not.toBeInTheDocument();
+  });
+
+  it('opens approval again once the stage is no longer waiting', () => {
+    render(<ExitCriteriaChecklist criteria={[handoff]} onToggleManual={() => {}} headVersion={3} staleReason={null} />);
+    expect(screen.getByRole('checkbox')).not.toBeDisabled();
+  });
+});

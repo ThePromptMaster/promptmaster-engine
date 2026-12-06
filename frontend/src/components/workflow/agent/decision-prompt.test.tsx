@@ -118,3 +118,24 @@ describe('a review waiting on the approval the question asks for is said beside 
     expect(line?.textContent).toContain('6');
   });
 });
+
+// L-437: the ticks under Go's question are approvals too, and wait for the version on screen.
+describe('a tick under Go\'s question that cannot be given from what is on screen', () => {
+  it('takes the reviewer to the version instead of ticking', () => {
+    const onTick = vi.fn(async () => undefined);
+    const open = vi.fn();
+    render(
+      <QuestionPrompt
+        question="Do you approve this final handoff?"
+        onAnswer={vi.fn()}
+        approvals={[{ id: 'final_handoff.approved', label: 'I approve this final handoff' }]}
+        onTick={onTick}
+        tickBlocked={() => ({ label: 'You are reading v2. Open v4 to approve it', open })}
+      />
+    );
+    expect(screen.queryByRole('button', { name: /Tick/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Open v4 to approve it/ }));
+    expect(open).toHaveBeenCalled();
+    expect(onTick).not.toHaveBeenCalled();
+  });
+});

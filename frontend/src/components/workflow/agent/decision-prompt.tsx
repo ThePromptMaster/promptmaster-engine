@@ -78,6 +78,7 @@ export function QuestionPrompt({
   checkAnswer,
   approvals = [],
   onTick,
+  tickBlocked,
   expertPackage,
   choices = [],
   blocked = {},
@@ -109,6 +110,11 @@ export function QuestionPrompt({
   /** Approvals the question asks for, offered as the tick itself (4 Oct). */
   approvals?: { id: string; label: string }[];
   onTick?: (approval: { id: string; label: string }) => Promise<void>;
+  /**
+   * An approval that cannot be ticked from what is on screen (L-437: another version, another stage, or
+   * one waiting for its recheck): what to press instead, which takes the reviewer there.
+   */
+  tickBlocked?: (id: string) => { label: string; open: () => void } | null;
 }) {
   const t = useT();
   const [text, setText] = useState('');
@@ -202,7 +208,14 @@ export function QuestionPrompt({
       )}
       {onTick && approvals.length > 0 && (
         <div className="mt-3 flex flex-col items-start gap-2">
-          {approvals.map((a) => (
+          {approvals.map((a) => {
+            const away = tickBlocked?.(a.id) ?? null;
+            return away ? (
+              <button key={a.id} type="button" data-open-to-tick onClick={away.open} className="flex items-center gap-2 rounded-lg bg-[var(--pm-primary)] px-4 py-2 text-start text-title text-[var(--on-primary)]">
+                <span aria-hidden className="material-symbols-outlined text-[20px]">{'open_in_new'}</span>
+                {away.label}
+              </button>
+            ) : (
             <button
               key={a.id}
               type="button"
@@ -219,7 +232,8 @@ export function QuestionPrompt({
               <span aria-hidden className="material-symbols-outlined text-[20px]">check_box</span>
               {ticking === a.id ? t('qp.recording') : t('qp.tick', { label: a.label })}
             </button>
-          ))}
+            );
+          })}
           <span className="text-label text-[var(--on-surface-variant)]">
             {t('qp.tickNote')}
           </span>

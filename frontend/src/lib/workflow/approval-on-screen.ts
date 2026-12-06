@@ -1,0 +1,66 @@
+/**
+ * Whether an approval may be given from what is on screen now (L-437). Pure.
+ *
+ * L-410 made the stage's own checklist wait while an earlier version was read. Go's pinned
+ * copy of its stop did not: on production (4–6 Dec, a client's Juniper Depot and Maple
+ * Annex) Final handoff v2 was on screen, "Approve and resume" in the dock recorded the
+ * approval on v3, then v4, and finished the project. A stage waiting for its recheck was
+ * approvable too (6 Dec, the Maple library move: v2 still listed the two boxes the change
+ * had swapped). His acceptance test: every approval control brings the reviewer to the exact
+ * version before it records anything, and approval opens only once the affected version is
+ * updated and checked.
+ *
+ * One answer for every control (Go's card, its pinned copy, the ticks under Go's question,
+ * the queue of what waits, the checklist, a review link) and for the write itself
+ * (`handleToggleManual`, `decideApproval`), so no control can be the one that forgot.
+ */
+import type { MessageKey } from '@/lib/i18n/messages/en';
+import type { Vars } from '@/lib/i18n/translate';
+
+export type ApprovalBlock =
+  /** An earlier version of the stage is on screen. */
+  | { kind: 'older'; stageId: string; shown: number; current: number }
+  /** Another stage is on screen. */
+  | { kind: 'elsewhere'; stageId: string; current: number }
+  /** The stage waits for its recheck after a change: its current text may be out of date. */
+  | { kind: 'stale'; stageId: string; current: number; reason: string };
+
+/** The stage and version the page shows: `shown` is null when the stage holds nothing yet. */
+export interface OnScreen {
+  stageId: string;
+  shown: number | null;
+}
+
+/** The approval asked for: its stage, the version it would be given on, and the stage's recheck if one waits. */
+export interface ApprovalTarget {
+  stageId: string;
+  /** The version the approval would be recorded on (the stage's current one). 0 when nothing is written. */
+  current: number;
+  /** Set while the stage waits for a recheck after a change: why, in plain words ("" when none is said). */
+  staleReason?: string | null;
+}
+
+export function approvalBlocker(target: ApprovalTarget, screen: OnScreen | null | undefined): ApprovalBlock | null {
+  if (!screen) return null;
+  if (screen.stageId !== target.stageId) return { kind: 'elsewhere', stageId: target.stageId, current: target.current };
+  if (screen.shown !== null && target.current > 0 && screen.shown !== target.current) {
+    return { kind: 'older', stageId: target.stageId, shown: screen.shown, current: target.current };
+  }
+  if (target.staleReason !== undefined && target.staleReason !== null) {
+    return { kind: 'stale', stageId: target.stageId, current: target.current, reason: target.staleReason };
+  }
+  return null;
+}
+
+/** What the control says instead of approving, in the interface's words. */
+export function approvalBlockLabel(
+  block: ApprovalBlock,
+  stageName: (id: string) => string,
+  t: (key: MessageKey, vars?: Vars) => string
+): string {
+  if (block.kind === 'older') return t('cl.openToApprove', { shown: block.shown, n: block.current });
+  if (block.kind === 'elsewhere') return t('ap.openStageToApprove', { stage: stageName(block.stageId), n: block.current });
+  return block.reason.trim()
+    ? t('ap.awaitingRecheckWhy', { n: block.current, reason: block.reason.trim().replace(/\.$/, '') })
+    : t('ap.awaitingRecheck', { n: block.current });
+}

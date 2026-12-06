@@ -90,7 +90,7 @@ export function ReviewRequests({
       <div className="flex flex-wrap items-center gap-3">
         <span aria-hidden className="material-symbols-outlined text-[18px] text-[var(--on-surface-variant)]">{'rate_review'}</span>
         <span className="text-label font-semibold text-[var(--on-surface)]">{t('rv.title')}</span>
-        {canSend && !form && viewingOlder && (
+        {canSend && viewingOlder && (
           <button
             type="button"
             data-review-open-current
@@ -155,7 +155,8 @@ export function ReviewRequests({
         </ul>
       )}
 
-      {form && (
+      {/* A form opened on the current version closes while an earlier one is read (L-437): it would send the current one. */}
+      {form && !viewingOlder && (
         <div data-review-form className="mt-3 space-y-2">
           <label className="block text-label text-[var(--on-surface-variant)]">
             {t('rv.reviewer')}
