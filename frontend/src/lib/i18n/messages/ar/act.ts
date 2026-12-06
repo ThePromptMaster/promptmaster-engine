@@ -126,6 +126,8 @@ export const ar: Record<keyof typeof en, string> = {
   'cl.approvesVersion': 'يسجّل التحديد موافقتك على الإصدار {n}. لا يُرسَل أي شيء.',
   'cl.openToApprove': "أنت تقرأ v{shown}. افتح v{n} لاعتمادها",
   "ap.openStageToApprove": "افتح {stage} v{n} لاعتمادها",
+  "ap.outsideParty": "التأشير لا يسجّل موافقة {party}: تلك تبقى لهم ليمنحوها.",
+  "cl.permitsSendVersion": "التأشير يسجّل إذنك بإرسال الإصدار {n}. أنت من يرسله؛ لا يرسل PromptMaster شيئًا.",
   "ap.awaitingRecheck": "v{n} تنتظر إعادة فحص بعد تغيير. يُتاح الاعتماد بعد تحديثها وفحصها.",
   "ap.awaitingRecheckWhy": "v{n} تنتظر إعادة فحص: {reason}. يُتاح الاعتماد بعد تحديثها وفحصها.",
   "ap.recheckFirst": "أعد فحص v{n} قبل الموافقة",

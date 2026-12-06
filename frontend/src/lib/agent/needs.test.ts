@@ -819,6 +819,18 @@ describe('why a stop is the user\'s (26 Nov, Sean: "what decision is needed, why
     const need = { kind: 'tick_criterion', stageId: 'commitment', criterionId: 'commitment.approved', label: 'I approve this commitment to send to Bayview Grocers', authority: 'reserved' } as never;
     expect(describeNeed(need, (id) => id).message).toContain('it is your permission for something to leave this project. Ticking it records that permission; PromptMaster sends nothing');
   });
+  it("North Pier (L-450): the stage's own name is no send, and the customer's approval is said as not recorded", () => {
+    const proof = { kind: 'tick_criterion', stageId: 'proof_authorization', criterionId: 'proof_authorization.approved', label: 'I approve the proof authorization.', authority: 'reserved' } as never;
+    const names = (id: string) => (id === 'proof_authorization' ? 'Proof authorization' : 'Release handoff');
+    expect(describeNeed(proof, names).message).toContain('This one is yours alone: it records your own judgment');
+    const release = { kind: 'tick_criterion', stageId: 'release_handoff', criterionId: 'release_handoff.approved', label: 'I approve this release handoff for NP-17 as it stands, marked HOLD until the customer approves proof R2 in writing.', authority: 'reserved' } as never;
+    const msg = describeNeed(release, names).message;
+    expect(msg).not.toContain('permission for something to leave');
+    expect(msg).toContain("Ticking does not record the customer's approval: that stays theirs to give.");
+    // A brief that says nothing is sent: no approval is a send.
+    const send = { kind: 'tick_criterion', stageId: 'commitment', criterionId: 'commitment.approved', label: 'I approve this commitment to send to Bayview Grocers', authority: 'reserved' } as never;
+    expect(describeNeed(send, (id) => id, { brief: 'Do not invent approvals, schedule production, send anything, or use external sources.' }).message).not.toContain('permission for something to leave');
+  });
 });
 
 describe('an approval asked on a version whose check missed the objective says so (28 Nov, a peer\'s Morrow rerun)', () => {

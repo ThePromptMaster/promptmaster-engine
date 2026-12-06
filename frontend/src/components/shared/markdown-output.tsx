@@ -9,6 +9,7 @@ import rehypeHighlight from 'rehype-highlight';
 import 'katex/dist/katex.min.css';
 
 import { normalizeMath } from '@/lib/markdown/math';
+import { remarkLineBreaks } from '@/lib/markdown/breaks';
 import { rehypeTexSource, type HastNode } from '@/lib/markdown/hast';
 import { CodeBlock, MathDisplay } from './code-block';
 
@@ -83,7 +84,8 @@ const components: Components = {
 
 // Single-dollar maths is off: a "$" is money far more often than maths, and
 // `normalizeMath` turns the LaTeX ones into "$$" first.
-const REMARK = [remarkGfm, [remarkMath, { singleDollarTextMath: false }]] as const;
+// A line on its own line stays on its own line (L-447).
+const REMARK = [remarkGfm, [remarkMath, { singleDollarTextMath: false }], remarkLineBreaks] as const;
 const REHYPE = [[rehypeKatex, { throwOnError: false, strict: false }], [rehypeHighlight, { detect: false, plainText: ['txt', 'text', 'plaintext', 'output'] }], rehypeTexSource] as const;
 
 /** `project-file:<id>` survives sanitising; it is resolved when drawn. */

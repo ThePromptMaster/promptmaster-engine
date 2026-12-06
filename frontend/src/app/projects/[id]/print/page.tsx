@@ -67,7 +67,7 @@ export default function PrintPage({ params }: { params: Promise<{ id: string }> 
     const note = printed !== stages && own
       ? `_Printed: ${template.stages.find((x) => x.id === chosenStage)?.label ?? chosenStage} v${chosenV}, the version chosen; v${own.versions.at(-1)?.version_number} is current._\n\n`
       : '';
-    const bundle = { project, template, state, events, stages: printed, evaluations: {} };
+    const bundle = { project, template, state, events, stages: printed, evaluations: {}, origin: typeof window === 'undefined' ? undefined : window.location.origin };
     // One part alone, as its reader gets it (L-434): its body, no title, label, note or status line.
     const parts = exportParts(deliverableDocument(template, printed as Parameters<typeof deliverableDocument>[1])?.text);
     const partAt = q?.get('part');

@@ -10,7 +10,7 @@
  */
 
 import type { OpenChoiceAsked } from './open-choice';
-import { isOutgoing } from '@/lib/workflow/left-to-go-approvals';
+import { approvalWording } from '@/lib/workflow/left-to-go-approvals';
 import type { FixToCarry } from './manuscript-fixes';
 import { isLargeJob } from '@/components/workflow/large-job-warning';
 import type { AgentStep, ExecutionPolicy } from '@/types/agent';
@@ -1356,6 +1356,8 @@ export interface NeedContext {
    * version"): an approval is said with the version it is for.
    */
   versionOf?: Record<string, number>;
+  /** The brief's objective and constraints: one that says nothing is sent words no approval as a send (L-450). */
+  brief?: string;
   /**
    * By stage: the earlier stages whose required approval is not on their current version, said with
    * it ("Draft manuscript v4 (approved v1)"). An approval rests on them (L-409, a client's Ticket Stamp:
@@ -1457,6 +1459,13 @@ function listWords(items: readonly string[]): string {
   return items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
 }
 
+/** Why a reserved approval is the user's, and what ticking it does not record (L-450). */
+function reservedWhy(label: string, stage: string, brief: string | undefined, t: (key: string, vars?: Vars) => string): string {
+  const w = approvalWording(label, stage, brief);
+  const why = w.sends ? t('need.reservedOutgoing') : t('need.reserved');
+  return w.party ? `${why} ${t('ap.outsideParty', { party: w.party })}` : why;
+}
+
 export function describeNeed(
   need: NeedsUser,
   stageLabel: (id: string) => string,
@@ -1482,7 +1491,8 @@ export function describeNeed(
       const why =
         // Why it is the user's (26 Nov, Sean: "what decision is needed, why it's theirs to make"):
         // something that goes out to other people is theirs to send.
-        need.authority === 'reserved' ? (isOutgoing(need.label) ? t('need.reservedOutgoing') : t('need.reserved')) : need.authority === 'policy_ask' ? t('need.policyAsk')
+        // Draft approval, permission to send and another party's approval are three things (L-450, North Pier).
+        need.authority === 'reserved' ? reservedWhy(need.label, stageLabel(need.stageId), ctx.brief, t) : need.authority === 'policy_ask' ? t('need.policyAsk')
           : need.checkReason ? t('need.approvalRefused', { reason: need.checkReason }) : '';
       const on = ctx.versionOf?.[need.stageId];
       // A check of this version that says it misses the objective is said before the approval is given (28 Nov).

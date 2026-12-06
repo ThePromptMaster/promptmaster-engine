@@ -56,10 +56,56 @@ const LETS_OUT = /\bauthori[sz]\w*|\bpermission to\b|\b(?:to|for|and|then)\s+(?:
  * card and "permission to send pending" in the exports, from two patterns that both read "release").
  * Ticking it never sends anything: it records the user's approval, or their permission.
  */
-export function isOutgoing(label: string): boolean {
+export function isOutgoing(label: string, stageLabel?: string | null): boolean {
   let said = label;
+  // The stage's own name is not an act (L-450, the client's North Pier: "I approve the proof authorization",
+  // on the stage Proof authorization, was read as an authorisation to let something out).
+  const own = stageLabel?.trim();
+  if (own && own.length >= 3) said = said.replace(new RegExp(own.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'), 'gi'), ' ');
+  // Nor is another party's act the approval waits on ("until the customer approves proof R2").
+  said = said.replace(new RegExp(OUTSIDE_ACT.source, 'gi'), ' ').replace(new RegExp(OUTSIDE_OWN.source, 'gi'), ' ');
   for (const re of HELD_BACK) said = said.replace(re, ' ');
   return LETS_OUT.test(said);
+}
+
+/** Parties outside the user's own team whose approval a record can wait on. */
+const PARTY = String.raw`(?:(?:[a-z-]+\s+){0,2}?(?:customer|client|buyer|lender|vendor|supplier|regulator|landlord|tenant|insurer|bank|counterparty|publisher|funder|recipient|auditor|licensor|owner's\s+representative))`;
+/** "until the customer approves proof R2 in writing", "once the lender signs". */
+const OUTSIDE_ACT = new RegExp(String.raw`\b(?:until|once|after|when|unless|before|pending)\s+(?:the\s+|a\s+|an\s+|our\s+|their\s+|your\s+)?(${PARTY})\s+(?:has\s+|have\s+|gives?\s+|)(?:approv\w*|authori[sz]\w*|sign\w*|confirm\w*|accept\w*|consent\w*|clear\w*)[^.;]*`, 'i');
+/** "the customer's written approval of proof R2", "the client's authorization". */
+const OUTSIDE_OWN = new RegExp(String.raw`\b(?:the\s+|a\s+|an\s+|our\s+|their\s+|your\s+)?(${PARTY})'s\s+(?:written\s+|explicit\s+|signed\s+|formal\s+|own\s+)?(?:approval|authori[sz]ation|sign-?off|signature|consent|go-ahead|clearance)\b[^.;]*`, 'i');
+
+/**
+ * The other party whose approval this approval waits on, as "the customer"; null when it names none (L-450,
+ * North Pier: the release handoff is held "until the customer approves proof R2 in writing", and ticking it
+ * records the user's approval, never the customer's).
+ */
+export function outsideParty(label: string): string | null {
+  const m = OUTSIDE_ACT.exec(label) ?? OUTSIDE_OWN.exec(label);
+  if (!m) return null;
+  const who = m[1].trim().replace(/\s+/g, ' ').toLowerCase();
+  return `the ${who}`;
+}
+
+/**
+ * The brief says nothing is sent ("Do not … send anything", "no sending or publication", "nothing is sent"):
+ * no approval is then worded as a permission to send (L-450).
+ */
+export function briefSendsNothing(brief: string | null | undefined): boolean {
+  if (!brief) return false;
+  return /\b(?:do not|don'?t|never|must not|should not)\b[^.\n]{0,80}?\bsend(?:ing)?\s+(?:anything|any\b|it\b|this\b|them\b|out\b)|\bnothing\s+(?:is|will be|gets|may be)\s+sent\b|\bsend\s+nothing\b|\bno\s+(?:sending|send step|distribution|recipient)\b/i.test(brief);
+}
+
+/** What ticking an approval records, said once for the checklist and Go's card (L-450). */
+export interface ApprovalWording {
+  /** It is a permission to send or release, which the user carries out. */
+  sends: boolean;
+  /** Another party whose own approval it does not record ("the customer"). */
+  party: string | null;
+}
+
+export function approvalWording(label: string, stageLabel: string | null | undefined, brief?: string | null): ApprovalWording {
+  return { sends: !briefSendsNothing(brief) && isOutgoing(label, stageLabel), party: outsideParty(label) };
 }
 
 /** Whether this approval could ever be left to Go: reserved, not the last stage's, not a commitments sign-off. */

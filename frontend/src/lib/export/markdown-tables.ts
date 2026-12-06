@@ -13,24 +13,28 @@ const BOLD_LINE = /^\*\*\s*(.+?)\s*\*\*\s*:?\s*$/;
 const FENCE = /^\s*(```|~~~)/;
 
 /** The words without the Markdown around them. A cell shows them as written, not with asterisks. */
-export function plain(text: string): string {
-  return text
+export function plain(text: string, keepLinks = false): string {
+  // A full address is kept as a link when asked (L-449: Word makes it one); its underscores are not emphasis.
+  const kept: string[] = [];
+  const marked = keepLinks ? text.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, (m: string) => `\u0000${kept.push(m) - 1}\u0000`) : text;
+  return marked
     .replace(/\*\*(.+?)\*\*/g, '$1')
     .replace(/__(.+?)__/g, '$1')
     .replace(/(^|\s)\*([^*\s][^*]*?)\*(?=\s|[.,;:!?)]|$)/g, '$1$2')
     .replace(/`([^`]+)`/g, '$1')
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/\u0000(\d+)\u0000/g, (_m, i: string) => kept[Number(i)])
     .trim();
 }
 
 /** One table row as its cells. A pipe written `\|` belongs to the cell. */
-export function cells(line: string): string[] {
+export function cells(line: string, keepLinks = false): string[] {
   return line
     .trim()
     .replace(/^\|/, '')
     .replace(/\|$/, '')
     .split(/(?<!\\)\|/)
-    .map((c) => plain(c.replace(/\\\|/g, '|')));
+    .map((c) => plain(c.replace(/\\\|/g, '|'), keepLinks));
 }
 
 export interface MarkdownTable {

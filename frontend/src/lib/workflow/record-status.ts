@@ -15,7 +15,7 @@
  */
 import type { ArtifactVersion, Project } from '@/types/project';
 import { chosenFor } from './approvals';
-import { isOutgoing } from './left-to-go-approvals';
+import { briefSendsNothing, isOutgoing, outsideParty } from './left-to-go-approvals';
 import type { Decline } from './declines';
 import type { StageDefinition } from './types';
 
@@ -56,9 +56,9 @@ export function usersApprovals(stage: Pick<StageDefinition, 'exit_criteria'>, ro
  * permission to send, apart from the wording's approval.
  */
 export function recordStatus(
-  stage: Pick<StageDefinition, 'exit_criteria'>,
+  stage: Pick<StageDefinition, 'exit_criteria'> & Partial<Pick<StageDefinition, 'label'>>,
   versions: readonly Pick<ArtifactVersion, 'id' | 'version_number' | 'content' | 'source_operation'>[],
-  project: Partial<Pick<Project, 'manual_checks' | 'manual_check_versions' | 'routine_decisions' | 'facts'>>,
+  project: Partial<Pick<Project, 'manual_checks' | 'manual_check_versions' | 'routine_decisions' | 'facts' | 'objective' | 'constraints'>>,
   /** Standing declines by criterion (`declinedNow`): a declined record says so (L-347). */
   declines: Readonly<Record<string, Decline>> = {},
   /**
@@ -84,9 +84,16 @@ export function recordStatus(
     const approval = base.kind === 'approved' ? 'approved' : base.kind === 'none' ? '' : 'not approved';
     return { ...base, approval, line: [`v${base.current} (an earlier version; v${latest} is current)`, approval].filter(Boolean).join(' · ') };
   }
-  const sends = usersApprovals(stage, project.routine_decisions).some((c) => isOutgoing(c.label) && SENDING.test(c.label));
+  // A permission to send only where the approval lets something out and the brief does not say nothing is sent;
+  // the stage's own name and another party's approval are neither (L-450, the client's North Pier).
+  const brief = [project.objective, project.constraints].filter(Boolean).join('\n');
+  const mine = usersApprovals(stage, project.routine_decisions);
+  const sends = !briefSendsNothing(brief) && mine.some((c) => isOutgoing(c.label, stage.label) && SENDING.test(c.label));
   let approval = base.approval;
   if (sends) approval = approval.replace(/\bpending approval\b/, 'permission to send pending').replace(/^approved$/, 'approved to send');
+  // What the user's tick does not record: another party's own approval, which stays theirs to give.
+  const party = mine.map((c) => outsideParty(c.label)).find(Boolean);
+  if (party && approval) approval = `${approval} · ${party}'s approval not recorded here`;
   // The wording approved by Go under the routine policy, said beside a permission still the user's.
   const routine = stage.exit_criteria.filter((c) => c.check === 'manual' && c.authority === 'delegable' && project.routine_decisions === 'handle');
   const head = versions.at(-1);

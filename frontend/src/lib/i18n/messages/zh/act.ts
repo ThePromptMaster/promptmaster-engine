@@ -126,6 +126,8 @@ export const zh: Record<keyof typeof en, string> = {
   'cl.approvesVersion': '勾选后将记录你对版本 {n} 的批准。不会发送任何内容。',
   'cl.openToApprove': "您正在阅读 v{shown}。打开 v{n} 以批准它",
   "ap.openStageToApprove": "打开 {stage} v{n} 以批准它",
+  "ap.outsideParty": "勾选不会记录{party}的批准：那仍需由对方给出。",
+  "cl.permitsSendVersion": "勾选会记录你发送第 {n} 版的许可。由你发送；PromptMaster 不发送任何内容。",
   "ap.awaitingRecheck": "v{n} 因变更正在等待重新检查。更新并检查后即可批准。",
   "ap.awaitingRecheckWhy": "v{n} 正在等待重新检查：{reason}。更新并检查后即可批准。",
   "ap.recheckFirst": "批准前先重新检查 v{n}",

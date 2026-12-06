@@ -208,7 +208,7 @@ import type { Artifact, ArtifactVersion, Evaluation, Project, ProjectPatch, Rout
 import { useExperience } from '@/lib/projects/experience';
 import { freshOrPage } from '@/lib/workflow/fresh-manuscript';
 import { addedSignature, askedStagePurpose, askedStageReason, askedStageWork, designAddedStage, effectiveTemplate, mayAskForStage, placedFromReading, stagePlacementAskedFor, stageRequestTexts, startsNow } from '@/lib/workflow/added-stages';
-import { approvalsToRead, leavesChoiceToGo, leftToGoSignature, reservedApprovalAsked, withApprovalsLeftToGo, LEFT_TO_GO } from '@/lib/workflow/left-to-go-approvals';
+import { approvalsToRead, approvalWording, leavesChoiceToGo, leftToGoSignature, reservedApprovalAsked, withApprovalsLeftToGo, LEFT_TO_GO } from '@/lib/workflow/left-to-go-approvals';
 import { answeredText, answersReplacedBy, approvalsOnEarlierVersion, chosenFor, earlierDecision, replacedReason, withApprovals } from '@/lib/workflow/approvals';
 import { checkHoldsApproval, needsCheckBeforeApproval } from '@/lib/workflow/approval-check';
 import {
@@ -925,8 +925,9 @@ export function WorkflowWorkspace({
     return { stageLabel: stage.label, version: chosen.version_number, current: headVersion.version_number, stageId: stage.id };
   }, [stage, stageVersionList, activeVersionId, headVersion]);
   // The whole project, every version of every stage: the full record exports this whatever is open (L-415).
+  // Version links are full addresses, so a copy, a Word file or a Markdown file opens them from outside (L-449).
   const exportBase = useMemo(
-    () => ({ project, template, state, events: events ?? [], stages: bundles ?? {}, evaluations: evaluations ?? {} }),
+    () => ({ project, template, state, events: events ?? [], stages: bundles ?? {}, evaluations: evaluations ?? {}, origin: typeof window === 'undefined' ? undefined : window.location.origin }),
     [project, template, state, events, bundles, evaluations]
   );
   const readerBundle = useMemo(() => {
@@ -2929,6 +2930,7 @@ export function WorkflowWorkspace({
       .filter((c) => c.check === 'manual' && !context.manualChecks?.[c.id])
       .map((c) => ({ id: c.id, label: c.label })),
     versionOf: Object.fromEntries(Object.entries(stageBundles).flatMap(([id, b]) => (b?.versions.length ? [[id, b.versions.at(-1)!.version_number]] : []))),
+    brief: [project.objective, project.constraints].filter(Boolean).join('\n'),
     // Earlier stages still waiting for the user's approval of their current version (L-409).
     awaitingBefore: Object.fromEntries(template.stages.map((s, i) => [
       s.id,
@@ -4241,7 +4243,7 @@ export function WorkflowWorkspace({
               <StageRenderer
                 templateKey={template.key}
                 // The decision on record where the record says it is pending (L-364), shown only.
-                shownText={(v) => withVersionLinks(withRecordedDecision(v.content, { stage, versions: stageVersions, shown: v, project, declines: context.declined }), { projectId: project.id, template, current: currentVersions, ownStageId: stage.id })}
+                shownText={(v) => withVersionLinks(withRecordedDecision(v.content, { stage, versions: stageVersions, shown: v, project, declines: context.declined }), { projectId: project.id, template, current: currentVersions, ownStageId: stage.id, origin: typeof window === 'undefined' ? undefined : window.location.origin })}
                 hideStageActions={isCurrent}
                 onDirtyChange={setDirtyState}
                 stage={stage}
@@ -4375,6 +4377,7 @@ export function WorkflowWorkspace({
               />
             ) : null}
             <ExitCriteriaChecklist
+              wording={Object.fromEntries(stage.exit_criteria.filter((c) => c.check === 'manual').map((c) => [c.id, approvalWording(c.label, stage.label, [project.objective, project.constraints].filter(Boolean).join('\n'))]))}
               criteria={evaluation.criteria}
               manualIds={manualIds}
               committedByPolicy={committedByPolicy}
