@@ -58,7 +58,7 @@ import { keptQuestions } from '@/lib/agent/account';
 import { approvalOnHead, contextWithFacts, readOutcomeProof, readStageFacts, type StageFacts } from '@/lib/agent/facts';
 import { serializeItems, stageDrafts } from '@/lib/workflow/stage-artifact';
 import { carryNewerFixes, describeCarried, fixesToMerge, reasksCarried, type NewerFixes } from '@/lib/agent/review-rounds';
-import { approvedAsItStands, delegableToCommit, earlierChoiceWaiting, refusalToRepair, refusedCommits, exhaustedRepair, policyConfirmable, repairStuckNeed, repairTries, staleRepair, unrepairableStale, describeNeed, NEED_CLEARED, NEED_MOVED_ON, needAskedStage, needStillHolds, needsUser, openRowsElsewhere, requiredWork, waitingOnTable, type NeedsUser, REPAIR_TRIES } from '@/lib/agent/needs';
+import { approvedAsItStands, delegableToCommit, earlierChoiceWaiting, refusalToRepair, refusedCommits, exhaustedRepair, withoutTriesBeforeInsertion, policyConfirmable, repairStuckNeed, repairTries, staleRepair, unrepairableStale, describeNeed, NEED_CLEARED, NEED_MOVED_ON, needAskedStage, needStillHolds, needsUser, openRowsElsewhere, requiredWork, waitingOnTable, type NeedsUser, REPAIR_TRIES } from '@/lib/agent/needs';
 import { assertHonestOutcome, verifyOutcome } from '@/lib/agent/outcome';
 import { outlineStageFor } from '@/lib/outline/actions';
 import { effectiveRenderer } from '@/lib/workflow/stage-artifact';
@@ -650,7 +650,7 @@ export function useGoLoop(opts: Options) {
       // …and what the final check found unmet is a routine repair: the next move makes it (8 Nov).
       outcome = unmetIsRoutine(outcome, {
         policy: current.policy, routine: o.project.routine_decisions, template: o.template,
-        tried: repairTries([...priorStepsRef.current, ...stepsRef.current], o.state, new Set(stepsRef.current.map((s) => s.id))),
+        tried: repairTries(withoutTriesBeforeInsertion([...priorStepsRef.current, ...stepsRef.current], o.template, o.events), o.state, new Set(stepsRef.current.map((s) => s.id))),
       });
 
       // ...and that the change is in the project, read back rather than
@@ -1261,7 +1261,8 @@ export function useGoLoop(opts: Options) {
         // Each repair step records the reopening it was for (`stale_since`),
         // so no clock is compared.
         const recheckTried = withExtraTries(
-          repairTries([...priorStepsRef.current, ...stepsRef.current], o.state, new Set(stepsRef.current.map((s) => s.id))),
+          // A repair made before a stage was added ahead of it is not a try at what reads that stage (L-444).
+          repairTries(withoutTriesBeforeInsertion([...priorStepsRef.current, ...stepsRef.current], o.template, freshEvents), o.state, new Set(stepsRef.current.map((s) => s.id))),
           extraTriesRef.current
         );
         // A draft older than the work before it, held since before the stage was entered, is written again rather than repaired (L-328).
@@ -1314,7 +1315,7 @@ export function useGoLoop(opts: Options) {
         // decision, said with what is unresolved (13 Oct, screenplay).
         const exhausted = repair ? null : exhaustedRepair(o.template, o.state, recheckTried);
         if (exhausted) {
-          const stuck = repairStuckNeed(o.state, exhausted, [...priorStepsRef.current, ...stepsRef.current]);
+          const stuck = repairStuckNeed(o.state, exhausted, withoutTriesBeforeInsertion([...priorStepsRef.current, ...stepsRef.current], o.template, freshEvents));
           await setRunStatus('awaiting_decision', describeNeed(stuck, stageLabelFor).message, stuck);
           break;
         }
@@ -1400,9 +1401,11 @@ export function useGoLoop(opts: Options) {
         // A stage waiting on the user's choice of folder rule asks for nothing else first: not
         // its approval, not its findings (24 Nov pass: Go asked to approve a held report).
         const heldHere = heldByChoice.get(o.stage.id);
-        // A stage the user asked for by name is added as Go's next move once reopened work is repaired, before any
-        // approval stop (1 Dec production pass: an approval stop came first, and the stage was never added).
-        const askedAdd = askedPlacement && allowed.includes('add_stage') && !repair
+        // A stage the user asked for by name is added as Go's next move, before any approval stop (1 Dec production
+        // pass: an approval stop came first, and the stage was never added) and before the repairs the request
+        // reopened (L-444, 6 Dec hand pass: Final handoff was repaired first and wrote the missing Loading check
+        // in as a next step; the repair after the stage exists reads it as its own record).
+        const askedAdd = askedPlacement && allowed.includes('add_stage')
           ? {
               key: 'add_stage',
               rationale: `You asked for a separate "${askedPlacement.title}" stage${askedPlacement.after ? ` after ${o.template.stages.find((s) => s.id === askedPlacement.after)?.label ?? askedPlacement.after}` : ''}. Adding it as its own stage.`,
@@ -1487,9 +1490,9 @@ export function useGoLoop(opts: Options) {
         // told to choose, before any check that never read the answer (5 Nov).
         const lastStep = stepsRef.current.at(-1);
         const justLeftToGo = lastStep?.action_key === USER_ANSWER_STEP && isDelegatedAnswer(lastStep.output ?? '');
-        const repairNote = repair ? repairNotesRef.current.get(String(repair.params?.stage_id ?? '')) : undefined;
+        const repairNote = repair && !askedAdd ? repairNotesRef.current.get(String(repair.params?.stage_id ?? '')) : undefined;
         if (repair && repairNote) repairNotesRef.current.delete(String(repair.params?.stage_id ?? ''));
-        const required = heldMove ?? (repair && repairNote ? { ...repair, params: { ...repair.params, user_note: repairNote } } : repair) ?? askedAdd ?? (userReturn
+        const required = heldMove ?? askedAdd ?? (repair && repairNote ? { ...repair, params: { ...repair.params, user_note: repairNote } } : repair) ?? (userReturn
           ? {
               key: 'return_to_stage',
               rationale: `You chose: "${userReturn.answer.slice(0, 200)}". Going back to ${userReturn.label} to do it.`,

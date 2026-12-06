@@ -125,3 +125,12 @@ describe('Go\'s card for a stage the user asked for (L-441)', () => {
     expect(needHeading({ ...need, asked: false } as never)).toBe('suggestion');
   });
 });
+
+describe('a stage the user asked for is required (L-443)', () => {
+  it('asked: required; added by Go on its own: optional', async () => {
+    const { addedStageDefinition } = await import('./added-stages');
+    const base = { id: 'added_photo_record', kind: 'write' as const, label: 'Photo record', short_label: 'Photo record', purpose: 'p', instruction: 'i', after: 'added_lender_clearance' };
+    expect(addedStageDefinition({ ...base, asked: true }).required).toBe(true);
+    expect(addedStageDefinition(base).required).toBe(false);
+  });
+});

@@ -873,3 +873,42 @@ describe('an open choice offers no approval tick', () => {
     expect(approvalsAskedFor('Do you approve this installation plan as it stands (v6)?', plan)).toEqual(plan);
   });
 });
+
+describe('a stage the user asked for is written before the repairs after it are judged (L-444, 6 Dec hand pass)', () => {
+  // Marsh Point: Label check was added between Handoff draft and Handoff check while Check had two repairs
+  // from before. Go stopped on Check ("2 repairs did not settle it") and Label check was never drafted.
+  const t = {
+    stages: ['objective_and_success', 'source_facts', 'handoff_draft', 'added_label_check', 'handoff_check', 'final_handoff'].map((id) => ({ id, label: id, exit_criteria: [], transitions: {} })),
+  } as never;
+  const stale = { status: 'stale', stale: { since: '2026-12-05T12:00:00Z', reason: 'Handoff draft was changed' } };
+  const state = (current: string, label: string) => ({
+    current_stage_id: current,
+    stages: {
+      objective_and_success: { status: 'complete' }, source_facts: { status: 'complete' }, handoff_draft: { status: 'complete' },
+      added_label_check: { status: label }, handoff_check: stale, final_handoff: stale,
+    },
+  }) as never;
+
+  it('no repair stop past a stage still being written', () => {
+    expect(exhaustedRepair(t, state('added_label_check', 'not_started'), ['handoff_check', 'handoff_check'])).toBeNull();
+    expect(exhaustedRepair(t, state('added_label_check', 'in_progress'), ['handoff_check', 'handoff_check'])).toBeNull();
+    // Once it is written and the work reaches Check, two tries at this reopening are the user's to steer.
+    expect(exhaustedRepair(t, state('handoff_check', 'complete'), ['handoff_check', 'handoff_check'])).toBe('handoff_check');
+  });
+
+  it('a repair made before the stage was added ahead of it is not a try', async () => {
+    const { withoutTriesBeforeInsertion } = await import('./needs');
+    const step = (id: string, stage: string, at: string) => ({ id, action_key: 'recheck_stage', stage_id: stage, params: { stage_id: stage }, started_at: at });
+    const steps = [
+      step('a', 'handoff_check', '2026-12-05T12:10:00Z'),
+      step('b', 'handoff_check', '2026-12-05T12:20:00Z'),
+      step('c', 'handoff_draft', '2026-12-05T12:30:00Z'),
+      step('d', 'handoff_check', '2026-12-06T19:10:00Z'),
+      { id: 'e', action_key: 'draft_stage', stage_id: 'handoff_check', params: {}, started_at: '2026-12-05T12:05:00Z' },
+    ];
+    const events = [{ type: 'stage_added', stage_id: 'added_label_check', created_at: '2026-12-06T18:54:38Z' }];
+    expect(withoutTriesBeforeInsertion(steps, t, events).map((s) => s.id)).toEqual(['c', 'd', 'e']);
+    // With no stage added, every step is kept.
+    expect(withoutTriesBeforeInsertion(steps, t, [])).toHaveLength(5);
+  });
+});
