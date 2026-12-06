@@ -582,6 +582,27 @@ reopens the stage, and the sign-off is asked of the checked version that records
 ranks it before the plain sign-off), on the ordinary decision path, and the open-choice reader is not
 called.
 
+**An approval is given only on what is on screen** (6 Dec, L-437–L-440). One pure function,
+`approvalBlocker` (`lib/workflow/approval-on-screen.ts`), answers for every control that can record an
+approval: Go's card and its pinned dock copy, the ticks under Go's question, the queue, the checklist and an
+open review form. It also answers for the write paths behind them (`handleToggleManual`, `decideApproval`, a
+typed approval at Go's question). An earlier version on screen, another stage, or a stage awaiting its
+recheck blocks the approval; the control opens the version or asks for the recheck, and records nothing.
+Under Ask me, the repair path counts a routine approval as the user's (`goCommitsRoutine`), so a repaired stage
+with only that approval left records `stage_advanced` with `awaiting_approval`, as for a reserved one.
+
+**A stage the user asks for, by their act** (6 Dec, L-441–L-445). The browser reads the user's words
+recorded after setup (`stageRequestTexts`). It falls back to `POST /api/agent/stage-request` for a wording
+the code cannot read. That call keeps a reading only if its quote and title are the user's and its place
+exists. With a place, the page itself writes `stage_added` (actor `user`, `asked`), so no run owns the
+change. With none, `needsUser` stops on `add_stage` before any repair, and Resume keeps it there. An asked
+stage is required. `exhaustedRepair` does not count tries made before an insertion ahead of the stage.
+
+**A writer knows which stage it writes; a revision sees the writer's digest** (6 Dec, L-451/L-452).
+`generationRequest` and `reviseWithFindings` set `PMInput.writing_stage`, and `_pending_line` keeps another
+stage's approval out of the text. `apply_findings` and the workspace's Apply send the stage digest (no
+manuscript) to `/api/apply-recommendations`, shown as "THE WORK BEFORE THIS STAGE".
+
 **An approval stands on a checked current version** (L-426–L-428). `effectiveManualChecks` drops a routine
 approval given on earlier text, and Go re-confirms it on the checked head. A restored version keeps its old
 check only while nothing it read has changed (`evaluationStillHolds`). A tick on a restored head with no
