@@ -7721,3 +7721,90 @@ The start conversation's question cards offer it beside Skip. PromptMaster says 
 - Unticked at "Make it a project", it saved `go_autostart = false` and the project opened with no run. Settings showed the switch off.
 - Ticked at Start, Go started by itself.
 
+
+### L-437 — Every approval control approves only the version on screen (2026-12-06)
+On Juniper Depot and Maple Annex, Final v2 was on screen while Go's pinned **Approve and resume** recorded approval on v3, then v4, and finished the project. One gate now answers for every control: `approvalBlocker` in `lib/workflow/approval-on-screen.ts`. It covers Go's card and its pinned copy, the ticks under Go's question, the queue of what waits, the checklist (box, Approve vN, Decline, Approve anyway, Approve over check) and an open Send-for-review form. While the gate holds, the control reads "You are reading v1. Open v2 to approve it" or "Open Count v3 to approve it". Pressing it opens that version and records nothing.
+- **Seen by hand** on the Maple Room rebuild (6 Dec), with v1 open and v2 current:
+  - The dock, card, checkbox and review link were all blocked.
+  - Pressing the dock opened v2 at its approval, and the database had no `approval_given`.
+  - With v2 open, Approve and resume recorded the approval on v2.
+- **Component tests only:** another stage on screen (the queue and the ticks under Go's question).
+
+### L-438 — The write paths refuse what the controls hide (2026-12-06)
+`handleToggleManual`, `decideApproval` and a typed "I approve" at Go's question record nothing while the gate holds, with the control's notice. This is unit-tested only. On screen, no control reaches these paths while the gate holds.
+
+### L-439 — A stage awaiting its recheck is not approvable (2026-12-06)
+On the Maple library move, the handoff read "Awaiting recheck", yet its approval box stayed enabled on v2. The checklist, Go's card and the queue now say "v2 is awaiting a recheck: <reason>. Approval opens once it is updated and checked.", with **Recheck the changed stages**. The dock says "Recheck vN before approving".
+- **Seen by hand** on the Maple Room rebuild. After the doors-open time changed from 9:00 to 9:15, the checklist showed a disabled box, the reason and the button. Pressing it had Go recheck and redo the stage, and approval then opened on the new version.
+- **Fixed in the hand pass (#931):** under Ask me, a routine approval is the user's to give, as a reserved one is. On the Larch rebuild, a brief change reopened the brief, whose routine approval Go had given on v1. Go repaired it twice and stopped with "2 repairs of Brief did not settle it". A repaired stage with only that approval left now waits for it (`stage_advanced`, `awaiting_approval`). Seen by hand after the fix: one repair, then "Revised and checked; your approval is asked on v4."
+
+### L-440 — A decline never reads "You accepted it" (2026-12-06)
+After a decline on Sable Pier, the bar said "You accepted it": a declined criterion counts as decided, and the wording read that as accepted. The bar now leaves out declined criteria and reads "You declined v2: <note>. Revise it, or finish with a reason." in every interface language. Seen by hand on the Maple Room rebuild.
+
+### L-441 — A stage the user asks for is added as their act (2026-12-06)
+On Sable Pier, "insert exactly one new stage titled Condition check…" became a paragraph of the handoff, and Go said there was no button to add it. On Alder, Reconciliation passed although Label check was never made.
+
+The request reader (`added-stages.ts`, `stated-stages.ts`) now takes the client's wordings:
+- "titled exactly X"
+- "a real workflow stage with the exact title X"
+- "add the X stage"
+- "five separately actionable, clickable workflow stages, in this order: …"
+
+It reads what the user recorded after setup (facts, decline notes, answers to Go, brief edits), never the setup's own facts. When the words give a place, the page writes `stage_added` with actor `user` and `asked`. The stage is worked in order, and finished work after it reopens. The rail has **Add a stage**.
+
+**Seen by hand:**
+- On the Oak Hall rebuild, the client's Sable Pier sentence recorded as a fact added Condition check after Draft labels as the user's event, and Go drafted it.
+- Add a stage on the rail added Photo record (actor `user`).
+
+### L-442 — A wording the code cannot read goes to one model call, which commits nothing (2026-12-06)
+`POST /api/agent/stage-request` (`promptmaster/stage_request.py`) runs once per wording. A reading is kept only when the quote is the user's own, the title is in that quote, and the place is a stage the workflow has. On any failure it returns nothing. Seen by hand: on Oak Hall, "slot in … step" added Packing check between Condition check and Lender clearance, and the call is logged.
+
+### L-443 — Go names a stage asked for with no place, and the stage is required (2026-12-06)
+Go's card says "You asked for a separate 'X' stage…" with **Add 'X'**. It is never worded as "Go suggests", and Resume "keeps Go stopped here until the stage is added". `declare_objective_complete` is withdrawn while the stage is missing. A stage the user asked for is required (#929). Before that fix, Photo record, added from the rail, read "Optional".
+- **Seen by hand:** under Ask me, the Maple rebuild stopped at step 1 with **Add "Photo check"** and that Resume wording. Photo record no longer reads Optional.
+- **Unit-tested only:** the objective completion refused while the stage is missing.
+
+### L-444 — The asked stage is written first, and earlier tries do not count against it (2026-12-06)
+Three fixes from the Phase 2 hand pass (#929):
+- **Order.** "Add the Loading check stage." under Ask me had Go repair Final handoff first, writing the missing stage in as a next step. The asked stage is now added, or proposed, before any repair.
+- **Stale tries.** On Marsh Point, Go stopped on "2 repairs of Check did not settle it" and never drafted the inserted Label check. `exhaustedRepair` now follows the `staleRepair` rule, and repairs made before an insertion ahead of the stage do not count.
+- **Seen by hand:** Marsh Point's Label check was drafted and done before Check was repaired. Maple's Photo check was added and drafted before any Crew handoff repair, and Crew handoff v6 then included it.
+
+### L-445 — Writers are told an added stage is the change made (2026-12-06)
+An added stage reaches later stages' prompts marked "added to the workflow at the user's request: the change they asked for is made". Its own brief is its record, and what the user's words ask of other stages stays with those stages. The prompt content is covered by tests. On the rebuilds, every added stage was drafted as a stage of its own. I did not read every later stage's text for this wording.
+
+### L-446 — A check the brief names is a record in the handoff and Word (2026-12-06)
+On Maple and Cedar Span, Markdown printed Reconciliation and Check dates, but the handoff and Word left them out. A review or assess stage the brief names now joins the record set, with its decided findings printed as a table. It joins a set that written records make, and never makes one by itself. Seen by hand: the Maple reader and Word file include Reconciliation v2.
+
+### L-447 — Lines as written (2026-12-06)
+Larch's four-line note ran into one paragraph. Single line breaks now render as line breaks (`remark-breaks`) on screen, in the reader, in print and on the finished screen, and as Word line breaks. Seen by hand on the Larch rebuild: four lines on screen (three `<br>`) and in Word (three `w:br`).
+
+### L-448 — The deliverable says what still waits on other stages (2026-12-06)
+On Bay Fern, Final draft review v2 was approved while Count v3 waited for its confirmation, and the handoff said nothing of it. Under a single deliverable's status line the document now says "Still awaiting on other stages: <stage> vN, your approval ("…")", read from the reserved approvals pending elsewhere. A record set needs no such line: its table already shows each record's approval.
+- **Seen by hand** on a single-deliverable rebuild (Fern Row). The counts were confirmed on v1 and the final record approved; after the counts stage was edited, the reader showed "Still awaiting on other stages: User confirms the counts v3, your approval ("I confirm the counts: 8 received, 7 installed, 1 stored spare, 0 missing")".
+- **On the Bay Fern rebuild** (a record set, since its brief names the three stages), the table read "Count v2 · approved on v1 (an earlier version) · v2 pending approval · Not yet: awaiting approval".
+- **Not covered:** routine approvals pending under Ask me are not listed. The line reads reserved approvals only.
+
+### L-449 — Version links are full addresses (2026-12-06)
+Exports and copies carry `https://…/projects/<id>?stage=…&v=N`, built from the page's own origin. Word links are clickable, in text and in tables. Seen by hand: Word, Copy and reader links were absolute and opened the right version. The full Markdown export ("Markdown document") carries no version links, so there is nothing to make absolute there.
+
+### L-450 — Approval, permission to send and another party's approval are kept apart (2026-12-06)
+On North Pier, "I approve the proof authorization" read as an authorisation to let something out, and nothing said a tick does not record the customer's approval of proof R2. Now:
+- The stage's own name is not an act.
+- A brief that says nothing is sent words no approval as a send.
+- An approval waiting on another party says "Ticking does not record the customer's approval: that stays theirs to give." For a passive label ("until proof R2 is approved"), the party comes from the brief sentence about the same thing, and only when that sentence names exactly one party (#931).
+
+**Seen by hand** on the North Pier rebuild after #931:
+- The card and checklist read "Ticking records your approval on version 4. Nothing is sent. Ticking does not record the customer's approval: that stays theirs to give."
+- After approval, the record line read "approved · the customer's approval not recorded here".
+- No send wording appeared anywhere.
+
+### L-451 — Only the stage that holds an approval says it is pending (2026-12-06)
+Larch's Objective v1 wrote "Approval of the final note is pending.", and the check then flagged it. Each writer is now told which stage it writes (`PMInput.writing_stage`). Another stage's approval is "Leave it out here", and a request that writes no stage is told only that stage's own text states it.
+- **Seen by hand on the Larch rebuild:** none of the 13 versions of its brief, check and note states an approval as pending.
+- A real revision of Final equipment note carried `writing_stage: "Final equipment note"` and listed only its own pending approval.
+
+### L-452 — A revision reads what its writer read (2026-12-06)
+Go's apply on Larch wrote "The draft's wording is not supplied here.", because `/api/apply-recommendations` got the Objective text only. It now takes the stage digest, without the chapters, shown as "THE WORK BEFORE THIS STAGE" ahead of the text revised. Go's `apply_findings` and the workspace's Apply both send it.
+- **Seen by hand on the Larch rebuild:** Go's `apply_findings` on Final equipment note sent `digest` with Note brief v4 and Check in full, an empty manuscript, and `writing_stage`. No version on that project says the draft is missing.
+- **Not pressed by hand:** the workspace's own Apply. It goes through the same `reviseWithFindings`, which a unit test covers.
