@@ -206,7 +206,7 @@ A project pins a **workflow template version** (`projects.workflow_template_id`)
 - `PMInput.writing_stage` makes `_pending_line` leave another stage's approval out.
 - `/api/apply-recommendations` takes `digest` (without the manuscript), sent by Go's apply and the workspace's Apply.
 
-**An approval rests on a check of its version, and the database says so** (7 Dec, L-460–L-472):
+**An approval rests on a check of its version, and the database says so** (7 Dec, L-460–L-474):
 - **Check first.** A tick on a version no check has read runs the check first (`handleToggleManual`). Findings hold it on Fix it first / Approve anyway from every control (`heldByItsCheck`). While a check of it runs, `approvalBlocker` returns `checking`.
 - **The record.** `approval_given` carries `check_id` or an `exception` (`prepared`, `rows_decided`, `check_failed`, `decision`) with a `note`. It is awaited before the tick.
 - **The database.** `we_approval_needs_check` refuses an approval with neither. `projects_tick_needs_record` refuses a tick on `manual_checks` with no approval of that version on record. A new path that ticks writes its event first; never patch `manual_checks` to approve.
@@ -214,7 +214,7 @@ A project pins a **workflow template version** (`projects.workflow_template_id`)
 - **The queue.** `userQueue` leaves out a stage not yet reached.
 - **The handoff.** "Still awaiting on other stages" also names routine approvals not on their stage's head (`routineAwaiting`). `outstandingWork` counts an in-progress stage behind the cursor, so Finish asks a reason for it.
 - **Go's question.** The card ticks an approval on any earlier stage still in progress (`askableApprovals`), drops a choice that repeats a tick (`choicesBesideTicks`), and reads the user's answer against delegable approvals too (`reservedApprovalAsked(…, { anyAuthority })`). An answer that would approve is never kept as a fact.
-- **Go's reading.** The objective check reads the text through `withRecordedDecision`: "Approval pending." on an approved version is not a contradiction (L-469). A routine approval is checked by `checkRoutineApproval` for the commit and the re-confirm alike, so a findings table is judged as one (L-470). Under Handle the completion step re-confirms a finished stage's routine approval left on an earlier version before judging the objective (L-471), and when all that is open is approvals it asks for one with its tick (L-472).
+- **Go's reading.** The objective check reads the text through `withRecordedDecision`: "Approval pending." on an approved version is not a contradiction (L-469). A routine approval is checked by `checkRoutineApproval` for the commit and the re-confirm alike, so a findings table is judged as one (L-470). Under Handle the completion step re-confirms a finished stage's routine approval left on an earlier version before judging the objective (L-471), and when all that is open is approvals it asks for one with its tick (L-472). A reopened stage the user has since approved on its current version is closed by Go under Handle, as Apply and continue would (L-474).
 
 **Linked projects reach every check, and Go makes a separate deliverable the user chose** (L-367–L-369): claim support, approver and dependent-claims checks read `references`, and `lib/agent/linked-project.ts` creates and links the project. **Go drafts record sets past held approvals** (L-379): a change judges left-open records (L-387), and a check's refused routine approval goes back to its records, never to a user-approved head (L-388).
 

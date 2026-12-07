@@ -8021,3 +8021,17 @@ The gate's stop said "the work is not finished: Draft release packet: I approve 
 Now, when all that is open is approvals, the stop asks for the first one on its current version, with its tick: "Awaiting your approval of Draft release packet v4: …". Before, it did that only for an approval given on an earlier version. Any other open work keeps the open-work stop.
 
 Projects that hold such a note from before #940 keep it. It is the user's to take out in the Facts panel.
+
+Seen on production after the deploy: the same copy re-confirmed Check on v3 with `reconfirmed: true` ("All eight findings (i1–i8) are marked accepted, and each gives a specific suggested change"), then judged the objective met on Final v6.
+
+### L-473 — A user's tick no longer reads as Go's commit, and Go's near-copy of a tick is not offered beside it (2026-12-07)
+Found in the same pass.
+
+My tick on Draft v4 read "Committed under your routine-decision policy, after checking: …". That was Go's note from its earlier commit, and the checklist showed the latest `criterion_committed` reason for any ticked approval. A later `approval_given` from the user now drops it.
+
+Go's question also offered "I approve the current draft of …" beside the tick for "I approve this draft of …". Pressing it was already read as that approval: "Nothing was recorded. Open Draft release packet v4 to approve it." was shown, and nothing was saved. `choicesBesideTicks` now leaves out words that only point at the text ("this", "the current") when it compares.
+
+### L-474 — Go closes a reopened stage the user has since approved (2026-12-07)
+Found in the same pass, once Draft v4 was approved. Go judged the objective met on Final and said "still to do: Draft release packet. Carrying on under your routine-decision policy" three times, though nothing was ahead of it. Then it asked me to press Finish.
+
+Only Apply and continue closed a reopened stage. Under "handle them for me", Go now closes one when the user has given every approval on it, on its current version, since reopening it (`closeApprovedReopened`). A reopened stage the user has not approved since is still theirs to change: the run stops with "still to do", and never says it carries on.
