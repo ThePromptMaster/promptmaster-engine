@@ -8055,3 +8055,12 @@ Final was rewritten to v7 and checked at once, while the page's stages still hel
 Seen on production for L-469 in the same run: I approved v9, which still says "Approval pending.". Go judged the objective met on v9 and finished, with no rewrite.
 
 Seen on production after the deploy (#945): a second fact about where the acknowledgment goes. Go repaired Draft, Check and Final, and Final v10's check had no findings, with "Approval pending." kept. Go asked my approval of v10, naming Part B as the only changed section; the approval recorded the check of v10, and Go ended "Objective met." with v10 as the head.
+
+### L-476 — Go never proposes skipping a stage the user asked for (2026-12-07)
+Found while re-running the brief's regression cases on production, on a fresh Oak Hall rebuild. The request asked for "exactly three separate clickable stages, in order: Inventory, Draft labels, Final handoff". After setup I added Lender clearance after Draft labels from the rail (`stage_added`, actor user, `asked: true`). Go's first move on it was `propose_skip`: "You asked for exactly three stages … Lender clearance is a fourth stage, so skipping it keeps the work to the three you set."
+
+Every added stage has `allow_skip`, and `allowedActions` offered `propose_skip` on all of them. A stage the user asked for is their later requirement, and it is required (L-443). Go no longer offers to skip one. The user can still skip it from the stage bar, and a stage Go added on its own can still be proposed for skipping.
+
+**Seen by hand on production after the deploy (#947):** on a copy of that project, a fresh run marked the drafted Lender clearance complete and went on to Final handoff, with no skip offered. Final handoff carried the clearance's seven open items, the objective check turned them into tasks, and both exports list the four records in order.
+
+**Still open:** the objective check reports the brief's "exactly three stages" as "Not verified" once the user has added a fourth. It doesn't fail, and the run ended "Objective met.", but it doesn't yet read the user's later stage as replacing the count.
