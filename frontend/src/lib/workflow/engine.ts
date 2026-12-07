@@ -425,7 +425,33 @@ export function projectState(
     state.current_stage_id = id;
   };
 
+  // A stage the user asked for, added while a stage before it was not finished, waits; it is entered once
+  // every stage before it is finished, even when the cursor is already past it (7 Dec hand pass, a North Pier
+  // rebuild: Press check was added while Job recap awaited its recheck, the cursor stayed on Release handoff,
+  // and Go repaired the handoff and asked for its approval with Press check never written).
+  const waitingAsked = new Set<string>();
+  const enterWaitingAsked = (at: string) => {
+    for (const id of [...waitingAsked]) {
+      const i = order.indexOf(id);
+      const status = state.stages[id]?.status;
+      if (i < 0 || (status && status !== 'not_started')) {
+        waitingAsked.delete(id);
+        continue;
+      }
+      // The cursor before it reaches it in order.
+      if (order.indexOf(state.current_stage_id ?? '') <= i) continue;
+      if (!order.slice(0, i).every((u) => isDone(state.stages[u]?.status) || state.stages[u]?.status === 'skipped')) continue;
+      waitingAsked.delete(id);
+      enter(id, at);
+    }
+  };
+
   for (const event of events) {
+    projectEvent(event);
+    if (waitingAsked.size) enterWaitingAsked(event.created_at);
+  }
+
+  function projectEvent(event: WorkflowEvent) {
     switch (event.type) {
       case 'stage_entered':
         enter(event.stage_id, event.created_at);
@@ -646,6 +672,7 @@ export function projectState(
       // is entered. `effectiveTemplate` has already put it in the order.
       case 'stage_added': {
         if (event.payload?.activate !== false) enter(event.stage_id, event.created_at);
+        else if ((event.payload?.stage as { asked?: unknown } | undefined)?.asked === true) waitingAsked.add(event.stage_id);
         // A stage the user asked for, put before finished work, is read by that work: it is rechecked
         // (L-401, the client's Maple Room and Oak Hall: the handoff went to its approval without the stage
         // the user had added before it).

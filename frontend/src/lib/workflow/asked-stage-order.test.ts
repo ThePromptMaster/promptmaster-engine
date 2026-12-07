@@ -78,6 +78,67 @@ describe('worked in order', () => {
   });
 });
 
+describe('a stage asked for while earlier work awaits its recheck (7 Dec hand pass, a North Pier rebuild)', () => {
+  // Production 7edfa324, 7 Dec: the three stages were finished and the brief change reopened Job recap and Release
+  // handoff. "Add a separate Press check stage to the workflow." was added after Proof authorization while Job recap
+  // awaited its recheck, so it waited; Job recap was repaired, Proof authorization kept, and Go then repaired Release
+  // handoff and asked for its approval, with Press check never written.
+  const pier = templateFromDesign(designFromStages(['Job recap', 'Proof authorization', 'Release handoff'], ['requires my explicit approval'], 'NP-17 print production handoff'), 'pier');
+  const press = designAddedStage(pier, 'release_handoff', { title: 'Press check', work: 'x' }, 'proof_authorization', true);
+  const ev = (type: string, stage_id: string, at: string, payload: Record<string, unknown> = {}, to?: string): WorkflowEvent =>
+    ({ type, stage_id, actor: 'system', created_at: at, payload, ...(to ? { to_stage_id: to } : {}) }) as never;
+  const before = [
+    ev('stage_marked_complete', 'job_recap', '2026-12-06T19:24:43Z', { evidence_version_id: 'j1' }, 'proof_authorization'),
+    ev('stage_marked_complete', 'proof_authorization', '2026-12-06T19:30:00Z', { evidence_version_id: 'p2' }, 'release_handoff'),
+    ev('stage_marked_complete', 'release_handoff', '2026-12-06T19:48:18Z', { evidence_version_id: 'r4' }),
+    ev('brief_changed', 'release_handoff', '2026-12-07T00:00:12Z', { field: 'constraints', affected: [{ stage_id: 'job_recap', reason: 'The constraints changed.' }, { stage_id: 'release_handoff', reason: 'The constraints changed.' }] }),
+    ev('stage_added', press.id, '2026-12-07T00:13:33Z', { stage: press, activate: false }),
+  ];
+
+  it('waits while Job recap awaits its recheck, and is entered once every stage before it is finished', () => {
+    const t = effectiveTemplate(pier, before);
+    expect(startsNow(t, press.after, (id) => id === 'proof_authorization')).toBe(false);
+    expect(projectState(t, before).stages[press.id]?.status ?? 'not_started').toBe('not_started');
+
+    const repaired = [
+      ...before,
+      ev('stage_version_saved', 'job_recap', '2026-12-07T00:13:56Z', { version_number: 2, affected: [] }),
+      ev('stage_marked_complete', 'job_recap', '2026-12-07T00:14:15Z', { evidence_version_id: 'j2' }),
+    ];
+    // Proof authorization still to be checked against the new Job recap: not yet.
+    const mid = projectState(effectiveTemplate(pier, repaired), [...repaired, ev('brief_changed', 'proof_authorization', '2026-12-07T00:14:16Z', { affected: [{ stage_id: 'proof_authorization', reason: 'Job recap changed.' }] })]);
+    expect(mid.current_stage_id).toBe('release_handoff');
+
+    const kept = [...repaired, ev('stage_marked_complete', 'proof_authorization', '2026-12-07T00:14:21Z', { evidence_version_id: 'p2', checked_unchanged: true })];
+    const state = projectState(effectiveTemplate(pier, kept), kept);
+    expect(state.current_stage_id).toBe(press.id);
+    expect(state.stages[press.id]).toMatchObject({ status: 'in_progress', entered_at: '2026-12-07T00:14:21Z' });
+    // The handoff stays reopened until Press check is written and it is redone.
+    expect(state.stages.release_handoff?.status).toBe('stale');
+    // A later repair of the handoff does not move the cursor back past it.
+    const later = [...kept, ev('stage_advanced', 'release_handoff', '2026-12-07T00:15:25Z', { awaiting_approval: true })];
+    expect(projectState(effectiveTemplate(pier, later), later).current_stage_id).toBe(press.id);
+  });
+
+  it('a stage the cursor has not reached yet is reached in order, as before', () => {
+    const early = [
+      ev('stage_entered', 'job_recap', '2026-12-07T00:00:00Z'),
+      ev('stage_added', press.id, '2026-12-07T00:01:00Z', { stage: press, activate: false }),
+      ev('stage_marked_complete', 'job_recap', '2026-12-07T00:02:00Z', { evidence_version_id: 'j1' }, 'proof_authorization'),
+    ];
+    expect(projectState(effectiveTemplate(pier, early), early).current_stage_id).toBe('proof_authorization');
+  });
+
+  it('a stage the user skipped stays skipped', () => {
+    const skipped = [
+      ...before,
+      ev('stage_skipped', press.id, '2026-12-07T00:13:40Z'),
+      ev('stage_marked_complete', 'job_recap', '2026-12-07T00:14:15Z', { evidence_version_id: 'j2' }),
+    ];
+    expect(projectState(effectiveTemplate(pier, skipped), skipped).current_stage_id).not.toBe(press.id);
+  });
+});
+
 describe('a record in every assembled document (L-402)', () => {
   const design = designAddedStage(oak, 'draft_labels', { title: 'Lender clearance', work: 'x' }, 'draft_labels', true);
   const events = [{ type: 'stage_added', stage_id: design.id, created_at: '2026-12-01T22:00:43Z', payload: { stage: design, activate: true } }] as never as WorkflowEvent[];
