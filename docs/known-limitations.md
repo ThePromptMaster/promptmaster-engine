@@ -8035,3 +8035,14 @@ Go's question also offered "I approve the current draft of …" beside the tick 
 Found in the same pass, once Draft v4 was approved. Go judged the objective met on Final and said "still to do: Draft release packet. Carrying on under your routine-decision policy" three times, though nothing was ahead of it. Then it asked me to press Finish.
 
 Only Apply and continue closed a reopened stage. Under "handle them for me", Go now closes one when the user has given every approval on it, on its current version, since reopening it (`closeApprovedReopened`). A reopened stage the user has not approved since is still theirs to change: the run stops with "still to do", and never says it carries on.
+
+Seen on production after the deploy: on Resume, Go recorded `stage_marked_complete` for Draft on v4 ("You approved v4 after reopening it, and every requirement on it is met."), then "Objective met.".
+
+### L-475 — A repair's check says an earlier approval is on an earlier version (2026-12-07)
+Found in the same pass. I recorded a fact naming who supplies the acknowledgment, and Go repaired Draft, Check and Final. Check's routine approval was re-confirmed on its new version: L-470, now seen in the repair path too.
+
+Final was rewritten to v7 and checked at once, while the page's stages still held v6 as current. The claim check was given "Final release packet v6: approved by the user (…)", with nothing saying v7 was not approved. It called v7's "Approval pending." unsupported, and Go wrote approval by part into v8. v8's own check read the earlier-version note ("given on v6, an earlier version; v8 is current and has not been approved"), and Go undid it in v9. The result was two rewrites, and a decision written into a version (L-366).
+
+`checkVersion` now reads the stage's approvals against the version it checks (`approvalsAt`), for both the evaluator and the claim checks.
+
+Seen on production for L-469 in the same run: I approved v9, which still says "Approval pending.". Go judged the objective met on v9 and finished, with no rewrite.
