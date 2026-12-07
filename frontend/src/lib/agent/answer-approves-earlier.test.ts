@@ -44,6 +44,10 @@ describe('an approval on an earlier, reopened stage is offered and read as that 
   it('Go\'s choice that only repeats the tick\'s words is not offered beside it', () => {
     const askable = askableApprovals(ALDER, state('in_progress'), CHECKS, written);
     expect(choicesBesideTicks(CHOICES, approvalsAskedFor(QUESTION, askable))).toEqual(['Leave the draft open for now']);
+    // The same approval in Go's words, pointing at "the current draft" (7 Dec, after #940 went live, L-473).
+    expect(choicesBesideTicks(['I approve the current draft of the inspection summary and provisional release notice', 'Leave the draft open for now'], approvalsAskedFor(QUESTION, askable))).toEqual(['Leave the draft open for now']);
+    // Another approval's words are not taken for this one.
+    expect(choicesBesideTicks(['I approve this release packet as it stands, with release blocked'], approvalsAskedFor(QUESTION, askable))).toHaveLength(1);
     // With no tick offered, Go's choices stand as they are.
     expect(choicesBesideTicks(CHOICES, [])).toEqual(CHOICES);
   });

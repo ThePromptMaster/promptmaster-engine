@@ -63,13 +63,14 @@ const BUNDLES = {
 };
 const ALL = ['objective_and_success', 'draft_release_packet', 'check_against_brief', 'final_release_packet'];
 
-function ctx(opts: { routine?: 'handle' | 'ask'; draftTakenBack?: boolean; draftUnwritten?: boolean } = {}): PerformContext & { commitCriterion: ReturnType<typeof vi.fn> } {
+function ctx(opts: { routine?: 'handle' | 'ask'; draftTakenBack?: boolean; draftUnwritten?: boolean; draftReopened?: boolean; checkOnHead?: boolean; events?: unknown[] } = {}): PerformContext & { commitCriterion: ReturnType<typeof vi.fn> } {
   const routine = opts.routine ?? 'handle';
   const ticks: Record<string, boolean> = Object.fromEntries(ALL.map((s) => [`${s}.approved`, true]));
   const on: Record<string, string> = { 'objective_and_success.approved': 'o3', 'draft_release_packet.approved': 'd4', 'check_against_brief.approved': 'c2', 'final_release_packet.approved': 'f6' };
   if (opts.draftTakenBack) ticks['draft_release_packet.approved'] = false;
+  if (opts.checkOnHead) on['check_against_brief.approved'] = 'c3';
   // The page's effective ticks: under Handle, Check's approval on v2 is left to Go (as `effectiveManualChecks` does).
-  const effective = { ...ticks, 'check_against_brief.approved': routine === 'handle' };
+  const effective = { ...ticks, 'check_against_brief.approved': routine === 'handle' || Boolean(opts.checkOnHead) };
   const bundles = opts.draftUnwritten ? { ...BUNDLES, draft_release_packet: { artifact: null, versions: [v('d4', 4, ' ')] } } : BUNDLES;
   return {
     project: {
@@ -79,7 +80,7 @@ function ctx(opts: { routine?: 'handle' | 'ask'; draftTakenBack?: boolean; draft
     template,
     state: {
       current_stage_id: 'final_release_packet',
-      stages: Object.fromEntries(ALL.map((s) => [s, { status: s === 'draft_release_packet' && opts.draftTakenBack ? 'in_progress' : 'complete' }])),
+      stages: Object.fromEntries(ALL.map((s) => [s, { status: s === 'draft_release_packet' && (opts.draftTakenBack || opts.draftReopened) ? 'in_progress' : 'complete' }])),
     },
     stage: FINAL,
     bundles,
@@ -95,7 +96,7 @@ function ctx(opts: { routine?: 'handle' | 'ask'; draftTakenBack?: boolean; draft
     approvedByUser: false,
     deliverableDone: true,
     afterStageEvent: async () => undefined,
-    loadEvents: async () => [],
+    loadEvents: async () => opts.events ?? [],
     commitCriterion: vi.fn(async () => undefined),
     signal: new AbortController().signal,
   } as unknown as PerformContext & { commitCriterion: ReturnType<typeof vi.fn> };
@@ -154,5 +155,29 @@ describe('an approval still to be given on a stage whose work is done is asked w
     const out = await performStep(ctx({ draftTakenBack: true, draftUnwritten: true }));
     expect(out.needs).toMatchObject({ kind: 'objective_check', finding: 'work_open' });
     expect(out.stop?.reason).toMatch(/^The deliverable is written, but the work is not finished: Draft release packet/);
+  });
+});
+
+describe('a stage the user reopened and has since approved is closed by Go, and Go never "carries on" to one behind it (L-474)', () => {
+  // 7 Dec, the same copy after L-472 went live: the user approved Draft v4 after reopening it; Go said "still to
+  // do: Draft release packet. Carrying on under your routine-decision policy" three times, then asked to finish.
+  const reopened = { type: 'stage_reopened', stage_id: 'draft_release_packet', actor: 'user', payload: {} };
+  const approvedV4 = { type: 'approval_given', stage_id: 'draft_release_packet', actor: 'user', payload: { criterion_id: 'draft_release_packet.approved', version_id: 'd4', check_id: 'e4' } };
+
+  it('approved on v4 after reopening: Go closes it on v4 and the objective is met', async () => {
+    const out = await performStep(ctx({ draftReopened: true, checkOnHead: true, events: [reopened, approvedV4] }));
+    expect(appendWorkflowEvent).toHaveBeenCalledWith('p', 'u', expect.objectContaining({
+      type: 'stage_marked_complete', stage_id: 'draft_release_packet', actor: 'system', payload: expect.objectContaining({ evidence_version_id: 'd4' }),
+    }));
+    expect(out.stop).toMatchObject({ status: 'completed' });
+    expect(out.output).toContain('Closed Draft release packet: you approved its current version after reopening it');
+  });
+
+  it('approved only before it was reopened: it stays the user\'s, and the run stops rather than saying it carries on', async () => {
+    const out = await performStep(ctx({ draftReopened: true, checkOnHead: true, events: [approvedV4, reopened] }));
+    expect(appendWorkflowEvent).not.toHaveBeenCalledWith('p', 'u', expect.objectContaining({ type: 'stage_marked_complete' }));
+    expect(out.output).not.toContain('Carrying on');
+    expect(out.stop).toMatchObject({ status: 'awaiting_decision' });
+    expect(out.needs).toMatchObject({ kind: 'objective_check', finding: 'stages_left', next: 'Draft release packet' });
   });
 });
