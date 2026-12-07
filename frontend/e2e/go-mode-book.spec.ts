@@ -221,7 +221,7 @@ test('Go generates the outline, asks for its approval with the button, drafts ev
     await expect(prompt).toContainText(move, { timeout: 30_000 });
     await prompt.getByRole('button', { name: 'Approve' }).click();
   }
-  await expect(page.getByText(/3 of 3 sections written/)).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByText(/^3 of 3 sections written$/)).toBeVisible({ timeout: 90_000 });
   await expect(prompt).toContainText('Move to the next stage', { timeout: 30_000 });
   await page.screenshot({ path: test.info().outputPath('04-go-drafted-every-section.png'), fullPage: true });
   await prompt.getByRole('button', { name: 'Approve' }).click();

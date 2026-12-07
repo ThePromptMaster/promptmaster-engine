@@ -30,7 +30,7 @@ test('Final review: marking is optional, and what is carried forward is listed w
       await card.getByRole('button', { name: /pprove the outline/ }).click({ timeout: 30_000 });
       await expect(prompt).toContainText('Draft the sections', { timeout: 30_000 });
       await prompt.getByRole('button', { name: 'Approve' }).click();
-      await expect(page.getByText(/(\d+) of \1 sections written/)).toBeVisible({ timeout: 180_000 });
+      await expect(page.getByText(/^(\d+) of \1 sections written$/)).toBeVisible({ timeout: 180_000 });
       // The scripted planner next proposes declaring the objective met. Declined, so Go is
       // not left waiting: a waiting run holds back the Final review's own draft.
       await expect(prompt).toContainText('Check the objective is met', { timeout: 30_000 });

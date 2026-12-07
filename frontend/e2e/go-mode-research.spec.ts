@@ -51,7 +51,7 @@ test('on Research, Go builds the outline on the Drafting stage, asks for approva
 
   await expect(prompt).toContainText('Draft the sections', { timeout: 30_000 });
   await prompt.getByRole('button', { name: 'Approve' }).click();
-  await expect(page.getByText(/(\d+) of \1 sections written/)).toBeVisible({ timeout: 180_000 });
+  await expect(page.getByText(/^(\d+) of \1 sections written$/)).toBeVisible({ timeout: 180_000 });
   await page.screenshot({ path: test.info().outputPath('03-go-drafted-the-sections.png'), fullPage: true });
 
   const [run] = await serviceSelect('agent_runs', `project_id=eq.${id}&select=id&order=created_at.desc&limit=1`);
