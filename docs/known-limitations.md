@@ -7857,3 +7857,194 @@ Not fixed:
 - The judge is a model reading the before and after text of the field.
 - The brief still says "Use exactly three stages" while a later fact asks for a fourth, which is a real tension in the user's own words.
 - The proposal for an asked stage quotes the whole field it was found in ("Their words: "Use exactly three stages: …"), not only the sentence that asks for it.
+
+### L-460 — An approval rests on a check of the version it approves (2026-12-07)
+On a client's fresh Maple fixture (6 Dec), Apply made Final handoff v6, and "I approve this final handoff as it stands" was saved on it eight seconds later with no check of v6. The page then read "Written v6 · checked v5 · approved v6". In the same fixture, the v2 approval box stayed pressable while Go was "Checking Inventory" on v2.
+
+Now (#936, #937, #938):
+- A version no check has read is checked first, and the approval is saved only on a clean check.
+- What the check finds holds the approval under **Fix it first / Approve anyway**, whichever control asked: the box, Approve vN, Go's card, the dock, Ticks, the queue, or a typed approval.
+- While the page's check or Go's check of that version runs, every control reads "Checking vN… approval opens when the check is done" and records nothing.
+- `approval_given` carries the passing check it rests on (`check_id`), or the exception it is given under (`prepared`, `rows_decided`, `check_failed`, `decision`) with its note. It is written and awaited before the tick.
+- The database refuses an approval with neither (`we_approval_needs_check`, `20261230000000`), and refuses a review link that asks for a decision on an unchecked version.
+- Go's card, once it has said what the check found ("Approving accepts it as it stands"), records its press with that finding as the note (`cardApproval`).
+
+**Seen by hand on production:**
+- On a Maple Room rebuild, the pre-check lock showed "Checking v9…". The hold showed on Approve v9 and on the dock, and nothing was recorded.
+- Approve anyway recorded `check_id`, `over_check` and the note.
+- The review form said "Asking for a decision waits for a check of v9" and offered "Check v9 now".
+- An example's prepared brief was approved with no model call, recorded as `prepared`.
+- On a Pine Dock rebuild, Go's card on Objective v2 recorded the check and the finding as its note. On Facts v1, which had no check, the card ran the check first.
+
+### L-461 — The approval says what it rests on, wherever it is read (2026-12-07)
+The stage line reads "approved v6 without a check" or "over its check". The handoff, Word, Markdown and print say "given without a check" or "given over its check", through `recordStatus` only.
+
+The store loaded checks for heads only. So a copy of a pickup handoff read "approved v6 without a check", though v6 had been checked 42 s before its approval. The store now also loads the check of every version a standing approval is on (#938).
+
+Seen by hand on production on that copy after the fix: "Written v11 · checked v11 · approved v6".
+
+### L-462 — Nothing left means Go is not waiting (2026-12-07)
+A client's Maple Reading Room read "4 done · Go is waiting for you" after the last approval: the stop "Ready to carry on — press Resume." was written with nothing outstanding.
+
+Now, when the last approval clears Go's question and every stage is finished:
+- If the objective was already met on the delivered version, the run completes.
+- Under Autonomous, Go checks the objective itself.
+- Otherwise, the stop says so, and the sidebar does not count it as Go waiting.
+
+The first fix ran on the approval a second before the stage was marked complete, so it read the last stage as open. A started stage whose criteria are all met now counts as finished (`everyStageFinished`, #938). An objective that only needs rechecking is no longer counted as Go waiting, and a cleared stop's dock offers Resume, not "Answer Go's question".
+
+**Seen by hand on production:**
+- **Maple Room rebuild:** ended "completed, Objective met." after Resume.
+- **Pine Dock rebuild:**
+  - The Final approval was recorded, and Go checked the objective by itself.
+  - Go revised one section of Final.
+  - The re-approval asked only for that section ("Count summary, Decision and Closure condition are word for word what you approved").
+  - After the second approval, the run ended "completed, Objective met." with 0 to go and no "Go is waiting".
+
+### L-463 — Approvals are asked only where the work has reached (2026-12-07)
+A client's Pine Dock offered the Final approval in "Also waiting on you" while Check and Final were still ahead: Final held the carried quick answer. `userQueue` now leaves out a stage not yet reached while an earlier stage is open (#937).
+
+Seen by hand on production on a Pine Dock rebuild (quick answer, then the full process, Final holding the carried v1):
+- Go's stops on Objective and Facts showed no "Also waiting on you" list.
+- Final's approval was asked only after Check was complete.
+
+### L-464 — A project whose finished Go run has no end time can be copied (2026-12-07)
+Copying a client's Maple Reading Room failed with "The copy could not be made." Its run was `budget_exhausted` with no `ended_at`. `copy_project` set every unended run to `stopped`, which the run guard refuses, so the copy rolled back. About 60 runs on production were in that state.
+
+Fixed in #937:
+- The window-close path sets `ended_at`.
+- `copy_project` keeps a finished run's status. Migration `20261230000100` also ends the existing rows.
+- The copy error carries the database's reason.
+
+Seen by hand on production: a project with such a run copied, and the copied run kept its status.
+
+### L-465 — Go never saves over a version the user approved meanwhile (2026-12-07)
+Go began applying findings to Final handoff v6, the user approved v6 14 ms later, and Go saved v7 over it 15 s after that.
+
+Go now reads the approvals again just before saving. If the head was approved since the step began, nothing is saved and the step says so ("You approved … while this was being written, so nothing was saved"). The refusal does not count toward Go's two-failure stop (`approvedMeanwhile`, #937).
+
+**Unit-tested only.** Reproducing it by hand needs an approval to land inside one model call, and the pass did not hit that window.
+
+### L-466 — A ticked approval has its record (2026-12-07)
+`we_approval_needs_check` checks the approval event. But every view reads `projects.manual_checks`, which the owner may update, so a signed-in session could tick a version straight on the project with no event and skip the rule.
+
+Every path that ticks records first:
+- the user's `approval_given`;
+- Go's `criterion_committed`;
+- `review_respond`, which runs as the definer.
+
+`projects_tick_needs_record` (`20261230000300`) now refuses a tick, or a tick moved to another version, unless an approval of that criterion on that version is on record. A tick naming no version is refused once the stage has a version. Unticking, and a patch that leaves a tick as it was, are never refused. The definer and the service role are not checked.
+
+**Open:**
+- Go's `criterion_committed` is checked for authority (an authorized run, routine decisions handled, a delegable approval), not for a check of its evidence version.
+- `stage_marked_complete` is checked for who wrote it and that it cites a version, not that the stage's reserved approvals are given on that version.
+
+Both are proposed in `docs/assessments/2026-12-07-workspace-control-and-external-access.md`.
+
+**Seen by hand on production (7 Dec, #939, on a copy of the client's Alder project):**
+- From the page's own signed-in session, a tick written straight on the project for Draft v3, with no approval on record, was refused: "No approval of that version is on record for "draft_release_packet.approved": approve it on its stage, where it is checked and recorded first."
+- An `approval_given` event written by hand for the same unchecked v3 was refused by `we_approval_needs_check`. Its message read "v has not been checked", because the rule took the number from the event. `20261230000400` reads it from the version when the event has none, so the message now says "v3 has not been checked" (`supabase/tests/approval_message.sql`).
+- Go's own routine approval still goes through: under "Handle them for me", Go checked Draft v4, wrote `criterion_committed`, and its tick on v4 was accepted.
+
+### L-467 — The handoff names a routine approval still open on an earlier stage (2026-12-07)
+A client's Alder Park copy: Final packet approved on v4 while Draft release packet v3's routine approval was still to be given. The packet said "Approved on v4", and nothing in it said Draft v3 was unapproved. "Still awaiting on other stages" (L-448) listed only reserved approvals.
+
+It now also lists a routine approval not given on its stage's current version:
+- "your approval" under "Ask me";
+- "routine approval not yet given" under "Handle them for me".
+
+Writers' NOT YET DECIDED list (`decisions_pending`) stays reserved approvals only.
+
+A routine approval never given is listed too. The book export now opens with the planning approvals its fixture never gave.
+
+Finish missed one case. With Draft reopened by the user and its approval unticked, Finish read "3 completed" and asked no reason: `outstandingWork` counted unticked approvals only on the current stage and on stages left open. Any in-progress stage behind the cursor now counts.
+
+Approving the final packet before the draft is allowed, as policy. An approval binds to one version of one stage, and the release hold in the text stands.
+
+**Seen by hand on production (7 Dec, #939):** on the Alder copy, the packet read "Still awaiting on other stages: Draft release packet v3, your approval ("I approve this draft of the inspection summary and provisional release notice")". Finish said "One thing is still open: Draft release packet: I approve this draft …" and asked "Moving on with unfinished items. Why?". I cancelled it there.
+
+### L-468 — Go's question about an earlier stage's approval offers its tick, and the answer is that approval (2026-12-07)
+Found in the same pass. Draft was reopened behind the cursor, and the run was under "Handle them for me". Go asked "Do you approve the Draft release packet as it stands, so the project can be marked complete?" with two choices:
+- "I approve this draft of the inspection summary and provisional release notice"
+- "Leave the draft open for now"
+
+Pressing the first did not approve anything:
+- **No tick on the card.** The card offers a tick only for the current stage's approvals (Final), so none was offered.
+- **The answer matched the wrong approval.** It was read against Final's reserved approval, which was already given. `reservedApprovalAsked` skipped delegable approvals even when reading the user's own answer (`anyAuthority`).
+- **It became a fact that changed the work.** The answer was kept as a decision fact. That fact reopened Draft and Final, and Go rewrote Draft as v4 and Final as v5. No approval was recorded.
+
+Now:
+- **The card offers the tick.** It covers every earlier stage still in progress with a version written (`askableApprovals`).
+- **No duplicate choice.** A choice that only repeats an offered tick's words is not shown beside it (`choicesBesideTicks`).
+- **A typed answer is read as that approval.** Reading the user's answer counts delegable approvals and prefers one still to be given. The approval is then given on the stage where it can be checked: with Final on screen, "Open v3 to approve it" (or "check it first"), and nothing is recorded.
+
+What Go may answer itself is unchanged, and still only reserved approvals are read from its own questions.
+
+Tested in `lib/agent/answer-approves-earlier.test.ts`, with the project's own labels, question and choices.
+
+### L-469 — Go's objective check reads a decision the user made on this text from the record (2026-12-07)
+Found in the same pass, after L-462 had Go check the objective once the last approval was given.
+
+Writers are told to leave the approval line as "Approval pending." (L-424), and Final release packet v5 said "**Approval of this packet:** Approval pending." I approved v5. Go's objective check read the raw text and reported "Final release packet contradicts itself" against the approval of record. Go then wrote v6 to say "Approved by the user as it stands" and asked for the approval again.
+
+This broke two rules: a version the user approved is left alone (L-320), and a decision is never written into a version (L-366). The reader and the exports already show that line from the record (`withRecordedDecision`), as "Approved on v5." `judgeObjective` now reads the text the same way, for both the deliverable check and the objective check.
+
+The Pine Dock rebuild's "revised one section after the last approval", seen in this round's L-462 pass, was very likely the same loop.
+
+Tested in `lib/agent/perform-objective-record.test.ts`, with the start of the project's own v5.
+
+### L-470 — Go re-confirms a findings table's routine approval the way it commits one (2026-12-07)
+Found in the same pass. Check against brief was repaired to v3, and under "Handle them for me" Go re-confirms routine approvals on a repaired version. The approval was "I approve the check's conclusion that the packet matches the brief once accepted fixes are applied".
+
+`reconfirmApprovals` asked the model without saying the text is a findings table. It answered "the stage text is only a list of eight accepted findings … the conclusion does not appear". The approval stayed on v2. Go said it would revise toward it, and did not.
+
+The run ended "Objective met" with the stage reading "1 awaiting your approval". That stage's box was view-only, because it was a finished stage behind the cursor.
+
+The commit already passed `findings_table` (the rule: such an approval is met when every finding has a decision and says what it changes). It also counted "every finding decided" approvals on the rows. One function, `checkRoutineApproval`, now does both for the commit and the re-confirm.
+
+A finished earlier stage whose routine approval is awaited is view-only. Under Handle, Go now re-confirms that approval before it calls the objective met (L-471). If the approval does not hold, Go's stop asks for it with its tick.
+
+### L-471 — Go re-confirms a finished stage's routine approval before calling the objective met (2026-12-07)
+Found in the same pass, on a fresh copy of the Alder project after L-470 went live. Copying now works (L-461), and the copy kept the incident's state: Check against brief at v3, with its routine approval on v2.
+
+Under "handle them for me", `approvalsOnEarlierVersion` leaves such an approval to Go, so the objective gate did not count it. Only a repair re-confirmed one. Once that failed (L-470), nothing went back to it, and Go called the objective met while the stage read "awaiting your approval".
+
+The completion step now re-confirms it on the stage's current text, the way the commit checks it (`checkRoutineApproval`, as a findings table). This applies to finished stages only; a reopened stage is re-confirmed by its own repair. An approval that does not hold is open work, and the user is asked for it by version with its tick. Every completion outcome starts with what was re-confirmed.
+
+Tested in `lib/agent/perform-gate-approvals.test.ts`, with the project's own stages and labels.
+
+### L-472 — When all that is open is approvals, Go's stop asks for one with its tick (2026-12-07)
+Found in the same pass. I reopened Draft release packet and took its approval back.
+
+The gate's stop said "the work is not finished: Draft release packet: I approve this draft…" and offered only **Carry on with the open work** and **Stop here**. On each press, the planner read the old note the L-468 bug had recorded ("Decision: … answered: I approve this draft…") as an approval given, and called the objective met again. On production that happened three times in a row.
+
+Now, when all that is open is approvals, the stop asks for the first one on its current version, with its tick: "Awaiting your approval of Draft release packet v4: …". Before, it did that only for an approval given on an earlier version. Any other open work keeps the open-work stop.
+
+Projects that hold such a note from before #940 keep it. It is the user's to take out in the Facts panel.
+
+Seen on production after the deploy: the same copy re-confirmed Check on v3 with `reconfirmed: true` ("All eight findings (i1–i8) are marked accepted, and each gives a specific suggested change"), then judged the objective met on Final v6.
+
+### L-473 — A user's tick no longer reads as Go's commit, and Go's near-copy of a tick is not offered beside it (2026-12-07)
+Found in the same pass.
+
+My tick on Draft v4 read "Committed under your routine-decision policy, after checking: …". That was Go's note from its earlier commit, and the checklist showed the latest `criterion_committed` reason for any ticked approval. A later `approval_given` from the user now drops it.
+
+Go's question also offered "I approve the current draft of …" beside the tick for "I approve this draft of …". Pressing it was already read as that approval: "Nothing was recorded. Open Draft release packet v4 to approve it." was shown, and nothing was saved. `choicesBesideTicks` now leaves out words that only point at the text ("this", "the current") when it compares.
+
+### L-474 — Go closes a reopened stage the user has since approved (2026-12-07)
+Found in the same pass, once Draft v4 was approved. Go judged the objective met on Final and said "still to do: Draft release packet. Carrying on under your routine-decision policy" three times, though nothing was ahead of it. Then it asked me to press Finish.
+
+Only Apply and continue closed a reopened stage. Under "handle them for me", Go now closes one when the user has given every approval on it, on its current version, since reopening it (`closeApprovedReopened`). A reopened stage the user has not approved since is still theirs to change: the run stops with "still to do", and never says it carries on.
+
+Seen on production after the deploy: on Resume, Go recorded `stage_marked_complete` for Draft on v4 ("You approved v4 after reopening it, and every requirement on it is met."), then "Objective met.".
+
+### L-475 — A repair's check says an earlier approval is on an earlier version (2026-12-07)
+Found in the same pass. I recorded a fact naming who supplies the acknowledgment, and Go repaired Draft, Check and Final. Check's routine approval was re-confirmed on its new version: L-470, now seen in the repair path too.
+
+Final was rewritten to v7 and checked at once, while the page's stages still held v6 as current. The claim check was given "Final release packet v6: approved by the user (…)", with nothing saying v7 was not approved. It called v7's "Approval pending." unsupported, and Go wrote approval by part into v8. v8's own check read the earlier-version note ("given on v6, an earlier version; v8 is current and has not been approved"), and Go undid it in v9. The result was two rewrites, and a decision written into a version (L-366).
+
+`checkVersion` now reads the stage's approvals against the version it checks (`approvalsAt`), for both the evaluator and the claim checks.
+
+Seen on production for L-469 in the same run: I approved v9, which still says "Approval pending.". Go judged the objective met on v9 and finished, with no rewrite.
+
+Seen on production after the deploy (#945): a second fact about where the acknowledgment goes. Go repaired Draft, Check and Final, and Final v10's check had no findings, with "Approval pending." kept. Go asked my approval of v10, naming Part B as the only changed section; the approval recorded the check of v10, and Go ended "Objective met." with v10 as the head.

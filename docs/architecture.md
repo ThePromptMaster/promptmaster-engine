@@ -907,6 +907,28 @@ pack through two unlabelled clicks, and "do whatever is best" recorded an answer
 | Chat attachments (#518; L-172) | `chat-attach.tsx` → `attachments.ts::withinMessage` → `ChatAttachment` → `conversation.attached_block`; `llm_client.generate(images=…)`; `normalize-image.ts::imageForMessage` |
 | Resume and unsaved rows (#522; L-174) | `use-go-loop.ts::update` saves `unsavedRows` first when `needs.waitingOnTable` holds |
 
+### Approvals rest on checks, in the browser and the database (2026-12-07)
+
+An approval is three records, written in this order, and the database refuses each one out of order:
+
+1. **A check of the version.** A row in `evaluations` for that `version_id`. A tick on a version no check has read runs the page's check first (`handleToggleManual`). What it finds holds the approval on Fix it first / Approve anyway (`checkHoldsApproval`, `heldByItsCheck`).
+2. **The approval event.**
+   - The user's is `approval_given`, with `check_id`, or `exception` and `note`. `we_approval_needs_check` refuses one with neither.
+   - Go's is `criterion_committed`, with `evidence_version_id`. `workflow_events_agent_authorized` refuses it without the run's authority.
+3. **The tick.** `projects.manual_checks` and `manual_check_versions`, which every view reads (`effectiveManualChecks`, `recordStatus`). `projects_tick_needs_record` refuses a tick with no approval of that criterion on that version on record.
+
+A reviewer's answer (`review_respond`) runs as the definer, ticks the version the reviewer saw, and asks for a decision only on a checked version (`review_requests_needs_check`).
+
+**Every control asks `approvalBlocker` first** (`lib/workflow/approval-on-screen.ts`): the box, Approve vN, Go's card, the dock, Ticks, the queue, typed approvals and Send for review. It answers one of:
+- another stage;
+- an earlier version on screen;
+- awaiting a recheck;
+- a check of it running.
+
+**Go's question card ticks approvals on earlier stages** still in progress (`askableApprovals`, L-468). The user's answer is read against every approval the question may be about, delegable ones included (`reservedApprovalAsked(…, { anyAuthority })`). An answer that would give one goes through the same gate, and is never kept as a fact instead.
+
+**Not enforced by the database yet** (L-466): a check behind Go's `criterion_committed`, and reserved approvals on the evidence version of `stage_marked_complete`.
+
 ## Extension points
 
 These are the seams the system was built to be extended at. Working with them is
