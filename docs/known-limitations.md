@@ -7857,3 +7857,97 @@ Not fixed:
 - The judge is a model reading the before and after text of the field.
 - The brief still says "Use exactly three stages" while a later fact asks for a fourth, which is a real tension in the user's own words.
 - The proposal for an asked stage quotes the whole field it was found in ("Their words: "Use exactly three stages: …"), not only the sentence that asks for it.
+
+### L-460 — An approval rests on a check of the version it approves (2026-12-07)
+On a client's fresh Maple fixture (6 Dec), Apply made Final handoff v6, and "I approve this final handoff as it stands" was saved on it eight seconds later with no check of v6. The page then read "Written v6 · checked v5 · approved v6". In the same fixture, the v2 approval box stayed pressable while Go was "Checking Inventory" on v2.
+
+Now (#936, #937, #938):
+- A version no check has read is checked first, and the approval is saved only on a clean check.
+- What the check finds holds the approval under **Fix it first / Approve anyway**, whichever control asked: the box, Approve vN, Go's card, the dock, Ticks, the queue, or a typed approval.
+- While the page's check or Go's check of that version runs, every control reads "Checking vN… approval opens when the check is done" and records nothing.
+- `approval_given` carries the passing check it rests on (`check_id`), or the exception it is given under (`prepared`, `rows_decided`, `check_failed`, `decision`) with its note. It is written and awaited before the tick.
+- The database refuses an approval with neither (`we_approval_needs_check`, `20261230000000`), and refuses a review link that asks for a decision on an unchecked version.
+- Go's card, once it has said what the check found ("Approving accepts it as it stands"), records its press with that finding as the note (`cardApproval`).
+
+**Seen by hand on production:**
+- On a Maple Room rebuild, the pre-check lock showed "Checking v9…". The hold showed on Approve v9 and on the dock, and nothing was recorded.
+- Approve anyway recorded `check_id`, `over_check` and the note.
+- The review form said "Asking for a decision waits for a check of v9" and offered "Check v9 now".
+- An example's prepared brief was approved with no model call, recorded as `prepared`.
+- On a Pine Dock rebuild, Go's card on Objective v2 recorded the check and the finding as its note. On Facts v1, which had no check, the card ran the check first.
+
+### L-461 — The approval says what it rests on, wherever it is read (2026-12-07)
+The stage line reads "approved v6 without a check" or "over its check". The handoff, Word, Markdown and print say "given without a check" or "given over its check", through `recordStatus` only.
+
+The store loaded checks for heads only. So a copy of a pickup handoff read "approved v6 without a check", though v6 had been checked 42 s before its approval. The store now also loads the check of every version a standing approval is on (#938).
+
+Seen by hand on production on that copy after the fix: "Written v11 · checked v11 · approved v6".
+
+### L-462 — Nothing left means Go is not waiting (2026-12-07)
+A client's Maple Reading Room read "4 done · Go is waiting for you" after the last approval: the stop "Ready to carry on — press Resume." was written with nothing outstanding.
+
+Now, when the last approval clears Go's question and every stage is finished:
+- If the objective was already met on the delivered version, the run completes.
+- Under Autonomous, Go checks the objective itself.
+- Otherwise, the stop says so, and the sidebar does not count it as Go waiting.
+
+The first fix ran on the approval a second before the stage was marked complete, so it read the last stage as open. A started stage whose criteria are all met now counts as finished (`everyStageFinished`, #938). An objective that only needs rechecking is no longer counted as Go waiting, and a cleared stop's dock offers Resume, not "Answer Go's question".
+
+**Seen by hand on production:**
+- **Maple Room rebuild:** ended "completed, Objective met." after Resume.
+- **Pine Dock rebuild:**
+  - The Final approval was recorded, and Go checked the objective by itself.
+  - Go revised one section of Final.
+  - The re-approval asked only for that section ("Count summary, Decision and Closure condition are word for word what you approved").
+  - After the second approval, the run ended "completed, Objective met." with 0 to go and no "Go is waiting".
+
+### L-463 — Approvals are asked only where the work has reached (2026-12-07)
+A client's Pine Dock offered the Final approval in "Also waiting on you" while Check and Final were still ahead: Final held the carried quick answer. `userQueue` now leaves out a stage not yet reached while an earlier stage is open (#937).
+
+Seen by hand on production on a Pine Dock rebuild (quick answer, then the full process, Final holding the carried v1):
+- Go's stops on Objective and Facts showed no "Also waiting on you" list.
+- Final's approval was asked only after Check was complete.
+
+### L-464 — A project whose finished Go run has no end time can be copied (2026-12-07)
+Copying a client's Maple Reading Room failed with "The copy could not be made." Its run was `budget_exhausted` with no `ended_at`. `copy_project` set every unended run to `stopped`, which the run guard refuses, so the copy rolled back. About 60 runs on production were in that state.
+
+Fixed in #937:
+- The window-close path sets `ended_at`.
+- `copy_project` keeps a finished run's status. Migration `20261230000100` also ends the existing rows.
+- The copy error carries the database's reason.
+
+Seen by hand on production: a project with such a run copied, and the copied run kept its status.
+
+### L-465 — Go never saves over a version the user approved meanwhile (2026-12-07)
+Go began applying findings to Final handoff v6, the user approved v6 14 ms later, and Go saved v7 over it 15 s after that.
+
+Go now reads the approvals again just before saving. If the head was approved since the step began, nothing is saved and the step says so ("You approved … while this was being written, so nothing was saved"). The refusal does not count toward Go's two-failure stop (`approvedMeanwhile`, #937).
+
+**Unit-tested only.** Reproducing it by hand needs an approval to land inside one model call, and the pass did not hit that window.
+
+### L-466 — A ticked approval has its record (2026-12-07)
+`we_approval_needs_check` checks the approval event. But every view reads `projects.manual_checks`, which the owner may update, so a signed-in session could tick a version straight on the project with no event and skip the rule.
+
+Every path that ticks records first:
+- the user's `approval_given`;
+- Go's `criterion_committed`;
+- `review_respond`, which runs as the definer.
+
+`projects_tick_needs_record` (`20261230000300`) now refuses a tick, or a tick moved to another version, unless an approval of that criterion on that version is on record. A tick naming no version is refused once the stage has a version. Unticking, and a patch that leaves a tick as it was, are never refused. The definer and the service role are not checked.
+
+**Open:**
+- Go's `criterion_committed` is checked for authority (an authorized run, routine decisions handled, a delegable approval), not for a check of its evidence version.
+- `stage_marked_complete` is checked for who wrote it and that it cites a version, not that the stage's reserved approvals are given on that version.
+
+Both are proposed in `docs/assessments/2026-12-07-workspace-control-and-external-access.md`.
+
+### L-467 — The handoff names a routine approval still open on an earlier stage (2026-12-07)
+A client's Alder Park copy: Final packet approved on v4 while Draft release packet v3's routine approval was still to be given. The packet said "Approved on v4", and nothing in it said Draft v3 was unapproved. "Still awaiting on other stages" (L-448) listed only reserved approvals.
+
+It now also lists a routine approval not given on its stage's current version:
+- "your approval" under "Ask me";
+- "routine approval not yet given" under "Handle them for me".
+
+Writers' NOT YET DECIDED list (`decisions_pending`) stays reserved approvals only.
+
+Approving the final packet before the draft is allowed, as policy. An approval binds to one version of one stage. Finish asks for a reason while anything is open, and the release hold in the text stands.

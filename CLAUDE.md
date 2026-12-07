@@ -206,6 +206,14 @@ A project pins a **workflow template version** (`projects.workflow_template_id`)
 - `PMInput.writing_stage` makes `_pending_line` leave another stage's approval out.
 - `/api/apply-recommendations` takes `digest` (without the manuscript), sent by Go's apply and the workspace's Apply.
 
+**An approval rests on a check of its version, and the database says so** (7 Dec, L-460–L-467):
+- **Check first.** A tick on a version no check has read runs the check first (`handleToggleManual`). Findings hold it on Fix it first / Approve anyway from every control (`heldByItsCheck`). While a check of it runs, `approvalBlocker` returns `checking`.
+- **The record.** `approval_given` carries `check_id` or an `exception` (`prepared`, `rows_decided`, `check_failed`, `decision`) with a `note`. It is awaited before the tick.
+- **The database.** `we_approval_needs_check` refuses an approval with neither. `projects_tick_needs_record` refuses a tick on `manual_checks` with no approval of that version on record. A new path that ticks writes its event first; never patch `manual_checks` to approve.
+- **Go.** Go re-reads approvals before saving and saves nothing over a head approved meanwhile (`approvedMeanwhile`). The last approval with nothing left ends or resumes the run (`everyStageFinished`), never "press Resume".
+- **The queue.** `userQueue` leaves out a stage not yet reached.
+- **The handoff.** "Still awaiting on other stages" also names routine approvals not on their stage's head (`routineAwaiting`).
+
 **Linked projects reach every check, and Go makes a separate deliverable the user chose** (L-367–L-369): claim support, approver and dependent-claims checks read `references`, and `lib/agent/linked-project.ts` creates and links the project. **Go drafts record sets past held approvals** (L-379): a change judges left-open records (L-387), and a check's refused routine approval goes back to its records, never to a user-approved head (L-388).
 
 **What PromptMaster can verify is a rule; what is left is the user's approval, worded in the first person** ("I approve this analysis plan for execution"). The checklist groups them as "PromptMaster verified" and "You approve".
