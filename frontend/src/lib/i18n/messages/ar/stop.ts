@@ -4,6 +4,8 @@ import type { en } from '../areas/stop';
 export const ar: Record<keyof typeof en, string> = {
   'stop.cleared': 'جاهز للمتابعة — اضغط «استئناف».',
   'stop.movedOn': 'تجاوز المشروع تلك المرحلة — اضغط «استئناف» للمتابعة من هنا.',
+  "stop.allDone": "تحقق الهدف: كل مرحلة منجزة ومعتمدة، ولا شيء ينتظرك.",
+  "stop.onlyObjective": "كل مرحلة منجزة ومعتمدة. اضغط استئناف ويتحقق Go من الهدف على العمل كما هو.",
   'stop.waitingApproval': 'بانتظار موافقتك: {action}.',
   'stop.windowClosed': 'أُغلقت النافذة لتحديث العمل المتأثر.',
   'stop.plannedFor': 'خُطّطت تلك الخطوة لـ {was}؛ والمشروع الآن في {now}. اضغط Go للتخطيط من جديد.',

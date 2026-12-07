@@ -354,3 +354,20 @@ describe('an approval waits for the check of its version', () => {
     expect(onToggleManual).toHaveBeenCalledWith(inventory.id, true, 'Approved v6 over its check, which said the check could not run', { overCheck: true });
   });
 });
+
+describe('the check a tick started holds every control of that approval (7 Dec production pass)', () => {
+  it('Approve vN is not offered while "Checking v5 against the project…" runs', () => {
+    const c = { id: 'final_handoff.approved', label: 'I approve this one-page setup handoff for the Maple Room', satisfied: false, blocking: true, manual: true };
+    render(
+      <ExitCriteriaChecklist
+        criteria={[c]} onToggleManual={() => {}} onDecline={async () => {}} headVersion={5} checkingVersion={5}
+        reapprovable approvedVersions={{ [c.id]: { approved: 4, current: 5 } }}
+        held={{ criterionId: c.id, version: 5, checking: true }}
+      />
+    );
+    expect(screen.getByRole('checkbox')).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /Approve v5|Approve version 5/ })).not.toBeInTheDocument();
+    // The held message says it once; the general "Checking v5…" line is not repeated under it.
+    expect(screen.queryByText('Checking v5… approval opens when the check is done')).not.toBeInTheDocument();
+  });
+});

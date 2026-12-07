@@ -175,3 +175,21 @@ export function checkHoldsApproval(
   }
   return said.length ? said.join('; ') : null;
 }
+
+/**
+ * What the check of a version already said that holds its approval, from any control (7 Dec production pass, L-460:
+ * Go's "Approve and resume" on a Maple Room rebuild's Final handoff v8 was saved "over its check" with no choice
+ * shown). Null when nothing holds it: the version is empty or approved by its rows, the approval is given over the
+ * check on purpose or is a chosen option, the check did not run (a failed check is offered "approve without a
+ * check" elsewhere), or the check found nothing substantive.
+ */
+export function heldByItsCheck(
+  evaluation: Evaluation | null | undefined,
+  stage: StageDefinition,
+  version: { id: string; content: string },
+  opts?: { overCheck?: boolean; decision?: boolean }
+): string | null {
+  if (!version.content.trim() || ROWS_DECIDED.has(stage.renderer) || opts?.overCheck || opts?.decision) return null;
+  if (!evaluation || isFailedEvaluation(evaluation)) return null;
+  return checkHoldsApproval(evaluation, stage, version.id);
+}

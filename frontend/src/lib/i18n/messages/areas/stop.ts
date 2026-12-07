@@ -7,6 +7,8 @@
 export const en = {
   'stop.cleared': 'Ready to carry on — press Resume.',
   'stop.movedOn': 'The project has moved past that stage — press Resume to carry on from here.',
+  "stop.allDone": "Objective met: every stage is done and approved, and nothing is waiting on you.",
+  "stop.onlyObjective": "Every stage is done and approved. Press Resume and Go checks the objective against the work as it stands.",
   'stop.waitingApproval': 'Waiting for your approval: {action}.',
   'stop.windowClosed': 'Window closed to update affected work.',
   'stop.plannedFor': 'That move was planned for {was}; the project is now on {now}. Press Go to plan again.',
@@ -38,6 +40,8 @@ type Keys = Record<keyof typeof en, string>;
 export const es: Keys = {
   'stop.cleared': 'Listo para continuar: pulsa Reanudar.',
   'stop.movedOn': 'El proyecto ya ha pasado esa etapa: pulsa Reanudar para continuar desde aquí.',
+  "stop.allDone": "Objetivo cumplido: todas las etapas están hechas y aprobadas, y nada te espera.",
+  "stop.onlyObjective": "Todas las etapas están hechas y aprobadas. Pulsa Reanudar y Go comprueba el objetivo con el trabajo tal como está.",
   'stop.waitingApproval': 'Esperando tu aprobación: {action}.',
   'stop.windowClosed': 'Ventana cerrada para actualizar el trabajo afectado.',
   'stop.plannedFor': 'Ese paso se planificó para {was}; el proyecto está ahora en {now}. Pulsa Go para planificar de nuevo.',
@@ -67,6 +71,8 @@ export const es: Keys = {
 export const fr: Keys = {
   'stop.cleared': 'Prêt à continuer — appuyez sur Reprendre.',
   'stop.movedOn': 'Le projet a dépassé cette étape — appuyez sur Reprendre pour continuer d’ici.',
+  "stop.allDone": "Objectif atteint : chaque étape est faite et approuvée, et rien ne vous attend.",
+  "stop.onlyObjective": "Chaque étape est faite et approuvée. Appuyez sur Reprendre et Go vérifie l’objectif sur le travail tel qu’il est.",
   'stop.waitingApproval': 'En attente de votre approbation : {action}.',
   'stop.windowClosed': 'Fenêtre fermée pour mettre à jour le travail concerné.',
   'stop.plannedFor': 'Cette étape était prévue pour {was} ; le projet est maintenant sur {now}. Appuyez sur Go pour replanifier.',
@@ -96,6 +102,8 @@ export const fr: Keys = {
 export const pt: Keys = {
   'stop.cleared': 'Pronto para continuar — pressione Retomar.',
   'stop.movedOn': 'O projeto já passou dessa etapa — pressione Retomar para continuar daqui.',
+  "stop.allDone": "Objetivo atingido: todas as etapas estão feitas e aprovadas, e nada está esperando você.",
+  "stop.onlyObjective": "Todas as etapas estão feitas e aprovadas. Pressione Retomar e o Go verifica o objetivo com o trabalho como está.",
   'stop.waitingApproval': 'Aguardando sua aprovação: {action}.',
   'stop.windowClosed': 'Janela fechada para atualizar o trabalho afetado.',
   'stop.plannedFor': 'Esse passo foi planejado para {was}; o projeto agora está em {now}. Pressione Go para planejar de novo.',

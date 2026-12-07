@@ -249,3 +249,47 @@ describe('a sign-off waits behind the open choice on its stage', () => {
     expect(heldForOpenChoice(queue, null)).toHaveLength(3);
   });
 });
+
+/**
+ * L-463. A client's Pine Dock (6 Dec, fb52bfac): the quick answer was taken into the full process, and its three
+ * versions were carried into Final receiving decision. With Revised receiving decision draft written and Check
+ * against brief still ahead, "Also waiting on you" offered "I approve this receiving decision for the crew lead".
+ */
+describe('an approval is offered only where the work has reached', () => {
+  const pine = {
+    stages: [
+      { id: 'objective_and_success_test', label: 'Objective and success test', exit_criteria: [criterion('objective_and_success_test.approved', 'I approve this objective and success test', 'delegable')] },
+      { id: 'revised_receiving_decision_dra', label: 'Revised receiving decision draft', exit_criteria: [criterion('revised_receiving_decision_dra.approved', 'I approve this draft as meeting the success test', 'delegable')] },
+      { id: 'check_against_brief', label: 'Check against brief', exit_criteria: [criterion('check_against_brief.approved', 'I agree the draft meets the brief once the accepted findings are applied', 'delegable')] },
+      { id: 'final_receiving_decision', label: 'Final receiving decision', exit_criteria: [criterion('final_receiving_decision.approved', 'I approve this receiving decision for the crew lead', 'reserved')] },
+    ],
+  } as unknown as WorkflowTemplate;
+  const statuses = (s: Record<string, string>) => ({ current_stage_id: 'revised_receiving_decision_dra', stages: Object.fromEntries(Object.entries(s).map(([id, status]) => [id, { status }])) }) as unknown as WorkflowState;
+  const bundles = written('objective_and_success_test', 'revised_receiving_decision_dra', 'final_receiving_decision');
+
+  it('the carried Final is not offered while the draft and the check are ahead of it', () => {
+    const queue = userQueue({
+      template: pine, outstanding: [], bundles, manualChecks: { 'objective_and_success_test.approved': true }, routine: 'ask',
+      state: statuses({ objective_and_success_test: 'complete', revised_receiving_decision_dra: 'in_progress' }),
+    });
+    expect(queue.map((q) => q.criterionId)).toEqual(['revised_receiving_decision_dra.approved']);
+  });
+
+  it('reached, the Final approval is asked', () => {
+    const queue = userQueue({
+      template: pine, outstanding: [], bundles, routine: 'ask',
+      manualChecks: { 'objective_and_success_test.approved': true, 'revised_receiving_decision_dra.approved': true, 'check_against_brief.approved': true },
+      state: statuses({ objective_and_success_test: 'complete', revised_receiving_decision_dra: 'complete', check_against_brief: 'complete', final_receiving_decision: 'in_progress' }),
+    });
+    expect(queue.map((q) => q.criterionId)).toEqual(['final_receiving_decision.approved']);
+  });
+
+  it('a stage added behind the work (every stage before it done) is still offered once written', () => {
+    const queue = userQueue({
+      template: pine, outstanding: [], bundles: written('objective_and_success_test', 'revised_receiving_decision_dra'), routine: 'ask',
+      manualChecks: { 'objective_and_success_test.approved': true },
+      state: statuses({ objective_and_success_test: 'complete' }),
+    });
+    expect(queue.map((q) => q.criterionId)).toEqual(['revised_receiving_decision_dra.approved']);
+  });
+});
