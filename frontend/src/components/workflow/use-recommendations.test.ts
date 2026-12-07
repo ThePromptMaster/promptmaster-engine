@@ -84,3 +84,44 @@ describe('useRecommendations: Apply on a table stage (4 Oct, Options v3)', () =>
     expect(hook.result.current.error).toMatch(/Nothing was changed/);
   });
 });
+
+describe('useRecommendations: Apply on a prose stage reads what its writer read (L-451/L-452)', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  // 7 Dec hand pass: the stage check's Apply sent the stage digest and the stage's own name, as Go's apply does;
+  // this panel's Apply sent neither, so its revision of a Larch-style Objective never saw the carried draft.
+  it('sends the stage digest, without the manuscript, and the stage it writes', async () => {
+    const prose = BOOK_V1.stages.find((s) => s.renderer === 'prose')!;
+    useProjectStore.setState({
+      recommendations: [
+        { id: 'r2', status: 'pending', kind: 'correction', category: 'fix-2', title: 'Use the draft', summary: 'Quote the saved draft', suggested_change: 'Quote it', instruction: 'Quote the saved four-line draft.', rationale: '', scope: { stage_id: prose.id }, version_id: 'v1', tags: [], severity: 'warning' },
+      ] as never,
+      tasks: [],
+      reloadRecommendations: vi.fn(async () => undefined),
+    } as never);
+    api.applyRecommendations.mockResolvedValueOnce({ content: 'Revised text.', instruction: 'Quote the saved four-line draft.', finish_reason: 'stop', model_used: 'm' });
+    const digest = { objective: 'A book about owls', audience: 'General', prior_stages: [{ stage_id: 'answer', label: 'Quick draft', summary: '', version: 1, text: 'DRAFT LW-24\nline two\nline three\nline four' }], manuscript: 'chapter text', data_files: [], figures: [], later_stages: [] } as never;
+    const hook = renderHook(() =>
+      useRecommendations({
+        project, template: BOOK_V1, stage: prose,
+        stageEvaluation: { unmet: [], met: [], criteria: [], canAdvance: false } as never,
+        headVersion: { id: 'v1', content: 'The draft wording is not supplied here.' } as unknown as ArtifactVersion,
+        storedEvaluation: undefined,
+        modelRecommendation: null, onModelRecommendationConsumed: () => undefined,
+        appendStageVersion: vi.fn(async () => undefined),
+        digest: () => digest,
+        enabled: true,
+      })
+    );
+
+    act(() => hook.result.current.openPreview(['fix-2']));
+    await act(async () => hook.result.current.confirmApply({ showFirst: true }));
+
+    expect(api.applyRecommendations).toHaveBeenCalledTimes(1);
+    const sent = (api.applyRecommendations.mock.calls[0] as unknown[])[0] as { inputs: { writing_stage?: string }; digest?: { prior_stages: { text: string }[]; manuscript?: string } };
+    expect(sent.inputs.writing_stage).toBe(prose.label);
+    expect(sent.digest?.prior_stages[0].text).toContain('line four');
+    expect(sent.digest?.manuscript ?? '').toBe('');
+  });
+});
+

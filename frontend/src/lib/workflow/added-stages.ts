@@ -299,6 +299,9 @@ export function stagePlacementAskedFor(
   return null;
 }
 
+type BriefField = 'objective' | 'constraints' | 'output_format';
+const isBriefField = (f: unknown): f is BriefField => f === 'objective' || f === 'constraints' || f === 'output_format';
+
 /**
  * The user's words a stage may be asked for in after the project was set up, oldest first (L-441): a fact or
  * requirement they recorded (from the Facts panel, a decline note or an answer to Go), and the brief as they
@@ -307,15 +310,27 @@ export function stagePlacementAskedFor(
  */
 export function stageRequestTexts(
   facts: readonly ProjectFact[] | undefined,
-  events: readonly Pick<WorkflowEvent, 'type' | 'payload' | 'created_at'>[] | null | undefined
+  events: readonly Pick<WorkflowEvent, 'type' | 'payload' | 'created_at'>[] | null | undefined,
+  /** The brief as it stands. Given, an edit counts only while the field still says what the edit made it say. */
+  brief?: Partial<Record<BriefField, string | null | undefined>>
 ): string[] {
   const dated: { at: string; text: string }[] = [];
+  // Each field's latest edit, and only while it stands (7 Dec hand pass: a constraints edit asking for "a separate
+  // Press check stage", put back a minute later, still asked for it, and Go would not finish without the stage).
+  const latest = new Map<BriefField, { at: string; text: string }>();
   for (const e of events ?? []) {
     const field = e.payload?.field;
     const after = e.payload?.after;
-    if (e.type === 'brief_changed' && (field === 'objective' || field === 'constraints' || field === 'output_format') && typeof after === 'string' && after.trim()) {
-      dated.push({ at: e.created_at ?? '', text: after });
+    if (e.type === 'brief_changed' && isBriefField(field) && typeof after === 'string') {
+      const at = e.created_at ?? '';
+      const prev = latest.get(field);
+      if (!prev || at >= prev.at) latest.set(field, { at, text: after });
     }
+  }
+  for (const [field, edit] of latest) {
+    if (!edit.text.trim()) continue;
+    if (brief && (brief[field] ?? '').trim() !== edit.text.trim()) continue;
+    dated.push(edit);
   }
   for (const f of currentFacts(facts as ProjectFact[] | undefined)) {
     if (f.origin === 'model_assumed') continue;

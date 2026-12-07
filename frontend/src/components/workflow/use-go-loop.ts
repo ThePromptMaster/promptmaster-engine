@@ -51,6 +51,7 @@ import { ANSWER_OBJECTIVE_REASON, FIX_CHECK_REASON, FIX_OBJECTIVE_REASON } from 
 import { deliverableDocument } from '@/lib/workflow/deliverable';
 import { actionFor, actionLabel, AWAIT_SECTIONS_STEP, INTERPRET_STEP, LEFT_TO_GO_STEP, ROUTINE_DEFAULT_STEP, SETTLED_STEP, USER_ANSWER_STEP, whatApprovalDoes } from '@/lib/agent/actions';
 import { askedIds, decisionsFromAnswer, namedRows, type NamedRow, type RowDecision } from '@/lib/agent/left-to-go';
+import { approvalInAnswer } from '@/lib/agent/answer-approval';
 import { KEEP_BLANK, placeholderShare } from '@/lib/workflow/placeholders';
 import { describeSettled, nothingSaid, settleItems, settleKey, settleMarks, userStatements, withMarks } from '@/lib/agent/settle';
 import { answeredKept, queueLines, userQueue } from '@/lib/agent/user-queue';
@@ -237,6 +238,11 @@ interface Options {
   declineApproval?: (criterionId: string, stageId: string, by: string, note: string) => Promise<void>;
   /** Record the user's approval given at Go's question, on the stage's current version, as the checklist's Approve does. */
   approveApproval?: (criterionId: string, stageId: string, note: string, versionId?: string) => Promise<void>;
+  /**
+   * Why an approval cannot be given or declined from what is on screen now (L-437), in the page's words, or null.
+   * An answer that would give or decline it records nothing, not even the answer.
+   */
+  approvalRefusal?: (criterionId: string, stageId: string, versionId?: string) => string | null;
   /** The buttons on the current stage's page now; null while another stage is on show. */
   getControls?: () => StageControl[] | null;
 }
@@ -1227,7 +1233,7 @@ export function useGoLoop(opts: Options) {
         // Since L-441 the facts and brief edits recorded after setup, as the page reads them (`stageRequestTexts`).
         const askedTexts = [
           ...[...priorStepsRef.current, ...stepsRef.current].filter((st) => st.action_key === USER_ANSWER_STEP).map((st) => st.output ?? ''),
-          ...stageRequestTexts(o.project.facts, o.events),
+          ...stageRequestTexts(o.project.facts, o.events, o.project),
         ];
         const askedStage = stageAskedFor(askedTexts, o.template);
         const askedPlacement = askedStage ? stagePlacementAskedFor(askedTexts, o.template) : null;
@@ -2277,6 +2283,25 @@ export function useGoLoop(opts: Options) {
         setError(`${openFailing.label} is not recorded: the stage shows it fails "${unstopped(openFailing.fails.requirement)}" ("${unstopped(openFailing.fails.quote)}"). Change that requirement first to choose it.`);
         return;
       }
+      // An answer that gives or declines the approval asked for, while the page cannot give it from what is on
+      // screen (an earlier version, another stage, a recheck waiting), records nothing: not the approval, and
+      // not the answer either (L-438; 7 Dec hand pass, a Kestrel Hall rebuild: "I approve the chair count" with
+      // v1 open said "Nothing was recorded", yet stood in the run as the user's answer for Go to read).
+      if (!openAsked && !opts?.decided && o.approvalRefusal) {
+        const target = approvalInAnswer({
+          template: o.template, stageId: stage.id, answer: text,
+          question: current.needs?.kind === 'answer_question' ? current.needs.question : current.stop_reason ?? '',
+          rows: current.needs?.kind === 'answer_question' ? current.needs.rows ?? [] : [],
+          choices: current.needs?.kind === 'answer_question' ? current.needs.choices ?? [] : [],
+          open: (id) => !o.context.manualChecks?.[id],
+          versions: (id) => o.bundles[id]?.versions ?? [],
+        });
+        const refused = target ? o.approvalRefusal(target.criterionId, target.stageId, target.versionId) : null;
+        if (refused) {
+          setError(refused);
+          return;
+        }
+      }
       await pressRef.current.run(async () => {
         try {
           const step = await startAgentStep({
@@ -2650,7 +2675,7 @@ export function useGoLoop(opts: Options) {
         // The user's answers and facts, as the planner reads them for a stage they asked for (L-401).
         const askedStageMissing = stageAskedFor([
           ...[...priorStepsRef.current, ...stepsRef.current].filter((st) => st.action_key === USER_ANSWER_STEP).map((st) => st.output ?? ''),
-          ...stageRequestTexts(o.project.facts, o.events),
+          ...stageRequestTexts(o.project.facts, o.events, o.project),
         ], o.template);
         const holds = needStillHolds(need, {
           state: o.state, stage: o.stage, facts, stageEvaluation: evaluateStage(o.template, o.stage.id, context),

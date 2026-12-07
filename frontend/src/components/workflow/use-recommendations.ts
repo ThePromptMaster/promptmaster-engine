@@ -55,7 +55,7 @@ import { useProjectStore } from '@/stores/project-store';
 import type { NewVersion } from '@/lib/supabase/versions';
 import type { StageDefinition, StageEvaluation, WorkflowTemplate } from '@/lib/workflow/types';
 import type { ArtifactVersion, Evaluation, Project } from '@/types/project';
-import type { StageRecommendation } from '@/types';
+import type { StageDigestRequest, StageRecommendation } from '@/types';
 import type { PanelRecommendation, TriageStatus } from './recommendations-panel';
 import { modeForStage } from '@/lib/workflow/stage-mode';
 
@@ -97,6 +97,8 @@ interface Options {
   onAcceptTransition?: (proposalId: string) => Promise<void>;
   /** Set when the stage's draft is a table: it is revised as rows, not as text. */
   table?: TableRevision;
+  /** The stage's digest as its writer is given it, read when a revision starts (L-452). */
+  digest?: () => StageDigestRequest | undefined;
   enabled: boolean;
 }
 
@@ -131,6 +133,7 @@ export function useRecommendations({
   appendStageVersion,
   onAcceptTransition,
   table,
+  digest,
   enabled,
 }: Options) {
   // Rows live in the project store, loaded with the project and re-read
@@ -449,9 +452,12 @@ export function useRecommendations({
       // is revised as rows by the generator that drafted it. This panel used
       // to send the rows through the prose endpoint, and on 4 Oct an Options
       // table came back as text and was saved as an empty v3.
+      // The reviser reads what the stage's writer read, and only this stage states its own pending approval
+      // (L-451/L-452; 7 Dec hand pass: this panel's Apply still sent neither, as Larch's Objective had).
       const rev = await reviseWithFindings({
         project,
-        ...(stage ? { mode: modeForStage(project, stage) } : {}),
+        ...(stage ? { mode: modeForStage(project, stage), stageLabel: stage.label } : {}),
+        ...(digest ? { digest: digest() } : {}),
         content,
         // PM-24: which fix controls where two pull against each other.
         findings: [
@@ -506,6 +512,7 @@ export function useRecommendations({
     reload,
     commitRevision,
     table,
+    digest,
   ]);
 
   const keepRevision = useCallback(async () => {
