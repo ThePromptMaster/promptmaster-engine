@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 import { asksForApproval } from '@/lib/agent/repeat-question';
-import { approvalsAskedFor, describeNeed, isClearedNote, needIsDecidedOnStage, type NeedContext, type StuckOption } from '@/lib/agent/needs';
+import { approvalsAskedFor, cardApproval, describeNeed, isClearedNote, needIsDecidedOnStage, type NeedContext, type StuckOption } from '@/lib/agent/needs';
 import type { useGoLoop } from '../use-go-loop';
 import { GoTerms } from './authorization-dialog';
 import { DecisionPrompt, QuestionPrompt, type LatestChange } from './decision-prompt';
@@ -44,7 +44,7 @@ export interface NeedsActions {
    * `onStageId`: the stage the approval belongs to, when it is not the one on the page. False when nothing was
    * recorded: refused, or held by the check of its version (L-460), so Go is not resumed past it.
    */
-  tick: (criterionId: string, reason?: string, onStageId?: string) => Promise<boolean | void>;
+  tick: (criterionId: string, reason?: string, onStageId?: string, opts?: { overCheck?: boolean }) => Promise<boolean | void>;
   /**
    * Give a reserved approval by choosing (12 Nov): the tick on that stage, the
    * choice recorded as a fact, and the stage reopened for the decision to be
@@ -220,7 +220,8 @@ export function GoPanel({
   const current = go.steps.at(-1) ?? null;
   // 4 Nov (Sean): what Go is doing, in plain words, beside the button and on the pinned copy.
   const doing = doingNow(current, shownStage, { thinking: go.phase === 'thinking', progress: go.progress });
-  const askingUser = Boolean(live && go.run!.status === 'awaiting_decision' && !go.pendingStep && !go.active);
+  // A stop whose request the user has met asks nothing: Resume is the move, not "Answer Go's question" (7 Dec pass).
+  const askingUser = Boolean(live && go.run!.status === 'awaiting_decision' && !go.pendingStep && !go.active && !(!go.run!.needs && isClearedNote(go.run!.stop_reason)));
   const canResume = Boolean(live && (go.run!.status === 'blocked' || go.run!.status === 'awaiting_decision') && !go.pendingStep);
   // The "I need you to…" card (B4): shown for a stop the user can clear, live
   // or used-up. A question keeps its own prompt.
@@ -316,7 +317,10 @@ export function GoPanel({
           await resumeUnlessMoreWaits({ rowIds: [row.id] }, `${row.id} ${option === 'accept_row' ? 'accepted' : 'rejected'}`, () => go.go());
           return;
         }
-        if ((await needsActions?.tick(need.criterionId, note, need.stageId)) === false) return;
+        // The card said what the check found and that approving accepts the version as it stands (L-460): the
+        // press is on purpose, recorded over the check with its words. Asked with no word of it, the tick holds.
+        const pressed = cardApproval(need, note);
+        if ((await needsActions?.tick(need.criterionId, pressed.reason, need.stageId, pressed.overCheck ? { overCheck: true } : undefined)) === false) return;
         await resumeUnlessMoreWaits({ criterionIds: [need.criterionId] }, `“${need.label}”`, () => go.go());
         return;
       case 'skip_stage':

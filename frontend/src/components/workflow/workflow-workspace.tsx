@@ -2654,7 +2654,7 @@ export function WorkflowWorkspace({
         if (draft) onReload?.();
       },
       unblock: () => setBlocked(null),
-      tick: (criterionId: string, reason?: string, onStageId?: string) => handleToggleManual(criterionId, true, reason, onStageId),
+      tick: (criterionId: string, reason?: string, onStageId?: string, opts?: { overCheck?: boolean }) => handleToggleManual(criterionId, true, reason, onStageId, undefined, opts),
       decide: decideApproval,
       decline: declineApproval,
       reviewWaiting: (criterionId: string) => {
@@ -3184,7 +3184,9 @@ export function WorkflowWorkspace({
   // Go waiting on the user is outstanding work as much as an open finding is.
   // A request the user cleared, with every stage done and nothing else open, is not Go waiting on them (L-462, a
   // client's Maple Reading Room, 6 Dec: "four done and Go is waiting" after the last approval).
-  const clearedWithNothingLeft = Boolean(go.run && !go.run.needs && isClearedNote(go.run.stop_reason) && progress.remaining === 0 && outstanding.length === 0);
+  // An objective that only needs checking again is Go's next move on Resume, not a decision of the user's (7 Dec
+  // production pass: "4 done · 0 to go · objective not rechecked · Go is waiting for you").
+  const clearedWithNothingLeft = Boolean(go.run && !go.run.needs && isClearedNote(go.run.stop_reason) && progress.remaining === 0 && outstanding.every((o) => o.kind === 'objective_not_rechecked'));
   const goStopped =
     go.run && !go.run.ended_at && (go.run.status === 'awaiting_decision' || go.run.status === 'blocked') && !clearedWithNothingLeft
       ? go.run.stop_reason || 'a decision from you'

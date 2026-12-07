@@ -59,7 +59,7 @@ import { keptQuestions } from '@/lib/agent/account';
 import { approvalOnHead, contextWithFacts, readOutcomeProof, readStageFacts, type StageFacts } from '@/lib/agent/facts';
 import { serializeItems, stageDrafts } from '@/lib/workflow/stage-artifact';
 import { carryNewerFixes, describeCarried, fixesToMerge, reasksCarried, type NewerFixes } from '@/lib/agent/review-rounds';
-import { approvedAsItStands, delegableToCommit, earlierChoiceWaiting, refusalToRepair, refusedCommits, exhaustedRepair, withoutTriesBeforeInsertion, policyConfirmable, repairStuckNeed, repairTries, staleRepair, unrepairableStale, afterCleared, describeNeed, NEED_CLEARED, needAskedStage, needStillHolds, needsUser, openRowsElsewhere, requiredWork, waitingOnTable, type NeedsUser, REPAIR_TRIES } from '@/lib/agent/needs';
+import { approvedAsItStands, delegableToCommit, earlierChoiceWaiting, refusalToRepair, refusedCommits, exhaustedRepair, withoutTriesBeforeInsertion, policyConfirmable, repairStuckNeed, repairTries, staleRepair, unrepairableStale, afterCleared, describeNeed, everyStageFinished, NEED_CLEARED, needAskedStage, needStillHolds, needsUser, openRowsElsewhere, requiredWork, waitingOnTable, type NeedsUser, REPAIR_TRIES } from '@/lib/agent/needs';
 import { assertHonestOutcome, verifyOutcome } from '@/lib/agent/outcome';
 import { outlineStageFor } from '@/lib/outline/actions';
 import { effectiveRenderer } from '@/lib/workflow/stage-artifact';
@@ -2698,7 +2698,7 @@ export function useGoLoop(opts: Options) {
         // What the user did may have been the last thing anywhere (L-462, a client's Maple Reading Room, 6 Dec:
         // "four done and Go is waiting" after the last approval was given on the stage itself).
         const last = !askedStageMissing
-          && o.template.stages.every((s) => isDone(o.state.stages[s.id]?.status) || o.state.stages[s.id]?.status === 'skipped')
+          && everyStageFinished(o.template.stages.map((s) => s.id), (id) => o.state.stages[id]?.status, (id) => evaluateStage(o.template, id, context).unmet.length === 0)
           && outstandingWork(o.template, o.state, context, { approvalsOnEarlier: approvalsOnEarlierVersion(o.project, o.template, o.bundles) }).length === 0;
         const doc = last ? deliverableDocument(o.template, o.bundles) : null;
         const next = afterCleared({

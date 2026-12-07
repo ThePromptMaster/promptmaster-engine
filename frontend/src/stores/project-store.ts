@@ -514,6 +514,12 @@ export const useProjectStore = create<ProjectState>()((set, get) => ({
         const head = bundle.versions[bundle.versions.length - 1];
         if (head) heads.add(head.id);
       }
+      // And the version each standing approval was given on (7 Dec production pass, L-461): an approval given
+      // before the check rule is judged by that version's check, and once a later version is written it is not a
+      // head. Without it a copy's "approved v6" read "without a check" though v6 was checked before it.
+      for (const [criterionId, versionId] of Object.entries(project?.manual_check_versions ?? {})) {
+        if (versionId && project?.manual_checks?.[criterionId]) heads.add(versionId);
+      }
 
       // In parallel: this is one round trip per stage, and a thirteen-stage
       // Book would otherwise serialise thirteen of them behind each other.
