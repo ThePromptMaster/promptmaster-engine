@@ -8046,3 +8046,5 @@ Final was rewritten to v7 and checked at once, while the page's stages still hel
 `checkVersion` now reads the stage's approvals against the version it checks (`approvalsAt`), for both the evaluator and the claim checks.
 
 Seen on production for L-469 in the same run: I approved v9, which still says "Approval pending.". Go judged the objective met on v9 and finished, with no rewrite.
+
+Seen on production after the deploy (#945): a second fact about where the acknowledgment goes. Go repaired Draft, Check and Final, and Final v10's check had no findings, with "Approval pending." kept. Go asked my approval of v10, naming Part B as the only changed section; the approval recorded the check of v10, and Go ended "Objective met." with v10 as the head.
