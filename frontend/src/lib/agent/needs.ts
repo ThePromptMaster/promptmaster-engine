@@ -1439,10 +1439,18 @@ export function askableApprovals(
   return [...current, ...earlier];
 }
 
+/**
+ * The words of an approval, without the words that only point at the text ("this", "the current"): 7 Dec hand
+ * pass, a client's Alder copy, Go offered "I approve the current draft of …" beside the tick for "I approve this
+ * draft of …" (L-473).
+ */
+const POINTING = new Set(['this', 'that', 'these', 'those', 'the', 'a', 'an', 'current', 'latest', 'present']);
+const approvalWords = (text: string) => norm(text).split(' ').filter((w) => w && !POINTING.has(w)).join(' ');
+
 /** Go's choices, less any that only repeats the words of an approval the card offers as its tick (L-468). */
 export function choicesBesideTicks(choices: readonly string[], approvals: readonly { label: string }[]): string[] {
-  const ticks = new Set(approvals.map((a) => norm(a.label)));
-  return choices.filter((c) => !ticks.has(norm(c)));
+  const ticks = new Set(approvals.map((a) => approvalWords(a.label)));
+  return choices.filter((c) => !ticks.has(approvalWords(c)));
 }
 
 /**

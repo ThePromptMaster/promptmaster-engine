@@ -1691,6 +1691,12 @@ export function WorkflowWorkspace({
     const head = stageBundles[stageId]?.versions.at(-1);
     const numberOf = (id: unknown) => stageBundles[stageId]?.versions.find((v) => v.id === id)?.version_number;
     for (const e of events ?? []) {
+      // An approval the user gave later is theirs, and says nothing of Go's commit (L-473, 7 Dec hand pass: the
+      // user ticked Draft v4 and the box read "Committed under your routine-decision policy").
+      if (e.type === 'approval_given' && e.stage_id === stageId && e.payload?.criterion_id) {
+        delete out[String(e.payload.criterion_id)];
+        continue;
+      }
       const id = e.type === 'criterion_committed' && e.stage_id === stageId ? String(e.payload?.criterion_id ?? '') : '';
       if (!id || !project.manual_checks?.[id]) continue;
       const given = numberOf(e.payload?.evidence_version_id);

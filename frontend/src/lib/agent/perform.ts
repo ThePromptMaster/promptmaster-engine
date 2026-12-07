@@ -70,7 +70,7 @@ import type { StageArtifactBundle } from '@/lib/workflow/digest';
 import { buildStageDigest, dataFileBriefs, formatManuscript, summariseStageContent } from '@/lib/workflow/digest';
 import { parseAssessment, scaleForRequest, scaleFromSpec, serializeAssessment } from '@/lib/workflow/assess';
 import { stageContentForSummary, stageEvidence } from '@/lib/workflow/evidence';
-import { blocksCompletion, deliverableStage, describeOutstanding, evaluateStage, outstandingWork, projectState, remainingStages, type OutstandingItem } from '@/lib/workflow/engine';
+import { blocksCompletion, deliverableStage, describeOutstanding, evaluateStage, outstandingWork, projectState, remainingStages, reopenedStages, type OutstandingItem } from '@/lib/workflow/engine';
 import { describeBasis, executableNext, openWithNextLine, pausedLine, stillMet, type ObjectiveAssessment, type ObjectiveBasis } from '@/lib/workflow/objective';
 import { addedByRun, designAddedStage, mayAddStages, MAX_ADDED_PER_RUN, startsNow, type AddedStage } from '@/lib/workflow/added-stages';
 import { creditStop, OUT_OF_CREDITS } from './credit-stop';
@@ -2957,7 +2957,16 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
           // Met is not finished (Sean, 10 Oct, email 2: "Finished: the objective is
           // verified as met" beside "2 done · 3 to go"). What the workflow still
           // holds is said, and the run waits for it rather than calling it done.
-          const left = remainingStages(ctx.template, ctx.state);
+          // A stage the user reopened and has since approved on its current version, with every exit criterion
+          // met, is finished: under "handle them for me" Go closes it as Apply and continue would (L-474, 7 Dec
+          // hand pass, a client's Alder copy: Draft release packet reopened, its v4 approved by the user, and Go
+          // said "still to do: Draft release packet. Carrying on" three times, with nothing it could carry on to).
+          const closedHere = ctx.run.policy === 'autonomous' && ctx.project.routine_decisions === 'handle'
+            ? await closeApprovedReopened(ctx)
+            : [];
+          const allLeft = remainingStages(ctx.template, ctx.state);
+          const left = { required: allLeft.required.filter((l) => !closedHere.includes(l)), optional: allLeft.optional.filter((l) => !closedHere.includes(l)) };
+          const closedSaid = closedHere.length ? ` Closed ${closedHere.join(', ')}: you approved its current version after reopening it, and every requirement on it is met.` : '';
           if (left.required.length || left.optional.length) {
             const still = [
               left.required.length ? `still to do: ${left.required.join(', ')}` : '',
@@ -2984,18 +2993,22 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
             if (routine && onlyApproval && mine.every((c) => c.authority === 'delegable')) {
               return finish(key, {
                 ...judged, status: 'succeeded',
-                output: `${reason} It is a routine approval, so I check it and commit it under your routine-decision policy next. Evidence: "${assessment.basis_quote}". ${checked}${deferredNote(ctx)}`,
+                output: `${reason} It is a routine approval, so I check it and commit it under your routine-decision policy next. Evidence: "${assessment.basis_quote}". ${checked}${closedSaid}${deferredNote(ctx)}`,
               });
             }
-            if (routine && !onlyApproval && evaluateStage(ctx.template, ctx.stage.id, ctx.context).canAdvance) {
+            // Only a stage the user reopened is left, and it is theirs until they approve it: there is nothing
+            // to carry on to, so it is asked (L-474).
+            const reopenedLabels = reopenedStages(ctx.template, ctx.state).map((s) => s.short_label ?? s.label);
+            const onlyReopened = !left.optional.length && left.required.length > 0 && left.required.every((l) => reopenedLabels.includes(l));
+            if (routine && !onlyApproval && !onlyReopened && evaluateStage(ctx.template, ctx.stage.id, ctx.context).canAdvance) {
               return finish(key, {
                 ...judged, status: 'succeeded',
-                output: `${reason} Carrying on under your routine-decision policy. Evidence: "${assessment.basis_quote}". ${checked}${deferredNote(ctx)}`,
+                output: `${reason} Carrying on under your routine-decision policy. Evidence: "${assessment.basis_quote}". ${checked}${closedSaid}${deferredNote(ctx)}`,
               });
             }
             return finish(key, {
               ...judged, status: 'succeeded',
-              output: `${reason} Evidence: "${assessment.basis_quote}". ${checked}${deferredNote(ctx)}`,
+              output: `${reason} Evidence: "${assessment.basis_quote}". ${checked}${closedSaid}${deferredNote(ctx)}`,
               stop: { status: 'awaiting_decision', reason },
               needs: onlyApproval
                 ? { kind: 'tick_criterion' as const, stageId: ctx.stage.id, criterionId: mine[0].id, label: mine[0].label, ...(mine[0].hint ? { hint: mine[0].hint } : {}) }
@@ -3019,7 +3032,7 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
             .join('');
           return finish(key, {
             ...judged, status: 'succeeded',
-            output: `The objective is met on ${basis.stage_label}${basis.version_number ? ` v${basis.version_number}` : ''}: "${assessment.basis_quote}". ${checked}${deferredNote(ctx)}${earlier}`,
+            output: `The objective is met on ${basis.stage_label}${basis.version_number ? ` v${basis.version_number}` : ''}: "${assessment.basis_quote}". ${checked}${closedSaid}${deferredNote(ctx)}${earlier}`,
             stop: { status: 'completed', reason: `Objective met.${deferredNote(ctx)}${earlier}` },
           });
         }
@@ -3401,6 +3414,37 @@ export async function checkRoutineApproval(
     },
     ctx.signal
   );
+}
+
+/**
+ * Close the stages the user reopened and has since approved on their current version, when every exit criterion
+ * on them is met (L-474). Only those: a reopened stage the user has not approved since is still theirs to change.
+ * Returns the labels closed, as `remainingStages` names them.
+ */
+async function closeApprovedReopened(ctx: PerformContext): Promise<string[]> {
+  const candidates = reopenedStages(ctx.template, ctx.state).filter((s) => s.id !== ctx.stage.id);
+  if (!candidates.length || !ctx.loadEvents) return [];
+  const events = await ctx.loadEvents();
+  const closed: string[] = [];
+  for (const s of candidates) {
+    const head = ctx.bundles[s.id]?.versions.at(-1);
+    if (!head || !evaluateStage(ctx.template, s.id, ctx.context).canAdvance) continue;
+    const reopenedAt = events.reduce((at, e, i) => (e.stage_id === s.id && e.type === 'stage_reopened' ? i : at), -1);
+    const since = events.slice(reopenedAt + 1);
+    const approvals = s.exit_criteria.filter((c) => c.check === 'manual');
+    const approvedSince = approvals.length > 0 && approvals.every((c) =>
+      since.some((e) => e.type === 'approval_given' && e.stage_id === s.id && e.payload?.criterion_id === c.id && e.payload?.version_id === head.id)
+    );
+    if (!approvedSince) continue;
+    await appendWorkflowEvent(ctx.project.id, ctx.project.user_id, {
+      type: 'stage_marked_complete', stage_id: s.id, actor: 'system', agent_run_id: ctx.run.id,
+      reason: `You approved v${head.version_number} after reopening it, and every requirement on it is met.`,
+      payload: { evidence_version_id: head.id, closed_after_approval: true },
+    });
+    closed.push(s.short_label ?? s.label);
+  }
+  if (closed.length) await ctx.afterStageEvent();
+  return closed;
 }
 
 /**
