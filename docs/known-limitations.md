@@ -7981,3 +7981,25 @@ Now:
 What Go may answer itself is unchanged, and still only reserved approvals are read from its own questions.
 
 Tested in `lib/agent/answer-approves-earlier.test.ts`, with the project's own labels, question and choices.
+
+### L-469 — Go's objective check reads a decision the user made on this text from the record (2026-12-07)
+Found in the same pass, after L-462 had Go check the objective once the last approval was given.
+
+Writers are told to leave the approval line as "Approval pending." (L-424), and Final release packet v5 said "**Approval of this packet:** Approval pending." I approved v5. Go's objective check read the raw text and reported "Final release packet contradicts itself" against the approval of record. Go then wrote v6 to say "Approved by the user as it stands" and asked for the approval again.
+
+This broke two rules: a version the user approved is left alone (L-320), and a decision is never written into a version (L-366). The reader and the exports already show that line from the record (`withRecordedDecision`), as "Approved on v5." `judgeObjective` now reads the text the same way, for both the deliverable check and the objective check.
+
+The Pine Dock rebuild's "revised one section after the last approval", seen in this round's L-462 pass, was very likely the same loop.
+
+Tested in `lib/agent/perform-objective-record.test.ts`, with the start of the project's own v5.
+
+### L-470 — Go re-confirms a findings table's routine approval the way it commits one (2026-12-07)
+Found in the same pass. Check against brief was repaired to v3, and under "Handle them for me" Go re-confirms routine approvals on a repaired version. The approval was "I approve the check's conclusion that the packet matches the brief once accepted fixes are applied".
+
+`reconfirmApprovals` asked the model without saying the text is a findings table. It answered "the stage text is only a list of eight accepted findings … the conclusion does not appear". The approval stayed on v2. Go said it would revise toward it, and did not.
+
+The run ended "Objective met" with the stage reading "1 awaiting your approval". That stage's box was view-only, because it was a finished stage behind the cursor.
+
+The commit already passed `findings_table` (the rule: such an approval is met when every finding has a decision and says what it changes). It also counted "every finding decided" approvals on the rows. One function, `checkRoutineApproval`, now does both for the commit and the re-confirm.
+
+**Open:** a finished earlier stage whose routine approval is awaited is view-only. The approval is given by Go (under Handle), or after "Edit this stage". The rail's "YOUR APPROVAL" there says more than the stage can offer.
