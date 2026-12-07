@@ -2347,7 +2347,7 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
       await ctx.commitCriterion(ctx.stage.id, criterion.id, head?.id);
       await ctx.afterStageEvent();
       return done(key, {
-        status: 'succeeded', toolsUsed: decided ? [] : ['model'], changes: { event_types: ['criterion_committed'] },
+        status: 'succeeded', toolsUsed: check.counted ? [] : ['model'], changes: { event_types: ['criterion_committed'] },
         output: `"${criterion.label}": checked against ${checkedWhat} — ${check.reason} Committed under your routine-decision policy.`,
       });
     }
@@ -3363,9 +3363,10 @@ export async function checkRoutineApproval(
   stage: StageDefinition,
   criterion: Pick<ExitCriterion, 'label'>,
   text: string
-): Promise<{ met: boolean; reason: string }> {
+): Promise<{ met: boolean; reason: string; counted?: true }> {
   const decided = restatesTriage(criterion.label) ? findingsAllDecided(stage, text) : null;
-  if (decided) return { met: true, reason: `Every finding on ${stage.label} has a decision (${decided} of ${decided}), each recorded on its row with its reason.` };
+  // Counted on the table's rows, with no model call.
+  if (decided) return { met: true, reason: `Every finding on ${stage.label} has a decision (${decided} of ${decided}), each recorded on its row with its reason.`, counted: true };
   return api.agentCheckCriterion(
     {
       inputs: inputsFrom(ctx.project), stage_label: stage.label, criterion: criterion.label, content: text,
