@@ -10,6 +10,7 @@
 
 import { mismatchOutstanding } from '@/lib/folders/holds';
 import { assessPaste } from '@/lib/workflow/assess-run';
+import { withRecordedDecision } from '@/lib/workflow/decision-status';
 import { assessKey, claimAssess, releaseAssess, reportAssess, whenAssessFree } from '@/lib/workflow/assess-lock';
 import { GO_DOES_UNDER_HANDLE, onlyGoWorkLeft } from './other-work';
 import { keepFound, webAccessOf, webLine, withWebLine, type WebUse } from '@/lib/workflow/web-found';
@@ -4032,6 +4033,14 @@ async function judgeObjective(
   // An outreach deliverable is the emails as Go reads them, with what the earlier-contact check
   // found, never the saved JSON (27 Nov pass: the check asked the user for their Sent mail).
   if (holder?.renderer === 'outreach' && holder.outreach) content = outreachExcerpt(ctx.template, holder, ctx.bundles);
+  // What the user decided on this very text is read from the record, as the reader and the exports show it (L-366).
+  // 7 Dec hand pass on a copy of a client's Alder project (L-469): the user approved Final release packet v5, whose
+  // text said "Approval of this packet: Approval pending."; the check called it a contradiction of the approval, and
+  // Go wrote v6 to say "Approved by the user" and asked for the approval again.
+  const shownVersion = saved ? saved.version : holder ? ctx.bundles[holder.id]?.versions.at(-1) : undefined;
+  if (holder && shownVersion) {
+    content = withRecordedDecision(content, { stage: holder, versions: ctx.bundles[holder.id]?.versions ?? [], shown: { id: shownVersion.id, content }, project: ctx.project, declines: ctx.context.declined });
+  }
   const label = labelOverride ?? holder?.label ?? 'the deliverable';
   // What code counted and found met, with the count: the check may not count
   // again (11 Oct, survey brief: "the saved deliverable exceeds 200 words").
