@@ -1525,6 +1525,7 @@ export function WorkflowWorkspace({
       if (move) await handleTransition(move, undefined, proposalId);
     },
     table: tableRevision,
+    digest: applyDigest,
     enabled: isCurrent && events !== null,
     elsewhere: outstandingOther,
   });
@@ -2140,12 +2141,15 @@ export function WorkflowWorkspace({
   const declineRef = useRef<((criterionId: string, stageId: string, by: string, note: string) => Promise<void>) | null>(null);
   // And an approval given there, as the checklist's Approve gives it (Cobalt hand pass, 29 Nov).
   const approveRef = useRef<((criterionId: string, stageId: string, note: string, versionId?: string) => Promise<void>) | null>(null);
+  // What the page says instead of approving from Go's question (L-437/L-438), read before the answer is recorded.
+  const refusalRef = useRef<((criterionId: string, stageId: string, versionId?: string) => string | null) | null>(null);
   const go = useGoLoop({
     project,
     template,
     state,
     declineApproval: (criterionId, onStageId, by, note) => declineRef.current?.(criterionId, onStageId, by, note) ?? Promise.resolve(),
     approveApproval: (criterionId, onStageId, note, versionId) => approveRef.current?.(criterionId, onStageId, note, versionId) ?? Promise.resolve(),
+    approvalRefusal: (criterionId, onStageId, versionId) => refusalRef.current?.(criterionId, onStageId, versionId) ?? null,
     // Go works the stage the project is on, never one the user is browsing.
     stage: getStage(template, state.current_stage_id),
     unsavedRows: stage && stage.renderer === 'review' && dirtyState?.dirty ? { stageId: stage.id, save: dirtyState.save } : null,
@@ -2361,6 +2365,10 @@ export function WorkflowWorkspace({
     declineRef.current = declineApproval;
   }, [declineApproval]);
   useEffect(() => {
+    refusalRef.current = (_criterionId, onStageId, versionId) => {
+      const block = approvalBlockFor({ stageId: onStageId, versionId });
+      return block ? t('ap.notOnScreen', { what: approvalBlockText(block) }) : null;
+    };
     approveRef.current = async (criterionId, onStageId, note, versionId) => {
       // A typed "I approve" is held like a press (L-437): said, never recorded, while the version is not on screen.
       const block = approvalBlockFor({ stageId: onStageId, versionId });
@@ -2406,7 +2414,10 @@ export function WorkflowWorkspace({
   const stageRead = useRef(new Set<string>());
   const templateRef = useRef(template);
   templateRef.current = template;
-  const stageRequests = useMemo(() => stageRequestTexts(project.facts, events), [project.facts, events]);
+  const stageRequests = useMemo(
+    () => stageRequestTexts(project.facts, events, { objective: project.objective, constraints: project.constraints, output_format: project.output_format }),
+    [project.facts, events, project.objective, project.constraints, project.output_format]
+  );
   useEffect(() => {
     if (!events || project.status === 'finalized' || !appendStageVersion || project.example_key) return;
     const add = (ask: { title: string; after: string; text: string }) => {
@@ -2469,8 +2480,9 @@ export function WorkflowWorkspace({
       const text = decisionText(choice);
       if (!target || !criterion || !text) throw new Error(tr('wserr.noChange'));
       // Decided only on the version on screen, and never while the stage waits for its recheck (L-437).
+      // Refused as a choice is: an answer that chose it is said back, not kept as an answer instead (7 Dec hand pass).
       const block = approvalBlockFor({ stageId: onStageId });
-      if (block) throw new Error(tr('ap.notOnScreen', { what: approvalBlockText(block) }));
+      if (block) throw new ChoiceRefused(tr('ap.notOnScreen', { what: approvalBlockText(block) }));
       // A typed decision that declines is the decline, never an approval (28 Nov, Sean's Northline:
       // "decline the $62m bid" at the approval was recorded as an approval of the head; L-347).
       if (criterion.check === 'manual' && criterion.authority !== 'delegable' && declinesApproval(text)) {

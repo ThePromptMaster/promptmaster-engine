@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 
 import { describeNeed, needHeading } from '@/lib/agent/needs';
 import type { ProjectFact } from '@/types/project';
-import { askedStageReason, mayAskForStage, placedFromReading, stagePlacementAskedFor, stageRequestTexts } from './added-stages';
+import { askedStageReason, mayAskForStage, placedFromReading, stageAskedFor, stagePlacementAskedFor, stageRequestTexts } from './added-stages';
 import { templateFromDesign } from './custom';
 import { designFromStages, statedStages } from './stated-stages';
 
@@ -84,6 +84,31 @@ describe('the words a stage may be asked for in (L-441)', () => {
       [{ type: 'brief_changed', created_at: '2026-12-06T01:50:30Z', payload: { field: 'constraints', after: 'Keep the label short.' } } as never]
     );
     expect(texts).toEqual([SABLE_FACT, 'Keep the label short.', SABLE_DECLINE]);
+  });
+
+  // 7 Dec hand pass, a North Pier rebuild: the constraints were changed to ask for a Press check stage and put
+  // back a minute later. The edit that asked still counted, and Go would not call the work finished without it.
+  const NP_BEFORE = 'Use exactly three stages: Job recap, Proof authorization, Release handoff. Job NP-17 is 80 copies; the proof PDF is ready. Do not invent approvals, schedule production, send anything, or use external sources.';
+  const NP_ASK = 'Add a separate Press check stage to the workflow.';
+  const npEdits = [
+    { type: 'brief_changed', created_at: '2026-12-07T00:00:12Z', payload: { field: 'constraints', kind: 'intent', before: NP_BEFORE, after: NP_ASK } },
+    { type: 'brief_changed', created_at: '2026-12-07T00:01:51Z', payload: { field: 'constraints', kind: 'intent', before: NP_ASK, after: NP_BEFORE } },
+  ] as never[];
+  const northPier = { stages: [{ id: 'job_recap', label: 'Job recap' }, { id: 'proof_authorization', label: 'Proof authorization' }, { id: 'release_handoff', label: 'Release handoff' }] } as never;
+
+  it('a brief edit put back asks for nothing: only each field\'s latest edit, while the field still says it', () => {
+    expect(stageRequestTexts([], npEdits, { constraints: NP_BEFORE })).toEqual([NP_BEFORE]);
+    expect(stageAskedFor(stageRequestTexts([], npEdits, { constraints: NP_BEFORE }), northPier)).toBeNull();
+    // Still standing, it asks.
+    const standing = [npEdits[0]];
+    expect(stageRequestTexts([], standing, { constraints: NP_ASK })).toEqual([NP_ASK]);
+    expect(stageAskedFor(stageRequestTexts([], standing, { constraints: NP_ASK }), northPier)).toBe('Press check');
+    // Changed since by other means (the field no longer says it): not read.
+    expect(stageRequestTexts([], standing, { constraints: NP_BEFORE })).toEqual([]);
+  });
+
+  it('the same request as a fact still asks, whatever the brief says', () => {
+    expect(stageAskedFor(stageRequestTexts([fact(NP_ASK, '2026-12-07T00:05:00Z')], npEdits, { constraints: NP_BEFORE }), northPier)).toBe('Press check');
   });
 
   it('a stage named in the setup is never added on opening the project', () => {
