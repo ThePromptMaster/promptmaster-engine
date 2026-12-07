@@ -194,7 +194,12 @@ export function unchangedRevision(
   /** The versions approvals were given on (`manual_check_versions`). */
   approvedVersionIds: readonly string[] = []
 ): boolean {
-  return Boolean(head) && !USER_OPERATIONS.has(operation) && (head!.content ?? '') === after && Boolean(head!.id && approvedVersionIds.includes(head!.id));
+  if (!head || USER_OPERATIONS.has(operation) || (head.content ?? '') !== after) return false;
+  // A copy of the manuscript kept before a pass, when the stage's current version already is that text
+  // (L-478, the client's Amber Compass: Drafting v13, v14 and v15 identical, and each "now v15" sent the
+  // reviews back for a text that had not changed). The copy it would be is already saved.
+  if (operation === 'manuscript_snapshot') return true;
+  return Boolean(head.id && approvedVersionIds.includes(head.id));
 }
 
 export function checkCommit(input: {

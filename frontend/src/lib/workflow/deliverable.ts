@@ -53,6 +53,102 @@ export interface DeliverableDocument {
   text: string;
   /** A later stage shorter than the chapters but more than a note: the chapters are delivered, and this is said. */
   partial?: { label: string; chapters: string };
+  /**
+   * The saved version, on any long-form stage, that is exactly this text, when `version` is null (L-478): the
+   * chapters Editing rewrote are saved as Editing v3, not as a Drafting version, so the text has that name.
+   */
+  named?: { stage: StageDefinition; version: Head } | null;
+}
+
+/** Every long-form stage's saved versions holding exactly `text`, newest first. */
+export function versionsHolding(
+  template: WorkflowTemplate,
+  bundles: Record<string, StageArtifactBundle>,
+  text: string
+): { stage: StageDefinition; version: Head }[] {
+  if (!text.trim()) return [];
+  const out: { stage: StageDefinition; version: Head }[] = [];
+  for (const stage of template.stages) {
+    if (stage.renderer !== 'long_form') continue;
+    for (const version of bundles[stage.id]?.versions ?? []) if ((version.content ?? '') === text) out.push({ stage, version });
+  }
+  return out.sort((a, b) => (b.version.created_at ?? '').localeCompare(a.version.created_at ?? ''));
+}
+
+/** "Drafting v13" / "Drafting v13–v15": a run of versions of one stage. */
+function runLabel(label: string, numbers: number[]): string {
+  const sorted = [...numbers].sort((a, b) => a - b);
+  return sorted.length > 1 ? `${label} v${sorted[0]}–v${sorted.at(-1)}` : `${label} v${sorted[0]}`;
+}
+
+/**
+ * Which saved version the live chapters are, said for whoever judges them (L-478). The client's Amber
+ * Compass: the objective check read Editing v3's text under the label "Drafting", was shown "Drafting
+ * v1–v15", and asked for the reviews again on Drafting v15, a copy of the text before Editing. Empty when
+ * the deliverable is not chapters, or the text is its stage's own current version.
+ */
+export function manuscriptNaming(template: WorkflowTemplate, bundles: Record<string, StageArtifactBundle>, doc: DeliverableDocument | null): string {
+  if (!doc || doc.version || doc.stage.renderer !== 'long_form') return '';
+  const named = doc.named ?? versionsHolding(template, bundles, doc.text)[0] ?? null;
+  const parts: string[] = [named ? `The text is the live manuscript, saved as ${named.stage.label} v${named.version.version_number}.` : 'The text is the live manuscript; no saved version holds exactly this text yet.'];
+  // The copies at the end of each long-form stage that hold another text: what they are, by name.
+  for (const stage of template.stages) {
+    if (stage.renderer !== 'long_form' || stage.id === named?.stage.id) continue;
+    const versions = bundles[stage.id]?.versions ?? [];
+    const last = versions.at(-1);
+    if (!last || (last.content ?? '') === doc.text) continue;
+    const run = [last.version_number];
+    for (let i = versions.length - 2; i >= 0 && (versions[i].content ?? '') === (last.content ?? ''); i -= 1) run.push(versions[i].version_number);
+    parts.push(`${runLabel(stage.label, run)} ${run.length > 1 ? 'are identical copies of' : 'is'} an earlier text${named ? `, from before ${named.stage.label} changed it` : ''}: a check or review of the manuscript now is of this text${named ? ` (${named.stage.label} v${named.version.version_number})` : ''}, not of ${stage.label} v${last.version_number}.`);
+  }
+  return parts.join(' ');
+}
+
+/** A review of the chapters, and what it checked against the chapters now (L-478). */
+export interface ReviewCurrency {
+  stage: StageDefinition;
+  /** The saved manuscript version current when the review's version was written; null when none was saved before it. */
+  checked: { stage: StageDefinition; version: Head } | null;
+  /** Whether that text is the chapters as they are now. */
+  same: boolean;
+  /** The saved version the chapters now are, when one is. */
+  live: { stage: StageDefinition; version: Head } | null;
+  line: string;
+}
+
+/**
+ * For each review that reads the chapters (`reviewedStage` is the first long-form stage): which saved draft it
+ * checked, and whether the chapters are still that text. Read from the saved versions only, by their text:
+ * an identical copy saved later is the same draft, and an edit made since is not (L-478).
+ */
+export function reviewCurrency(template: WorkflowTemplate, bundles: Record<string, StageArtifactBundle>, liveText: string): ReviewCurrency[] {
+  const first = template.stages.findIndex((s) => s.renderer === 'long_form');
+  if (first < 0) return [];
+  const live = versionsHolding(template, bundles, liveText)[0] ?? null;
+  const saved = template.stages
+    .filter((s) => s.renderer === 'long_form')
+    .flatMap((stage) => (bundles[stage.id]?.versions ?? []).map((version) => ({ stage, version })))
+    .sort((a, b) => (a.version.created_at ?? '').localeCompare(b.version.created_at ?? ''));
+  const out: ReviewCurrency[] = [];
+  for (const stage of template.stages.slice(first + 1)) {
+    if (stage.renderer !== 'review') continue;
+    const head = bundles[stage.id]?.versions.at(-1);
+    if (!head?.content?.trim()) continue;
+    const before = saved.filter((s) => (s.version.created_at ?? '') <= (head.created_at ?? ''));
+    const checked = before.at(-1) ?? null;
+    if (!checked) continue;
+    // The first of the run of saved copies with this text names it: v13, not the identical v14 and v15 after it.
+    let earliest = checked;
+    for (let i = before.length - 2; i >= 0 && (before[i].version.content ?? '') === (checked.version.content ?? ''); i -= 1) earliest = before[i];
+    const same = (checked.version.content ?? '') === liveText;
+    const checkedLabel = `${earliest.stage.label} v${earliest.version.version_number}`;
+    const liveLabel = live ? `${live.stage.label} v${live.version.version_number}` : 'the chapters as they are now';
+    const line = same
+      ? `${stage.label} checked ${checkedLabel}, the same text as the manuscript now${live && liveLabel !== checkedLabel ? ` (${liveLabel})` : ''}.`
+      : `${stage.label} checked ${checkedLabel}; the manuscript has changed since: it is now ${liveLabel}.`;
+    out.push({ stage, checked: earliest, same, live, line });
+  }
+  return out;
 }
 
 const wordsIn = (text: string) => text.split(/\s+/).filter(Boolean).length;
@@ -104,7 +200,8 @@ export function deliverableDocument(template: WorkflowTemplate, bundles: Record<
   const outline = manuscriptArtifactFor(template, base, bundles)?.long_form?.outline ?? [];
   const chapters = formatManuscript(outline, Number.POSITIVE_INFINITY);
   const saved = bundles[base.id]?.versions.at(-1);
-  const manuscript: DeliverableDocument = { stage: base, version: saved && saved.content === chapters ? saved : null, text: chapters };
+  const own = saved && saved.content === chapters ? saved : null;
+  const manuscript: DeliverableDocument = { stage: base, version: own, text: chapters, named: own ? null : versionsHolding(template, bundles, chapters)[0] ?? null };
 
   const lastLongForm = template.stages.map((s) => s.renderer).lastIndexOf('long_form');
   const later = template.stages

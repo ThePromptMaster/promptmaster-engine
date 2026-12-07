@@ -927,7 +927,9 @@ export const useProjectStore = create<ProjectState>()((set, get) => ({
       // Nor does one that only records review rows the deliverable already
       // carries out (4 Nov): reopening the deliverable would revise it again.
       // Nor does one that only says a row is settled by the user's answer (12 Nov).
-      const later = options?.keepLaterStages || onlyConfirmsProposals(head?.content, version.content) || onlyRewords(head?.content, version.content) || onlyRecordsCarriedOut(head?.content, version.content) || onlySettles(head?.content, version.content)
+      // Nor does one that holds the same text as the version it follows (L-478): nothing anyone read changed.
+      const sameText = Boolean(head) && (head?.content ?? '') === version.content;
+      const later = options?.keepLaterStages || sameText || onlyConfirmsProposals(head?.content, version.content) || onlyRewords(head?.content, version.content) || onlyRecordsCarriedOut(head?.content, version.content) || onlySettles(head?.content, version.content)
         ? []
         : laterDoneStages(template, state, laterOf(template, stageId, options?.writtenFor), drafted);
       // A reopened draft in progress is answered by this version (13 Oct); the
@@ -937,7 +939,8 @@ export const useProjectStore = create<ProjectState>()((set, get) => ({
       // no event was written, and their reason went on saying "(now v1)" beside
       // a current v2; Go then told the user v1 was the latest. The event names the
       // version, and the projection updates the reason it already gives.
-      const laterStale = template.stages.slice(template.stages.findIndex((s) => s.id === stageId) + 1).some((s) => state.stages[s.id]?.status === 'stale');
+      // The same text again names no new version to them (L-478): their reasons keep the version that changed.
+      const laterStale = !sameText && template.stages.slice(template.stages.findIndex((s) => s.id === stageId) + 1).some((s) => state.stages[s.id]?.status === 'stale');
       if (later.length || answersReopen || laterStale) {
         await get()
           .appendEvent({
