@@ -8002,4 +8002,22 @@ The run ended "Objective met" with the stage reading "1 awaiting your approval".
 
 The commit already passed `findings_table` (the rule: such an approval is met when every finding has a decision and says what it changes). It also counted "every finding decided" approvals on the rows. One function, `checkRoutineApproval`, now does both for the commit and the re-confirm.
 
-**Open:** a finished earlier stage whose routine approval is awaited is view-only. The approval is given by Go (under Handle), or after "Edit this stage". The rail's "YOUR APPROVAL" there says more than the stage can offer.
+A finished earlier stage whose routine approval is awaited is view-only. Under Handle, Go now re-confirms that approval before it calls the objective met (L-471). If the approval does not hold, Go's stop asks for it with its tick.
+
+### L-471 — Go re-confirms a finished stage's routine approval before calling the objective met (2026-12-07)
+Found in the same pass, on a fresh copy of the Alder project after L-470 went live. Copying now works (L-461), and the copy kept the incident's state: Check against brief at v3, with its routine approval on v2.
+
+Under "handle them for me", `approvalsOnEarlierVersion` leaves such an approval to Go, so the objective gate did not count it. Only a repair re-confirmed one. Once that failed (L-470), nothing went back to it, and Go called the objective met while the stage read "awaiting your approval".
+
+The completion step now re-confirms it on the stage's current text, the way the commit checks it (`checkRoutineApproval`, as a findings table). This applies to finished stages only; a reopened stage is re-confirmed by its own repair. An approval that does not hold is open work, and the user is asked for it by version with its tick. Every completion outcome starts with what was re-confirmed.
+
+Tested in `lib/agent/perform-gate-approvals.test.ts`, with the project's own stages and labels.
+
+### L-472 — When all that is open is approvals, Go's stop asks for one with its tick (2026-12-07)
+Found in the same pass. I reopened Draft release packet and took its approval back.
+
+The gate's stop said "the work is not finished: Draft release packet: I approve this draft…" and offered only **Carry on with the open work** and **Stop here**. On each press, the planner read the old note the L-468 bug had recorded ("Decision: … answered: I approve this draft…") as an approval given, and called the objective met again. On production that happened three times in a row.
+
+Now, when all that is open is approvals, the stop asks for the first one on its current version, with its tick: "Awaiting your approval of Draft release packet v4: …". Before, it did that only for an approval given on an earlier version. Any other open work keeps the open-work stop.
+
+Projects that hold such a note from before #940 keep it. It is the user's to take out in the Facts panel.
