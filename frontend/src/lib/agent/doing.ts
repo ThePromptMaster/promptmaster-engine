@@ -59,3 +59,18 @@ export function doingNow(
   const line = tr(key, { stage: stageName(stepTarget(step)) });
   return opts.progress ? `${line} (${opts.progress})` : line;
 }
+
+/**
+ * Steps that write a stage's version or check it: while one runs, the version an approval would be given on is
+ * about to change or is being checked (L-460, a client's Maple fixture: "Written v2, checked v1, Checking
+ * Inventory" with the box for v2 enabled).
+ */
+const WRITES_OR_CHECKS: ReadonlySet<string> = new Set([
+  'evaluate_stage', 'recheck_stage', 'apply_findings', 'revise_stage', 'revise_sections', 'draft_stage', 'continue_writing',
+]);
+
+/** The stage whose version Go is writing or checking right now, or null. */
+export function stageBeingChecked(step: Pick<AgentStep, 'action_key' | 'stage_id' | 'params' | 'status'> | null | undefined): string | null {
+  if (!step || step.status !== 'running' || !WRITES_OR_CHECKS.has(step.action_key)) return null;
+  return stepTarget(step);
+}

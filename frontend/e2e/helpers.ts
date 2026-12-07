@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { expect, type Page, type Route } from '@playwright/test';
+import { expect, type Locator, type Page, type Route } from '@playwright/test';
 
 import { supabaseEnv } from './env';
 
@@ -184,6 +184,15 @@ export async function servicePatch(table: string, query: string, patch: Record<s
     body: JSON.stringify(patch),
   });
   if (!res.ok) throw new Error(`service patch on ${table} failed: ${res.status} ${await res.text()}`);
+}
+
+/**
+ * Tick an approval and wait for it to be saved (L-460): a version no check has read is checked first, so the box
+ * flips once the check passes, not on the click.
+ */
+export async function approve(box: Locator) {
+  await box.click();
+  await expect(box).toBeChecked({ timeout: 30_000 });
 }
 
 /** The exit-criteria row for one criterion, by its label (the row also carries detail text). */

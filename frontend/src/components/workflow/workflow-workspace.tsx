@@ -120,7 +120,8 @@ import { goWaitingLine, latestObjectiveAssessment, objectiveNotRechecked, object
 import { listProjectFacts, recordFacts, retireFact, supersedeFact } from '@/lib/supabase/facts';
 import { approvalOutranks, DECLINED, declinedByStage, declineFact, declineLine, declinePayload, declinesApproval, declinesOf } from '@/lib/workflow/declines';
 import { approverFor } from '@/lib/workflow/pending-decisions';
-import { dbErrorTechnical } from '@/lib/supabase/errors';
+import { asError, dbErrorTechnical } from '@/lib/supabase/errors';
+import { stageBeingChecked } from '@/lib/agent/doing';
 import { writeDecision } from '@/lib/workflow/record-decision';
 import { factsAlreadyRecorded, planFactRecording } from '@/lib/workflow/record-facts';
 import { ProjectReferences } from './project-references';
@@ -210,7 +211,7 @@ import { freshOrPage } from '@/lib/workflow/fresh-manuscript';
 import { addedSignature, askedStagePurpose, askedStageReason, askedStageWork, designAddedStage, effectiveTemplate, mayAskForStage, placedFromReading, stagePlacementAskedFor, stageRequestTexts, startsNow } from '@/lib/workflow/added-stages';
 import { approvalsToRead, approvalWording, leavesChoiceToGo, leftToGoSignature, reservedApprovalAsked, withApprovalsLeftToGo, LEFT_TO_GO } from '@/lib/workflow/left-to-go-approvals';
 import { answeredText, answersReplacedBy, approvalsOnEarlierVersion, chosenFor, earlierDecision, replacedReason, withApprovals } from '@/lib/workflow/approvals';
-import { checkHoldsApproval, needsCheckBeforeApproval } from '@/lib/workflow/approval-check';
+import { approvalCheckRecord, approvalCheckNotes, checkHoldsApproval, needsCheckBeforeApproval, ROWS_DECIDED } from '@/lib/workflow/approval-check';
 import {
   asksForDecision, choosesAnOption, ChoiceRefused, decisionCandidates, decisionForAnswer, decisionTargets, decisionText, failingChoice, recordDecisionReason, unstopped,
   type PendingDecision,
@@ -897,6 +898,8 @@ export function WorkflowWorkspace({
     () => (stage ? { stageId: stage.id, shown: (stageVersionList.find((v) => v.id === activeVersionId) ?? headVersion)?.version_number ?? null } : null),
     [stage, stageVersionList, activeVersionId, headVersion]
   );
+  // The stage whose version Go is writing or checking now (L-460), set once Go's loop is read below.
+  const goCheckingStageRef = useRef<string | null>(null);
   const approvalBlockFor = useCallback(
     (where: { stageId?: string; criterionId?: string; versionId?: string }): ApprovalBlock | null => {
       const sid = where.stageId ?? template.stages.find((s) => s.exit_criteria.some((c) => c.id === where.criterionId))?.id;
@@ -906,9 +909,11 @@ export function WorkflowWorkspace({
       // The version the approval records: the one a question named (L-363), else the stage's current one.
       const versions = stageBundles[sid]?.versions ?? [];
       const current = (where.versionId ? versions.find((v) => v.id === where.versionId) : undefined)?.version_number ?? versions.at(-1)?.version_number ?? 0;
-      return approvalBlocker({ stageId: sid, current, staleReason }, onScreen);
+      // A check of the stage is running, the page's or Go's: the approval waits for what it says (L-460).
+      const checking = (stageEvaluation.evaluating && sid === stage?.id) || goCheckingStageRef.current === sid;
+      return approvalBlocker({ stageId: sid, current, staleReason, checking }, onScreen);
     },
-    [template, state, project.status, locale, stageBundles, onScreen]
+    [template, state, project.status, locale, stageBundles, onScreen, stageEvaluation.evaluating, stage?.id]
   );
   const approvalBlockText = useCallback(
     (b: ApprovalBlock) =>
@@ -1531,39 +1536,44 @@ export function WorkflowWorkspace({
   });
 
   const handleToggleManual = useCallback(
-    async (id: string, checked: boolean, reason?: string, onStageId?: string, versionId?: string) => {
+    async (id: string, checked: boolean, reason?: string, onStageId?: string, versionId?: string, opts?: { overCheck?: boolean; decision?: boolean }): Promise<boolean> => {
       // The stage the approval belongs to. Go's card can ask for one while
       // another stage is on the page, and the tick used to be stamped with the
       // viewed stage's version (12 Nov).
       // A criterion ticked with no stage named belongs to its own stage, not to whichever one is open (L-437).
       const at = onStageId ?? template.stages.find((s) => s.exit_criteria.some((c) => c.id === id))?.id ?? stageId;
-      // Nothing is approved that is not on screen as the version it records, or that waits for its recheck
-      // (L-437, a client's Maple Annex: Go's pinned "Approve and resume" approved v3 while v2 was read).
+      // Nothing is approved that is not on screen as the version it records, that waits for its recheck
+      // (L-437, a client's Maple Annex: Go's pinned "Approve and resume" approved v3 while v2 was read), or
+      // whose check is running (L-460).
       if (checked) {
         const block = approvalBlockFor({ stageId: at, versionId });
         if (block) {
           setTransitionError(t('ap.notOnScreen', { what: approvalBlockText(block) }));
-          return;
+          return false;
         }
       }
-      // An approval is given on a version a check has read (L-428, a client's Harbor Lantern: v1 restored as v6
-      // and approved on v1's copied check). Ticked on the page with no check of the current version, the
-      // check runs first, for a restored version (text written before the facts as they stand); what it
-      // finds holds the approval until the user gives it anyway, on purpose.
-      // A reason means it already was (approve anyway, a decision chosen, Go's question of a checked version).
-      if (checked && !reason && at === stageId && stage && stageEvaluation.evaluate) {
-        const shown = stageBundles[at]?.versions.at(-1);
-        const byRows = stage.renderer === 'review' || stage.renderer === 'assess' || stage.renderer === 'long_form' || stage.renderer === 'outline';
-        if (shown?.content.trim() && !byRows && (!versionId || versionId === shown.id) && needsCheckBeforeApproval(useProjectStore.getState().evaluations?.[shown.id] ?? evaluations?.[shown.id], shown)) {
-          setHeldApproval({ criterionId: id, version: shown.version_number, checking: true });
-          await stageEvaluation.evaluate().catch(() => undefined);
-          const says = checkHoldsApproval(useProjectStore.getState().evaluations?.[shown.id], stage, shown.id);
-          if (says) {
-            setHeldApproval({ criterionId: id, version: shown.version_number, says });
-            return;
-          }
-          setHeldApproval(null);
+      const versions = stageBundles[at]?.versions ?? [];
+      const target = (versionId ? versions.find((v) => v.id === versionId) : undefined) ?? versions.at(-1);
+      const targetStage = getStage(template, at);
+      const evaluationOf = (vid: string) => useProjectStore.getState().evaluations?.[vid] ?? evaluations?.[vid];
+      // An approval is given on a version a check has read (L-428 for a restore; L-460 for every version, a
+      // client's Maple fixture: Apply made Final handoff v6 and it was approved, unchecked, eight seconds
+      // later). Ticked with no check of that version, the check runs first; what it finds holds the approval
+      // until the user gives it anyway, on purpose. A chosen option is the decision, not the text's approval.
+      if (checked && target && targetStage && target.content.trim() && !ROWS_DECIDED.has(targetStage.renderer) && !opts?.overCheck && !opts?.decision && needsCheckBeforeApproval(evaluationOf(target.id), target)) {
+        // Only the current version of the stage on screen can be checked from here.
+        if (at !== stageId || target.id !== versions.at(-1)?.id || !stageEvaluation.evaluate) {
+          setTransitionError(t('ap.notOnScreen', { what: t('ap.checkFirst', { n: target.version_number }) }));
+          return false;
         }
+        setHeldApproval({ criterionId: id, version: target.version_number, checking: true });
+        await stageEvaluation.evaluate().catch(() => undefined);
+        const says = checkHoldsApproval(evaluationOf(target.id), targetStage, target.id);
+        if (says) {
+          setHeldApproval({ criterionId: id, version: target.version_number, says });
+          return false;
+        }
+        setHeldApproval(null);
       }
       // From the store's latest copy, as commitCriterion does: a tick built on
       // this render's \`project\` wiped an approval Go had committed since (2 Nov,
@@ -1575,20 +1585,30 @@ export function WorkflowWorkspace({
       // it (L-363), else the current one. The text is left exactly as approved (L-364, 29 Nov, Sean's
       // Silver Fen: a status-only version moved his v1 approval onto v2); views show the decision
       // from the record where the record says it is pending (`withRecordedDecision`).
-      const versions = stageBundles[at]?.versions ?? [];
-      const head = (versionId ? versions.find((v) => v.id === versionId)?.id : undefined) ?? versions.at(-1)?.id;
+      const head = target?.id;
       const others = Object.fromEntries(Object.entries(latest.manual_check_versions ?? {}).filter(([k]) => k !== id));
-      onPatchProject({ manual_checks, manual_check_versions: checked && head ? { ...others, [id]: head } : others });
-      // Who approved which version, and when, kept for good (L-377): the tick says only what stands now,
-      // and approving v3 overwrote the approval of v1 (29 Nov, Sean's Copper Fern).
-      if (checked && head) {
-        const on = versions.find((v) => v.id === head);
-        const criterion = getStage(template, at)?.exit_criteria.find((c) => c.id === id);
-        void appendEvent({
-          type: 'approval_given', stage_id: at, actor: 'user',
-          payload: { criterion_id: id, version_id: head, version_number: on?.version_number ?? null, label: (criterion?.label ?? '').slice(0, 300), ...(reason ? { note: reason.slice(0, 300) } : {}) },
-        }).catch(() => undefined);
+      // Who approved which version, and when, kept for good (L-377), with the check it rests on or the
+      // exception it is given under (L-461). Written first and awaited: the database refuses an approval
+      // with neither, and a refused approval is not ticked (it was patched first and the event left to fail
+      // unseen).
+      if (checked && head && target) {
+        const criterion = targetStage?.exit_criteria.find((c) => c.id === id);
+        const record = targetStage ? approvalCheckRecord({ evaluation: evaluationOf(head), version: target, stage: targetStage, overCheck: opts?.overCheck, decision: opts?.decision }) : null;
+        if (!record) {
+          setTransitionError(t('ap.notOnScreen', { what: t('ap.checkFirst', { n: target.version_number }) }));
+          return false;
+        }
+        try {
+          await appendEvent({
+            type: 'approval_given', stage_id: at, actor: 'user',
+            payload: { criterion_id: id, version_id: head, version_number: target.version_number, label: (criterion?.label ?? '').slice(0, 300), ...record, ...(reason ? { note: reason.slice(0, 300) } : {}) },
+          });
+        } catch (e) {
+          setTransitionError(t('ap.notOnScreen', { what: asError(e, t('wsa.failed')).message.replace(/\.$/, '') }));
+          return false;
+        }
       }
+      onPatchProject({ manual_checks, manual_check_versions: checked && head ? { ...others, [id]: head } : others });
       // Approved with a major finding open: the reason goes on the decision trail.
       if (checked && reason) {
         void recordDecision(project.id, project.user_id, {
@@ -1603,8 +1623,8 @@ export function WorkflowWorkspace({
       // first so a reload never shows a completed stage with an unticked box.
       // Only for the stage on the page: its context is the one in hand. Another
       // stage's approval is Go's to act on when it resumes.
-      if (at !== stageId) return;
-      if (!checked || !tickClosesStage(template, state, stageId, { ...context, manualChecks: manual_checks })) return;
+      if (at !== stageId) return true;
+      if (!checked || !tickClosesStage(template, state, stageId, { ...context, manualChecks: manual_checks })) return true;
       setTransitionError(null);
       try {
         await flushProject();
@@ -1617,6 +1637,7 @@ export function WorkflowWorkspace({
       } catch (e) {
         setTransitionError(e instanceof Error && e.message ? t('wsa.notClosedWhy', { message: e.message }) : t('wsa.notClosed'));
       }
+      return true;
     },
     [project, onPatchProject, template, state, stageId, stage, context, flushProject, stageBundles, appendEvent, appendStageVersion, t, outstanding, checkHeadFirst, closingPayload, stageEvaluation, evaluations, approvalBlockFor, approvalBlockText]
   );
@@ -1729,6 +1750,8 @@ export function WorkflowWorkspace({
             })(),
             // Every decline on record, also one a newer version has since moved past: "declined v5 · written v6" (L-348).
             declined: [...declinesOf(events ?? []).values()].filter((d) => d.stageId === stage.id && !approvalOutranks(d, project, stageVersionList)),
+            // An approval of the user's that rests on no passing check of its version is said as that (L-461).
+            checkNotes: approvalCheckNotes([stage], events ?? [], evaluations ?? {}, project.manual_check_versions, project.manual_checks, { [stage.id]: stageVersionList }),
           })
         : null,
     [stage, stageVersionList, evaluations, events, project.manual_checks, project.manual_check_versions, taskView.actionable, context.declined]
@@ -2192,6 +2215,8 @@ export function WorkflowWorkspace({
     onRefresh: onReload,
     getControls: () => controlsRef.current,
   });
+  // Read by every approval control through `approvalBlockFor` (L-460).
+  goCheckingStageRef.current = stageBeingChecked(go.steps.at(-1));
 
   /**
    * 13 Oct (Sean, email 1): "return to a stage, supply changes, and run Go
@@ -2367,15 +2392,28 @@ export function WorkflowWorkspace({
   useEffect(() => {
     refusalRef.current = (_criterionId, onStageId, versionId) => {
       const block = approvalBlockFor({ stageId: onStageId, versionId });
-      return block ? t('ap.notOnScreen', { what: approvalBlockText(block) }) : null;
+      if (block) return t('ap.notOnScreen', { what: approvalBlockText(block) });
+      // A version no check has read is approved on the stage, where the tick checks it first (L-460): an answer
+      // records nothing for it, as for a version not on screen (L-438).
+      const versions = stageBundles[onStageId]?.versions ?? [];
+      const target = (versionId ? versions.find((v) => v.id === versionId) : undefined) ?? versions.at(-1);
+      const on = getStage(template, onStageId);
+      const evaluation = target ? useProjectStore.getState().evaluations?.[target.id] ?? evaluations?.[target.id] : undefined;
+      return target && on && target.content.trim() && !ROWS_DECIDED.has(on.renderer) && needsCheckBeforeApproval(evaluation, target)
+        ? t('ap.notOnScreen', { what: t('ap.checkFirst', { n: target.version_number }) })
+        : null;
     };
     approveRef.current = async (criterionId, onStageId, note, versionId) => {
       // A typed "I approve" is held like a press (L-437): said, never recorded, while the version is not on screen.
       const block = approvalBlockFor({ stageId: onStageId, versionId });
       if (block) throw new Error(t('ap.notOnScreen', { what: approvalBlockText(block) }));
-      return handleToggleManual(criterionId, true, `Approved at Go's question: ${note}`.slice(0, 300), onStageId, versionId);
+      // Held by the check of its version, or refused: said, not taken as given (L-460).
+      if (!(await handleToggleManual(criterionId, true, `Approved at Go's question: ${note}`.slice(0, 300), onStageId, versionId))) {
+        const n = (versionId ? stageBundles[onStageId]?.versions.find((v) => v.id === versionId) : stageBundles[onStageId]?.versions.at(-1))?.version_number ?? 0;
+        throw new Error(t('ap.heldSeeStage', { n }));
+      }
     };
-  }, [handleToggleManual, approvalBlockFor, approvalBlockText, t]);
+  }, [handleToggleManual, approvalBlockFor, approvalBlockText, t, stageBundles, template, evaluations]);
   // What a decline makes untrue is reopened in code, once per decline (L-347 follow-up): a record that
   // still claims the approval, and, for a reviewer's decline written by the database, the declined
   // record's own "… decision pending".
@@ -2543,7 +2581,7 @@ export function WorkflowWorkspace({
           writeFact: () =>
             fact && earlier ? supersedeFact(project, earlier, fact.statement, fact.source_ref ?? {}, 'user_edit') : fact ? recordFacts(project, [fact]) : Promise.resolve(),
           readFacts: () => listProjectFacts(project.id),
-          afterFact: () => handleToggleManual(criterionId, true, `Decided: ${text}${replaces.length ? ` (replaces: ${replaces.join('; ')})` : ''}`, onStageId),
+          afterFact: () => handleToggleManual(criterionId, true, `Decided: ${text}${replaces.length ? ` (replaces: ${replaces.join('; ')})` : ''}`, onStageId, undefined, { decision: true }),
           ...(target.renderer === 'prose' && head
             ? {
                 writeEvent: () =>
@@ -2878,7 +2916,10 @@ export function WorkflowWorkspace({
       if (!first) return;
       if (entry.items.length === 1 && first.kind === 'approval' && first.criterionId) {
         if (answer.kind === 'choose' || answer.kind === 'answer') return decideApproval(first.criterionId, first.stageId, answer.kind === 'choose' ? answer.choice : answer.text);
-        if (answer.kind === 'approve') return handleToggleManual(first.criterionId, true, undefined, first.stageId);
+        if (answer.kind === 'approve') {
+          await handleToggleManual(first.criterionId, true, undefined, first.stageId);
+          return;
+        }
         return;
       }
       if (entry.items.length === 1 && first.kind === 'finding' && first.rowId) {
@@ -3895,8 +3936,17 @@ export function WorkflowWorkspace({
             rows={reviewsForStage(reviews, stage.id)}
             canSend={Boolean(appendStageVersion) && project.status !== 'finalized'}
             viewingOlder={viewedOlder ? { shown: viewedOlder.shown, open: () => setActiveVersionId(null) } : null}
+            decideNeedsCheck={
+              headVersion && headVersion.content.trim() && !ROWS_DECIDED.has(stage.renderer) && (needsCheckBeforeApproval(evaluations?.[headVersion.id], headVersion) || stageEvaluation.evaluating || goCheckingStageRef.current === stage.id)
+                ? { checking: stageEvaluation.evaluating || goCheckingStageRef.current === stage.id, run: () => void stageEvaluation.evaluate?.() }
+                : null
+            }
             onCreate={async (input) => {
               if (!headVersion) throw new Error(tr('wserr.noChange'));
+              // A reviewer's decision is an approval: asked only of a checked version (L-460).
+              if (input.ask === 'decide' && !ROWS_DECIDED.has(stage.renderer) && needsCheckBeforeApproval(useProjectStore.getState().evaluations?.[headVersion.id] ?? evaluations?.[headVersion.id], headVersion)) {
+                throw new Error(t('rv.decideNeedsCheck', { version: headVersion.version_number }));
+              }
               const made = await createReviewRequest(project, {
                 stageId: stage.id, versionId: headVersion.id, criterionId: input.criterionId, ask: input.ask,
                 reviewerName: input.reviewerName, reviewerEmail: input.reviewerEmail, message: input.message,
@@ -4399,7 +4449,7 @@ export function WorkflowWorkspace({
               manualIds={manualIds}
               committedByPolicy={committedByPolicy}
               approvedVersions={approvedVersions(stageBundles[stageId]?.versions ?? [], project.manual_check_versions)}
-              onToggleManual={(id, checked, reason) => void handleToggleManual(id, checked, reason)}
+              onToggleManual={(id, checked, reason, opts) => void handleToggleManual(id, checked, reason, undefined, undefined, opts)}
               held={heldApproval}
               onDismissHeld={() => setHeldApproval(null)}
               offers={decisionOffers}
@@ -4416,6 +4466,11 @@ export function WorkflowWorkspace({
               onOpenCurrent={() => setActiveVersionId(null)}
               // Waiting for its recheck after a change: approved only once updated and checked (L-437).
               staleReason={viewedState?.status === 'stale' && project.status !== 'finalized' ? shownCheckText(locale, plainReason(viewedState.stale?.reason)) : null}
+              checkingVersion={(stageEvaluation.evaluating && !heldApproval) || goCheckingStageRef.current === stageId ? stageBundles[stageId]?.versions.at(-1)?.version_number ?? null : null}
+              uncheckedVersion={(() => {
+                const head = stageBundles[stageId]?.versions.at(-1);
+                return head && stage && head.content.trim() && !ROWS_DECIDED.has(stage.renderer) && needsCheckBeforeApproval(evaluations?.[head.id], head) ? head.version_number : null;
+              })()}
               onRecheck={() => void continueWork()}
               openElsewhere={finishHere ? blockingElsewhere.length : 0}
               onTakeBack={project.status === 'finalized' ? undefined : (id) =>

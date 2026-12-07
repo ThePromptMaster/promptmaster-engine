@@ -315,3 +315,42 @@ describe('what a tick records, said under the approval (L-450, the client\'s Nor
     expect(document.querySelector('[data-approves-version]')!.textContent).toBe('Ticking records your permission to send version 2. You send it; PromptMaster sends nothing.');
   });
 });
+
+/**
+ * L-460, a client's Maple fixture (6 Dec, f633d46b): "Written v2, checked v1, Checking Inventory" with the box for
+ * v2 enabled; and Final handoff v6, made by Apply, approved eight seconds later with no check of v6.
+ */
+describe('an approval waits for the check of its version', () => {
+  const inventory = { id: 'inventory.approved', label: 'I approve this checked draft of the inventory', satisfied: false, blocking: true, manual: true };
+
+  it('while the check runs, the box is locked and says so', async () => {
+    const onToggleManual = vi.fn();
+    render(<ExitCriteriaChecklist criteria={[inventory]} onToggleManual={onToggleManual} headVersion={2} checkingVersion={2} />);
+    expect(screen.getByRole('checkbox')).toBeDisabled();
+    expect(screen.getByText('Checking v2… approval opens when the check is done')).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole('checkbox'));
+    expect(onToggleManual).not.toHaveBeenCalled();
+  });
+
+  it('a version no check has read: ticking checks it first, and says so before the press', async () => {
+    const onToggleManual = vi.fn();
+    const user = userEvent.setup();
+    render(<ExitCriteriaChecklist criteria={[{ ...inventory, id: 'final_handoff.approved', label: 'I approve this final handoff as it stands' }]} onToggleManual={onToggleManual} headVersion={6} uncheckedVersion={6} />);
+    expect(screen.getByText('v6 has not been checked yet. Ticking checks it first; your approval is saved only if the check passes.')).toBeInTheDocument();
+    await user.click(screen.getByRole('checkbox'));
+    expect(onToggleManual).toHaveBeenCalledWith('final_handoff.approved', true);
+  });
+
+  it('approved anyway over what the check said: recorded as that, on purpose', async () => {
+    const onToggleManual = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <ExitCriteriaChecklist
+        criteria={[inventory]} onToggleManual={onToggleManual} headVersion={6}
+        held={{ criterionId: inventory.id, version: 6, says: 'the check could not run' }}
+      />
+    );
+    await user.click(screen.getByRole('button', { name: 'Approve anyway' }));
+    expect(onToggleManual).toHaveBeenCalledWith(inventory.id, true, 'Approved v6 over its check, which said the check could not run', { overCheck: true });
+  });
+});

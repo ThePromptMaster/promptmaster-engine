@@ -31,6 +31,12 @@ export interface StageStatusSummary {
    * Cedar Span: Objective v2 was re-confirmed by Go with only v1 checked, and the line said "checked v2").
    */
   goApproved?: number;
+  /**
+   * The user's approval stands without a passing check of its version (L-461, a client's Maple fixture, 6 Dec:
+   * "Written v6 · checked v5 · approved v6"): given before the rule or with the check unable to run, or over
+   * what its check found.
+   */
+  approvedNote?: 'unchecked' | 'over_check';
 }
 
 export function stageStatusSummary(input: {
@@ -47,6 +53,8 @@ export function stageStatusSummary(input: {
   sections?: { changed: string[]; unchanged: string[] };
   /** This stage's standing declines (`declinedNow`), L-347. */
   declined?: readonly { criterionId: string; versionNumber: number; by: string }[];
+  /** The user's approvals without a passing check of their version, by criterion (`approvalCheckNotes`), L-461. */
+  checkNotes?: Readonly<Record<string, 'unchecked' | 'over_check'>>;
 }): StageStatusSummary | null {
   const head = input.versions.at(-1);
   if (!head) return null;
@@ -63,9 +71,12 @@ export function stageStatusSummary(input: {
   const approvedNumbers = reserved.map((c) => numberOf(input.manualCheckVersions?.[c.id])).filter((n): n is number => typeof n === 'number');
   const approved = approvedNumbers.length ? Math.min(...approvedNumbers) : null;
   const open = input.actionable.filter((t) => t.origin === 'system' && t.stage === input.stage.id).map((t) => t.title);
+  const notes = reserved.map((c) => input.checkNotes?.[c.id]).filter(Boolean);
+  const approvedNote = notes.includes('unchecked') ? 'unchecked' as const : notes.includes('over_check') ? 'over_check' as const : undefined;
   const line: StageStatusSummary = {
     written: head.version_number, checked, approved, openInWorld: open.slice(0, 2), openMore: Math.max(0, open.length - 2),
     ...(goApproved !== null && goApproved !== checked ? { goApproved } : {}),
+    ...(approvedNote && approved !== null ? { approvedNote } : {}),
     ...(input.sections && approved !== null && approved !== head.version_number ? { sections: input.sections } : {}),
   };
   // Declined (28 Nov, Sean's Northline; L-347): "the original approval should stay on v1".
@@ -77,6 +88,6 @@ export function stageStatusSummary(input: {
     const before = numberOf(input.manualCheckVersions?.[no.criterionId]);
     if (typeof before === 'number' && before !== no.versionNumber) line.approvedBefore = before;
   }
-  const differs = (checked !== null && checked !== line.written) || (approved !== null && approved !== line.written) || open.length > 0 || Boolean(no) || (goApproved !== null && goApproved !== checked);
+  const differs = (checked !== null && checked !== line.written) || (approved !== null && approved !== line.written) || open.length > 0 || Boolean(no) || (goApproved !== null && goApproved !== checked) || Boolean(line.approvedNote);
   return differs ? line : null;
 }

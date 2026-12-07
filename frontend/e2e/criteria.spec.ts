@@ -1,17 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import {
-  createProject,
-  criterion,
-  e2eUser,
-  pressTransition,
-  serviceInsert,
-  servicePatch,
-  serviceSelect,
-  skipStage,
-  transitionBar,
-  stageArtifact,
-} from './helpers';
+import { createProject, criterion, e2eUser, pressTransition, serviceInsert, servicePatch, serviceSelect, skipStage, transitionBar, stageArtifact, approve } from './helpers';
 
 /**
  * Exit criteria Sean could not satisfy (Sep 10 call and emails).
@@ -35,9 +24,9 @@ test('Book: comparables can be ticked (PM-02) and the outline counter updates li
   // PM-02: "At least two comparables named" was a count rule on a prose stage,
   // so nothing the user did could satisfy it. It is now a box they tick.
   const comparables = criterion(page, 'I have named at least two comparable books');
-  await comparables.getByRole('checkbox').check();
+  await approve(comparables.getByRole('checkbox'));
   await expect(comparables.getByRole('checkbox')).toBeChecked();
-  await criterion(page, 'One-sentence differentiator').getByRole('checkbox').check();
+  await approve(criterion(page, 'One-sentence differentiator').getByRole('checkbox'));
   await page.screenshot({ path: test.info().outputPath('01-comparables-ticked.png') });
   await pressTransition(page);
 

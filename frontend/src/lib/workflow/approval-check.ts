@@ -41,19 +41,114 @@ export function evaluationStillHolds(evaluationAt: string | null | undefined, ch
   return !Number.isNaN(e) && e > at(changedAt);
 }
 
+/** How the curated examples save their prepared first stage (`PREPARED_OPERATION` in `lib/projects/examples/cards.ts`). */
+export const PREPARED_OPERATION = 'example_prewritten';
+
 /**
- * Whether the version being approved needs a check of its own first: a restored version that no check has
- * read since, or whose last check failed to run. Only a restore (5 Dec, main CI after L-428 went live: a
- * check before every tick of a never-checked draft held approvals the user gives by hand on purpose, and
- * spent a model call on a press that spends nothing). A draft written now is written from the facts as
- * they stand; a restore is text written before them.
+ * Stages whose approval is of their decided rows, not of a text a check reads: a review, an assessment, the
+ * chapters and the outline. A check reads a deferred row as missing work (3 Dec second pass, L-409).
+ */
+export const ROWS_DECIDED: ReadonlySet<string> = new Set(['review', 'assess', 'long_form', 'outline']);
+
+/**
+ * Whether the version being approved needs a check of its own first: one no check has read, or whose last
+ * check failed to run (L-460).
+ *
+ * Until 7 Dec only a restored version did (L-428). A client's Maple fixture (6 Dec): Apply made Final handoff
+ * v6, it was approved eight seconds later, and the page then read "Written v6 · checked v5 · approved v6".
+ * "If accepting it as-is is allowed, the control should clearly record that exception. Otherwise, the
+ * current-version check needs to gate the saved approval." So every version is checked before an approval is
+ * saved on it, except the prepared text of an example, which is the user's own material and costs nothing.
  */
 export function needsCheckBeforeApproval(
   evaluation: Evaluation | null | undefined,
-  version: { restored_from_version_id?: string | null } | null | undefined
+  version: { source_operation?: string | null } | null | undefined
 ): boolean {
-  if (!version?.restored_from_version_id) return false;
+  if (!version || version.source_operation === PREPARED_OPERATION) return false;
   return !evaluation || isFailedEvaluation(evaluation);
+}
+
+/** An approval given without a passing check of its version, said on the record (L-461). */
+export type ApprovalException = 'check_failed' | 'rows_decided' | 'prepared' | 'decision';
+
+/** What an approval records about the check of the version it approves (L-461): `approval_given.payload`. */
+export type ApprovalCheckRecord =
+  | { check_id: string; over_check?: true }
+  | { exception: ApprovalException };
+
+/**
+ * The check an approval rests on, or the exception it is given under; null when it may not be given yet
+ * (no check of this version has run). The database refuses an `approval_given` without one of them
+ * (`20261230000000_approval_needs_check.sql`), so a control that forgot the check cannot save the approval.
+ */
+export function approvalCheckRecord(input: {
+  evaluation: Evaluation | null | undefined;
+  version: { id: string; source_operation?: string | null };
+  stage: StageDefinition;
+  /** The user approved over a check that could not run, on purpose ("Approve anyway"). */
+  overCheck?: boolean;
+  /** The approval records an option the user chose (`decideApproval`): the choice is the record, not the text. */
+  decision?: boolean;
+}): ApprovalCheckRecord | null {
+  if (ROWS_DECIDED.has(input.stage.renderer)) return { exception: 'rows_decided' };
+  if (input.version.source_operation === PREPARED_OPERATION) return { exception: 'prepared' };
+  const e = input.evaluation;
+  if (e?.id && e.version_id === input.version.id && !isFailedEvaluation(e)) {
+    return checkHoldsApproval(e, input.stage, input.version.id) ? { check_id: e.id, over_check: true } : { check_id: e.id };
+  }
+  if (input.decision) return { exception: 'decision' };
+  if (input.overCheck) return { exception: 'check_failed' };
+  return null;
+}
+
+/**
+ * How each standing approval of the user's stands against the check of its version, by criterion id (L-461):
+ * 'over_check' (given over what its check found), 'unchecked' (no check of that version: given before the
+ * rule, or with the check failed). Nothing for an approval resting on a passing check, a decision, rows or a
+ * prepared example. Read by the status line and every export through `recordStatus`.
+ */
+export function approvalCheckNotes(
+  stages: readonly Pick<StageDefinition, 'id' | 'renderer' | 'exit_criteria'>[],
+  events: readonly { type: string; actor?: string | null; stage_id?: string | null; payload?: unknown }[],
+  evaluations: Readonly<Record<string, Evaluation | null | undefined>> | null | undefined,
+  versionsByCriterion: Readonly<Record<string, string>> | null | undefined,
+  manualChecks: Readonly<Record<string, boolean>> | null | undefined,
+  versions?: Readonly<Record<string, readonly { id: string; source_operation?: string | null }[]>>
+): Record<string, 'over_check' | 'unchecked'> {
+  const out: Record<string, 'over_check' | 'unchecked'> = {};
+  const last = new Map<string, { user: boolean; version: unknown; payload: Record<string, unknown> }>();
+  for (const e of events) {
+    const p = (e.payload ?? {}) as Record<string, unknown>;
+    if (typeof p.criterion_id !== 'string') continue;
+    if (e.type === 'approval_given') last.set(p.criterion_id, { user: e.actor === 'user', version: p.version_id, payload: p });
+    else if (e.type === 'criterion_committed') last.set(p.criterion_id, { user: false, version: p.evidence_version_id, payload: p });
+  }
+  for (const stage of stages) {
+    if (ROWS_DECIDED.has(stage.renderer)) continue;
+    for (const c of stage.exit_criteria) {
+      const on = versionsByCriterion?.[c.id];
+      if (c.check !== 'manual' || !manualChecks?.[c.id] || !on) continue;
+      const given = last.get(c.id);
+      // Only the user's own approval, on the version it stands on: Go's commits are checked before they are made.
+      if (!given?.user || given.version !== on) continue;
+      const p = given.payload;
+      if (p.exception === 'decision' || p.exception === 'prepared' || p.exception === 'rows_decided') continue;
+      if (p.over_check === true) {
+        out[c.id] = 'over_check';
+        continue;
+      }
+      if (p.exception === 'check_failed') {
+        out[c.id] = 'unchecked';
+        continue;
+      }
+      if (typeof p.check_id === 'string') continue;
+      // Given before the rule: judged by what is on record for that version now.
+      if (versions?.[stage.id]?.find((v) => v.id === on)?.source_operation === PREPARED_OPERATION) continue;
+      const e = evaluations?.[on];
+      if (!e || isFailedEvaluation(e)) out[c.id] = 'unchecked';
+    }
+  }
+  return out;
 }
 
 /**

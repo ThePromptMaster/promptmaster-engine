@@ -51,3 +51,23 @@ describe('approvalBlocker', () => {
     expect(approvalBlocker({ stageId: 's', current: 3, staleReason: 'x' }, { stageId: 's', shown: 2 })?.kind).toBe('older');
   });
 });
+
+/**
+ * L-460. A client's Maple fixture (6 Dec, f633d46b): "Written v2, checked v1, Checking Inventory", and the box
+ * for v2 was enabled while Go checked it.
+ */
+describe('nothing is approved while a check of the version runs', () => {
+  it('a check running on the stage: held, said in words', () => {
+    const b = approvalBlocker({ stageId: 'inventory', current: 2, checking: true }, { stageId: 'inventory', shown: 2 });
+    expect(b).toEqual({ kind: 'checking', stageId: 'inventory', current: 2 });
+    expect(approvalBlockLabel(b!, names, t as never)).toBe('Checking v2… approval opens when the check is done');
+  });
+  it('an earlier version on screen, another stage or a recheck waiting is said first', () => {
+    expect(approvalBlocker({ stageId: 'inventory', current: 2, checking: true }, { stageId: 'inventory', shown: 1 })?.kind).toBe('older');
+    expect(approvalBlocker({ stageId: 'inventory', current: 2, checking: true }, { stageId: 'final_handoff', shown: 3 })?.kind).toBe('elsewhere');
+    expect(approvalBlocker({ stageId: 'inventory', current: 2, checking: true, staleReason: 'x' }, { stageId: 'inventory', shown: 2 })?.kind).toBe('stale');
+  });
+  it('the check done: nothing holds it here', () => {
+    expect(approvalBlocker({ stageId: 'inventory', current: 2, checking: false }, { stageId: 'inventory', shown: 2 })).toBeNull();
+  });
+});
