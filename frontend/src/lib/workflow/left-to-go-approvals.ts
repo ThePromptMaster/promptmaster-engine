@@ -295,15 +295,19 @@ export function reservedApprovalAsked(
   for (const stage of template.stages) {
     const named = [stage.label, stage.short_label].some((l) => typeof l === 'string' && l.trim().length > 2 && lower.includes(l.toLowerCase()));
     for (const c of stage.exit_criteria) {
-      if (c.check !== 'manual' || c.authority === 'delegable') continue;
+      // Reading the user's answer, a routine approval is theirs too (7 Dec hand pass, a client's Alder copy: "Do you
+      // approve the Draft release packet as it stands …?" matched Final's reserved approval, already given, and the
+      // pressed "I approve this draft …" was kept as a fact that reopened Draft and Final; L-468).
+      if (c.check !== 'manual' || (c.authority === 'delegable' && !here?.anyAuthority)) continue;
       const shared = [...stems(c.label)].filter((w) => asked.has(w)).length;
-      const score = shared + (named ? 3 : 0);
+      // An approval still to be given outranks one already given, when the answer is the user's.
+      const score = shared + (named ? 3 : 0) + (here?.anyAuthority && here.open?.(c.id) ? 1 : 0);
       if (score >= 2 && (!best || score > best.score)) best = { stage, criterion: c, score };
     }
   }
   if (best) return { stage: best.stage, criterion: best.criterion };
   const stage = here?.stageId ? template.stages.find((x) => x.id === here.stageId) : undefined;
-  const open = (stage?.exit_criteria ?? []).filter((c) => c.check === 'manual' && c.authority !== 'delegable' && (!here?.open || here.open(c.id)));
+  const open = (stage?.exit_criteria ?? []).filter((c) => c.check === 'manual' && (c.authority !== 'delegable' || here?.anyAuthority) && (!here?.open || here.open(c.id)));
   return stage && open.length === 1 ? { stage, criterion: open[0] } : null;
 }
 

@@ -1421,6 +1421,31 @@ const norm = (text: string) =>
   text.toLowerCase().replace(/[\u2018\u2019\u201c\u201d"'`]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 
 /**
+ * The approvals Go's question may offer a tick for (L-468): the current stage's still to be given, then those of
+ * every earlier stage still in progress with a version written. 7 Dec hand pass, a client's Alder copy: with
+ * Draft release packet reopened and the cursor on Final, Go asked "Do you approve the Draft release packet as it
+ * stands …?" and the card offered no tick, only Go's own choice "I approve this draft …", kept as a note.
+ */
+export function askableApprovals(
+  template: Pick<WorkflowTemplate, 'stages'>,
+  state: Pick<WorkflowState, 'current_stage_id' | 'stages'>,
+  manualChecks: Record<string, boolean> | undefined,
+  written: (stageId: string) => boolean
+): { id: string; label: string }[] {
+  const open = (s: StageDefinition) => s.exit_criteria.filter((c) => c.check === 'manual' && !manualChecks?.[c.id]).map((c) => ({ id: c.id, label: c.label }));
+  const at = template.stages.findIndex((s) => s.id === state.current_stage_id);
+  const current = at >= 0 ? open(template.stages[at]) : [];
+  const earlier = template.stages.slice(0, Math.max(at, 0)).filter((s) => state.stages[s.id]?.status === 'in_progress' && written(s.id)).flatMap(open);
+  return [...current, ...earlier];
+}
+
+/** Go's choices, less any that only repeats the words of an approval the card offers as its tick (L-468). */
+export function choicesBesideTicks(choices: readonly string[], approvals: readonly { label: string }[]): string[] {
+  const ticks = new Set(approvals.map((a) => norm(a.label)));
+  return choices.filter((c) => !ticks.has(norm(c)));
+}
+
+/**
  * The approvals a question from Go is asking the user to give.
  *
  * Go asks for an approval in its own words and quotes the requirement — on

@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 import { asksForApproval } from '@/lib/agent/repeat-question';
-import { approvalsAskedFor, cardApproval, describeNeed, isClearedNote, needIsDecidedOnStage, type NeedContext, type StuckOption } from '@/lib/agent/needs';
+import { approvalsAskedFor, cardApproval, choicesBesideTicks, describeNeed, isClearedNote, needIsDecidedOnStage, type NeedContext, type StuckOption } from '@/lib/agent/needs';
 import type { useGoLoop } from '../use-go-loop';
 import { GoTerms } from './authorization-dialog';
 import { DecisionPrompt, QuestionPrompt, type LatestChange } from './decision-prompt';
@@ -628,7 +628,12 @@ export function GoPanel({
               key={go.run.stop_reason}
               question={shownStopReason(locale, go.run.stop_reason, stageByEnglish)}
               expertPackage={go.run.needs?.kind === 'answer_question' ? go.run.needs.expertPackage : undefined}
-              choices={go.run.needs?.kind === 'answer_question' ? go.run.needs.choices : undefined}
+              // A choice that only repeats an offered tick's words is the tick (L-468): pressed as a choice it was a note.
+              choices={go.run.needs?.kind === 'answer_question' && go.run.needs.choices
+                ? needsActions
+                  ? choicesBesideTicks(go.run.needs.choices, approvalsAskedFor(go.run.stop_reason, needContext?.openApprovals, { openChoice: Boolean(go.run.needs.openChoice) }))
+                  : go.run.needs.choices
+                : undefined}
               blocked={failingChoices(
                 go.run.needs?.kind === 'answer_question' ? go.run.needs.choices ?? [] : [],
                 [...Object.values(decisionOffers ?? {}), ...Object.values(queue?.offers ?? {})].filter((o) => !o.loading).map((o) => o.options)
