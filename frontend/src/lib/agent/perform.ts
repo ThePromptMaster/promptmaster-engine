@@ -10,6 +10,7 @@
 
 import { mismatchOutstanding } from '@/lib/folders/holds';
 import { assessPaste } from '@/lib/workflow/assess-run';
+import { withRecordedDecision } from '@/lib/workflow/decision-status';
 import { assessKey, claimAssess, releaseAssess, reportAssess, whenAssessFree } from '@/lib/workflow/assess-lock';
 import { GO_DOES_UNDER_HANDLE, onlyGoWorkLeft } from './other-work';
 import { keepFound, webAccessOf, webLine, withWebLine, type WebUse } from '@/lib/workflow/web-found';
@@ -110,7 +111,7 @@ import {
   generationRequest,
   inputsFrom,
 } from '@/lib/workflow/stage-requests';
-import type { StageContext, StageDefinition, StageEvaluation, WorkflowEvent, WorkflowState, WorkflowTemplate } from '@/lib/workflow/types';
+import type { ExitCriterion, StageContext, StageDefinition, StageEvaluation, WorkflowEvent, WorkflowState, WorkflowTemplate } from '@/lib/workflow/types';
 import { roundClose, type RoundClose } from '@/lib/agent/round-close';
 import { knownVersions, referencedVersions } from '@/lib/agent/version-history';
 import { approvedComparisons, comparisonLine } from '@/lib/agent/approved-sections';
@@ -2325,13 +2326,7 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
       // findings, then stopped for "I have accepted or rejected each finding").
       // Asking a model whether the user did it, in the user's own words,
       // invites "not met"; the table's count answers it.
-      const decided = restatesTriage(criterion.label) ? findingsAllDecided(ctx.stage, text) : null;
-      const check = decided
-        ? { met: true, reason: `Every finding on ${ctx.stage.label} has a decision (${decided} of ${decided}), each recorded on its row with its reason.` }
-        : await api.agentCheckCriterion(
-            { inputs: inputsFrom(ctx.project), stage_label: ctx.stage.label, criterion: criterion.label, content: text, measured: measuredLines(ctx.project, ctx.template, ctx.stage, text), findings_table: isTriageTable(itemSchemaFor(ctx.stage)), model: ctx.project.model },
-            ctx.signal
-          );
+      const check = await checkRoutineApproval(ctx, ctx.stage, criterion, text);
       if (!check.met) {
         // What happens next is the loop's to say (one repair, then the user):
         // until 13 Nov this promised a revision the run then had no move for.
@@ -2352,7 +2347,7 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
       await ctx.commitCriterion(ctx.stage.id, criterion.id, head?.id);
       await ctx.afterStageEvent();
       return done(key, {
-        status: 'succeeded', toolsUsed: decided ? [] : ['model'], changes: { event_types: ['criterion_committed'] },
+        status: 'succeeded', toolsUsed: check.counted ? [] : ['model'], changes: { event_types: ['criterion_committed'] },
         output: `"${criterion.label}": checked against ${checkedWhat} — ${check.reason} Committed under your routine-decision policy.`,
       });
     }
@@ -3355,8 +3350,35 @@ async function keptAndSupplied(
  * user's: said, never ticked again by Go. Each finding is a sentence for the
  * step's record.
  */
+/**
+ * Whether a routine approval holds on this text, read the same way wherever Go asks (L-470). An approval that only
+ * restates "every finding is decided" is counted on the table's rows; a findings table is said to be one, so an
+ * approval "once accepted fixes are applied" is judged on its decisions, never on prose the table does not have.
+ * 7 Dec hand pass on a copy of a client's Alder project: re-confirming "I approve the check's conclusion that the
+ * packet matches the brief once accepted fixes are applied" on Check against brief v3 asked without that, was "not
+ * met" ("the stage text is only a list of eight accepted findings"), and the approval was left on v2 for good.
+ */
+export async function checkRoutineApproval(
+  ctx: Pick<PerformContext, 'project' | 'signal'> & Partial<Pick<PerformContext, 'template'>>,
+  stage: StageDefinition,
+  criterion: Pick<ExitCriterion, 'label'>,
+  text: string
+): Promise<{ met: boolean; reason: string; counted?: true }> {
+  const decided = restatesTriage(criterion.label) ? findingsAllDecided(stage, text) : null;
+  // Counted on the table's rows, with no model call.
+  if (decided) return { met: true, reason: `Every finding on ${stage.label} has a decision (${decided} of ${decided}), each recorded on its row with its reason.`, counted: true };
+  return api.agentCheckCriterion(
+    {
+      inputs: inputsFrom(ctx.project), stage_label: stage.label, criterion: criterion.label, content: text,
+      ...(ctx.template ? { measured: measuredLines(ctx.project, ctx.template, stage, text) } : {}),
+      findings_table: isTriageTable(itemSchemaFor(stage)), model: ctx.project.model,
+    },
+    ctx.signal
+  );
+}
+
 export async function reconfirmApprovals(
-  ctx: Pick<PerformContext, 'project' | 'run' | 'signal' | 'commitCriterion'>,
+  ctx: Pick<PerformContext, 'project' | 'run' | 'signal' | 'commitCriterion'> & Partial<Pick<PerformContext, 'template'>>,
   stage: StageDefinition,
   versionId: string,
   content: string,
@@ -3379,10 +3401,7 @@ export async function reconfirmApprovals(
   const lines: string[] = [];
   const yours = stale.filter((c) => c.authority !== 'delegable' || ctx.project.routine_decisions !== 'handle' || !ctx.commitCriterion);
   for (const c of stale.filter((x) => !yours.includes(x))) {
-    const check = await api.agentCheckCriterion(
-      { inputs: inputsFrom(ctx.project), stage_label: stage.label, criterion: c.label, content, model: ctx.project.model },
-      ctx.signal
-    );
+    const check = await checkRoutineApproval(ctx, stage, c, content);
     if (!check.met) {
       lines.push(`"${c.label}" was approved on an earlier version and does not hold on this one — ${check.reason} It stays approved for that version only; I will revise toward it.`);
       continue;
@@ -4032,6 +4051,14 @@ async function judgeObjective(
   // An outreach deliverable is the emails as Go reads them, with what the earlier-contact check
   // found, never the saved JSON (27 Nov pass: the check asked the user for their Sent mail).
   if (holder?.renderer === 'outreach' && holder.outreach) content = outreachExcerpt(ctx.template, holder, ctx.bundles);
+  // What the user decided on this very text is read from the record, as the reader and the exports show it (L-366).
+  // 7 Dec hand pass on a copy of a client's Alder project (L-469): the user approved Final release packet v5, whose
+  // text said "Approval of this packet: Approval pending."; the check called it a contradiction of the approval, and
+  // Go wrote v6 to say "Approved by the user" and asked for the approval again.
+  const shownVersion = saved ? saved.version : holder ? ctx.bundles[holder.id]?.versions.at(-1) : undefined;
+  if (holder && shownVersion) {
+    content = withRecordedDecision(content, { stage: holder, versions: ctx.bundles[holder.id]?.versions ?? [], shown: { id: shownVersion.id, content }, project: ctx.project, declines: ctx.context.declined });
+  }
   const label = labelOverride ?? holder?.label ?? 'the deliverable';
   // What code counted and found met, with the count: the check may not count
   // again (11 Oct, survey brief: "the saved deliverable exceeds 200 words").

@@ -20,6 +20,8 @@ import type { StageDefinition } from '@/lib/workflow/types';
 const stage = {
   id: 'plan',
   label: 'Analysis plan',
+  renderer: 'prose',
+  expected_artifacts: [],
   exit_criteria: [
     { id: 'plan.routine', label: 'The plan names its data sources', check: 'manual', blocking: true, authority: 'delegable' },
     { id: 'plan.mine', label: 'I approve this analysis plan for execution', check: 'manual', blocking: true },
@@ -107,5 +109,41 @@ describe('a routine approval the repaired stage lacks with no box ticked (2 Nov,
     await reconfirmApprovals(lost(), stage, 'v2', 'text', ['plan.mine'], committed);
     expect(committed).toEqual([]);
     expect(commitCriterion).not.toHaveBeenCalled();
+  });
+});
+
+describe('a routine approval of a findings table is re-confirmed as the commit reads it (L-470)', () => {
+  // 7 Dec hand pass, a copy of a client's Alder project: Check against brief was repaired to v3, and
+  // re-confirming its approval asked the model without saying the text is a findings table. It answered "the
+  // stage text is only a list of eight accepted findings … the conclusion does not appear", and the approval
+  // stayed on v2. The stage and the approval are the project's own.
+  const check = {
+    id: 'check_against_brief', label: 'Check against brief', renderer: 'review', expected_artifacts: [{ kind: 'critique_report', primary: true, cardinality: 'one' }],
+    exit_criteria: [
+      { id: 'check_against_brief.triaged', label: 'Every finding accepted or rejected', check: 'auto', rule: { type: 'all_findings_triaged' }, blocking: false },
+      { id: 'check_against_brief.approved', label: "I approve the check's conclusion that the packet matches the brief once accepted fixes are applied", check: 'manual', authority: 'delegable', blocking: true },
+    ],
+  } as unknown as StageDefinition;
+  const v3 = JSON.stringify({ kind: 'stage_items', items: [{ id: 'i1', finding: 'Part B §1 says "cleared".', why_it_matters: 'Reads as released.', suggested_change: 'Retitle §1 "Inspection result".', severity: 'moderate', status: 'accepted' }] });
+  const onV2 = () => {
+    const c = ctx('handle');
+    (c.project as { manual_checks: Record<string, boolean> }).manual_checks = { 'check_against_brief.approved': true };
+    (c.project as { manual_check_versions: Record<string, string> }).manual_check_versions = { 'check_against_brief.approved': 'c2' };
+    return c;
+  };
+
+  it('the check is told the text is a findings table, and the approval is committed on v3', async () => {
+    agentCheckCriterion.mockResolvedValue({ met: true, reason: 'Every finding has a decision and says what it changes.' });
+    const committed: string[] = [];
+    await reconfirmApprovals(onV2(), check, 'c3', v3, [], committed);
+    expect(agentCheckCriterion.mock.calls[0][0]).toMatchObject({ criterion: "I approve the check's conclusion that the packet matches the brief once accepted fixes are applied", findings_table: true });
+    expect(committed).toEqual(['check_against_brief.approved']);
+    expect(commitCriterion).toHaveBeenCalledWith('check_against_brief', 'check_against_brief.approved', 'c3');
+  });
+
+  it('a prose stage is not called a findings table', async () => {
+    agentCheckCriterion.mockResolvedValue({ met: true, reason: 'ok' });
+    await reconfirmApprovals(ctx('handle'), stage, 'v2', 'text');
+    expect(agentCheckCriterion.mock.calls[0][0]).toMatchObject({ findings_table: false });
   });
 });
