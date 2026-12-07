@@ -183,7 +183,7 @@ A project pins a **workflow template version** (`projects.workflow_template_id`)
 - **Go's auto-start** is a checkbox beside "Make it a project" and Start.
 
 **Approve only the version on screen, once it is current** (6 Dec, L-437–L-440):
-- **One gate.** Every approval control and write path reads `approvalBlocker` (`lib/workflow/approval-on-screen.ts`). An earlier version on screen, another stage, or a stage awaiting its recheck turns the control into "Open vN to approve it" or "Recheck vN", and it records nothing. Add a new approval control through it.
+- **One gate.** Every approval control and write path reads `approvalBlocker` (`lib/workflow/approval-on-screen.ts`). An earlier version on screen, another stage, or a stage awaiting its recheck turns the control into "Open vN to approve it" or "Recheck vN", and it records nothing. Add a new approval control through it. An answer at Go's question that the gate refuses is not kept as an answer either (`approvalInAnswer`, L-453).
 - **Ask me.** A routine approval is the user's to give, as a reserved one is. A repaired stage with only that approval left waits for it (`stage_advanced`, `awaiting_approval`).
 - **Decline.** A decline reads "You declined vN", never "You accepted it".
 
@@ -193,6 +193,7 @@ A project pins a **workflow template version** (`projects.workflow_template_id`)
 - **With no place.** Go's card offers **Add 'X'**, and Resume keeps Go stopped. Objective completion is withdrawn while the stage is missing.
 - **How Go treats it.** An asked stage is required and added before any repair. Repairs from before the insertion do not count against it.
 - **Rail.** The rail has **Add a stage**.
+- **Waiting.** Added while a stage before it is unfinished, it is entered once those are finished, even with the cursor past it (`projectState`, L-456). A brief edit asks for a stage only while the field still says it (L-455).
 
 **The handoff carries every record as written** (6 Dec, L-446–L-450):
 - **Checks as records.** A review or assess stage the brief names joins the record set.

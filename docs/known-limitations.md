@@ -7728,10 +7728,17 @@ On Juniper Depot and Maple Annex, Final v2 was on screen while Go's pinned **App
   - The dock, card, checkbox and review link were all blocked.
   - Pressing the dock opened v2 at its approval, and the database had no `approval_given`.
   - With v2 open, Approve and resume recorded the approval on v2.
-- **Component tests only:** another stage on screen (the queue and the ticks under Go's question).
+- **Seen by hand, another stage on screen (7 Dec):**
+  - On a Kestrel Hall rebuild, Setup note was open while Chair count's approval waited in the queue. The entry read "Open Chair count v4 to approve it", with no Approve and no words box.
+  - Pressing it opened Chair count v4 at its approval, and `manual_checks` stayed `{}`.
+  - The ticks under Go's question cannot show this case: they list only the current stage's approvals.
 
 ### L-438 — The write paths refuse what the controls hide (2026-12-06)
-`handleToggleManual`, `decideApproval` and a typed "I approve" at Go's question record nothing while the gate holds, with the control's notice. This is unit-tested only. On screen, no control reaches these paths while the gate holds.
+`handleToggleManual`, `decideApproval` and a typed "I approve" at Go's question record nothing while the gate holds, with the control's notice.
+- **Seen by hand (7 Dec, Kestrel Hall rebuild, Chair count v1 open and v2 current):** the offered choice "I approve the chair count" and the typed "I approve the chair count as written." each said "Nothing was recorded. You are reading v1. Open v2 to approve it." No approval and no fact were saved.
+- **Found then:** each refused answer was still kept as a step of the run. That is fixed in L-453.
+- **Not reachable on screen:** `handleToggleManual` while the gate holds, because every control that calls it is replaced.
+- **Since L-453, unit-tested only:** the run keeping no answer. Re-running it by hand needs Go to ask an approval as a question while an earlier version is open. That is the planner's choice, and no project was in that state.
 
 ### L-439 — A stage awaiting its recheck is not approvable (2026-12-06)
 On the Maple library move, the handoff read "Awaiting recheck", yet its approval box stayed enabled on v2. The checklist, Go's card and the queue now say "v2 is awaiting a recheck: <reason>. Approval opens once it is updated and checked.", with **Recheck the changed stages**. The dock says "Recheck vN before approving".
@@ -7762,7 +7769,12 @@ It reads what the user recorded after setup (facts, decline notes, answers to Go
 ### L-443 — Go names a stage asked for with no place, and the stage is required (2026-12-06)
 Go's card says "You asked for a separate 'X' stage…" with **Add 'X'**. It is never worded as "Go suggests", and Resume "keeps Go stopped here until the stage is added". `declare_objective_complete` is withdrawn while the stage is missing. A stage the user asked for is required (#929). Before that fix, Photo record, added from the rail, read "Optional".
 - **Seen by hand:** under Ask me, the Maple rebuild stopped at step 1 with **Add "Photo check"** and that Resume wording. Photo record no longer reads Optional.
-- **Unit-tested only:** the objective completion refused while the stage is missing.
+- **Seen by hand (7 Dec, a North Pier rebuild, Ask me), after a brief change asked for "a separate Bindery check stage" with no place:**
+  - Go's waiting approval on Release handoff turned into "You asked for a "Bindery check" stage, which the workflow does not have yet — press Resume and Go adds it before asking for this approval."
+  - On Resume, Go proposed the stage before any repair and stopped with **Add "Bindery check"**.
+  - Resume again only re-proposed it and stayed stopped: no repair, no `objective_assessed`, no `stage_added`.
+  - Under Handle, the same request by fact had Go add Press check itself.
+- **Unit-tested only:** the planner's `declare_objective_complete` being withdrawn. Go stops on the card before the planner is reached, so on screen this only shows as Go never finishing.
 
 ### L-444 — The asked stage is written first, and earlier tries do not count against it (2026-12-06)
 Three fixes from the Phase 2 hand pass (#929):
@@ -7807,4 +7819,41 @@ Larch's Objective v1 wrote "Approval of the final note is pending.", and the che
 ### L-452 — A revision reads what its writer read (2026-12-06)
 Go's apply on Larch wrote "The draft's wording is not supplied here.", because `/api/apply-recommendations` got the Objective text only. It now takes the stage digest, without the chapters, shown as "THE WORK BEFORE THIS STAGE" ahead of the text revised. Go's `apply_findings` and the workspace's Apply both send it.
 - **Seen by hand on the Larch rebuild:** Go's `apply_findings` on Final equipment note sent `digest` with Note brief v4 and Check in full, an empty manuscript, and `writing_stage`. No version on that project says the draft is missing.
-- **Not pressed by hand:** the workspace's own Apply. It goes through the same `reviseWithFindings`, which a unit test covers.
+- **Pressed by hand (7 Dec):**
+  - The stage check's Apply on a Maple rebuild's Crew handoff sent the digest, with all four earlier stages in full, an empty manuscript and `writing_stage`. It was kept as v7.
+  - The recommendations panel's Apply sent neither before L-454. Since then, on Morrow Library's Shortlist, it sent Criteria v2 and Assess v3 in full, an empty manuscript and `writing_stage: "Shortlist"`. The preview was discarded.
+
+### L-453 — A refused approval at Go's question leaves no answer behind (2026-12-07)
+On the Kestrel Hall rebuild, "I approve the chair count", given with v1 open and v2 current, was refused, but each answer stayed in the run as a `user_answer` step. Go's memory and its repeated-question check read those steps. `approvalInAnswer` (`lib/agent/answer-approval.ts`) now reads which approval an answer would give or decline, and the page's gate is asked before anything is written (#933). A typed decision on an approval that is not on screen is refused as a choice (`ChoiceRefused`), so it is said back instead of kept as an ordinary answer. Unit-tested with Kestrel Hall's question and answers; see L-438 for why it was not re-run by hand.
+
+### L-454 — The recommendations panel's Apply reads the earlier work (2026-12-07)
+`useRecommendations` now sends the stage digest and `writing_stage`, as the stage check's Apply and Go's apply do (#933). Seen by hand on Morrow Library (L-452).
+
+### L-455 — A brief edit asks for a stage only while it stands (2026-12-07)
+`stageRequestTexts` read every brief edit ever made. On the North Pier rebuild, a constraints edit asking for "a separate Press check stage" was put back a minute later and still asked for it, so Go would not finish without the stage. Now only each field's latest edit counts, and only while the field still says it (#933). A fact asking for the stage still asks, whatever the brief says.
+
+Seen by hand on the same rebuild: the constraints gained "Add a separate Bindery check stage to the workflow." and Go stopped on **Add "Bindery check"** (L-443). With the sentence taken out again, Resume went on to the rechecks, and Bindery check was not asked for again.
+
+### L-456 — A stage asked for while earlier work awaits its recheck is entered once that work is finished (2026-12-07)
+On the North Pier rebuild, Press check was asked for by fact while Job recap was waiting for its recheck, so it was added without being started (`startsNow`). Go repaired Job recap and kept Proof authorization. Nothing entered Press check, because the cursor was already on Release handoff. Go repaired the handoff and asked for its approval with Press check never written ("Go has nothing else to do until this is decided").
+
+`projectState` now enters a waiting asked stage at the event that finishes the last stage before it, when the cursor is already past it (#934). A cursor before it still reaches it in order, and a skipped stage stays skipped.
+
+**Seen by hand after the fix:** the reload showed "Stage 3 of 4 · Press check", and the old stop read "The project has moved past that stage — press Resume to carry on from here." Go then:
+1. drafted Press check v1;
+2. checked it and applied two findings (v2);
+3. marked it complete;
+4. repaired Release handoff from Press check v2 (v8);
+5. asked for the handoff's approval on v8.
+
+### L-457 — A brief change's judge can reopen an asked stage for existing at all (2026-12-07, open)
+Taking the Bindery sentence back out of North Pier's constraints (L-455) was judged by the change check as affecting Press check: "This stage exists only because of the removed instruction to add an extra check stage to the workflow, which now must use exactly three stages." That is wrong on two counts:
+- The removed sentence named Bindery check.
+- Press check was asked for by a fact that still stands.
+
+No repair can settle a reason that says the stage should not exist, so Go repaired Press check twice and stopped with "2 repairs of Press check did not settle it". The stop is the safe outcome and asks the user.
+
+Not fixed:
+- The judge is a model reading the before and after text of the field.
+- The brief still says "Use exactly three stages" while a later fact asks for a fourth, which is a real tension in the user's own words.
+- The proposal for an asked stage quotes the whole field it was found in ("Their words: "Use exactly three stages: …"), not only the sentence that asks for it.
