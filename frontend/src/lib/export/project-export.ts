@@ -36,7 +36,7 @@ import { versionHref, withVersionLinks } from '@/lib/workflow/version-refs';
 import { recordFlags } from '@/lib/workflow/record-flags';
 import { factValues } from '@/lib/workflow/fact-values';
 import { replacedClause } from '@/lib/workflow/facts';
-import { decisionsPending, type PendingDecision } from '@/lib/workflow/pending-decisions';
+import { decisionsPending, routineAwaiting, type PendingDecision } from '@/lib/workflow/pending-decisions';
 import { formatManuscript } from '@/lib/workflow/digest';
 import { isProposed, parseItems, primaryArtifactKind, rendererHoldsItems, statusOption, itemSchemaFor } from '@/lib/workflow/stage-artifact';
 import { STAMP_NOTE, stampFor } from '@/lib/workflow/version-stamp';
@@ -239,6 +239,11 @@ function pendingIn(bundle: Pick<ExportBundle, 'project' | 'template' | 'stages'>
   return decisionsPending(bundle.project, bundle.template, bundle.stages as unknown as Parameters<typeof decisionsPending>[2], declinesIn(bundle));
 }
 
+/** What still waits on other stages, for the handoff's line: reserved approvals, then routine ones not on their head (L-467). */
+function awaitingIn(bundle: Pick<ExportBundle, 'project' | 'template' | 'stages'> & Partial<Pick<ExportBundle, 'events'>>, pending: ReturnType<typeof pendingIn>) {
+  return [...pending, ...routineAwaiting(bundle.project, bundle.template, bundle.stages as unknown as Parameters<typeof routineAwaiting>[2])];
+}
+
 /** A record's flags as lines under its status (L-361): what it says of a decision the record does not hold. */
 function flagLines(text: string, pending: ReturnType<typeof pendingIn>, project: Pick<Project, 'objective' | 'constraints'>): string[] {
   const brief = [project.objective, project.constraints].filter(Boolean).join('\n');
@@ -254,7 +259,8 @@ export function pendingElsewhereLine(pending: readonly PendingDecision[], printe
   const items = pending.filter((p) => p.current > 0 && !printed.has(p.stage)).map((p) => {
     const quote = p.approval.trim().replace(/\s+/g, ' ');
     if (p.declined_on) return `${p.stage} v${p.declined_on} declined${p.declined_by ? ` by ${p.declined_by}` : ''}`;
-    const whose = p.approver ? `${p.approver}'s approval` : 'your approval';
+    // A routine approval Go gives is said as not yet given, never as the user's (L-467).
+    const whose = p.routine === 'go' ? 'routine approval not yet given' : p.approver ? `${p.approver}'s approval` : 'your approval';
     return `${p.stage} v${p.current}, ${whose}${quote ? ` ("${quote.length > 160 ? `${quote.slice(0, 157)}…` : quote}")` : ''}`;
   });
   return items.length ? `**Still awaiting on other stages:** ${items.join('; ')}.` : '';
@@ -324,7 +330,7 @@ function recordSetMarkdown(bundle: ExportBundle, records: readonly StageDefiniti
   ];
   const all = parts.join('\n');
   const cited = sourcesSection(all, project.sources);
-  const elsewhere = pendingElsewhereLine(pending, new Set(records.map((r) => r.label)));
+  const elsewhere = pendingElsewhereLine(awaitingIn(bundle, pending), new Set(records.map((r) => r.label)));
   return `# ${project.title || 'Untitled project'}
 
 ${table.join('\n')}
@@ -376,7 +382,7 @@ export function toManuscriptMarkdown(bundle: ExportBundle): string {
   const line = status && (status.kind !== 'none' || status.stale) ? `_${status.line}_\n\n` : '';
   const pending = pendingIn(bundle);
   const flags = /^\s*[{[]/.test(raw) ? [] : flagLines(body, pending, project);
-  const elsewhere = pendingElsewhereLine(pending, new Set([doc.stage.label]));
+  const elsewhere = pendingElsewhereLine(awaitingIn(bundle, pending), new Set([doc.stage.label]));
   return `# ${project.title || 'Untitled project'}
 
 ${line}${elsewhere ? `${elsewhere}\n\n` : ''}${flags.length ? `${flags.join('\n')}\n` : ''}${body.trim()}

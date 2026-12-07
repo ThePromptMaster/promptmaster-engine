@@ -1104,10 +1104,14 @@ export function outstandingWork(
       out.push({ kind: 'carried_forward', stageId: stage.id, label, rows: carried, ...(items?.length ? { items } : {}) });
     }
 
-    // Required work still unticked: on the stage the project is on, and on any
-    // stage moved past with something left open.
+    // Required work still unticked: on the stage the project is on, on any
+    // stage moved past with something left open, and on an earlier stage the
+    // user reopened (7 Dec, L-467: an Alder Park copy with Draft release packet
+    // reopened and its approval unticked read "3 completed" in Finish, and
+    // Finish asked no reason). An in-progress stage behind the cursor is one of
+    // those two.
     const onIt = stage.id === state.current_stage_id && status !== 'stale';
-    if ((onIt || (status === 'in_progress' && st?.left_open)) && ctx.artifactNonEmpty && ctx.manualChecks) {
+    if ((onIt || status === 'in_progress') && ctx.artifactNonEmpty && ctx.manualChecks) {
       // An approval given on an earlier text is listed once, with its versions, below (L-362).
       const again = new Set((extras.approvalsOnEarlier ?? []).filter((a) => a.stageId === stage.id && a.criterionId).map((a) => a.criterionId as string));
       const unmet = evaluateStage(template, stage.id, ctx as StageContext).unmet.filter((c) => c.blocking && !again.has(c.id));
