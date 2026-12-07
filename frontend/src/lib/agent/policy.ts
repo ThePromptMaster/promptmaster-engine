@@ -521,7 +521,11 @@ export function allowedActions(
   // The order is the template's default; a stage that may be skipped can be
   // proposed for skipping (the user decides). Offered once per stage per run
   // — the loop removes it after a proposal.
-  if (stage.transitions.allow_skip && stage.transitions.default_next) keys.push('propose_skip');
+  // Never a stage the user asked for (L-476, 7 Dec regression pass on a fresh Oak Hall rebuild): the user added
+  // Lender clearance from the rail after setup, and Go proposed skipping it because the setup asked for "exactly
+  // three stages". The user's later act is the requirement, and the stage is required (L-443); the user can still
+  // skip it from the stage bar.
+  if (stage.transitions.allow_skip && stage.transitions.default_next && !stage.asked) keys.push('propose_skip');
   // A round that has produced its question can propose the next one (the user starts it).
   // Not in work that keeps records and waits for updates, when nothing new came in since the round
   // began: another round would redo every stage with nothing to take in. The work moves on to the
