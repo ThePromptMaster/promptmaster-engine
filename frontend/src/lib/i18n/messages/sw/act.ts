@@ -133,7 +133,7 @@ export const sw: Record<keyof typeof en, string> = {
   "ap.recheckFirst": "Kagua upya v{n} kabla ya kuidhinisha",
   "ap.notOnScreen": "Hakuna kilichorekodiwa. {what}.",
   "ap.checkingNow": "Inakagua v{n}… idhini itafunguka ukaguzi ukimalizika",
-  "ap.checkFirst": "v{n} haijakaguliwa. Ifungue na uidhinishe hapo: ukaguzi utaanza kwanza",
+  "ap.checkFirst": "v{n} haijakaguliwa. Iidhinishe kwenye hatua yake, ambapo ukaguzi huanza kwanza",
   "ap.heldSeeStage": "Hakuna kilichorekodiwa: ukaguzi wa v{n} ulipata kitu kwanza. Kirekebishe kwenye hatua, au uidhinishe hapo hata hivyo",
   "cl.checksFirst": "v{n} bado haijakaguliwa. Kuweka tiki kunaikagua kwanza; idhini yako huhifadhiwa tu ukaguzi ukipita.",
   'cl.majorOpen': 'Hoja kubwa bado iko wazi: {list}. Kuidhinisha kunaiacha wazi. Sema sababu; itarekodiwa pamoja na idhini yako.',

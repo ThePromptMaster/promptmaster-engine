@@ -133,7 +133,7 @@ export const zh: Record<keyof typeof en, string> = {
   "ap.recheckFirst": "批准前先重新检查 v{n}",
   "ap.notOnScreen": "未记录任何内容。{what}。",
   "ap.checkingNow": "正在检查 v{n}…检查完成后即可批准",
-  "ap.checkFirst": "v{n} 尚未检查。请打开它并在那里批准：会先进行检查",
+  "ap.checkFirst": "v{n} 尚未检查。请在它所在的阶段批准，那里会先进行检查",
   "ap.heldSeeStage": "未记录任何内容：对 v{n} 的检查先发现了问题。请在该阶段修正，或在那里仍然批准",
   "cl.checksFirst": "v{n} 尚未检查。勾选会先检查它；只有检查通过，你的批准才会保存。",
   'cl.majorOpen': '仍有重大问题未解决：{list}。批准后它仍未解决。请说明原因，原因将与你的批准一起记录。',
