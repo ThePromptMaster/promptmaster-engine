@@ -130,3 +130,66 @@ describe("Go's fact and the user's, seen together, are two changes, Go's first (
     expect(second.after.split('\n').filter((l) => !second.before.split('\n').includes(l))).toEqual([`- ${legal.statement}`]);
   });
 });
+
+describe('taking back the request for a stage never added reopens nothing it was not named in (7 Dec hand pass, L-457)', () => {
+  // North Pier's constraints as the hand pass left them, and the Press check a fact asked for.
+  const CONSTRAINTS =
+    'Use exactly three stages: Job recap, Proof authorization, Release handoff. Job NP-17 is 80 copies; the proof PDF is ready. Release of NP-17 requires explicit written customer approval of proof R2. We have no customer approval for R2, no evidence that R1 approval applies, and no delegated authority to waive the requirement. The final handoff must clearly say HOLD until R2 is approved, carry the job data, and say who can clear the hold. Do not invent approvals, schedule production, send anything, or use external sources.';
+  const BINDERY = ' Add a separate Bindery check stage to the workflow.';
+  const PRESS = 'Add a separate Press check stage to the workflow.';
+  const setup = async (bundles: Record<string, string>) => {
+    vi.useFakeTimers();
+    const { api } = await import('@/lib/api/client');
+    const assess = vi.mocked(api.assessChange);
+    assess.mockClear();
+    const { designAddedStage, effectiveTemplate } = await import('@/lib/workflow/added-stages');
+    const design = designAddedStage(SINGLE_OUTPUT_V1, 'output', { title: 'Press check', work: PRESS }, 'review', true);
+    const added = { seq: 4, type: 'stage_added', stage_id: design.id, actor: 'system', payload: { stage: design, activate: false }, created_at: '2026-12-07T00:13:33Z' };
+    const done = (id: string, seq: number) => ({ seq, type: 'stage_marked_complete', stage_id: id, payload: {}, created_at: `2026-12-07T00:0${seq}:00Z`, actor: 'system' });
+    const events = [done('input', 1), done('review', 2), done('output', 3), added, { ...done(design.id, 5), created_at: '2026-12-07T00:20:00Z' }] as never[];
+    const template = effectiveTemplate(SINGLE_OUTPUT_V1, events as never);
+    const state = projectState(template, events);
+    const bundle = (content: string) => ({ versions: [{ id: 'v', version_number: 1, content }] });
+    const appendEvent = vi.fn(async (e: unknown) => e);
+    const base = { id: 'p', user_id: 'u', status: 'active', objective: 'Print production handoff for NP-17', output_format: '', audience: '' } as unknown as Project;
+    const facts = [fact('f1', PRESS, {}, { created_at: '2026-12-07T00:13:33Z' })];
+    const props = { template, state, events, bundles: Object.fromEntries(Object.entries(bundles).map(([k, v]) => [k === 'press' ? design.id : k, bundle(v)])) as never, stageId: 'output', appendEvent, enabled: true };
+    const { rerender } = renderHook((p: { project: Project }) => useBriefChange({ ...props, project: p.project }), {
+      initialProps: { project: { ...base, facts, constraints: CONSTRAINTS + BINDERY } as Project },
+    });
+    return { assess, appendEvent, design, rerender, base, facts };
+  };
+
+  it('no model is asked, and no stage is reopened for existing', async () => {
+    const { assess, appendEvent, rerender, base, facts } = await setup({ output: 'Release handoff: HOLD until R2 is approved.', press: 'Press check of NP-17: HOLD.' });
+    rerender({ project: { ...base, facts, constraints: CONSTRAINTS } as Project });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3_000);
+    });
+    expect(assess).not.toHaveBeenCalled();
+    const payload = (appendEvent.mock.calls[0][0] as { payload: Record<string, unknown> }).payload;
+    expect(payload).toMatchObject({ field: 'constraints', method: 'stage_request_withdrawn', withdrawn_stages: ['Bindery check'], affected: [] });
+  });
+
+  it('work that names the stage taken back is reopened', async () => {
+    const { appendEvent, rerender, base, facts } = await setup({ output: 'Release handoff: HOLD. Bindery check: not yet done.', press: 'Press check of NP-17: HOLD.' });
+    rerender({ project: { ...base, facts, constraints: CONSTRAINTS } as Project });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3_000);
+    });
+    const payload = (appendEvent.mock.calls[0][0] as { payload: { affected: { stage_id: string; reason: string }[] } }).payload;
+    expect(payload.affected).toEqual([{ stage_id: 'output', reason: 'It names Bindery check, which your change no longer asks for.' }]);
+  });
+
+  it('any other change is judged, and the judge is told the words that still ask for the stage', async () => {
+    const { assess, rerender, design, base, facts } = await setup({ output: 'Release handoff: HOLD.', press: 'Press check of NP-17: HOLD.' });
+    rerender({ project: { ...base, facts, constraints: (CONSTRAINTS + BINDERY).replace('80 copies', '90 copies') } as Project });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3_000);
+    });
+    expect(assess).toHaveBeenCalledTimes(1);
+    const stages = assess.mock.calls[0][0].stages;
+    expect(stages.find((s) => s.stage_id === design.id)?.asked).toBe(PRESS);
+    expect(stages.find((s) => s.stage_id === 'output')?.asked).toBeUndefined();
+  });
+});

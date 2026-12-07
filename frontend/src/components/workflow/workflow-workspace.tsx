@@ -1725,7 +1725,7 @@ export function WorkflowWorkspace({
   const judgingChange = useBriefChange({
     project, template, state, bundles: stageBundles, stageId, appendEvent,
     enabled: project.status !== 'finalized' && events !== null, revisedWith,
-    onDecisionSetAside: setDecisionAside,
+    onDecisionSetAside: setDecisionAside, events,
   });
   // A linked project updated from its original reopens what used the old copy (L-326).
   const referenceUpdated = useReferenceChange({ project, template, state, bundles: stageBundles, stageId, appendEvent });
@@ -2182,6 +2182,8 @@ export function WorkflowWorkspace({
   const approveRef = useRef<((criterionId: string, stageId: string, note: string, versionId?: string) => Promise<void>) | null>(null);
   // What the page says instead of approving from Go's question (L-437/L-438), read before the answer is recorded.
   const refusalRef = useRef<((criterionId: string, stageId: string, versionId?: string) => string | null) | null>(null);
+  /** The last answer refused for the version on screen: it no longer says so once another version is open (L-458). */
+  const lastRefusal = useRef<string | null>(null);
   const go = useGoLoop({
     project,
     template,
@@ -2231,6 +2233,16 @@ export function WorkflowWorkspace({
     onRefresh: onReload,
     getControls: () => controlsRef.current,
   });
+  // A refused answer said "You are reading v1": once another version or stage is open, that is no longer so (7 Dec
+  // hand pass, L-458). Only that notice is cleared; any other error of Go's stays until dismissed.
+  const shownKey = onScreen ? `${onScreen.stageId}:${onScreen.shown ?? ''}` : '';
+  const { error: goError, dismissError: dismissGoError } = go;
+  useEffect(() => {
+    if (goError && lastRefusal.current && goError === lastRefusal.current) dismissGoError();
+    lastRefusal.current = null;
+    // Only a change of what is on screen clears it, never the refusal itself.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shownKey]);
   // Read by every approval control through `approvalBlockFor` (L-460).
   goCheckingStageRef.current = stageBeingChecked(go.steps.at(-1));
 
@@ -2406,7 +2418,7 @@ export function WorkflowWorkspace({
     declineRef.current = declineApproval;
   }, [declineApproval]);
   useEffect(() => {
-    refusalRef.current = (_criterionId, onStageId, versionId) => {
+    const refuse = (onStageId: string, versionId?: string): string | null => {
       const block = approvalBlockFor({ stageId: onStageId, versionId });
       if (block) return t('ap.notOnScreen', { what: approvalBlockText(block) });
       // A version no check has read is approved on the stage, where the tick checks it first (L-460): an answer
@@ -2418,6 +2430,11 @@ export function WorkflowWorkspace({
       return target && on && target.content.trim() && !ROWS_DECIDED.has(on.renderer) && needsCheckBeforeApproval(evaluation, target)
         ? t('ap.notOnScreen', { what: t('ap.checkFirst', { n: target.version_number }) })
         : null;
+    };
+    refusalRef.current = (_criterionId, onStageId, versionId) => {
+      const said = refuse(onStageId, versionId);
+      lastRefusal.current = said;
+      return said;
     };
     approveRef.current = async (criterionId, onStageId, note, versionId) => {
       // A typed "I approve" is held like a press (L-437): said, never recorded, while the version is not on screen.

@@ -11,7 +11,8 @@ import { factLine, factsText } from '@/lib/workflow/facts';
 import { replacementOf, rewordedOnly, stagesExtendingSeries, stagesNamedIn, stagesStatingReplaced, stagesUsingFacts, statementsOf } from '@/lib/workflow/fact-dependencies';
 import type { StageArtifactBundle } from '@/lib/workflow/digest';
 import type { NewWorkflowEvent } from '@/lib/supabase/workflow';
-import type { WorkflowState, WorkflowTemplate } from '@/lib/workflow/types';
+import { onlyWithdrawsUnaddedStages, stageRequestTexts, withAskedWords } from '@/lib/workflow/added-stages';
+import type { WorkflowEvent, WorkflowState, WorkflowTemplate } from '@/lib/workflow/types';
 import type { Project } from '@/types/project';
 
 /** How long a field must stay unchanged before its change is judged: typing is not a change. */
@@ -48,12 +49,15 @@ export function useBriefChange({
   enabled,
   revisedWith,
   onDecisionSetAside,
+  events,
 }: {
   project: Project;
   template: WorkflowTemplate;
   state: WorkflowState;
   bundles: Record<string, StageArtifactBundle>;
   stageId: string;
+  /** The project's log: which stages the user asked for, and in what words (L-457). */
+  events?: readonly WorkflowEvent[] | null;
   appendEvent: (event: NewWorkflowEvent) => Promise<unknown>;
   enabled: boolean;
   /**
@@ -71,8 +75,8 @@ export function useBriefChange({
   const baseline = useRef<Record<WatchedField, string> | null>(null);
   /** When the brief was last edited away from the baseline. */
   const changedAt = useRef<string | null>(null);
-  const latest = useRef({ project, template, state, bundles, stageId, appendEvent, onDecisionSetAside });
-  latest.current = { project, template, state, bundles, stageId, appendEvent, onDecisionSetAside };
+  const latest = useRef({ project, template, state, bundles, stageId, appendEvent, onDecisionSetAside, events });
+  latest.current = { project, template, state, bundles, stageId, appendEvent, onDecisionSetAside, events };
   const values = watched(project);
   const key = WATCHED.map((f) => values[f]).join('\u0000');
   // Between a change and its event: the page says it is being worked out
@@ -91,7 +95,7 @@ export function useBriefChange({
     const now = watched(project);
     if (WATCHED.some((f) => now[f] !== baseline.current![f])) changedAt.current = new Date().toISOString();
     const timer = setTimeout(() => {
-      const { project: p, template: t, state: s, bundles: b, stageId: at, appendEvent: append, onDecisionSetAside: setAside } = latest.current;
+      const { project: p, template: t, state: s, bundles: b, stageId: at, appendEvent: append, onDecisionSetAside: setAside, events: log } = latest.current;
       const was = baseline.current!;
       const is = watched(p);
       const changed = WATCHED.filter((f) => is[f] !== was[f]);
@@ -130,7 +134,9 @@ export function useBriefChange({
           }
           // A stage already waiting for its recheck is judged again too (28 Nov, Sean, Helix Birch;
           // L-339): its warning went on saying "the role is now remote" after D5 restored Milwaukee.
-          const stages = finishedConclusions(t, s, b, since, false, true).filter((st) => st.stage_id !== carried);
+          // A stage the user asked for goes with the words that still ask for it (L-457).
+          const requests = stageRequestTexts(p.facts, log, { objective: p.objective, constraints: p.constraints, output_format: p.output_format });
+          const stages = withAskedWords(finishedConclusions(t, s, b, since, false, true).filter((st) => st.stage_id !== carried), t, requests);
           // A new decision that continues a series a stage records reopens that stage, read in code
           // (L-338: Brief v5 restated Q1–Q8, and Q9 and Q10 were judged to concern only later stages).
           const added = field === 'facts' ? statementsOf(after).filter((f) => !statementsOf(before).includes(f)) : [];
@@ -196,6 +202,23 @@ export function useBriefChange({
               });
               continue;
             }
+          }
+          // Taking back the request for a stage the workflow never gained (L-457): nothing was built on it, so only
+          // work that names that stage is reopened, read in code, and no model is asked.
+          const withdrawn = field !== 'facts' ? onlyWithdrawsUnaddedStages(before, after, t) : null;
+          if (withdrawn) {
+            const naming = finishedConclusions(t, s, b, since, true, true)
+              .filter((st) => st.stage_id !== carried)
+              .flatMap((st) => {
+                const text = (b[st.stage_id]?.versions.at(-1)?.content ?? '').toLowerCase();
+                const named = withdrawn.find((title) => text.includes(title.toLowerCase()));
+                return named ? [{ stage_id: st.stage_id, reason: `It names ${named}, which your change no longer asks for.` }] : [];
+              });
+            await append({
+              type: 'brief_changed', stage_id: at,
+              payload: { field, kind: 'fact', presentation_only: false, affected: naming, method: 'stage_request_withdrawn', withdrawn_stages: withdrawn, ...texts },
+            });
+            continue;
           }
           if (!stages.length) {
             // A fact is recorded even when nothing is finished yet (27 Nov, Alder rerun on production:
