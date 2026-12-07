@@ -105,7 +105,15 @@ export function userQueue(input: {
   // A done stage whose approval was given on an earlier text waits on the user too (L-362, 29 Nov,
   // Sean's Copper Fern: "keep the stage awaiting approval until the current version is approved").
   const again = new Set(input.outstanding.flatMap((o) => (o.kind === 'approval_on_earlier_version' && o.criterionId ? [o.criterionId] : [])));
+  // A stage the work has not reached: never entered, with a stage before it still open (L-463, a client's Pine
+  // Dock, 6 Dec: "Also waiting on you" offered Final approval on the quick answer's carried text while Check
+  // and Final were still ahead). Its text is rewritten when it is reached; it is approved then.
+  const notReached = (id: string) => {
+    const status = state.stages[id]?.status ?? 'not_started';
+    return status === 'not_started' && order.slice(0, order.indexOf(id)).some(open);
+  };
   for (const stage of template.stages) {
+    if (notReached(stage.id)) continue;
     const written = Boolean((input.bundles?.[stage.id]?.versions.at(-1)?.content ?? '').trim());
     const reapprove = stage.exit_criteria.some((c) => again.has(c.id));
     // So does one finished with a required approval never given on its current version (30 Nov production pass,

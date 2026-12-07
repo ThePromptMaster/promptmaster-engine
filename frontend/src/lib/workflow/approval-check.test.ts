@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { approvalCheckNotes, approvalCheckRecord, checkHoldsApproval, evaluationStillHolds, inputsChangedAt, needsCheckBeforeApproval } from './approval-check';
+import { approvalCheckNotes, approvalCheckRecord, checkHoldsApproval, evaluationStillHolds, heldByItsCheck, inputsChangedAt, needsCheckBeforeApproval } from './approval-check';
 import type { StageDefinition } from './types';
 
 const stage = { id: 'crew_handoff', label: 'Crew handoff', group: 'final_review', renderer: 'prose', exit_criteria: [] } as unknown as StageDefinition;
@@ -105,5 +105,32 @@ describe("the record says when the user's approval stands without a passing chec
     expect(approvalCheckNotes([handoff], [{ type: 'criterion_committed', actor: 'system', payload: { criterion_id: 'final_handoff.approved', evidence_version_id: 'v6' } }], {}, on, ticked)).toEqual({});
     expect(approvalCheckNotes([handoff], given({ exception: 'decision', note: 'Decided: B' }), {}, on, ticked)).toEqual({});
     expect(approvalCheckNotes([handoff], given({}), {}, on, {})).toEqual({});
+  });
+});
+
+// 7 Dec production pass, a Maple Room rebuild: Go checked Final handoff v8 (High, High, Low, complete, with three
+// findings) and asked for approval; "Approve and resume" saved it "over its check" with no choice shown (L-460).
+describe('a version checked already, with findings, is approved only on purpose, from any control (L-460)', () => {
+  const handoff = { ...stage, id: 'final_handoff', label: 'Final handoff' } as StageDefinition;
+  const v8 = { id: 'v8', content: '# Maple Room: Setup Handoff\n\n**Approval:** Setup steps and chair count approved. Readiness section: Approval pending.' };
+  const found = ev({
+    version_id: 'v8',
+    findings: [
+      { id: 'stale-conclusion-1', category: 'Conclusion no longer follows', summary: '"Readiness section: Approval pending." no longer follows from the current facts.' },
+      { id: 'unsupported-claim-1', category: 'Says more than the supplied facts', summary: '"**Approval:** Setup steps and chair count approved." says more than the supplied facts.' },
+    ],
+  });
+  it('holds, saying what the check found', () => {
+    expect(heldByItsCheck(found, handoff, v8)).toMatch(/^2 problems, for example: "Readiness section: Approval pending\." no longer follows/);
+  });
+  it('not when given over the check on purpose, or as a chosen option', () => {
+    expect(heldByItsCheck(found, handoff, v8, { overCheck: true })).toBeNull();
+    expect(heldByItsCheck(found, handoff, v8, { decision: true })).toBeNull();
+  });
+  it('not for a clean check, a check of another version, a failed check, or a stage approved by its rows', () => {
+    expect(heldByItsCheck(ev({ version_id: 'v8' }), handoff, v8)).toBeNull();
+    expect(heldByItsCheck(ev({ version_id: 'v7', findings: [{ id: 'f', category: 'accuracy', summary: 'Wrong time.' }] }), handoff, v8)).toBeNull();
+    expect(heldByItsCheck(undefined, handoff, v8)).toBeNull();
+    expect(heldByItsCheck(found, { ...handoff, renderer: 'review' } as StageDefinition, v8)).toBeNull();
   });
 });

@@ -43,7 +43,7 @@ import { StageToolResult } from './stage-tool-result';
 import { CRITIQUE_TOOLS, REWRITE_TOOLS, useStageTools } from './use-stage-tools';
 import { FRAMING_KINDS, nextStageAction, type ReportedPanelStep } from '@/lib/workflow/next-action';
 import { PREPARED_OPERATION } from '@/lib/projects/examples/cards';
-import { describeNeed, unsettledRepairs } from '@/lib/agent/needs';
+import { describeNeed, isClearedNote, unsettledRepairs } from '@/lib/agent/needs';
 import { recordDecision } from '@/lib/supabase/recommendations';
 import { deliverableReadiness, overallStatus, readinessBlocking } from '@/lib/workflow/readiness';
 import { DeliverableReadiness } from './deliverable-readiness';
@@ -211,7 +211,7 @@ import { freshOrPage } from '@/lib/workflow/fresh-manuscript';
 import { addedSignature, askedStagePurpose, askedStageReason, askedStageWork, designAddedStage, effectiveTemplate, mayAskForStage, placedFromReading, stagePlacementAskedFor, stageRequestTexts, startsNow } from '@/lib/workflow/added-stages';
 import { approvalsToRead, approvalWording, leavesChoiceToGo, leftToGoSignature, reservedApprovalAsked, withApprovalsLeftToGo, LEFT_TO_GO } from '@/lib/workflow/left-to-go-approvals';
 import { answeredText, answersReplacedBy, approvalsOnEarlierVersion, chosenFor, earlierDecision, replacedReason, withApprovals } from '@/lib/workflow/approvals';
-import { approvalCheckRecord, approvalCheckNotes, checkHoldsApproval, needsCheckBeforeApproval, ROWS_DECIDED } from '@/lib/workflow/approval-check';
+import { approvalCheckRecord, approvalCheckNotes, checkHoldsApproval, heldByItsCheck, needsCheckBeforeApproval, ROWS_DECIDED } from '@/lib/workflow/approval-check';
 import {
   asksForDecision, choosesAnOption, ChoiceRefused, decisionCandidates, decisionForAnswer, decisionTargets, decisionText, failingChoice, recordDecisionReason, unstopped,
   type PendingDecision,
@@ -1574,6 +1574,16 @@ export function WorkflowWorkspace({
           return false;
         }
         setHeldApproval(null);
+      } else if (checked && target && targetStage) {
+        // Checked already, and the check found problems: given only on purpose, whichever control asked (7 Dec
+        // production pass: Go's "Approve and resume" on Final handoff v8 was saved "over its check" with no choice
+        // shown; the box holds the same way, with Fix it first / Approve anyway).
+        const says = heldByItsCheck(evaluationOf(target.id), targetStage, target, opts);
+        if (says) {
+          setHeldApproval({ criterionId: id, version: target.version_number, says });
+          if (at === stageId) showApproval(at);
+          return false;
+        }
       }
       // From the store's latest copy, as commitCriterion does: a tick built on
       // this render's \`project\` wiped an approval Go had committed since (2 Nov,
@@ -3172,8 +3182,11 @@ export function WorkflowWorkspace({
   const chaptersRead = stageDrafts(stage) ? manuscriptSourceFor(template, stage) : null;
   const chaptersCut = chaptersRead ? manuscriptCut(stageBundles[chaptersRead.id]?.artifact?.long_form?.outline ?? []) : null;
   // Go waiting on the user is outstanding work as much as an open finding is.
+  // A request the user cleared, with every stage done and nothing else open, is not Go waiting on them (L-462, a
+  // client's Maple Reading Room, 6 Dec: "four done and Go is waiting" after the last approval).
+  const clearedWithNothingLeft = Boolean(go.run && !go.run.needs && isClearedNote(go.run.stop_reason) && progress.remaining === 0 && outstanding.length === 0);
   const goStopped =
-    go.run && !go.run.ended_at && (go.run.status === 'awaiting_decision' || go.run.status === 'blocked')
+    go.run && !go.run.ended_at && (go.run.status === 'awaiting_decision' || go.run.status === 'blocked') && !clearedWithNothingLeft
       ? go.run.stop_reason || 'a decision from you'
       : null;
   // 13 Oct (Sean, workshop): "2 still open: The objective is not met — waiting
@@ -4466,7 +4479,9 @@ export function WorkflowWorkspace({
               onOpenCurrent={() => setActiveVersionId(null)}
               // Waiting for its recheck after a change: approved only once updated and checked (L-437).
               staleReason={viewedState?.status === 'stale' && project.status !== 'finalized' ? shownCheckText(locale, plainReason(viewedState.stale?.reason)) : null}
-              checkingVersion={(stageEvaluation.evaluating && !heldApproval) || goCheckingStageRef.current === stageId ? stageBundles[stageId]?.versions.at(-1)?.version_number ?? null : null}
+              // Also while the check a tick started runs: Approve vN stayed pressable under "Checking v5 against the
+              // project…" (7 Dec production pass; the press recorded nothing, but it should not be offered).
+              checkingVersion={stageEvaluation.evaluating || heldApproval?.checking || goCheckingStageRef.current === stageId ? stageBundles[stageId]?.versions.at(-1)?.version_number ?? null : null}
               uncheckedVersion={(() => {
                 const head = stageBundles[stageId]?.versions.at(-1);
                 return head && stage && head.content.trim() && !ROWS_DECIDED.has(stage.renderer) && needsCheckBeforeApproval(evaluations?.[head.id], head) ? head.version_number : null;

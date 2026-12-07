@@ -59,7 +59,7 @@ import { keptQuestions } from '@/lib/agent/account';
 import { approvalOnHead, contextWithFacts, readOutcomeProof, readStageFacts, type StageFacts } from '@/lib/agent/facts';
 import { serializeItems, stageDrafts } from '@/lib/workflow/stage-artifact';
 import { carryNewerFixes, describeCarried, fixesToMerge, reasksCarried, type NewerFixes } from '@/lib/agent/review-rounds';
-import { approvedAsItStands, delegableToCommit, earlierChoiceWaiting, refusalToRepair, refusedCommits, exhaustedRepair, withoutTriesBeforeInsertion, policyConfirmable, repairStuckNeed, repairTries, staleRepair, unrepairableStale, describeNeed, NEED_CLEARED, NEED_MOVED_ON, needAskedStage, needStillHolds, needsUser, openRowsElsewhere, requiredWork, waitingOnTable, type NeedsUser, REPAIR_TRIES } from '@/lib/agent/needs';
+import { approvedAsItStands, delegableToCommit, earlierChoiceWaiting, refusalToRepair, refusedCommits, exhaustedRepair, withoutTriesBeforeInsertion, policyConfirmable, repairStuckNeed, repairTries, staleRepair, unrepairableStale, afterCleared, describeNeed, NEED_CLEARED, needAskedStage, needStillHolds, needsUser, openRowsElsewhere, requiredWork, waitingOnTable, type NeedsUser, REPAIR_TRIES } from '@/lib/agent/needs';
 import { assertHonestOutcome, verifyOutcome } from '@/lib/agent/outcome';
 import { outlineStageFor } from '@/lib/outline/actions';
 import { effectiveRenderer } from '@/lib/workflow/stage-artifact';
@@ -73,6 +73,7 @@ import { authorizeRun, DEFAULT_AUTO_WINDOWS } from '@/lib/agent/authorize';
 import { buildAgentState } from '@/lib/agent/digest';
 import { delegationSentences } from '@/lib/agent/delegation';
 import { performStep, stepTimeLimitMs, type PerformContext, type StepOutcome } from '@/lib/agent/perform';
+import { ApprovedWhileWorking } from '@/lib/agent/approved-meanwhile';
 import { needsExpert, packageMarkdown, recordDocuments } from '@/lib/agent/expert';
 import { creditStop, isOutOfCredits } from '@/lib/agent/credit-stop';
 import { findingAsQuestion, MAX_FINDINGS_SCREENED, planFromScreen, shouldScreen, type ScreenPlan } from '@/lib/agent/question-screen';
@@ -82,7 +83,7 @@ import { approverFor } from '@/lib/workflow/pending-decisions';
 import { createTask, listTasks } from '@/lib/supabase/tasks';
 import { hasSameTask, taskWords } from '@/lib/workflow/task-reconcile';
 import { describeLengthTarget, wholeLengthTarget } from '@/lib/workflow/measurable';
-import { latestObjectiveAssessment } from '@/lib/workflow/objective';
+import { latestObjectiveAssessment, stillMet } from '@/lib/workflow/objective';
 import { auditStop, describeAudit, proposedDefault, touchesObjective } from '@/lib/agent/stop-audit';
 import { recordRoutineDefault } from '@/lib/supabase/facts';
 import { MAX_RETURNS, allowedActions, unplannedMove, answeredReturn, returnsForAnswer, reconsiderNote, returnTargets, runAttemptsFor, stageHasCurrentDraft, draftPredatesInputs, lastBriefChangeAt, toolsFor, polishSinceDirection, polishCapped, POLISH_WHEN_READY, isSetupStage, unsavedDerivation, saveInsteadOfRepeating, moveOnInsteadOfRejudging, withoutEndlessPolish, withoutSettledRuns, withoutOverride, DEFAULT_BUDGET_STEPS, MAX_MODEL_CALLS_PER_CHAIN, fitsBudget, noChange, plannedBeforeLatestChange, preempt, shouldPause, stateFingerprint, stepCost, levelFor } from '@/lib/agent/policy';
@@ -596,7 +597,7 @@ export function useGoLoop(opts: Options) {
         interpret: interpret
           ? { sandboxRunId: interpret.sandboxRunId, code: interpret.code, stdout: interpret.stdout, stderr: interpret.stderr, exitCode: interpret.exitCode }
           : undefined,
-        appendStageVersion: o.appendStageVersion, recordStageEvaluation: o.recordStageEvaluation,
+        appendStageVersion: o.appendStageVersion, approvalsNow: () => latest.current.project, recordStageEvaluation: o.recordStageEvaluation,
         setStageSummary: o.setStageSummary, setStageFigures: o.setStageFigures, afterStageEvent: o.reloadEvents,
         loadEvents: async () => (o.loadEvents ? o.loadEvents() : latest.current.events), commitCriterion: o.commitCriterion, reopenApprovals: o.reopenApprovals, signal,
         facts, latestEvaluation: o.latestEvaluation, refresh: o.onRefresh, onProgress: setProgress,
@@ -635,7 +636,10 @@ export function useGoLoop(opts: Options) {
         // A write the database refused because the run is over is not a failed
         // move to plan around: three refused approvals were retried (18 Nov).
         if (isRunEnded(e) || isStepClash(e)) throw new RunGone(isStepClash(e), e);
-        outcome = isOutOfCredits(e) ? creditStop((e as Error).message) : {
+        // The user approved the version while it was being written over (L-465): nothing saved, not a failed repair.
+        outcome = e instanceof ApprovedWhileWorking
+          ? { status: 'failed', label: null, toolsUsed: [], changes: {}, output: e.message, setAside: e.short }
+          : isOutOfCredits(e) ? creditStop((e as Error).message) : {
           status: 'failed', label: null, toolsUsed: [], changes: {},
           // A refused revision tells the next plan what a retry must do; a
           // second failure in a row stops the run (MAX_CONSECUTIVE_FAILURES).
@@ -2011,8 +2015,11 @@ export function useGoLoop(opts: Options) {
       const left = live ? live.budget_steps - stepsRef.current.length : 0;
       if (live && !live.ended_at && live.policy === chosen && (live.status === 'blocked' || live.status === 'awaiting_decision') && left < 4 && !pendingStepId) {
         try {
-          await updateAgentRun(live.id, { status: 'budget_exhausted', stop_reason: 'Window closed to update affected work.', needs: null });
-          commitRun({ ...live, status: 'budget_exhausted', needs: null });
+          // Ended, as every finished run is (L-464): a run left "budget_exhausted" with no end time stopped every
+          // copy of the project (a client's Maple Reading Room copy, 6 Dec: "The copy could not be made.").
+          const endedAt = new Date().toISOString();
+          await updateAgentRun(live.id, { status: 'budget_exhausted', stop_reason: 'Window closed to update affected work.', needs: null, ended_at: endedAt });
+          commitRun({ ...live, status: 'budget_exhausted', needs: null, ended_at: endedAt });
           await continueRun();
           return;
         } catch (e) {
@@ -2657,6 +2664,8 @@ export function useGoLoop(opts: Options) {
   // cleared and the run says so, with Resume beside it.
   const need = run?.needs ?? null;
   const liveRunId = run && !run.ended_at ? run.id : null;
+  // Go's own start, for a request cleared on the stage as the last thing anywhere (L-462).
+  const goRef = useRef<(() => Promise<void>) | null>(null);
   useEffect(() => {
     if (!need || !liveRunId || pendingStepId || phase === 'thinking' || phase === 'performing' || phase === 'watching') return;
     let cancelled = false;
@@ -2664,9 +2673,10 @@ export function useGoLoop(opts: Options) {
       const o = latest.current;
       if (!o.stage) return;
       try {
+        const events = o.loadEvents ? await o.loadEvents() : o.events;
         const facts = await readStageFacts({
           project: o.project, template: o.template, stage: o.stage, bundles: o.bundles,
-          events: o.loadEvents ? await o.loadEvents() : o.events, latestEvaluation: o.latestEvaluation,
+          events, latestEvaluation: o.latestEvaluation,
         });
         const current = runRef.current;
         if (cancelled || abortRef.current || !current || current.id !== liveRunId || current.needs !== need) return;
@@ -2685,11 +2695,30 @@ export function useGoLoop(opts: Options) {
           askedStageMissing,
         });
         if (holds) return;
+        // What the user did may have been the last thing anywhere (L-462, a client's Maple Reading Room, 6 Dec:
+        // "four done and Go is waiting" after the last approval was given on the stage itself).
+        const last = !askedStageMissing
+          && o.template.stages.every((s) => isDone(o.state.stages[s.id]?.status) || o.state.stages[s.id]?.status === 'skipped')
+          && outstandingWork(o.template, o.state, context, { approvalsOnEarlier: approvalsOnEarlierVersion(o.project, o.template, o.bundles) }).length === 0;
+        const doc = last ? deliverableDocument(o.template, o.bundles) : null;
+        const next = afterCleared({
+          last,
+          objectiveStands: Boolean(doc?.stage && doc.version && stillMet(events, o.project.facts ?? [], { stageId: doc.stage.id, versionId: doc.version.id })),
+          autonomous: current.policy === 'autonomous',
+          movedOn: Boolean(need.onStage && need.onStage !== o.state.current_stage_id),
+        });
+        if (cancelled || runRef.current?.id !== current.id) return;
+        if (next.kind === 'finish') {
+          await setRunStatus('completed', next.note);
+          return;
+        }
         const note = askedStageMissing && need.kind === 'tick_criterion'
           ? needAskedStage(askedStageMissing)
-          : need.onStage && need.onStage !== o.state.current_stage_id ? NEED_MOVED_ON : NEED_CLEARED;
+          : next.kind === 'note' ? next.note : NEED_CLEARED;
         await updateAgentRun(current.id, { needs: null, stop_reason: note });
         if (runRef.current?.id === current.id) commitRun({ ...runRef.current, needs: null, stop_reason: note });
+        // As "Approve and resume" on the card would have: Go checks the objective and finishes.
+        if (next.kind === 'resume') void goRef.current?.();
       } catch {
         // Could not read: leave the request as it stands; the next change retries.
       }
@@ -2698,7 +2727,7 @@ export function useGoLoop(opts: Options) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [need, liveRunId, pendingStepId, phase, opts.state, opts.bundles, opts.context, opts.project.objective, opts.project.facts, opts.latestEvaluation, commitRun]);
+  }, [need, liveRunId, pendingStepId, phase, opts.state, opts.bundles, opts.context, opts.project.objective, opts.project.facts, opts.latestEvaluation, commitRun, setRunStatus]);
 
   /**
    * Close an outdated proposal and ask the planner again about the stage as it
@@ -2728,6 +2757,7 @@ export function useGoLoop(opts: Options) {
     await go();
   }, [go]);
 
+  goRef.current = go;
   return {
     progress,
     calls: calls === null ? null : { used: calls, cap: MAX_MODEL_CALLS_PER_CHAIN },

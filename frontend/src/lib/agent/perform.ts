@@ -79,6 +79,7 @@ import { createTask, listTasks } from '@/lib/supabase/tasks';
 import { retireMovedPastTasks } from './retire-tasks';
 import { changeBetween, checkBorn, hasSameTask, stageHeads, taskKey, taskWords } from '@/lib/workflow/task-reconcile';
 import { describeWorkingText, strayWorkingText, WorkingTextInSave } from '@/lib/workflow/working-text';
+import { ApprovedWhileWorking, approvedMeanwhile } from './approved-meanwhile';
 import { arithmeticSlips } from '@/lib/workflow/arithmetic';
 import { attachedDocuments, currentFacts, supersededFactValues } from '@/lib/workflow/facts';
 import { acceptedRowsBefore, checkedVersion, type DeliverableCheckRecord, describeCheck, issuesFrom, lengthRows, markWrittenBefore, MAX_CHECK_ROUNDS, noAccessClaim, noteQuotesNotInText, outcomeTablesBefore, roundsUsed } from './deliverable-check';
@@ -168,6 +169,8 @@ export interface PerformContext {
   /** Live progress for a long step ("2 of 5 sections written"). */
   onProgress?: (text: string) => void;
   appendStageVersion?: (stageId: string, name: string, version: NewVersion, evaluation?: undefined, options?: { keepRecommendations?: readonly string[]; writtenFor?: string; keepLaterStages?: boolean }) => Promise<unknown>;
+  /** The project's approvals as the page holds them now, read again just before Go saves a version (L-465). */
+  approvalsNow?: () => Partial<Pick<Project, 'manual_checks' | 'manual_check_versions'>>;
   recordStageEvaluation?: (stageId: string, versionId: string, evaluation: NewEvaluation) => Promise<Evaluation>;
   setStageSummary?: (stageId: string, summary: string) => Promise<void>;
   setStageFigures?: (stageId: string, figures: StageFigures) => Promise<void>;
@@ -816,6 +819,27 @@ async function searchLiterature(ctx: PerformContext, key: string, wanted: string
 const withAnswer = (instruction: string, answer?: string) =>
   answer ? `${instruction}\nThe user was asked which takes priority and answered: "${answer}". Follow that.` : instruction;
 
+/**
+ * Go never saves over a version the user approved while the step was under way (7 Dec, L-465): the save is
+ * refused just before it is made, and the approved version stands.
+ */
+function leavingApprovalsAlone(ctx: PerformContext): PerformContext {
+  const append = ctx.appendStageVersion;
+  const now = ctx.approvalsNow;
+  if (!append || !now) return ctx;
+  return {
+    ...ctx,
+    appendStageVersion: (stageId, name, version, evaluation, options) => {
+      const stage = ctx.template.stages.find((st) => st.id === stageId);
+      const head = ctx.bundles[stageId]?.versions.at(-1);
+      if (stage && head && version.source_operation?.startsWith('agent_') && approvedMeanwhile(stage, head.id, ctx.project, now())) {
+        throw new ApprovedWhileWorking(name, head.version_number);
+      }
+      return append(stageId, name, version, evaluation, options);
+    },
+  };
+}
+
 /** Go never saves a version holding the model's own working: the step fails and the current version stands. */
 function refusingWorkingText(ctx: PerformContext): PerformContext {
   const append = ctx.appendStageVersion;
@@ -900,7 +924,7 @@ export async function reopenIfFactsMovedOn(ctx: PerformContext, out: StepOutcome
 }
 
 async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
-  const ctx = refusingWorkingText(carryingApprovedCopies(raw));
+  const ctx = refusingWorkingText(carryingApprovedCopies(leavingApprovalsAlone(raw)));
   const key = ctx.step.action_key;
   const params = ctx.step.params ?? {};
   // The stage's own mode (13 Oct): Critique is worked as Cold Critic unless the user keeps theirs.

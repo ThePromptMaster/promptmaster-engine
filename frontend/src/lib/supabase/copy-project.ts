@@ -1,4 +1,5 @@
 import { createClient } from './client';
+import { dbError } from './errors';
 
 /**
  * Make a copy of a project and keep the original (31 Oct: "should it be more
@@ -26,8 +27,10 @@ export interface ProjectCopy {
 
 export async function copyProject(projectId: string): Promise<ProjectCopy> {
   const supabase = createClient();
-  const { data, error } = await supabase.rpc('copy_project', { src: projectId });
-  if (error) throw error;
+  const { data, error, status } = await supabase.rpc('copy_project', { src: projectId });
+  // As an Error that says why (L-464): postgrest's plain object was dropped by the page, which read only
+  // "The copy could not be made." over the database's reason.
+  if (error) throw dbError(error, status);
   const result = (data ?? {}) as { project_id?: string; objects?: CopyObject[] };
   if (!result.project_id) throw new Error('The copy could not be made.');
   const missing: string[] = [];

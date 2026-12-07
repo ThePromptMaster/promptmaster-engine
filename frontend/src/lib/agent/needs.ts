@@ -250,6 +250,30 @@ export const NEED_CLEARED = 'Ready to carry on — press Resume.';
  * was simply untrue (production pass, 2026-10-01).
  */
 export const NEED_MOVED_ON = 'The project has moved past that stage — press Resume to carry on from here.';
+/**
+ * …and when what the user did was the last thing anywhere (L-462, a client's Maple Reading Room, 6 Dec: "four
+ * done and Go is waiting" after the last approval was given on the stage). With the objective's check standing
+ * on the delivered version, the run ends here as finished.
+ */
+export const NEED_ALL_DONE = 'Objective met: every stage is done and approved, and nothing is waiting on you.';
+/** …and with that check out of date, under a policy where Go asks before each move: only Go's check is left. */
+export const NEED_ONLY_OBJECTIVE = 'Every stage is done and approved. Press Resume and Go checks the objective against the work as it stands.';
+
+/**
+ * What a cleared request leads to (L-462). `last` is that every stage is done or skipped, nothing is outstanding
+ * and no stage the user asked for is missing: then the user is not waited on at all.
+ */
+export function afterCleared(input: { last: boolean; objectiveStands: boolean; autonomous: boolean; movedOn: boolean }):
+  | { kind: 'finish'; note: string }
+  | { kind: 'resume' }
+  | { kind: 'note'; note: string } {
+  if (input.last && input.objectiveStands) return { kind: 'finish', note: NEED_ALL_DONE };
+  // What "Approve and resume" on the card does: the approval was given on the stage instead.
+  if (input.last && input.autonomous) return { kind: 'resume' };
+  if (input.last) return { kind: 'note', note: NEED_ONLY_OBJECTIVE };
+  return { kind: 'note', note: input.movedOn ? NEED_MOVED_ON : NEED_CLEARED };
+}
+
 /** …and when a stage the user asked for is not in the workflow yet (L-401): the approval waits for it. */
 export const needAskedStage = (title: string) => `You asked for a "${title}" stage, which the workflow does not have yet — press Resume and Go adds it before asking for this approval.`;
 
@@ -269,9 +293,9 @@ export function waitingOnTable(need: NeedsUser | null | undefined, stageId: stri
   return Boolean(need && needIsDecidedOnStage(need) && 'stageId' in need && need.stageId === stageId);
 }
 
-/** Whether a stop reason is one of the two "nothing is asked of you now" notes. */
+/** Whether a stop reason is one of the "nothing is asked of you now" notes. */
 export function isClearedNote(reason: string | null | undefined): boolean {
-  return reason === NEED_CLEARED || reason === NEED_MOVED_ON;
+  return reason === NEED_CLEARED || reason === NEED_MOVED_ON || reason === NEED_ONLY_OBJECTIVE;
 }
 
 /**

@@ -15,6 +15,14 @@ describe('making a copy of a project', () => {
     from.mockClear();
   });
 
+  // L-464, a client's Maple Reading Room copy (6 Dec): the page read only "The copy could not be made."
+  it('a refused copy says why: the database\'s reason reaches the page as an Error', async () => {
+    rpc.mockResolvedValue({ data: null, status: 400, error: { message: 'agent run 239b947b has ended (budget_exhausted); start a new run', code: '23514' } });
+    const e = await copyProject('old').catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(Error);
+    expect((e as Error).message).toBe('agent run 239b947b has ended (budget_exhausted); start a new run');
+  });
+
   it('asks the database for the copy, then copies the stored files it names', async () => {
     rpc.mockResolvedValue({
       data: { project_id: 'new', objects: [{ bucket: 'project-files', from: 'u/old/f-a.csv', to: 'u/new/f-a.csv' }] },

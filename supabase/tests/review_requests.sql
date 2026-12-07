@@ -35,6 +35,24 @@ begin
   update public.projects set manual_checks = jsonb_build_object('committee.approved', true),
                              manual_check_versions = jsonb_build_object('committee.approved', v1::text) where id = proj;
 
+  -- 0. A reviewer's decision is an approval: it is asked only of a checked version (7 Dec, L-460).
+  perform set_config('request.jwt.claims', json_build_object('sub', owner_id, 'role', 'authenticated')::text, true);
+  failed := false;
+  begin
+    insert into public.review_requests (project_id, user_id, stage_id, version_id, criterion_id, ask, reviewer_name, snapshot, token)
+      values (proj, owner_id, 'committee', v3, 'committee.approved', 'decide', 'Dana Lee', '{}', repeat('q', 43));
+  exception when check_violation then
+    failed := true;
+    if sqlerrm not like '%a check of v3:%' then raise exception 'the refusal should name v3, got %', sqlerrm; end if;
+  end;
+  if not failed then raise exception 'a decision was asked of an unchecked version'; end if;
+  -- A comment is asked of it as before.
+  insert into public.review_requests (project_id, user_id, stage_id, version_id, ask, reviewer_name, snapshot, token)
+    values (proj, owner_id, 'committee', v3, 'comment', 'Dana Lee', '{}', repeat('c', 43));
+  -- v3 is checked: the decision is asked.
+  insert into public.evaluations (user_id, project_id, version_id, alignment_score, alignment_explanation, drift_score, drift_explanation, clarity_score, clarity_explanation)
+    values (owner_id, proj, v3, 'High', 'Matches the objective.', 'Low', 'On topic.', 'High', 'Clear.');
+
   -- 1. The owner sends v3; what the client claims as content is replaced by the version's own text.
   perform set_config('request.jwt.claims', json_build_object('sub', owner_id, 'role', 'authenticated')::text, true);
   insert into public.review_requests (project_id, user_id, stage_id, version_id, criterion_id, ask, reviewer_name, snapshot, token)
