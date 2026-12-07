@@ -339,6 +339,12 @@ async function countSectionCost(ctx: PerformContext, artifactId: string, section
   }
 }
 
+/** The project with this stage's approvals said against `current`, the version being read (L-475). */
+export function approvalsAt<P extends Pick<Project, 'approvals'>>(project: P, stage: Pick<StageDefinition, 'label'>, current: number): P {
+  if (!project.approvals?.some((a) => a.stage === stage.label && a.current !== current)) return project;
+  return { ...project, approvals: project.approvals.map((a) => (a.stage === stage.label ? { ...a, current } : a)) };
+}
+
 /**
  * A stage's version checked and the check saved on it: the one check Go runs, whether asked for
  * (`evaluate`) or after a repair (L-407: a repaired stage was marked complete 17 s before its check,
@@ -351,7 +357,13 @@ async function checkVersion(
   version: { id: string; content: string; version_number: number }
 ): Promise<{ res: Awaited<ReturnType<typeof api.evaluateStageArtifact>>; says: string | null }> {
   if (!ctx.recordStageEvaluation) throw new Error('This view cannot save evaluations.');
-  const request = evaluationRequest(ctx.project, ctx.template, ctx.state, (await readManuscript(ctx, stage)) ?? ctx.bundles, stage, version.content, ctx.approvedOutline);
+  // The version checked is the stage's current one, though the page's stages may not hold it yet: a repair
+  // checks what it has just saved. Its approvals are said against it, so one given on an earlier version reads
+  // as such (L-475, 7 Dec hand pass, a client's Alder copy: Final v7 was checked as if v6 were current, the claim
+  // check read "Final release packet v6: approved by the user" as covering v7, called v7's "Approval pending."
+  // unsupported, and Go wrote approval by part into v8).
+  const project = approvalsAt(ctx.project, stage, version.version_number);
+  const request = evaluationRequest(project, ctx.template, ctx.state, (await readManuscript(ctx, stage)) ?? ctx.bundles, stage, version.content, ctx.approvedOutline);
   const res = withoutHandCounts(await api.evaluateStageArtifact(request, ctx.signal), request.measured ?? []);
   const record = evaluationRecord(res, ctx.project.model, 'manual', [
     ...figureFindings(version.content, figureSources(ctx.project, ctx.bundles, stage.id)),
@@ -361,7 +373,7 @@ async function checkVersion(
     // A decision this record still waits on, stated as made (28 Nov, Northline; L-346).
     ...(rendererHoldsItems(stage.renderer) ? [] : decisionClaimFindings(version.content, pendingOn(ctx.project, stage.label), [ctx.project.objective, ctx.project.constraints].filter(Boolean).join('\n'))),
     // 18 Oct (Summit): a conclusion the corrected facts no longer support is a finding, not a pass.
-    ...(rendererHoldsItems(stage.renderer) ? [] : await writtenClaimFindings(ctx.project, stage.label, version.content, ctx.signal)),
+    ...(rendererHoldsItems(stage.renderer) ? [] : await writtenClaimFindings(project, stage.label, version.content, ctx.signal)),
   ]);
   await ctx.recordStageEvaluation(stage.id, version.id, record);
   const says = sharedCheckVerdict({ version_id: version.id, completeness_status: record.completeness_status, completeness_reason: record.completeness_reason, needs_realignment: record.alignment_score === 'Low' || record.drift_score === 'High' }, version.id, stage);
