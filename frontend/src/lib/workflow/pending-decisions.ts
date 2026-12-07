@@ -33,6 +33,11 @@ export interface PendingDecision {
   declined_on?: number;
   declined_by?: string;
   declined_note?: string;
+  /**
+   * A routine approval, not a reserved one (L-467): 'user' under "Ask me", where it is the user's to give;
+   * 'go' under "Handle them for me", where Go gives it. Only `routineAwaiting` sets it.
+   */
+  routine?: 'user' | 'go';
 }
 
 /** Bodies and roles that decide: the noun that ends an approver's name. */
@@ -93,6 +98,37 @@ export function decisionsPending(
         current: head?.version_number ?? 0,
         ...(no ? { declined_on: no.versionNumber, declined_by: no.by.slice(0, 120), declined_note: no.note.slice(0, 400) } : {}),
       });
+    }
+  }
+  return out.slice(0, 20);
+}
+
+/**
+ * Routine approvals not given on their stage's current version (7 Dec, L-467). A client's Alder Park copy:
+ * Final release packet approved on v4 while Draft release packet v3's routine approval was still to be given,
+ * and the packet said only "Approved on v4", so nothing told a reader the draft it rests on was unapproved.
+ *
+ * For the handoff's "Still awaiting on other stages" line only. A writer's NOT YET DECIDED list stays the
+ * reserved approvals (`decisionsPending`): a routine approval is not a decision a record states.
+ */
+export function routineAwaiting(
+  project: Pick<Project, 'manual_checks' | 'manual_check_versions' | 'routine_decisions'>,
+  template: Pick<WorkflowTemplate, 'stages'>,
+  bundles: Record<string, StageArtifactBundle> | null | undefined
+): PendingDecision[] {
+  const ticked = project.manual_checks ?? {};
+  const given = project.manual_check_versions ?? {};
+  const whose = project.routine_decisions === 'handle' ? 'go' : 'user';
+  const out: PendingDecision[] = [];
+  for (const stage of template.stages) {
+    const versions = bundles?.[stage.id]?.versions ?? [];
+    const head = versions.at(-1);
+    if (!head) continue;
+    for (const c of stage.exit_criteria) {
+      if (c.check !== 'manual' || c.authority === 'reserved') continue;
+      const on = versions.find((v) => v.id === given[c.id]);
+      if (ticked[c.id] && on && (on.id === head.id || on.content === head.content)) continue;
+      out.push({ stage: stage.label, approval: c.label.slice(0, 400), approver: '', given_on: on?.version_number ?? 0, current: head.version_number, routine: whose });
     }
   }
   return out.slice(0, 20);

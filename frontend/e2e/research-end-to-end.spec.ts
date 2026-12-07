@@ -53,7 +53,7 @@ test('Research, start to finish: prefilled runs, Go derives and drafts the repor
   await card.getByRole('button', { name: /pprove the outline/ }).click();
   await expect(prompt).toContainText('Draft the sections', { timeout: 30_000 });
   await prompt.getByRole('button', { name: 'Approve' }).click();
-  await expect(page.getByText(/(\d+) of \1 sections written/)).toBeVisible({ timeout: 180_000 });
+  await expect(page.getByText(/^(\d+) of \1 sections written$/)).toBeVisible({ timeout: 180_000 });
   await page.screenshot({ path: test.info().outputPath('01-report-drafted-by-go.png'), fullPage: true });
 
   // The run has done what it was for; the rest is the user's walk to the end.
