@@ -365,11 +365,14 @@ describe('Carry forward goes out with the work (3 Oct, Research run)', () => {
     expect(carriedForward(withFinalReview(rows))).toEqual([{ item: 'Primary-cause attribution', reason: 'No driver-level cost data.' }]);
   });
 
-  it('closes the exported document with them; nothing is added when none were carried', () => {
-    const doc = toManuscriptMarkdown(withFinalReview(rows));
-    expect(doc).toMatch(/Acacia leaves, mostly\.\n\n## Open issues carried forward\n\n- Primary-cause attribution — No driver-level cost data\.\n$/);
-    expect(doc).not.toContain('Mix shift');
-    expect(toManuscriptMarkdown(withFinalReview([rows[1]]))).not.toContain('carried forward');
+  // L-477 (the client's Amber Compass, 6 Dec): Word is "the book alone", and it ended with the open issues.
+  // They close the Markdown record instead; the book alone is the book.
+  it('closes the Markdown record with them, never the document alone; nothing is added when none were carried', () => {
+    const md = toMarkdown(withFinalReview(rows));
+    expect(md).toMatch(/## Open issues carried forward\n\n- Primary-cause attribution — No driver-level cost data\.\n$/);
+    expect(md).not.toMatch(/Mix shift — No SKU data/);
+    expect(toManuscriptMarkdown(withFinalReview(rows))).not.toContain('carried forward');
+    expect(toMarkdown(withFinalReview([rows[1]]))).not.toContain('Open issues carried forward');
   });
 });
 
