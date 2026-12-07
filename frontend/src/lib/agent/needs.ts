@@ -15,7 +15,7 @@ import type { FixToCarry } from './manuscript-fixes';
 import { isLargeJob } from '@/components/workflow/large-job-warning';
 import type { AgentStep, ExecutionPolicy } from '@/types/agent';
 import type { ExitCriterion, StageDefinition, StageEvaluation, WorkflowState, WorkflowTemplate } from '@/lib/workflow/types';
-import { isDone } from '@/lib/workflow/types';
+import { isDone, type StageStatus } from '@/lib/workflow/types';
 import { asksForDecision } from '@/lib/workflow/decision-options';
 import type { RoutineDecisions } from '@/types/project';
 import { USER_ANSWER_STEP } from './actions';
@@ -1790,4 +1790,35 @@ function describeObjectiveCheck(
       return { message: t('need.workOpen', { stage, list }), action: options[0].label, options };
     }
   }
+}
+
+/**
+ * What a press of Go's approval card records (7 Dec production pass, L-460). A card that said what the check of
+ * the version found, and that approving accepts it as it stands (`checkFound`), was pressed on purpose: the
+ * approval is given over the check, with the finding as its reason. Asked with no word of the findings, the
+ * tick holds on the stage as the box does, with Fix it first / Approve anyway.
+ */
+export function cardApproval(need: Extract<NeedsUser, { kind: 'tick_criterion' }>, note?: string): { reason?: string; overCheck: boolean } {
+  const found = need.checkFound;
+  if (!found) return { reason: note, overCheck: false };
+  const problems = found.count === 1 ? '1 problem' : `${found.count} problems`;
+  return { reason: (note ?? `Approved as it stands; its check found ${problems}: ${found.finding}`).slice(0, 300), overCheck: true };
+}
+
+/**
+ * Every stage finished, counting one whose criteria the user has just met (7 Dec production pass, L-462): the
+ * approval of Final handoff v13 cleared Go's need at 01:38:30, and the stage was marked complete a second later,
+ * so a check of statuses alone read the last stage as open and wrote "Ready to carry on — press Resume." again.
+ * A stage not started, reopened or marked stuck is never counted by its criteria.
+ */
+export function everyStageFinished(
+  stageIds: readonly string[],
+  status: (stageId: string) => StageStatus | undefined,
+  allMet: (stageId: string) => boolean
+): boolean {
+  return stageIds.every((id) => {
+    const st = status(id);
+    if (isDone(st) || st === 'skipped') return true;
+    return st !== undefined && st !== 'not_started' && st !== 'stale' && st !== 'blocked' && allMet(id);
+  });
 }

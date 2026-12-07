@@ -146,6 +146,28 @@ describe('loadProject', () => {
     expect(useProjectStore.getState().evaluations.v3).toBeUndefined();
   });
 
+  it('loads the check of the version a standing approval was given on, not only the heads (7 Dec, L-461)', async () => {
+    // A copy of a pickup handoff: "approved v6" read "without a check" though v6 was checked 42 s before it,
+    // because only v11, the head, had its check loaded.
+    const handoff = { ...ARTIFACT, id: 'a2', stage_id: 'final_handoff', current_version_id: 'v11', version_count: 2 };
+    const v6 = { ...V1, id: 'v6', artifact_id: 'a2', version_number: 6 };
+    const v11 = { ...V1, id: 'v11', artifact_id: 'a2', version_number: 11 };
+    const checks: Record<string, unknown> = { v6: { id: 'e6', version_id: 'v6', alignment_score: 'High' }, v11: { id: 'e11', version_id: 'v11', alignment_score: 'High' } };
+    getProject.mockResolvedValue({ ...project(), manual_checks: { 'final_handoff.decision': true, 'other.approved': false }, manual_check_versions: { 'final_handoff.decision': 'v6', 'other.approved': 'v1' } });
+    listArtifacts.mockResolvedValue([ARTIFACT, handoff]);
+    listVersions.mockImplementation(async (id: string) => (id === 'a2' ? [v6, v11] : [V1]));
+    getEvaluation.mockImplementation(async (id: string) => checks[id] ?? null);
+    recentEvaluationsOf.mockResolvedValue([]);
+    listWorkflowEvents.mockResolvedValue([]);
+    listRecommendations.mockResolvedValue([]);
+    listTasks.mockResolvedValue([]);
+    await useProjectStore.getState().loadProject('p1');
+    expect(useProjectStore.getState().evaluations.v6).toMatchObject({ id: 'e6' });
+    expect(useProjectStore.getState().evaluations.v11).toMatchObject({ id: 'e11' });
+    // An approval since taken back is not read.
+    expect(getEvaluation.mock.calls.filter(([id]) => id === 'v1')).toHaveLength(1);
+  });
+
   it('reports a missing project instead of hanging in loading', async () => {
     getProject.mockResolvedValue(null);
     await useProjectStore.getState().loadProject('nope');
