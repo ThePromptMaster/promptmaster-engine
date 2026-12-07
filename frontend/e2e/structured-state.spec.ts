@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { createProject, criterion, pressTransition, serviceSelect, stageArtifact } from './helpers';
+import { createProject, criterion, pressTransition, serviceSelect, stageArtifact, approve } from './helpers';
 
 /**
  * 1 Oct, items 3, 12 and 18 — what PromptMaster already knows reaches the
@@ -208,7 +208,7 @@ test('once the stage has its works, Go looks up what is listed instead of search
   await expect(stageArtifact(page)).toContainText('Mock work 1', { timeout: 30_000 });
   // Agreed up front: once the works are found, the gap statement would be the
   // only item left, and Go would stop for it (4 Oct) before a second lookup.
-  await criterion(page, 'I agree this says what is not yet known, and that this work addresses it').getByRole('checkbox').check();
+  await approve(criterion(page, 'I agree this says what is not yet known, and that this work addresses it').getByRole('checkbox'));
 
   const panel = page.getByRole('region', { name: 'Go mode', exact: true });
   await panel.getByRole('button', { name: 'Set up Go' }).click();

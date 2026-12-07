@@ -77,7 +77,12 @@ export function recordStatus(
    * approval Go stopped to ask about and the user gave is the user's (5 Dec, hand pass on Willow Room: the export
    * said "approved by Go" of an approval given on Go's card).
    */
-  byUser: ReadonlySet<string> = new Set()
+  byUser: ReadonlySet<string> = new Set(),
+  /**
+   * The user's standing approvals given without a passing check of their version, by criterion
+   * (`approvalCheckNotes`, L-461; a client's Maple fixture, 6 Dec: "Written v6 · checked v5 · approved v6").
+   */
+  checkNotes: Readonly<Record<string, 'over_check' | 'unchecked'>> = {}
 ): RecordStatus {
   const base = recordStatusOnly(stage, versions, project, declines, byUser);
   if (latest && base.current && latest > base.current) {
@@ -99,6 +104,10 @@ export function recordStatus(
   const head = versions.at(-1);
   const wordingByGo = sends && routine.length && head && routine.every((c) => project.manual_checks?.[c.id] && versions.find((v) => v.id === project.manual_check_versions?.[c.id])?.content === head.content);
   if (wordingByGo) approval = `wording approved by Go (routine) · ${approval}`;
+  // An approval without a passing check of its version says so, wherever the record is read (L-461).
+  const noted = mine.map((c) => checkNotes[c.id]).filter(Boolean);
+  if (approval && noted.includes('unchecked')) approval = `${approval} · given without a check`;
+  else if (approval && noted.includes('over_check')) approval = `${approval} · given over its check`;
   if (stale) approval = `${approval ? `${approval} · ` : ''}Outdated: ${typeof stale === 'string' && stale.trim() ? stale.trim().replace(/\.$/, '') : 'something it used has changed'}`;
   const here = base.current ? `v${base.current} current` : 'not written yet';
   return { ...base, approval, line: [here, approval].filter(Boolean).join(' · '), ...(stale ? { stale: true } : {}) };

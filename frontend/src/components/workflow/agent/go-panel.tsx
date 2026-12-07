@@ -40,8 +40,11 @@ import type { ApprovalBlock } from '@/lib/workflow/approval-on-screen';
 export interface NeedsActions {
   approveOutline: (stageId: string) => Promise<void>;
   unblock: () => Promise<void>;
-  /** `onStageId`: the stage the approval belongs to, when it is not the one on the page. */
-  tick: (criterionId: string, reason?: string, onStageId?: string) => Promise<void>;
+  /**
+   * `onStageId`: the stage the approval belongs to, when it is not the one on the page. False when nothing was
+   * recorded: refused, or held by the check of its version (L-460), so Go is not resumed past it.
+   */
+  tick: (criterionId: string, reason?: string, onStageId?: string) => Promise<boolean | void>;
   /**
    * Give a reserved approval by choosing (12 Nov): the tick on that stage, the
    * choice recorded as a fact, and the stage reopened for the decision to be
@@ -298,7 +301,7 @@ export function GoPanel({
           return;
         }
         if (option === 'approve_anyway' && need.checkIncomplete) {
-          await needsActions?.tick(need.criterionId, `Approved over the check, which said ${need.checkIncomplete}.`, need.stageId);
+          if ((await needsActions?.tick(need.criterionId, `Approved over the check, which said ${need.checkIncomplete}.`, need.stageId)) === false) return;
           await resumeUnlessMoreWaits({ criterionIds: [need.criterionId] }, `“${need.label}”`, () => go.go());
           return;
         }
@@ -313,7 +316,7 @@ export function GoPanel({
           await resumeUnlessMoreWaits({ rowIds: [row.id] }, `${row.id} ${option === 'accept_row' ? 'accepted' : 'rejected'}`, () => go.go());
           return;
         }
-        await needsActions?.tick(need.criterionId, note, need.stageId);
+        if ((await needsActions?.tick(need.criterionId, note, need.stageId)) === false) return;
         await resumeUnlessMoreWaits({ criterionIds: [need.criterionId] }, `“${need.label}”`, () => go.go());
         return;
       case 'skip_stage':
@@ -647,7 +650,7 @@ export function GoPanel({
               onTick={
                 needsActions
                   ? async (a) => {
-                      await needsActions.tick(a.id);
+                      if ((await needsActions.tick(a.id)) === false) return;
                       // Every approval the question named, each ticked here: one answer for them all (17 Nov).
                       const here = tickedHere.current.runId === (go.run?.id ?? null) ? tickedHere.current : { runId: go.run?.id ?? null, ids: new Set<string>(), labels: [] };
                       here.ids.add(a.id);

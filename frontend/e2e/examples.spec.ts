@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { API_URL } from './env';
-import { servicePatch, serviceSelect, transitionBar } from './helpers';
+import { servicePatch, serviceSelect, transitionBar, approve } from './helpers';
 
 /**
  * The curated examples (the client's call, 4 Nov): a visitor with no account can
@@ -67,7 +67,7 @@ test('an example from a signed-out visit: nothing is spent until a press says so
   expect(prepared).toEqual([{ source_operation: 'example_prewritten', model: '' }]);
 
   // Moving on writes nothing and asks no model: the next stage waits for a press.
-  await page.getByRole('checkbox', { name: 'I approve this brief' }).check();
+  await approve(page.getByRole('checkbox', { name: 'I approve this brief' }));
   const bar = transitionBar(page);
   await bar.getByRole('button', { name: /^Continue to/ }).click();
   await expect(page.getByRole('heading', { name: 'Financial analysis' })).toBeVisible();
@@ -128,7 +128,7 @@ test('meeting briefing: from the card to the briefing stage, nothing spent befor
   await expect(page.getByRole('heading', { name: 'The meeting' })).toBeVisible();
   expect(calls).toEqual([]);
 
-  await page.getByRole('checkbox', { name: 'I approve this as what the meeting is for' }).check();
+  await approve(page.getByRole('checkbox', { name: 'I approve this as what the meeting is for' }));
   await transitionBar(page).getByRole('button', { name: /^Continue to/ }).click();
   await expect(page.getByRole('heading', { name: 'Briefing' })).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('02-briefing-stage.png'), fullPage: true });
@@ -165,7 +165,7 @@ test('deal screening: the sample batch fills the box, and only Assess runs anyth
   await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/, { timeout: 30_000 });
 
   await expect(page.getByRole('heading', { name: 'Mandate and criteria' })).toBeVisible();
-  await page.getByRole('checkbox', { name: 'I approve these criteria for judging every deal' }).check();
+  await approve(page.getByRole('checkbox', { name: 'I approve these criteria for judging every deal' }));
   await transitionBar(page).getByRole('button', { name: /^Continue to/ }).click();
   await expect(page.getByRole('heading', { name: 'Screen the deals' })).toBeVisible();
 

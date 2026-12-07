@@ -23,7 +23,12 @@ export type ApprovalBlock =
   /** Another stage is on screen. */
   | { kind: 'elsewhere'; stageId: string; current: number }
   /** The stage waits for its recheck after a change: its current text may be out of date. */
-  | { kind: 'stale'; stageId: string; current: number; reason: string };
+  | { kind: 'stale'; stageId: string; current: number; reason: string }
+  /**
+   * A check of the version is running, the page's or Go's (L-460, the client's Maple fixture: "Written v2,
+   * checked v1, Checking Inventory", and the box for v2 was enabled): nothing is approved until it is done.
+   */
+  | { kind: 'checking'; stageId: string; current: number };
 
 /** The stage and version the page shows: `shown` is null when the stage holds nothing yet. */
 export interface OnScreen {
@@ -38,6 +43,8 @@ export interface ApprovalTarget {
   current: number;
   /** Set while the stage waits for a recheck after a change: why, in plain words ("" when none is said). */
   staleReason?: string | null;
+  /** A check of this stage, or a step of Go's that writes or checks its version, is running now (L-460). */
+  checking?: boolean;
 }
 
 export function approvalBlocker(target: ApprovalTarget, screen: OnScreen | null | undefined): ApprovalBlock | null {
@@ -49,6 +56,7 @@ export function approvalBlocker(target: ApprovalTarget, screen: OnScreen | null 
   if (target.staleReason !== undefined && target.staleReason !== null) {
     return { kind: 'stale', stageId: target.stageId, current: target.current, reason: target.staleReason };
   }
+  if (target.checking) return { kind: 'checking', stageId: target.stageId, current: target.current };
   return null;
 }
 
@@ -60,6 +68,7 @@ export function approvalBlockLabel(
 ): string {
   if (block.kind === 'older') return t('cl.openToApprove', { shown: block.shown, n: block.current });
   if (block.kind === 'elsewhere') return t('ap.openStageToApprove', { stage: stageName(block.stageId), n: block.current });
+  if (block.kind === 'checking') return t('ap.checkingNow', { n: block.current });
   return block.reason.trim()
     ? t('ap.awaitingRecheckWhy', { n: block.current, reason: block.reason.trim().replace(/\.$/, '') })
     : t('ap.awaitingRecheck', { n: block.current });

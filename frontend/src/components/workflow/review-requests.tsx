@@ -30,6 +30,7 @@ export function ReviewRequests({
   onCreate,
   onRevoke,
   viewingOlder = null,
+  decideNeedsCheck = null,
 }: {
   /** The stage's current version: what a new request sends. */
   head: { id: string; version_number: number } | null;
@@ -42,6 +43,11 @@ export function ReviewRequests({
   onRevoke: (id: string) => Promise<void>;
   /** An earlier version is on screen (L-410): a review is sent of the current version, once it is open. */
   viewingOlder?: { shown: number; open: () => void } | null;
+  /**
+   * The current version has no passing check, or one is running (L-460): a reviewer's decision is an approval, so
+   * asking for one waits for the check. A comment or a read is asked for as before.
+   */
+  decideNeedsCheck?: { checking: boolean; run: () => void } | null;
 }) {
   const t = useT();
   const locale = useLocale();
@@ -106,7 +112,7 @@ export function ReviewRequests({
             data-review-send
             // Not "v2" in the accessible name: the version pill is found by that name (E2E, 29 Nov).
             aria-label={t('rv.sendAria', { version: head.version_number })}
-            onClick={() => setForm({ ask: approvals.length ? 'decide' : 'comment', criterionId: approvals[0]?.id ?? null, reviewerName: '', reviewerEmail: null, message: '' })}
+            onClick={() => setForm({ ask: approvals.length && !decideNeedsCheck ? 'decide' : 'comment', criterionId: approvals.length && !decideNeedsCheck ? approvals[0].id : null, reviewerName: '', reviewerEmail: null, message: '' })}
             className="ms-auto rounded-lg bg-[var(--surface-container)] px-3 py-1.5 text-label text-[var(--on-surface)]"
           >
             {t('rv.send', { version: head.version_number })}
@@ -172,10 +178,22 @@ export function ReviewRequests({
             <legend>{t('rv.ask')}</legend>
             {approvals.map((a) => (
               <label key={a.id} className="mt-1 flex items-start gap-2 text-[var(--on-surface)]">
-                <input type="radio" name="review-ask" checked={form.ask === 'decide' && form.criterionId === a.id} onChange={() => setForm({ ...form, ask: 'decide', criterionId: a.id })} disabled={busy} className="mt-0.5" />
+                <input type="radio" name="review-ask" checked={form.ask === 'decide' && form.criterionId === a.id} onChange={() => setForm({ ...form, ask: 'decide', criterionId: a.id })} disabled={busy || Boolean(decideNeedsCheck)} className="mt-0.5" />
                 {t('rv.askDecide', { approval: a.label })}
               </label>
             ))}
+            {approvals.length > 0 && decideNeedsCheck && (
+              <p data-review-needs-check className="mt-1 text-label text-[var(--on-surface-variant)]">
+                {t('rv.decideNeedsCheck', { version: head.version_number })}
+                {decideNeedsCheck.checking ? (
+                  <span className="ms-2">{t('ap.checkingNow', { n: head.version_number })}</span>
+                ) : (
+                  <button type="button" onClick={decideNeedsCheck.run} className="ms-2 rounded-lg bg-[var(--surface-container-high)] px-2.5 py-1 text-[var(--pm-primary)]">
+                    {t('rv.checkNow', { version: head.version_number })}
+                  </button>
+                )}
+              </p>
+            )}
             <label className="mt-1 flex items-center gap-2 text-[var(--on-surface)]">
               <input type="radio" name="review-ask" checked={form.ask === 'comment'} onChange={() => setForm({ ...form, ask: 'comment', criterionId: null })} disabled={busy} />
               {t('rv.askComment')}

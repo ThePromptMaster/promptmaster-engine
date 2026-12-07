@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { createProject, criterion, pressTransition, serviceSelect, stageArtifact } from './helpers';
+import { createProject, criterion, pressTransition, serviceSelect, stageArtifact, approve } from './helpers';
 
 /**
  * 1 Oct, items 1, 21 and 22 — a stop the run recorded is checked against the
@@ -38,7 +38,7 @@ test('a request the user satisfies on the stage itself clears, and Resume carrie
   expect(asked.needs).toMatchObject({ kind: 'tick_criterion', onStage: 'positioning' });
 
   // The user does it on the stage, not through the card.
-  await criterion(page, 'differentiator').getByRole('checkbox').check();
+  await approve(criterion(page, 'differentiator').getByRole('checkbox'));
 
   await expect(card).toBeHidden({ timeout: 15_000 });
   await expect(panel.getByRole('status').filter({ hasText: 'Ready to carry on — press Resume.' })).toBeVisible();
@@ -94,7 +94,7 @@ test('the planner is told what the user already decided, and an autonomous run c
   // Accepted up front: a stage whose only open item is this approval is the
   // user's, and Go would stop there (4 Oct) instead of using its windows.
   await expect(stageArtifact(page)).toContainText('Mock', { timeout: 30_000 });
-  await criterion(page, 'I accept these hypotheses as the working set').getByRole('checkbox').check();
+  await approve(criterion(page, 'I accept these hypotheses as the working set').getByRole('checkbox'));
 
   const panel = goPanel(page);
   await panel.getByRole('button', { name: 'Set up Go' }).click();

@@ -21,7 +21,8 @@ interface Props {
    * the result's own flag wins, since it also covers degraded criteria.
    */
   manualIds?: Set<string>;
-  onToggleManual: (id: string, checked: boolean, reason?: string) => void;
+  /** `overCheck`: given anyway over what the check of its version said, or with the check unable to run (L-461). */
+  onToggleManual: (id: string, checked: boolean, reason?: string, opts?: { overCheck?: boolean }) => void;
   /**
    * An approval the check of its version holds (L-428): being checked first, or what the check found.
    * Given anyway, it is given with what the check said as its reason.
@@ -103,6 +104,13 @@ interface Props {
   staleReason?: string | null;
   /** Rechecks the stage now, from the note that replaces its approval. */
   onRecheck?: () => void;
+  /**
+   * The current version while a check of it runs, the page's or Go's (L-460, a client's Maple fixture: the box
+   * for v2 was enabled while Go was "Checking Inventory"): nothing is approved until the check is done.
+   */
+  checkingVersion?: number | null;
+  /** The current version when no check has read it (L-460): a tick checks it first, and approves only if it passes. */
+  uncheckedVersion?: number | null;
   /**
    * What each approval records, by criterion (L-450, the client's North Pier): a permission to send, which the
    * user carries out, and another party's approval it does not record. Absent: an approval, nothing sent.
@@ -206,6 +214,8 @@ export function ExitCriteriaChecklist({
   onOpenCurrent,
   staleReason = null,
   onRecheck,
+  checkingVersion = null,
+  uncheckedVersion = null,
   wording = {},
   criteria,
   manualIds = new Set(),
@@ -264,7 +274,9 @@ export function ExitCriteriaChecklist({
   const viewingOlder = viewingVersion !== undefined && headVersion !== undefined && viewingVersion !== headVersion;
   // A stage waiting for its recheck is not approved as it stands (L-437): its text may say what the change replaced.
   const awaitingRecheck = staleReason !== null && staleReason !== undefined;
-  const blocked = viewingOlder || awaitingRecheck;
+  // A check of the current version is running (L-460): its approval waits for what the check says.
+  const checkingNow = checkingVersion !== null && checkingVersion !== undefined && !viewingOlder && !awaitingRecheck;
+  const blocked = viewingOlder || awaitingRecheck || checkingNow;
   const locked = readOnly || blocked;
 
   const row = ({ c, manual }: { c: CriterionResult; manual: boolean }) => {
@@ -439,6 +451,16 @@ export function ExitCriteriaChecklist({
                 {wording[c.id]?.party ? ` ${t('ap.outsideParty', { party: wording[c.id].party! })}` : ''}
               </span>
             )}
+            {manual && !c.satisfied && checkingNow && !c.declined && held?.criterionId !== c.id && (
+              <span data-approval-checking role="status" className="mt-1 block text-label leading-snug text-[var(--on-surface-variant)]">
+                {t('ap.checkingNow', { n: checkingVersion! })}
+              </span>
+            )}
+            {manual && !c.satisfied && !locked && !c.declined && uncheckedVersion !== null && uncheckedVersion !== undefined && uncheckedVersion === headVersion && c.authority !== 'delegable' && held?.criterionId !== c.id && (
+              <span data-approval-unchecked className="mt-1 block text-label leading-snug text-[var(--on-surface-variant)]">
+                {t('cl.checksFirst', { n: uncheckedVersion })}
+              </span>
+            )}
             {manual && !c.satisfied && viewingOlder && !readOnly && onOpenCurrent && (
               <button
                 type="button"
@@ -533,7 +555,7 @@ export function ExitCriteriaChecklist({
                     data-approve-over-check
                     onClick={(e) => {
                       e.preventDefault();
-                      onToggleManual(c.id, true, `Approved v${held.version} over its check, which said ${held.says ?? ''}`.slice(0, 300));
+                      onToggleManual(c.id, true, `Approved v${held.version} over its check, which said ${held.says ?? ''}`.slice(0, 300), { overCheck: true });
                       onDismissHeld?.();
                     }}
                     className="rounded-lg bg-[var(--surface-container-high)] px-3 py-1.5 text-label font-semibold text-[var(--on-surface)]"

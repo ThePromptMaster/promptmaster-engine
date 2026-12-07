@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { createProject, criterion, pressTransition, serviceSelect } from './helpers';
+import { createProject, criterion, pressTransition, serviceSelect, approve } from './helpers';
 
 /**
  * A3 — a stage moved past with a required box unticked could never be closed
@@ -46,7 +46,7 @@ test('ticking the last required box on a stage you moved past closes it, and the
 
   const box = criterion(page, 'One-sentence differentiator').getByRole('checkbox');
   await expect(box).toBeEnabled();
-  await box.check();
+  await approve(box);
 
   // The stage closed: the rail badge is gone and the caption no longer counts it.
   await expect(positioningRow).not.toContainText('open');
@@ -102,7 +102,7 @@ test('a left-open stage is named as such, and rewriting it before closing flags 
   await page.getByLabel(/^Edit Positioning/).fill('A different positioning altogether.');
   await page.getByRole('button', { name: 'Save as new version' }).click();
   await expect(artifact.getByRole('button', { name: 'Edit' })).toBeVisible();
-  await criterion(page, 'One-sentence differentiator').getByRole('checkbox').check();
+  await approve(criterion(page, 'One-sentence differentiator').getByRole('checkbox'));
 
   await expect(positioningRow).not.toContainText('left open');
   await expect(researchRow).toContainText('recheck');
