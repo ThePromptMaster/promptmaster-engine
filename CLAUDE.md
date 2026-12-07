@@ -193,6 +193,7 @@ A project pins a **workflow template version** (`projects.workflow_template_id`)
 - **With no place.** Go's card offers **Add 'X'**, and Resume keeps Go stopped. Objective completion is withdrawn while the stage is missing.
 - **How Go treats it.** An asked stage is required and added before any repair. Repairs from before the insertion do not count against it.
 - **Rail.** The rail has **Add a stage**.
+- **A brief change.** Taking back the request for a stage never added asks no model and reopens only work that names it (`onlyWithdrawsUnaddedStages`). The change judge is told each asked stage's standing words (`withAskedWords`) and never reopens one for existing (L-457).
 - **Waiting.** Added while a stage before it is unfinished, it is entered once those are finished, even with the cursor past it (`projectState`, L-456). A brief edit asks for a stage only while the field still says it (L-455).
 
 **The handoff carries every record as written** (6 Dec, L-446–L-450):

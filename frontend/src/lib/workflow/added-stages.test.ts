@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { addedByRun, designAddedStage, effectiveTemplate, placementFor } from './added-stages';
+import { addedByRun, designAddedStage, effectiveTemplate, onlyWithdrawsUnaddedStages, placementFor, stageNamedInRequest, withAskedWords } from './added-stages';
 import { laterDoneStages, projectState } from './engine';
 import { executableNext, objectiveUnmet, openWithNextLine } from './objective';
 import { RESEARCH_V1 } from './templates/research.v1';
@@ -79,5 +79,34 @@ describe('an open objective with a next task that can be done now', () => {
     const assessed: WorkflowEvent = { type: 'objective_assessed', stage_id: last, actor: 'system', created_at: '2026-10-25T10:00:00Z', payload: { ...base, reason: 'r', basis_quote: '', performed: [], proposed_next: [] } };
     expect(objectiveUnmet([assessed])).not.toBeNull();
     expect(objectiveUnmet([assessed, { type: 'stage_added', stage_id: 'added_x', actor: 'user', created_at: '2026-10-25T10:05:00Z' }])).toBeNull();
+  });
+});
+
+describe('an edit that only takes back the request for a stage (7 Dec hand pass, L-457)', () => {
+  const t = { stages: [{ label: 'Job recap' }, { label: 'Press check' }, { label: 'Release handoff' }] } as never;
+  const BASE = 'Use exactly three stages: Job recap, Proof authorization, Release handoff. Do not send anything.';
+
+  it('names the stages taken back when the workflow never gained them', () => {
+    expect(onlyWithdrawsUnaddedStages(`${BASE} Add a separate Bindery check stage to the workflow.`, BASE, t)).toEqual(['Bindery check']);
+    expect(stageNamedInRequest('Insert Readiness check after Setup plan.')).toBe('Readiness check');
+  });
+
+  it('is null for anything else', () => {
+    // A stage the workflow has: whether it still stands is for the judge.
+    expect(onlyWithdrawsUnaddedStages(`${BASE} Add a separate Press check stage to the workflow.`, BASE, t)).toBeNull();
+    // A sentence that asks for no stage.
+    expect(onlyWithdrawsUnaddedStages(`${BASE} Job NP-17 is 80 copies.`, BASE, t)).toBeNull();
+    // Something added, or changed.
+    expect(onlyWithdrawsUnaddedStages(`${BASE} Add a separate Bindery check stage to the workflow.`, `${BASE} Bindery is outsourced.`, t)).toBeNull();
+    expect(onlyWithdrawsUnaddedStages(BASE, `${BASE} Add a separate Bindery check stage to the workflow.`, t)).toBeNull();
+    expect(onlyWithdrawsUnaddedStages(BASE, BASE, t)).toBeNull();
+  });
+
+  it('a stage the user asked for carries the words that still ask for it', () => {
+    const asked = { stages: [{ id: 'recap', label: 'Job recap' }, { id: 'added_press_check', label: 'Press check', asked: true }] } as never;
+    const out = withAskedWords([{ stage_id: 'recap' }, { stage_id: 'added_press_check' }], asked, ['Job NP-17 is 80 copies.', 'Add a separate Press check stage to the workflow.']);
+    expect(out).toEqual([{ stage_id: 'recap' }, { stage_id: 'added_press_check', asked: 'Add a separate Press check stage to the workflow.' }]);
+    // Words that no longer stand give none.
+    expect(withAskedWords([{ stage_id: 'added_press_check' }], asked, ['Job NP-17 is 80 copies.'])).toEqual([{ stage_id: 'added_press_check' }]);
   });
 });

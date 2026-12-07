@@ -94,3 +94,22 @@ def test_a_stage_is_told_what_it_is_there_to_check():
     # A stage with no checks of its own is listed as before.
     _s, plain = build_impact_prompt("context", "a", "b", STAGES)
     assert "CHECKS:" not in plain
+
+
+def test_a_stage_the_user_asked_for_is_told_with_the_words_that_still_ask_for_it():
+    """7 Dec hand pass (L-457), a North Pier rebuild: taking "Add a separate Bindery check stage to the
+    workflow." back out of the constraints reopened Press check, "This stage exists only because of the
+    removed instruction to add an extra check stage", though a fact still asked for Press check."""
+    press = StageConclusion(
+        stage_id="added_press_check", label="Press check", summary="Press check of NP-17: proof R2 not approved; HOLD.",
+        asked="Add a separate Press check stage to the workflow.",
+    )
+    recap = StageConclusion(stage_id="job_recap", label="Job recap", summary="NP-17, 80 copies; four stages in order.")
+    before = "Use exactly three stages: Job recap, Proof authorization, Release handoff. Add a separate Bindery check stage to the workflow."
+    after = "Use exactly three stages: Job recap, Proof authorization, Release handoff."
+    system, user = build_impact_prompt("constraints", before, after, [recap, press])
+    assert "A stage marked ASKED FOR exists because the user asked for it, in words that still stand." in system
+    assert "never list it because a sentence about which stages the workflow has was added, removed or altered" in system
+    assert '- id=added_press_check — Press check: Press check of NP-17: proof R2 not approved; HOLD. ASKED FOR by the user, in words that still stand: "Add a separate Press check stage to the workflow."' in user
+    # A stage nobody asked for is listed as before.
+    assert "- id=job_recap — Job recap: NP-17, 80 copies; four stages in order.\n" in user + "\n"

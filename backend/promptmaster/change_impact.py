@@ -39,6 +39,10 @@ class StageConclusion(BaseModel):
     #: L-334): a review stage built to check owners was kept unchecked after new owner rows were
     #: added, because nothing it had concluded relied on them.
     checks: str = Field(default="", max_length=800)
+    #: The user's words that still ask for this stage, when they asked for it (7 Dec hand pass, L-457): taking
+    #: another stage's request out of the brief was judged to reopen it, "which exists only because of the removed
+    #: instruction", and no repair could settle that.
+    asked: str = Field(default="", max_length=600)
 
 
 class Affected(BaseModel):
@@ -66,6 +70,9 @@ _IMPACT_INSTRUCTION = (
     "A stage whose own job (its CHECKS) covers what the change added or altered — a review that checks "
     "owners when owners were added, a budget check when costs moved — is affected: it has not seen the new "
     "text.\n"
+    "A stage marked ASKED FOR exists because the user asked for it, in words that still stand. No change makes it "
+    "unneeded: never list it because a sentence about which stages the workflow has was added, removed or altered; "
+    "list it only when what it concluded relied on what changed.\n"
     "- calculations_hold: false only if computed results themselves are no longer right.\n"
     "Return JSON only."
 )
@@ -77,7 +84,8 @@ def build_impact_prompt(field: str, before: str, after: str, stages: list[StageC
         figs = f" Figures: {'; '.join(s.figures[:20])}." if s.figures else ""
         tag = " (computed from data)" if s.computed else ""
         checks = f" CHECKS: {' '.join(s.checks.split())}" if s.checks.strip() else ""
-        lines.append(f"- id={s.stage_id} — {s.label}{tag}: {s.summary or '(no summary)'}{figs}{checks}")
+        asked = f' ASKED FOR by the user, in words that still stand: "{" ".join(s.asked.split())}"' if s.asked.strip() else ""
+        lines.append(f"- id={s.stage_id} — {s.label}{tag}: {s.summary or '(no summary)'}{figs}{checks}{asked}")
     user = (
         f"FIELD: {field}\n"
         f"--- BEFORE ---\n{before.strip() or '(empty)'}\n--- AFTER ---\n{after.strip() or '(empty)'}\n\n"

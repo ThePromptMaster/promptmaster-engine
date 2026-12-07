@@ -385,6 +385,64 @@ export function placedFromReading(
   return at >= 0 ? { title, after: template.stages[at].id, text: read.quote } : null;
 }
 
+/** The stage one sentence asks for by name ("Add a separate Bindery check stage to the workflow."), read alone; null when none. */
+export function stageNamedInRequest(sentence: string): string | null {
+  const m = ASKS_FOR_STAGE.exec(sentence);
+  const n = m ? null : ASKS_FOR_NAMED.exec(sentence);
+  const title = cleanStageTitle(m?.[1] ?? m?.[2] ?? n?.[1] ?? '');
+  return title && !/^(?:the|a|an|this|that|new|separate)$/i.test(title) ? title : null;
+}
+
+const sentencesOf = (text: string) =>
+  text
+    .split(/(?<=[.!?])\s+|\n+/)
+    .map((x) => x.replace(/^\s*[-*•]\s+/, '').trim())
+    .filter(Boolean);
+
+/**
+ * The stages an edit took back the request for, when that is all it did and the workflow never gained them (7 Dec
+ * hand pass, L-457: taking "Add a separate Bindery check stage to the workflow." back out of North Pier's constraints
+ * was judged to reopen Press check, "which exists only because of the removed instruction", and Go could not repair
+ * a stage for existing). Nothing was built on a stage that was never added. Null when the edit added or changed
+ * anything else, or took back a stage the workflow has.
+ */
+export function onlyWithdrawsUnaddedStages(before: string, after: string, template: Pick<WorkflowTemplate, 'stages'>): string[] | null {
+  const was = sentencesOf(before);
+  const is = sentencesOf(after);
+  if (is.some((x) => !was.includes(x))) return null;
+  const removed = was.filter((x) => !is.includes(x));
+  if (!removed.length) return null;
+  const labels = template.stages.map((s) => s.label.trim().toLowerCase());
+  const titles: string[] = [];
+  for (const sentence of removed) {
+    const title = stageNamedInRequest(sentence);
+    if (!title) return null;
+    const t = title.toLowerCase();
+    if (labels.some((l) => l === t || l.startsWith(`${t} `))) return null;
+    titles.push(title);
+  }
+  return titles;
+}
+
+/**
+ * Each stage the user asked for, with their words that still ask for it (L-457): the change check is told so a
+ * change to some other sentence about the workflow's stages is never read as removing it. A stage whose words no
+ * longer stand gets none and is judged like any other.
+ */
+export function withAskedWords<C extends { stage_id: string }>(
+  conclusions: readonly C[],
+  template: Pick<WorkflowTemplate, 'stages'>,
+  requests: readonly string[]
+): (C & { asked?: string })[] {
+  return conclusions.map((c) => {
+    const stage = template.stages.find((s) => s.id === c.stage_id);
+    if (!stage?.asked) return c;
+    const label = stage.label.trim().toLowerCase();
+    const words = [...requests].reverse().find((r) => r.toLowerCase().includes(label));
+    return words ? { ...c, asked: askedStagePurpose(stage.label, words) } : c;
+  });
+}
+
 /** The sentence of the user's words that names the stage: what the stage page shows as its purpose. */
 export function askedStagePurpose(title: string, asked: string): string {
   const sentences = asked.split(/(?<=[.!?])\s+/).map((x) => x.trim()).filter(Boolean);

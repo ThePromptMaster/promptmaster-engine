@@ -7738,7 +7738,7 @@ On Juniper Depot and Maple Annex, Final v2 was on screen while Go's pinned **App
 - **Seen by hand (7 Dec, Kestrel Hall rebuild, Chair count v1 open and v2 current):** the offered choice "I approve the chair count" and the typed "I approve the chair count as written." each said "Nothing was recorded. You are reading v1. Open v2 to approve it." No approval and no fact were saved.
 - **Found then:** each refused answer was still kept as a step of the run. That is fixed in L-453.
 - **Not reachable on screen:** `handleToggleManual` while the gate holds, because every control that calls it is replaced.
-- **Since L-453, unit-tested only:** the run keeping no answer. Re-running it by hand needs Go to ask an approval as a question while an earlier version is open. That is the planner's choice, and no project was in that state.
+- **Forced by hand (7 Dec, a local build with the scripted model):** a Research project with Literature context v1 open and v2 current, Go asking "If yes, use 'I agree this says what is not yet known…'". The typed "Yes, I agree…" said "Nothing was recorded. You are reading v1. Open v2 to approve it." The run kept no step, and no approval, fact or tick was saved. With v2 open and checked, the same answer recorded the step, `approval_given` on v2 with its `check_id`, and the tick, and Go carried on. Not seen on production: no project there reached that state.
 
 ### L-439 — A stage awaiting its recheck is not approvable (2026-12-06)
 On the Maple library move, the handoff read "Awaiting recheck", yet its approval box stayed enabled on v2. The checklist, Go's card and the queue now say "v2 is awaiting a recheck: <reason>. Approval opens once it is updated and checked.", with **Recheck the changed stages**. The dock says "Recheck vN before approving".
@@ -7774,7 +7774,7 @@ Go's card says "You asked for a separate 'X' stage…" with **Add 'X'**. It is n
   - On Resume, Go proposed the stage before any repair and stopped with **Add "Bindery check"**.
   - Resume again only re-proposed it and stayed stopped: no repair, no `objective_assessed`, no `stage_added`.
   - Under Handle, the same request by fact had Go add Press check itself.
-- **Unit-tested only:** the planner's `declare_objective_complete` being withdrawn. Go stops on the card before the planner is reached, so on screen this only shows as Go never finishing.
+- **Forced by hand (7 Dec, a local build with the scripted model):** the planner is reached only once a run has added its three stages. Four requests with no place under Handle had Go add Delta, Gamma and Beta check. On Summary, the last stage with all before it done, the scripted planner chose `declare_objective_complete` twice and was refused as a move not offered ("Planner chose 'declare_objective_complete', outside the allowed actions"), because Alpha check was still missing. Go drafted Summary instead, and its next run window added Alpha check. Nothing was judged complete. Not seen on production.
 
 ### L-444 — The asked stage is written first, and earlier tries do not count against it (2026-12-06)
 Three fixes from the Phase 2 hand pass (#929):
@@ -7846,17 +7846,24 @@ On the North Pier rebuild, Press check was asked for by fact while Job recap was
 4. repaired Release handoff from Press check v2 (v8);
 5. asked for the handoff's approval on v8.
 
-### L-457 — A brief change's judge can reopen an asked stage for existing at all (2026-12-07, open)
+### L-457 — A brief change's judge can reopen an asked stage for existing at all (2026-12-07)
 Taking the Bindery sentence back out of North Pier's constraints (L-455) was judged by the change check as affecting Press check: "This stage exists only because of the removed instruction to add an extra check stage to the workflow, which now must use exactly three stages." That is wrong on two counts:
 - The removed sentence named Bindery check.
 - Press check was asked for by a fact that still stands.
 
-No repair can settle a reason that says the stage should not exist, so Go repaired Press check twice and stopped with "2 repairs of Press check did not settle it". The stop is the safe outcome and asks the user.
+No repair can settle a reason that says the stage should not exist, so Go repaired Press check twice and stopped with "2 repairs of Press check did not settle it".
 
-Not fixed:
-- The judge is a model reading the before and after text of the field.
+Now:
+- **An edit that only takes back the request for a stage the workflow never gained** asks no model (`onlyWithdrawsUnaddedStages`). Nothing was built on that stage, so only work that names it is reopened ("It names Bindery check, which your change no longer asks for."), recorded with `method: stage_request_withdrawn`.
+- **Any other change** is judged as before, and a stage the user asked for goes to the judge with the words that still ask for it (`withAskedWords`, `asked` on `/api/assess-change`). The judge is told such a stage exists because the user asked for it: never list it because a sentence about the workflow's stages changed, only when what it concluded relied on what changed.
+
+Still open:
+- The judge is a model; the rule is an instruction to it outside the withdrawal case.
 - The brief still says "Use exactly three stages" while a later fact asks for a fourth, which is a real tension in the user's own words.
-- The proposal for an asked stage quotes the whole field it was found in ("Their words: "Use exactly three stages: …"), not only the sentence that asks for it.
+- The proposal for an asked stage quotes the whole field it was found in, not only the sentence that asks for it.
+
+### L-458 — A refused answer's notice clears once another version is open (2026-12-07)
+On the forced L-438 run, the notice "Nothing was recorded. You are reading v1. Open v2 to approve it." stayed on screen after v2 was opened. It now clears when the stage or version on screen changes. Any other error of Go's stays until it is dismissed. Seen by hand on the local build: shown after the refused answer, gone once v2 was open, with the Tick back.
 
 ### L-460 — An approval rests on a check of the version it approves (2026-12-07)
 On a client's fresh Maple fixture (6 Dec), Apply made Final handoff v6, and "I approve this final handoff as it stands" was saved on it eight seconds later with no check of v6. The page then read "Written v6 · checked v5 · approved v6". In the same fixture, the v2 approval box stayed pressable while Go was "Checking Inventory" on v2.
