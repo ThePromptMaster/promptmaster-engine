@@ -41,7 +41,7 @@ import { askedOfStage, describeLines, instructionSetsValue, isChangeNote, keepUn
 import { notRemovedByUser } from '@/lib/workflow/removed-text';
 import { addedClaims, noInventedDetails, suppliedText } from '@/lib/workflow/fact-boundary';
 import { isDone } from '@/lib/workflow/types';
-import { approvalsLeftBehind, approvalsOnEarlierVersion } from '@/lib/workflow/approvals';
+import { approvalsLeftBehind, approvalsOnEarlierVersion, type ApprovalOnEarlierVersion } from '@/lib/workflow/approvals';
 import { applyEdits, integrityLoss, PATCH_FROM_CHARS } from '@/lib/workflow/integrity';
 import { reservedApprovalAsked } from '@/lib/workflow/left-to-go-approvals';
 import { decisionClaimFindings, pendingOn } from '@/lib/workflow/decision-claims';
@@ -2845,31 +2845,57 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
       // is unmet does (C2).
       // A folder rule and a note the user has not chosen between hold the finish too (L-280).
       const label = (id: string) => ctx.template.stages.find((s) => s.id === id)?.label ?? id;
+      // Under "handle them for me" a routine approval given on an earlier version of a finished stage is Go's
+      // to re-confirm, so `approvalsOnEarlierVersion` leaves it out. Only a repair re-confirmed one: when that
+      // failed (L-470), nothing went back to it, and Go called the objective met while the stage read "awaiting
+      // your approval" (L-471, 7 Dec hand pass, a copy of a client's Alder project: Check against brief approved
+      // on v2, v3 current). It is re-confirmed here on the current text, and one that does not hold is open work.
+      const reconfirmedHere: string[] = [];
+      const notHeld: ApprovalOnEarlierVersion[] = [];
+      if (ctx.project.routine_decisions === 'handle' && ctx.commitCriterion) {
+        for (const a of approvalsOnEarlierVersion({ ...ctx.project, routine_decisions: 'ask' }, ctx.template, ctx.bundles)) {
+          const stage = ctx.template.stages.find((s) => s.id === a.stageId);
+          const c = stage?.exit_criteria.find((x) => x.id === a.criterionId);
+          const head = ctx.bundles[a.stageId]?.versions.at(-1);
+          if (!stage || !c || c.authority !== 'delegable' || !head || !isDone(ctx.state.stages[stage.id]?.status)) continue;
+          const one = await reconfirmRoutine(ctx, stage, c, head.id, head.content);
+          reconfirmedHere.push(one.line.replace('on the new version', `on ${a.label} v${a.current}`).replace('; I will revise toward it.', '.'));
+          if (!one.committed) notHeld.push(a);
+        }
+      }
+      // Every outcome below says what was re-confirmed first.
+      const finish: typeof done = (k, partial) =>
+        done(k, reconfirmedHere.length ? { ...partial, output: [...reconfirmedHere, partial.output ?? ''].filter(Boolean).join(' ') } : partial);
       // An approval given on an earlier text is open work too (L-362, 29 Nov, Sean's Copper Fern: Go's
       // log said v6 was explicitly approved and nothing was outstanding, while the approval was on v3).
-      const reapprovals = approvalsOnEarlierVersion(ctx.project, ctx.template, ctx.bundles);
+      const reapprovals = [...approvalsOnEarlierVersion(ctx.project, ctx.template, ctx.bundles), ...notHeld];
       const open = outstandingWork(ctx.template, ctx.state, ctx.context, {
         inheritedMismatches: mismatchOutstanding(ctx.project.inherited, ctx.loadEvents ? await ctx.loadEvents() : [], label),
         approvalsOnEarlier: reapprovals,
       }).filter(
         (i) => !(i.kind === 'unmet_blocking' && i.stageId === ctx.stage.id) && blocksCompletion(i)
       );
-      // All that is left is approvals given on an earlier version: the user is asked to give one on the
-      // version now current, by name and number, never told the objective is met.
-      const again = open.filter((i): i is Extract<OutstandingItem, { kind: 'approval_on_earlier_version' }> => i.kind === 'approval_on_earlier_version');
-      const firstAgain = again[0];
-      const againId = firstAgain?.criterionId;
-      if (ctx.deliverableDone && firstAgain && againId && again.length === open.length) {
-        const a = firstAgain;
-        const head = ctx.bundles[a.stageId]?.versions.at(-1);
-        const stageName = ctx.template.stages.find((x) => x.id === a.stageId)?.label ?? a.label;
-        const others = again.length > 1 ? ` Also awaiting approval: ${again.slice(1).map((x) => `${x.label} v${x.current}`).join(', ')}.` : '';
-        const reason = `Awaiting your approval of ${stageName} v${a.current}: "${a.approval}" was given on v${a.version}, and v${a.current} is the version now current.${others}`;
-        return done(key, {
+      // All that is left is approvals: the user is asked to give one on the version now current, by name
+      // and number, with its tick, never told the objective is met. One given on an earlier version, or one
+      // still to be given on a stage whose work is otherwise done (L-472, 7 Dec hand pass, a copy of a
+      // client's Alder project: Draft reopened with its approval taken back. The stop named the approval
+      // but offered only "Carry on with the open work", and the planner, reading an old note that said it
+      // was approved, called the objective met again on each press).
+      const asks = open.map((i) => approvalsAskedBy(ctx.template, ctx.bundles, i));
+      const first = asks[0]?.[0];
+      if (ctx.deliverableDone && first && asks.every((a) => a.length > 0)) {
+        const all = asks.flat();
+        const head = ctx.bundles[first.stageId]?.versions.at(-1);
+        const stageName = ctx.template.stages.find((x) => x.id === first.stageId)?.label ?? first.label;
+        const others = all.length > 1 ? ` Also awaiting approval: ${all.slice(1).map((x) => `${x.label} v${x.current}`).join(', ')}.` : '';
+        const reason = first.version !== undefined
+          ? `Awaiting your approval of ${stageName} v${first.current}: "${first.approval}" was given on v${first.version}, and v${first.current} is the version now current.${others}`
+          : `Awaiting your approval of ${stageName} v${first.current}: "${first.approval}".${others}`;
+        return finish(key, {
           status: 'succeeded', toolsUsed: [], changes: {},
           output: `${reason} I will not call the objective met until it is given on the current version.`,
           stop: { status: 'awaiting_decision', reason },
-          needs: { kind: 'tick_criterion', stageId: a.stageId, criterionId: againId, label: a.approval, authority: 'reserved', ...(head ? { checkedVersionId: head.id } : {}) },
+          needs: { kind: 'tick_criterion', stageId: first.stageId, criterionId: first.criterionId, label: first.approval, authority: 'reserved', ...(head ? { checkedVersionId: head.id } : {}) },
         });
       }
       if (ctx.deliverableDone && open.length > 0) {
@@ -2885,14 +2911,14 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
         const triedOnce = last?.action_key === 'declare_objective_complete' && (last.output ?? '').startsWith('The deliverable is written, but the work is not finished');
         if (ctx.run.policy === 'autonomous' && ctx.project.routine_decisions === 'handle' && onlyGoWorkLeft(open, GO_DOES_UNDER_HANDLE) && !triedOnce) {
           const findings = open.some((i) => i.kind === 'open_findings');
-          return done(key, {
+          return finish(key, {
             status: 'succeeded', toolsUsed: [], changes: {},
             output: findings
               ? `${reason} I go on to decide the findings under your routine-decision policy, and put to you only any that are yours, before calling the objective met.`
               : `${reason} It is all work I do myself, so I carry on with it under your routine-decision policy before calling the objective met.`,
           });
         }
-        return done(key, {
+        return finish(key, {
           status: 'succeeded', toolsUsed: [], changes: {},
           output: `${reason} I will not call the objective met while any of it is open.`,
           stop: { status: 'awaiting_decision', reason },
@@ -2956,18 +2982,18 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
             // routine, and the run still stopped for it. Under "handle them for
             // me" it is committed next (commit_delegated), checked first.
             if (routine && onlyApproval && mine.every((c) => c.authority === 'delegable')) {
-              return done(key, {
+              return finish(key, {
                 ...judged, status: 'succeeded',
                 output: `${reason} It is a routine approval, so I check it and commit it under your routine-decision policy next. Evidence: "${assessment.basis_quote}". ${checked}${deferredNote(ctx)}`,
               });
             }
             if (routine && !onlyApproval && evaluateStage(ctx.template, ctx.stage.id, ctx.context).canAdvance) {
-              return done(key, {
+              return finish(key, {
                 ...judged, status: 'succeeded',
                 output: `${reason} Carrying on under your routine-decision policy. Evidence: "${assessment.basis_quote}". ${checked}${deferredNote(ctx)}`,
               });
             }
-            return done(key, {
+            return finish(key, {
               ...judged, status: 'succeeded',
               output: `${reason} Evidence: "${assessment.basis_quote}". ${checked}${deferredNote(ctx)}`,
               stop: { status: 'awaiting_decision', reason },
@@ -2991,7 +3017,7 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
                 : ` Your approval "${a.approval}" was given on ${a.label} v${a.version}; the current version is v${a.current}, so re-confirm it if it should stand.${a.since?.length ? ` Changed since: ${a.since.slice(0, 3).join('; ')}.` : ''}`
             )
             .join('');
-          return done(key, {
+          return finish(key, {
             ...judged, status: 'succeeded',
             output: `The objective is met on ${basis.stage_label}${basis.version_number ? ` v${basis.version_number}` : ''}: "${assessment.basis_quote}". ${checked}${deferredNote(ctx)}${earlier}`,
             stop: { status: 'completed', reason: `Objective met.${deferredNote(ctx)}${earlier}` },
@@ -3015,7 +3041,7 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
           const added = routine ? addedByRun(ctx.loadEvents ? await ctx.loadEvents() : [], ctx.run.id) : 0;
           if (routine && added < MAX_ADDED_PER_RUN) {
             const { design: stage } = await addStage(ctx, next, `The objective is still open; the next task can be done now: ${next.title}.`);
-            return done(key, {
+            return finish(key, {
               ...judged, status: 'succeeded',
               changes: { event_types: [...(judged.changes.event_types ?? []), 'stage_added'] },
               output: `${open} Added it as a stage, "${stage.label}", and started it: ${next.work || stage.instruction}. ` +
@@ -3025,7 +3051,7 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
           const reason = routine
             ? `${open} This run has already added ${MAX_ADDED_PER_RUN} stages; adding another is yours.`
             : `${open} Add it as a stage?`;
-          return done(key, {
+          return finish(key, {
             ...judged, status: 'succeeded',
             output: `${reason} ${describeBasis(basis)}`,
             stop: { status: 'awaiting_decision', reason },
@@ -3075,7 +3101,7 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
               facts: ctx.project.facts ?? [],
             })
           : 0;
-        return done(key, {
+        return finish(key, {
           ...judged, status: 'succeeded',
           output: `${line}${performed}${proposed}${notAdded} ${describeBasis(basis)}${assessment.model_note ? ` The check's own words: "${assessment.model_note}"` : ''}`,
           stop: { status: blocked ? 'blocked' : 'awaiting_decision', reason: asks.length ? `${line} ${asks.join(' ')}` : line },
@@ -3097,7 +3123,7 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
       if (waiting.length > 0 && waiting.every((c) => c.manual)) {
         const c = waiting[0];
         const reason = `${ctx.stage.label} has nothing left that I can do by myself. It is waiting for your approval: "${c.label}".`;
-        return done(key, {
+        return finish(key, {
           status: 'succeeded', toolsUsed: [], changes: {}, output: reason,
           stop: { status: 'awaiting_decision', reason },
           needs: { kind: 'tick_criterion', stageId: ctx.stage.id, criterionId: c.id, label: c.label, ...(c.hint ? { hint: c.hint } : {}) },
@@ -3124,12 +3150,12 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
         const todo = required.length ? required : [where];
         const routine = ctx.run.policy === 'autonomous' && ctx.project.routine_decisions === 'handle';
         if (next && routine) {
-          return done(key, {
+          return finish(key, {
             status: 'succeeded', toolsUsed: [], changes: {},
             output: `Not finished: ${where} is not written yet. Still to write: ${todo.join(', ')}. Carrying on with ${next}.`,
           });
         }
-        return done(key, {
+        return finish(key, {
           status: 'succeeded', toolsUsed: [], changes: {},
           output: `The model judged the objective met, but the work is not finished: still to write — ${todo.join('; ')}. ${where} is not written yet.`,
           stop: { status: 'awaiting_decision', reason: `The work is not finished: still to write — ${todo.join('; ')}. Nothing is judged finished before it is written.` },
@@ -3377,6 +3403,55 @@ export async function checkRoutineApproval(
   );
 }
 
+/**
+ * The approvals an open item waits on, when an approval is all it waits on: one given on an earlier
+ * version, or the manual approvals a written stage has not been given. Anything else is not an approval
+ * the user can give with a tick, and gives nothing (L-472).
+ */
+export function approvalsAskedBy(
+  template: Pick<WorkflowTemplate, 'stages'>,
+  bundles: Record<string, StageArtifactBundle>,
+  item: OutstandingItem
+): { stageId: string; criterionId: string; label: string; approval: string; current: number; version?: number }[] {
+  if (item.kind === 'approval_on_earlier_version') {
+    return item.criterionId ? [{ stageId: item.stageId, criterionId: item.criterionId, label: item.label, approval: item.approval, current: item.current, version: item.version }] : [];
+  }
+  if (item.kind !== 'unmet_blocking') return [];
+  const stage = template.stages.find((s) => s.id === item.stageId);
+  const head = bundles[item.stageId]?.versions.at(-1);
+  if (!stage || !head?.content.trim()) return [];
+  const criteria = item.criteria.map((l) => stage.exit_criteria.find((c) => c.check === 'manual' && c.label === l));
+  if (!criteria.length || criteria.some((c) => !c)) return [];
+  return criteria.map((c) => ({ stageId: stage.id, criterionId: c!.id, label: stage.short_label || stage.label, approval: c!.label, current: head.version_number }));
+}
+
+/**
+ * One routine approval given on an earlier version, checked on this one as the commit checks it and
+ * committed on it when it holds. Under "handle them for me" only; the caller decides that.
+ */
+async function reconfirmRoutine(
+  ctx: Pick<PerformContext, 'project' | 'run' | 'signal' | 'commitCriterion'> & Partial<Pick<PerformContext, 'template'>>,
+  stage: StageDefinition,
+  c: ExitCriterion,
+  versionId: string,
+  content: string
+): Promise<{ committed: boolean; line: string }> {
+  const check = await checkRoutineApproval(ctx, stage, c, content);
+  if (!check.met) {
+    return { committed: false, line: `"${c.label}" was approved on an earlier version and does not hold on this one — ${check.reason} It stays approved for that version only; I will revise toward it.` };
+  }
+  await appendWorkflowEvent(ctx.project.id, ctx.project.user_id, {
+    type: 'criterion_committed',
+    stage_id: stage.id,
+    actor: 'system',
+    agent_run_id: ctx.run.id,
+    reason: check.reason,
+    payload: { criterion_id: c.id, policy: 'routine_decisions', evidence_version_id: versionId, reconfirmed: true },
+  });
+  await ctx.commitCriterion!(stage.id, c.id, versionId);
+  return { committed: true, line: `"${c.label}" re-confirmed on the new version under your routine-decision policy — ${check.reason}` };
+}
+
 export async function reconfirmApprovals(
   ctx: Pick<PerformContext, 'project' | 'run' | 'signal' | 'commitCriterion'> & Partial<Pick<PerformContext, 'template'>>,
   stage: StageDefinition,
@@ -3401,22 +3476,9 @@ export async function reconfirmApprovals(
   const lines: string[] = [];
   const yours = stale.filter((c) => c.authority !== 'delegable' || ctx.project.routine_decisions !== 'handle' || !ctx.commitCriterion);
   for (const c of stale.filter((x) => !yours.includes(x))) {
-    const check = await checkRoutineApproval(ctx, stage, c, content);
-    if (!check.met) {
-      lines.push(`"${c.label}" was approved on an earlier version and does not hold on this one — ${check.reason} It stays approved for that version only; I will revise toward it.`);
-      continue;
-    }
-    await appendWorkflowEvent(ctx.project.id, ctx.project.user_id, {
-      type: 'criterion_committed',
-      stage_id: stage.id,
-      actor: 'system',
-      agent_run_id: ctx.run.id,
-      reason: check.reason,
-      payload: { criterion_id: c.id, policy: 'routine_decisions', evidence_version_id: versionId, reconfirmed: true },
-    });
-    await ctx.commitCriterion!(stage.id, c.id, versionId);
-    committed?.push(c.id);
-    lines.push(`"${c.label}" re-confirmed on the new version under your routine-decision policy — ${check.reason}`);
+    const one = await reconfirmRoutine(ctx, stage, c, versionId, content);
+    if (one.committed) committed?.push(c.id);
+    lines.push(one.line);
   }
   if (yours.length) {
     const one = yours.length === 1;
