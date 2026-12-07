@@ -43,7 +43,7 @@ import { StageToolResult } from './stage-tool-result';
 import { CRITIQUE_TOOLS, REWRITE_TOOLS, useStageTools } from './use-stage-tools';
 import { FRAMING_KINDS, nextStageAction, type ReportedPanelStep } from '@/lib/workflow/next-action';
 import { PREPARED_OPERATION } from '@/lib/projects/examples/cards';
-import { describeNeed, isClearedNote, unsettledRepairs } from '@/lib/agent/needs';
+import { askableApprovals, describeNeed, isClearedNote, unsettledRepairs } from '@/lib/agent/needs';
 import { recordDecision } from '@/lib/supabase/recommendations';
 import { deliverableReadiness, overallStatus, readinessBlocking } from '@/lib/workflow/readiness';
 import { DeliverableReadiness } from './deliverable-readiness';
@@ -2994,9 +2994,8 @@ export function WorkflowWorkspace({
     canSkip: Boolean(currentStageDef?.transitions.allow_skip && currentStageDef.transitions.default_next),
     // An approval given on an earlier version is open again (L-362): Go's question offers it.
     // A blocked plan offers no approval (L-413): its check says no version can meet the requirements yet.
-    openApprovals: currentBlocked ? [] : (currentStageDef?.exit_criteria ?? [])
-      .filter((c) => c.check === 'manual' && !context.manualChecks?.[c.id])
-      .map((c) => ({ id: c.id, label: c.label })),
+    // And one on an earlier stage still in progress, reopened behind the cursor (L-468).
+    openApprovals: currentBlocked ? [] : askableApprovals(template, state, context.manualChecks, (id) => Boolean(stageBundles[id]?.versions.at(-1)?.content.trim())),
     versionOf: Object.fromEntries(Object.entries(stageBundles).flatMap(([id, b]) => (b?.versions.length ? [[id, b.versions.at(-1)!.version_number]] : []))),
     brief: [project.objective, project.constraints].filter(Boolean).join('\n'),
     // Earlier stages still waiting for the user's approval of their current version (L-409).
