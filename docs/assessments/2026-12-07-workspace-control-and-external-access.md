@@ -1,6 +1,6 @@
 # Workspace control from conversation, and Go in outside applications: what exists, what to build, the first demo
 
-*7 December 2026. This answers the client's brief v0.3 of 6 December ("PromptMaster workspace control and browser access") and the questions in it. He asked what we can already support with the existing chat and project controls, what we would need to build, and what we would use for a first demo. On the client's choice, nothing in the organizer or the outside-source work is built yet. Milestone 1 (internal checks and approvals) was built this round, because it overlaps the bugs in the same emails: #936, #937, #938 and #939, L-460 to L-466.*
+*7 December 2026. This answers the client's brief v0.3 of 6 December ("PromptMaster workspace control and browser access") and the questions in it. The brief asks what we can already support with the existing chat and project controls, what we would need to build, and what we would use for a first demo. As agreed for this round, nothing in the organizer or the outside-source work is built yet. Milestone 1 (internal checks and approvals) was built this round, because it overlaps the bugs in the same emails: #936 to #940, L-460 to L-468.*
 
 ## Short answer
 

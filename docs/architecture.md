@@ -925,6 +925,8 @@ A reviewer's answer (`review_respond`) runs as the definer, ticks the version th
 - awaiting a recheck;
 - a check of it running.
 
+**Go's question card ticks approvals on earlier stages** still in progress (`askableApprovals`, L-468). The user's answer is read against every approval the question may be about, delegable ones included (`reservedApprovalAsked(…, { anyAuthority })`). An answer that would give one goes through the same gate, and is never kept as a fact instead.
+
 **Not enforced by the database yet** (L-466): a check behind Go's `criterion_committed`, and reserved approvals on the evidence version of `stage_marked_complete`.
 
 ## Extension points

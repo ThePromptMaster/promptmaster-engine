@@ -7941,6 +7941,11 @@ Every path that ticks records first:
 
 Both are proposed in `docs/assessments/2026-12-07-workspace-control-and-external-access.md`.
 
+**Seen by hand on production (7 Dec, #939, on a copy of the client's Alder project):**
+- From the page's own signed-in session, a tick written straight on the project for Draft v3, with no approval on record, was refused: "No approval of that version is on record for "draft_release_packet.approved": approve it on its stage, where it is checked and recorded first."
+- An `approval_given` event written by hand for the same unchecked v3 was refused by `we_approval_needs_check`. Its message read "v has not been checked", because the rule took the number from the event. `20261230000400` reads it from the version when the event has none, so the message now says "v3 has not been checked" (`supabase/tests/approval_message.sql`).
+- Go's own routine approval still goes through: under "Handle them for me", Go checked Draft v4, wrote `criterion_committed`, and its tick on v4 was accepted.
+
 ### L-467 — The handoff names a routine approval still open on an earlier stage (2026-12-07)
 A client's Alder Park copy: Final packet approved on v4 while Draft release packet v3's routine approval was still to be given. The packet said "Approved on v4", and nothing in it said Draft v3 was unapproved. "Still awaiting on other stages" (L-448) listed only reserved approvals.
 
@@ -7950,4 +7955,29 @@ It now also lists a routine approval not given on its stage's current version:
 
 Writers' NOT YET DECIDED list (`decisions_pending`) stays reserved approvals only.
 
-Approving the final packet before the draft is allowed, as policy. An approval binds to one version of one stage. Finish asks for a reason while anything is open, and the release hold in the text stands.
+A routine approval never given is listed too. The book export now opens with the planning approvals its fixture never gave.
+
+Finish missed one case. With Draft reopened by the user and its approval unticked, Finish read "3 completed" and asked no reason: `outstandingWork` counted unticked approvals only on the current stage and on stages left open. Any in-progress stage behind the cursor now counts.
+
+Approving the final packet before the draft is allowed, as policy. An approval binds to one version of one stage, and the release hold in the text stands.
+
+**Seen by hand on production (7 Dec, #939):** on the Alder copy, the packet read "Still awaiting on other stages: Draft release packet v3, your approval ("I approve this draft of the inspection summary and provisional release notice")". Finish said "One thing is still open: Draft release packet: I approve this draft …" and asked "Moving on with unfinished items. Why?". I cancelled it there.
+
+### L-468 — Go's question about an earlier stage's approval offers its tick, and the answer is that approval (2026-12-07)
+Found in the same pass. Draft was reopened behind the cursor, and the run was under "Handle them for me". Go asked "Do you approve the Draft release packet as it stands, so the project can be marked complete?" with two choices:
+- "I approve this draft of the inspection summary and provisional release notice"
+- "Leave the draft open for now"
+
+Pressing the first did not approve anything:
+- **No tick on the card.** The card offers a tick only for the current stage's approvals (Final), so none was offered.
+- **The answer matched the wrong approval.** It was read against Final's reserved approval, which was already given. `reservedApprovalAsked` skipped delegable approvals even when reading the user's own answer (`anyAuthority`).
+- **It became a fact that changed the work.** The answer was kept as a decision fact. That fact reopened Draft and Final, and Go rewrote Draft as v4 and Final as v5. No approval was recorded.
+
+Now:
+- **The card offers the tick.** It covers every earlier stage still in progress with a version written (`askableApprovals`).
+- **No duplicate choice.** A choice that only repeats an offered tick's words is not shown beside it (`choicesBesideTicks`).
+- **A typed answer is read as that approval.** Reading the user's answer counts delegable approvals and prefers one still to be given. The approval is then given on the stage where it can be checked: with Final on screen, "Open v3 to approve it" (or "check it first"), and nothing is recorded.
+
+What Go may answer itself is unchanged, and still only reserved approvals are read from its own questions.
+
+Tested in `lib/agent/answer-approves-earlier.test.ts`, with the project's own labels, question and choices.
