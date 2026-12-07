@@ -62,7 +62,31 @@ function headWithText(bundles: Record<string, StageArtifactBundle>, stageId: str
   return head && (head.content ?? '').trim() ? head : null;
 }
 
-export function deliverableDocument(template: WorkflowTemplate, bundles: Record<string, StageArtifactBundle>): DeliverableDocument | null {
+/** A stage's versions, cut on the page to an earlier one chosen there (L-382): `latest_version` is its current one. */
+type MaybeChosen = StageArtifactBundle & { latest_version?: number | null };
+
+/**
+ * The saved version of a long-form stage chosen on the page, when it is an earlier one (L-477, the client's
+ * Amber Compass: Drafting v1 chosen, and the reader, Copy, Markdown, Word and print all held the edits made
+ * later). A long-form stage's text lives in its chapters, which are always current; a chosen version is
+ * read from the saved copy, which is the same chapters in the same form (`formatManuscript`).
+ */
+export function chosenLongFormVersion(
+  template: WorkflowTemplate,
+  bundles: Record<string, MaybeChosen>
+): { stage: StageDefinition; version: Head } | null {
+  for (const stage of template.stages) {
+    if (stage.renderer !== 'long_form') continue;
+    const own = bundles[stage.id];
+    const shown = own?.versions.at(-1);
+    if (!own || !shown || own.latest_version === undefined || own.latest_version === null) continue;
+    if (shown.version_number === own.latest_version || !(shown.content ?? '').trim()) continue;
+    return { stage, version: shown };
+  }
+  return null;
+}
+
+export function deliverableDocument(template: WorkflowTemplate, bundles: Record<string, MaybeChosen>): DeliverableDocument | null {
   const base = deliverableStage(template);
   if (!base) return null;
   if (base.renderer === 'outreach') {
@@ -74,6 +98,9 @@ export function deliverableDocument(template: WorkflowTemplate, bundles: Record<
     const head = bundles[base.id]?.versions.at(-1) ?? null;
     return { stage: base, version: head, text: head?.content ?? '' };
   }
+  // An earlier version chosen on the page is the document, whatever came after it (L-477).
+  const chosen = chosenLongFormVersion(template, bundles);
+  if (chosen) return { stage: chosen.stage, version: chosen.version, text: chosen.version.content };
   const outline = manuscriptArtifactFor(template, base, bundles)?.long_form?.outline ?? [];
   const chapters = formatManuscript(outline, Number.POSITIVE_INFINITY);
   const saved = bundles[base.id]?.versions.at(-1);

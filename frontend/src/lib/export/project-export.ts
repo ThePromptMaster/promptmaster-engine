@@ -27,7 +27,7 @@
 import { declinedNow } from '@/lib/workflow/declines';
 import { parseAssessment, sortByVerdict } from '@/lib/workflow/assess';
 import { isCutSection } from '@/lib/jobs/continuation';
-import { deliverableDocument } from '@/lib/workflow/deliverable';
+import { chosenLongFormVersion, deliverableDocument } from '@/lib/workflow/deliverable';
 import { recordStages } from '@/lib/workflow/record-set';
 import { approvalsGivenByUser, recordReady, recordStatus, type RecordStatus } from '@/lib/workflow/record-status';
 import { approvalCheckNotes } from '@/lib/workflow/approval-check';
@@ -109,6 +109,9 @@ function manuscriptOf(bundle: ExportBundle, stage: StageDefinition): string {
   // Revision and Editing work on Drafting's manuscript; only the stage that
   // holds the text prints it, so the document has the book once.
   if (!own?.long_form?.outline?.length) return '';
+  // An earlier version chosen on the page prints in place of the live chapters (L-477).
+  const chosen = chosenLongFormVersion(bundle.template, bundle.stages);
+  if (chosen) return chosen.version.content.trim();
   return formatManuscript(own.long_form.outline, Number.POSITIVE_INFINITY);
 }
 
@@ -134,8 +137,17 @@ export function carriedForward(bundle: Pick<ExportBundle, 'template' | 'stages'>
     .map((r) => ({ item: (r.item ?? '').trim(), reason: (r.reason ?? '').trim() }));
 }
 
-/** The carried-forward issues as a closing section of the document. */
+/** Whether any stage is shown at an earlier version than it holds (L-382): the page's choice. */
+function showsAnEarlierVersion(bundle: Pick<ExportBundle, 'stages'>): boolean {
+  return Object.values(bundle.stages).some((own) => own?.latest_version !== undefined && own.versions.at(-1)?.version_number !== own.latest_version);
+}
+
+/**
+ * The carried-forward issues as a closing section of the document. Never under an earlier version chosen
+ * on the page: today's open issues are not that version's (L-477).
+ */
 function carriedSection(bundle: ExportBundle): string {
+  if (showsAnEarlierVersion(bundle)) return '';
   const open = carriedForward(bundle);
   if (!open.length) return '';
   return `\n## ${CARRIED_HEADING}\n\n${open.map((o) => `- ${o.item}${o.reason ? ` — ${o.reason}` : ''}`).join('\n')}\n`;
@@ -386,7 +398,7 @@ export function toManuscriptMarkdown(bundle: ExportBundle): string {
   return `# ${project.title || 'Untitled project'}
 
 ${line}${elsewhere ? `${elsewhere}\n\n` : ''}${flags.length ? `${flags.join('\n')}\n` : ''}${body.trim()}
-${cited ? `\n${cited}` : ''}${carriedSection(bundle)}`;
+${cited ? `\n${cited}` : ''}`;
 }
 
 /**
@@ -498,6 +510,13 @@ export function toMarkdown(bundle: ExportBundle): string {
       if (!current?.content.trim()) continue;
     }
 
+    const chosenBook = manuscript ? chosenLongFormVersion(template, stages) : null;
+    if (chosenBook) {
+      // The saved copy chosen on the page, said so where it prints (L-477).
+      lines.push(manuscript, '');
+      lines.push(`_The chapters as saved in ${chosenBook.stage.label} v${chosenBook.version.version_number} (${chosenBook.version.source_operation}), the version chosen; v${stages[chosenBook.stage.id]?.latest_version} is current._`, '');
+      continue;
+    }
     if (manuscript) {
       lines.push(manuscript, '');
       const sections = stages[stage.id]?.artifact?.long_form?.outline ?? [];
@@ -584,6 +603,9 @@ export function toMarkdown(bundle: ExportBundle): string {
   // Every saved source the document cites, listed once (31 Oct).
   const cited = sourcesSection(lines.join('\n'), project.sources, 'Sources cited');
   if (cited) lines.push(cited);
+  // The open issues go out with the record, not with the document alone (L-477).
+  const carried = carriedSection(bundle);
+  if (carried) lines.push(carried);
 
   return lines.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd() + '\n';
 }
