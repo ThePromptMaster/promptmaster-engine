@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { keptQuestions } from './account';
-import { heldForOpenChoice, holdsUpLine, queueLines, restOfQueue, userQueue, QUEUE_MAX } from './user-queue';
+import { heldForOpenChoice, holdsUpLine, queueLines, restOfQueue, sameQuestion, userQueue, QUEUE_MAX } from './user-queue';
 import type { OutstandingItem } from '@/lib/workflow/engine';
 import type { WorkflowState, WorkflowTemplate } from '@/lib/workflow/types';
 import type { AgentStep } from '@/types/agent';
@@ -89,6 +89,21 @@ describe('one list of what waits on the user, across every stage', () => {
     expect(restOfQueue(queue, { rowIds: ['i5', 'i2'] }).map((q) => q.kind)).toEqual(['approval', 'kept_question']);
     expect(restOfQueue(queue, { question: 'Before I go on: is one trainer enough? It changes the plan.' }).map((q) => q.kind)).toEqual(['approval', 'finding', 'carried']);
     expect(restOfQueue(queue, null)).toHaveLength(4);
+  });
+
+  it('takes out a question Go set aside when it asks the same thing again in other words', () => {
+    // 8 Dec, production pass on a two-scene book: set aside by the Final review step, asked again by the objective step.
+    const keptText =
+      'The cut you accepted for Scene Two (removing the middle of the three lines about the warmth merging) is not in the text yet. Should the novel go back to Editing to make that cut, or finish without it?';
+    const askedNow =
+      "In Scene Two, Tomas notices three times that his warmth and the stranger's have merged, and you accepted cutting the middle one, but the text still has all three. Should the novel go back to Editing to make that cut, or finish as it stands?";
+    const list = [...queue.filter((q) => q.kind !== 'kept_question'), { ...queue.find((q) => q.kind === 'kept_question')!, text: keptText }];
+    expect(sameQuestion(askedNow, keptText)).toBe(true);
+    expect(restOfQueue(list, { question: askedNow }).map((q) => q.kind)).toEqual(['approval', 'finding', 'carried']);
+    // A different question that shares a few words is still listed.
+    const other = 'Should the novel keep the clock at 11:10 in Scene Two, or move it to match the ferry board?';
+    expect(sameQuestion(other, keptText)).toBe(false);
+    expect(restOfQueue(list, { question: other }).map((q) => q.kind)).toEqual(['approval', 'finding', 'carried', 'kept_question']);
   });
 
   it('is told to the planner as what is already waiting, and never more than a screenful', () => {
