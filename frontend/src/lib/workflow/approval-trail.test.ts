@@ -276,3 +276,34 @@ describe('an answer naming the stage and version it approves, under a question t
     expect(approvalGivenInAnswer({ ...args, answer: 'Use the draft as shown' })).toBeNull();
   });
 });
+
+describe('"with the revised subject line" describes the version approved; "with X corrected" asks for a change (8 Dec hand pass)', () => {
+  // A test copy of the client's East Dock case: the answer Go recorded on 18 Nov, word for word.
+  const EAST_DOCK = 'Yes, I approve Final announcement v2 with the revised subject line, to send to warehouse staff.';
+  const LABEL = 'I approve this announcement to send to warehouse staff';
+
+  it('approves', () => {
+    expect(approvesApproval(EAST_DOCK, LABEL)).toBe(true);
+    expect(approvesApproval('I approve it with the updated dates')).toBe(true);
+  });
+
+  it('a change still to make is still a condition', () => {
+    expect(approvesApproval('I approve it with the approval section corrected')).toBe(false);
+    expect(approvesApproval('I approve it with changes')).toBe(false);
+    expect(approvesApproval('I approve it with the updated figures added')).toBe(false);
+    expect(approvesApproval('I approve it with the subject line revised')).toBe(false);
+  });
+
+  it('a legacy answer saying so is retired by the approval it gave', () => {
+    const announcement = { stages: [stage('final_announcement', 'Final announcement', LABEL)] } as unknown as WorkflowTemplate;
+    const question = 'Paused — the objective is not met. Waiting for: The user\'s approval to send the current Final announcement v2. Their approval "I approve this announcement to send to warehouse staff" was given on v1. Do you approve Final announcement v2, with the revised subject line, to send to warehouse staff?';
+    const kept = { id: 'e48cc527', statement: `Decided by the user — asked "${question}", answered: ${EAST_DOCK}`, source_ref: { via: 'go answer', question, stage_id: 'final_announcement' }, retired_at: null };
+    expect(approvalAnswersReplaced([kept], announcement, 'final_announcement.approved')).toEqual(['e48cc527']);
+  });
+
+  it('an answer naming the stage and version, under a question that asked for none, is retired too', () => {
+    const notice = { stages: [stage('draft_notice', 'Draft notice', 'I approve the exact current Draft notice version shown here')] } as unknown as WorkflowTemplate;
+    const kept = { id: 'j1', statement: 'Decided by the user — asked "Which way should this go?", answered: I approve Draft notice v3 as shown', source_ref: { via: 'go answer', question: 'Which way should this go?', stage_id: 'draft_notice' }, retired_at: null };
+    expect(approvalAnswersReplaced([kept], notice, 'draft_notice.approved', () => true)).toEqual(['j1']);
+  });
+});
