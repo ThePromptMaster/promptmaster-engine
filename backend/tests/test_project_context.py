@@ -138,6 +138,22 @@ def test_approvals_reach_every_prompt_with_the_version_they_were_given_on():
     assert "- Schedule: I approve the 10 December date (given on v2; the current version is v4)" in block
 
 
+def test_an_approval_says_what_it_approves_and_when_and_outranks_an_earlier_answer():
+    # L-480, the client's Willow Room (6 Dec): the approval on Human approval v3 approves Draft notice v3's sentence;
+    # a check built on the older 9:00 a.m. fact replaced it, and the handoff quoted 9:00 a.m. as Draft notice v3.
+    from promptmaster.schemas import AcceptedFact, PMInput, UserApproval
+    block = context_block(PMInput(objective="Hand off the notice.", mode="analyst",
+                                  facts=[AcceptedFact(statement="The Willow Room opens at 9:00 a.m.")], approvals=[
+        UserApproval(stage="Human approval", approval="I approve the current draft notice for the final handoff",
+                     version=3, current=3, given_at="2026-12-06T21:59:10.123Z",
+                     covers=["Draft notice v3"], covers_text=["The Willow Room opens at 11:45 a.m."]),
+    ]))
+    assert ('- Human approval: I approve the current draft notice for the final handoff — this approves Draft notice v3 '
+            '(its text: "The Willow Room opens at 11:45 a.m.") — given 2026-12-06 21:59 UTC (on v3, the current version)') in block
+    assert "never replace a value it states with one from a fact or answer given before the approval" in block
+    assert "that approval is the user's later word on that record" in block
+
+
 def test_no_approvals_adds_nothing():
     from promptmaster.schemas import PMInput
     assert "APPROVED BY THE USER" not in context_block(PMInput(objective="x", mode="analyst", context="c"))

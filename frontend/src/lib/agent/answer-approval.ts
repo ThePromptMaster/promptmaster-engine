@@ -10,7 +10,7 @@
 import { decisionsFromAnswer, type NamedRow } from './left-to-go';
 import { isDelegatedAnswer } from '@/lib/workflow/answers';
 import { answerNamesOtherRecord, approvesApproval, declinesApproval } from '@/lib/workflow/declines';
-import { namedVersion, reservedApprovalAsked } from '@/lib/workflow/left-to-go-approvals';
+import { namedVersionOf, reservedApprovalAsked } from '@/lib/workflow/left-to-go-approvals';
 import type { WorkflowTemplate } from '@/lib/workflow/types';
 
 export interface AnswerApproval {
@@ -29,6 +29,8 @@ export function approvalInAnswer(args: {
   answer: string;
   rows?: readonly NamedRow[];
   choices?: readonly string[];
+  /** The control Go named beside the question (L-480). */
+  control?: string;
   /** Whether an approval is still to be given. */
   open: (criterionId: string) => boolean;
   versions: (stageId: string) => readonly { id: string; version_number: number }[];
@@ -36,15 +38,15 @@ export function approvalInAnswer(args: {
   const { template, answer, question } = args;
   const rows = args.rows ?? [];
   if (rows.length && (isDelegatedAnswer(answer) || decisionsFromAnswer(answer, rows, args.choices ?? [], question) !== null)) return null;
-  const target = reservedApprovalAsked(template, question, { stageId: args.stageId, open: args.open, anyAuthority: true });
+  const target = reservedApprovalAsked(template, question, { stageId: args.stageId, open: args.open, anyAuthority: true, written: (id) => args.versions(id).length > 0, ...(args.control ? { control: args.control } : {}) });
   if (!target) return null;
   const gives = declinesApproval(answer)
     ? 'decline'
-    : approvesApproval(answer, target.criterion.label) && !answerNamesOtherRecord(answer, target.stage, template.stages)
+    : approvesApproval(answer, target.criterion.label) && !answerNamesOtherRecord(answer, target.stage, template.stages, target.criterion.label)
       ? 'approval'
       : null;
   if (!gives) return null;
-  const named = namedVersion(answer) ?? namedVersion(question);
+  const named = namedVersionOf(answer, target.stage, template.stages) ?? namedVersionOf(question, target.stage, template.stages);
   const versionId = named !== null ? args.versions(target.stage.id).find((v) => v.version_number === named)?.id : undefined;
   return { criterionId: target.criterion.id, stageId: target.stage.id, ...(versionId ? { versionId } : {}), gives };
 }

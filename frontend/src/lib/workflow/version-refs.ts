@@ -43,6 +43,17 @@ const AS_CURRENT = /\b(?:current|latest|pending|awaiting|in force|in use|now|thi
 /** Words that present it as history. */
 const AS_HISTORY = /\b(?:stale|superseded|history|historical|earlier|previous|former|formerly|retired|replaced|no longer|was|were|baseline record|archived)\b/i;
 const VERSION_AFTER = /\b(?:v|version\s+)(\d{1,3})\b/i;
+/**
+ * The line without its quotations (L-480, the client's Juniper Room): "current" inside a quoted approval label
+ * ("I approve the exact current Draft notice version shown here") or a quoted answer says nothing of the version.
+ */
+const unquoted = (line: string) => line.replace(/"[^"\n]*"|“[^”\n]*”/g, ' ');
+/**
+ * A line recording which version an approval was given on (L-480): that number is the approval's, and is never
+ * brought up to the stage's newer one (Juniper's handoff, "Approved version: Draft notice v3", was the version the
+ * answer named; renumbering it would claim an approval of v4 nobody gave).
+ */
+const APPROVAL_RECORD = /\b(?:approved\s+version|version\s+approved|(?:was|were|is)\s+approved|approved\s+(?:on|at|by|through|in|with)|approval\s+(?:on\s+record|given|recorded))\b/i;
 
 /** The names a stage goes by, longest first: "Outreach Wording", "Outreach". */
 function namesOf(stage: WorkflowTemplate['stages'][number]): string[] {
@@ -92,7 +103,7 @@ export function versionConflicts(
       if (named === null) continue;
       if (named > head) {
         out.push({ stageId, line: line.slice(0, 220), names: { stageId: stage.id, label: found.label, named }, current: head, approval: approvalWords(stage as never, bundles[stage.id]?.versions as never, project), kind: 'missing' });
-      } else if (named < head && AS_CURRENT.test(line) && !AS_HISTORY.test(line)) {
+      } else if (named < head && AS_CURRENT.test(unquoted(line)) && !AS_HISTORY.test(unquoted(line)) && !APPROVAL_RECORD.test(unquoted(line))) {
         out.push({ stageId, line: line.slice(0, 220), names: { stageId: stage.id, label: found.label, named }, current: head, approval: approvalWords(stage as never, bundles[stage.id]?.versions as never, project), kind: 'older' });
       }
     }
@@ -118,8 +129,8 @@ function itemConflicts(stageId: string, content: string): VersionConflict[] {
   const seen = new Map<string, { n: number; line: string; label: string }[]>();
   for (const raw of content.split('\n')) {
     const line = raw.trim();
-    if (!line || !AS_CURRENT.test(line) || AS_HISTORY.test(line)) continue;
-    for (const m of line.matchAll(ITEM_REF)) {
+    if (!line || !AS_CURRENT.test(unquoted(line)) || AS_HISTORY.test(unquoted(line)) || APPROVAL_RECORD.test(unquoted(line))) continue;
+    for (const m of unquoted(line).matchAll(ITEM_REF)) {
       const key = itemKey(m[1]);
       if (!key || key.length < 4) continue;
       const list = seen.get(key) ?? [];

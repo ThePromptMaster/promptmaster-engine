@@ -202,6 +202,9 @@ import { recordErrorEvent, setUsageProject } from '@/lib/supabase/model-usage';
 import { setRequestThinking } from '@/lib/api/thinking';
 import { setRequestLanguage } from '@/lib/api/language';
 import type { NewEvaluation, NewVersion } from '@/lib/supabase/versions';
+import { getInputsUsed } from '@/lib/supabase/versions';
+import { currentFacts } from '@/lib/workflow/facts';
+import { approvalAnswersReplaced, approvalCovers } from '@/lib/workflow/approval-covers';
 import { EventRecordedError, useProjectStore, type StageBundle } from '@/stores/project-store';
 import { withRecordedDecision } from '@/lib/workflow/decision-status';
 import { withVersionLinks } from '@/lib/workflow/version-refs';
@@ -981,7 +984,7 @@ export function WorkflowWorkspace({
     const viewed = stageVersionList.find((v) => v.id === activeVersionId);
     if (!viewed || !headVersion || viewed.id === headVersion.id) return null;
     const ticked = Object.entries(project.manual_check_versions ?? {}).filter(([id]) => project.manual_checks?.[id]).map(([, v]) => v as string);
-    return viewedVersionLine({ viewed, current: headVersion, events: events ?? [], tickedOn: ticked, currentAwaits: Boolean(reapprove[stageId]) || approvalPendingIds.has(stageId) });
+    return viewedVersionLine({ viewed, current: headVersion, events: events ?? [], tickedOn: ticked, currentAwaits: Boolean(reapprove[stageId]) || approvalPendingIds.has(stageId), stages: template.stages });
   }, [stageVersionList, activeVersionId, headVersion, project.manual_check_versions, project.manual_checks, events, reapprove, stageId, approvalPendingIds]);
   // Which version people already received (26 Nov, L-289).
   const sharedByStage = useMemo(() => sharedVersions(events ?? []), [events]);
@@ -1647,14 +1650,21 @@ export function WorkflowWorkspace({
           setTransitionError(t('ap.notOnScreen', { what: t('ap.checkFirst', { n: target.version_number }) }));
           return false;
         }
+        // The earlier records this approval approves, at the versions the approved version read (L-480).
+        const covers = criterion ? approvalCovers(template, at, criterion.label, (await getInputsUsed(head).catch(() => null))?.read_versions) : [];
         try {
           await appendEvent({
             type: 'approval_given', stage_id: at, actor: 'user',
-            payload: { criterion_id: id, version_id: head, version_number: target.version_number, label: (criterion?.label ?? '').slice(0, 300), ...record, ...(reason ? { note: reason.slice(0, 300) } : {}) },
+            payload: { criterion_id: id, version_id: head, version_number: target.version_number, label: (criterion?.label ?? '').slice(0, 300), ...record, ...(reason ? { note: reason.slice(0, 300) } : {}), ...(covers.length ? { covers } : {}) },
           });
         } catch (e) {
           setTransitionError(t('ap.notOnScreen', { what: asError(e, t('wsa.failed')).message.replace(/\.$/, '') }));
           return false;
+        }
+        // An earlier answer that gave this approval in words is replaced by it, not left to outrank it (L-480).
+        const replaced = approvalAnswersReplaced(currentFacts(latest.facts ?? []), template, id);
+        if (replaced.length) {
+          void Promise.all(replaced.map((f) => retireFact(f, `Replaced by your approval of ${targetStage?.label ?? at} v${target.version_number}.`).catch(() => undefined))).then(() => onReload?.());
         }
       }
       onPatchProject({ manual_checks, manual_check_versions: checked && head ? { ...others, [id]: head } : others });
@@ -1688,7 +1698,7 @@ export function WorkflowWorkspace({
       }
       return true;
     },
-    [project, onPatchProject, template, state, stageId, stage, context, flushProject, stageBundles, appendEvent, appendStageVersion, t, outstanding, checkHeadFirst, closingPayload, stageEvaluation, evaluations, approvalBlockFor, approvalBlockText]
+    [project, onPatchProject, template, state, stageId, stage, context, flushProject, stageBundles, appendEvent, appendStageVersion, t, outstanding, checkHeadFirst, closingPayload, stageEvaluation, evaluations, approvalBlockFor, approvalBlockText, onReload]
   );
 
   // "Routine decisions" (5 Oct). Written through before the event, because the
@@ -1822,6 +1832,7 @@ export function WorkflowWorkspace({
             declined: [...declinesOf(events ?? []).values()].filter((d) => d.stageId === stage.id && !approvalOutranks(d, project, stageVersionList)),
             // An approval of the user's that rests on no passing check of its version is said as that (L-461).
             checkNotes: approvalCheckNotes([stage], events ?? [], evaluations ?? {}, project.manual_check_versions, project.manual_checks, { [stage.id]: stageVersionList }),
+            stages: template.stages,
           })
         : null,
     [stage, stageVersionList, evaluations, events, project.manual_checks, project.manual_check_versions, taskView.actionable, context.declined]

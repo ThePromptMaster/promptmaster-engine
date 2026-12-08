@@ -99,6 +99,7 @@ import { claimsInstruction, claimsStillIn, dependentClaimsFor } from '@/lib/work
 import { dutiesNobodyGave, writtenClaimFindings } from '@/lib/workflow/claim-support';
 import { doneStillOpen, usersOwnFacts } from '@/lib/workflow/done-still-open';
 import { refreshVersionRefs, versionConflicts, versionRefFindings } from '@/lib/workflow/version-refs';
+import { citedQuoteConflicts, citedQuoteFindings, fixCitedQuotes } from '@/lib/workflow/cited-quotes';
 import { isSuperseded, markSuperseded, replacedValues } from '@/lib/workflow/superseded-rows';
 import { refreshStatusWords } from '@/lib/workflow/status-words';
 import { approvedCopiesFor, approvedSources } from '@/lib/workflow/approved-copy';
@@ -372,6 +373,8 @@ async function checkVersion(
     ...approverFindings(version.content, approverSources(ctx.project)),
     // Versions it names that the saved stages contradict (L-341).
     ...(rendererHoldsItems(stage.renderer) ? [] : versionRefFindings(versionConflicts(ctx.template, ctx.bundles, ctx.project, stage.id, version.content).map((c) => (c.kind === 'self' ? { ...c, current: version.version_number } : c)))),
+    // A quote that contradicts the version it cites (L-480, the client's Willow Room).
+    ...(rendererHoldsItems(stage.renderer) ? [] : citedQuoteFindings(citedQuoteConflicts(ctx.template, ctx.bundles, stage.id, version.content))),
     // A decision this record still waits on, stated as made (28 Nov, Northline; L-346).
     ...(rendererHoldsItems(stage.renderer) ? [] : decisionClaimFindings(version.content, pendingOn(ctx.project, stage.label), [ctx.project.objective, ctx.project.constraints].filter(Boolean).join('\n'))),
     // 18 Oct (Summit): a conclusion the corrected facts no longer support is a finding, not a pass.
@@ -1560,7 +1563,7 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
           if (!routineKept) return askWhichTakesPriority(key, params, asked, conflicts);
         }
       }
-      const rev = await reviseWithFindings({
+      let rev = await reviseWithFindings({
         project: ctx.project, content: head.content,
         findings: ctx.conflictAnswer
           ? [...findings, { id: 'priority', category: 'Priority', summary: 'Which takes priority, as the user decided', suggested_change: ctx.conflictAnswer }]
@@ -1585,6 +1588,11 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
           output: `The revision of ${ctx.stage.label} was cut off by the model's length limit, so it was not saved; v${head.version_number} stays as it is. Revise it in smaller steps, or ask Go to try again.`,
         });
       }
+      // A quote of a cited version is that version's words, copied in code (L-480, the client's Willow Room: Go
+      // applied a finding built on an older fact and the handoff quoted 9:00 a.m. as Draft notice v3, which says
+      // 11:45 a.m.).
+      const quoted = rendererHoldsItems(ctx.stage.renderer) ? null : fixCitedQuotes(rev.after, citedQuoteConflicts(ctx.template, ctx.bundles, ctx.stage.id, rev.after));
+      if (quoted?.changed.length) rev = { ...rev, after: quoted.text };
       // Go's own apply, told apart from the user's Apply button in the history.
       const created = await ctx.appendStageVersion(ctx.stage.id, ctx.stage.label, { ...appliedFindingsVersion(rev, ctx.project), source_operation: 'agent_apply' });
       const versionId = (created as { id?: unknown } | null)?.id;
@@ -1601,6 +1609,7 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
           `What changed:\n${describeVersionChange(versionChange(rev.before, rev.after, 6))}`,
           // What the writer said to the user is the step's, never the document's (20 Nov).
           ...(rev.note ? [userNoteLine(rev.note)] : []),
+          ...(quoted?.changed.length ? [`Quoted word for word as cited: ${quoted.changed.join('; ')}.`] : []),
           ...(routineKept ? [routineKept.note] : []),
           ...reconfirmed,
         ].join('\n'),
@@ -2919,7 +2928,11 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
         changes: saved.versionIds.length ? { version_ids: saved.versionIds, items_triaged: saved.rows.map((r) => r.id) } : {},
         output: `${question}${audit}${expertPackage ? `\n\nPrepared for an expert's review:\n\n${expertPackage}` : ''}`,
         stop: { status: 'awaiting_decision', reason: question },
-        needs: { kind: 'answer_question', question, ...(expertPackage ? { expertPackage } : {}), ...(choices.length >= 2 ? { choices } : {}), ...(rows.length ? { rows } : {}) },
+        needs: {
+          kind: 'answer_question', question, ...(expertPackage ? { expertPackage } : {}), ...(choices.length >= 2 ? { choices } : {}), ...(rows.length ? { rows } : {}),
+          // The control Go named: an answer is read against that approval when it is one (L-480).
+          ...(typeof params.control === 'string' && params.control.trim() ? { control: params.control.trim().slice(0, 300) } : {}),
+        },
       });
     }
 
@@ -3464,7 +3477,11 @@ async function keptAndSupplied(
   // The versions it names for other stages, from the saved record (28 Nov, Larkspur; L-341).
   const refs = refreshVersionRefs(kept.text, versionConflicts(ctx.template, ctx.bundles, ctx.project, stageId, kept.text));
   if (refs.changed.length) notes.push(`Wrote the saved version numbers: ${refs.changed.join('; ')}.`);
-  return { content: refs.text, notes };
+  // A quote of a cited version is that version's words, copied in code (L-480).
+  const target = ctx.template.stages.find((s) => s.id === stageId);
+  const quoted = target && rendererHoldsItems(target.renderer) ? { text: refs.text, changed: [] as string[] } : fixCitedQuotes(refs.text, citedQuoteConflicts(ctx.template, ctx.bundles, stageId, refs.text));
+  if (quoted.changed.length) notes.push(`Quoted word for word as cited: ${quoted.changed.join('; ')}.`);
+  return { content: quoted.text, notes };
 }
 
 /**
