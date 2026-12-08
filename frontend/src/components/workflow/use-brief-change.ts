@@ -10,6 +10,7 @@ import { BRIEF_FIELDS, answeredOnStages, finishedConclusions, leftToGo, oneManus
 import type { ImpactEntry } from '@/lib/workflow/change-impact';
 import { decisionsSetAside, setAsideLater, setAsideReason, type SetAsideDecision } from '@/lib/workflow/approvals';
 import { factLine, factsText } from '@/lib/workflow/facts';
+import { recordStages } from '@/lib/workflow/record-set';
 import { replacementOf, rewordedOnly, stagesExtendingSeries, stagesNamedIn, stagesStatingReplaced, stagesUsingFacts, statementsOf } from '@/lib/workflow/fact-dependencies';
 import type { StageArtifactBundle } from '@/lib/workflow/digest';
 import type { NewWorkflowEvent } from '@/lib/supabase/workflow';
@@ -307,7 +308,8 @@ export function useBriefChange({
             // the stage it was given on is then left to Go, which acts on it
             // there (4 Nov).
             const writers = new Set(t.stages.filter((st) => st.renderer === 'prose' || st.renderer === 'long_form').map((st) => st.id));
-            const judged = leftToGo(impact.affected, field === 'facts' ? answeredOnStages(before, step.facts, t.stages.map((st) => st.id), writers) : null);
+            const records = new Set((recordStages(t, p) ?? []).map((st) => st.id));
+            const judged = leftToGo(impact.affected, field === 'facts' ? answeredOnStages(before, step.facts, t.stages.map((st) => st.id), writers, records) : null);
             // One manuscript is repaired once, in its latest stage (8 Dec).
             const affected = oneManuscriptRepair(withSeries(judged.affected), t, b, s);
             const left = judged.left;
