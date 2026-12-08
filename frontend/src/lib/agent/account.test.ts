@@ -113,3 +113,8 @@ describe('what a run checked and kept, and what is left (17 Nov, Sean: "whether 
     expect(leftForGo(template, state)).toEqual([{ kind: 'recheck', stageId: 'experiment' }, { kind: 'finish', stageId: 'analysis' }]);
   });
 });
+
+it('a finish whose deferred rows were all closed since says so (8 Dec hand pass)', () => {
+  const r = { status: 'completed', stop_reason: 'Objective met. Deferred earlier, now closed: Critique: "The only hint at his role" — settled by your answer: "Show his job early".' } as never;
+  expect(runAccount(r, [], (id) => id)!.now).toBe('Finished: the objective is verified as met. Deferred earlier, now closed: Critique: "The only hint at his role" — settled by your answer: "Show his job early".');
+});

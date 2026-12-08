@@ -3287,23 +3287,32 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
   }
 }
 
+/** The finish's heading for rows still deferred, and for those closed since (8 Dec hand pass). */
+export const DEFERRED_HEAD = ' Deferred, not blocking (none says a requirement is unmet): ';
+export const CLOSED_HEAD = ' Deferred earlier, now closed: ';
+
 /**
  * The deferred rows that do not hold the finish up, by stage, with why each
  * was deferred and why it does not block (peer item, 10 Oct email 6.6).
+ *
+ * A row the user's answer settled, or one a later version no longer bears out, is closed: it is named under
+ * its own heading, never as deferred (8 Dec hand pass, a test story: "Objective met. Deferred, not blocking …"
+ * listed Continuity check i3 and Critique i3, each "settled by your answer", and nothing else).
  */
 export function deferredNote(ctx: Pick<PerformContext, 'context' | 'template'>): string {
   const label = (id: string) => ctx.template.stages.find((s) => s.id === id)?.label ?? id;
-  const rows = Object.entries(ctx.context.deferred ?? {}).flatMap(([id, rs]) =>
-    rs.map((r) => `${label(id)}: "${r.row}"${
-      r.settled
-        ? ` — settled by your answer: "${r.settled.replace(/[.\s]+$/, '')}"`
-        : r.superseded
-        ? ` — ${r.superseded.charAt(0).toLowerCase()}${r.superseded.slice(1).replace(/[.\s]+$/, '')}`
-        : r.reason ? ` — deferred because ${r.reason.replace(/[.\s]+$/, '')}` : ''
-    }`)
-  );
-  if (!rows.length) return '';
-  return ` Deferred, not blocking (none says a requirement is unmet): ${rows.slice(0, 8).join('; ')}${rows.length > 8 ? `; and ${rows.length - 8} more` : ''}.`;
+  const entries = Object.entries(ctx.context.deferred ?? {}).flatMap(([id, rs]) => rs.map((r) => ({ id, r })));
+  const line = ({ id, r }: (typeof entries)[number]) => `${label(id)}: "${r.row}"${
+    r.settled
+      ? ` — settled by your answer: "${r.settled.replace(/[.\s]+$/, '')}"`
+      : r.superseded
+      ? ` — ${r.superseded.charAt(0).toLowerCase()}${r.superseded.slice(1).replace(/[.\s]+$/, '')}`
+      : r.reason ? ` — deferred because ${r.reason.replace(/[.\s]+$/, '')}` : ''
+  }`;
+  const list = (rows: string[]) => `${rows.slice(0, 8).join('; ')}${rows.length > 8 ? `; and ${rows.length - 8} more` : ''}.`;
+  const open = entries.filter((e) => !e.r.settled && !e.r.superseded).map(line);
+  const closed = entries.filter((e) => e.r.settled || e.r.superseded).map(line);
+  return `${open.length ? `${DEFERRED_HEAD}${list(open)}` : ''}${closed.length ? `${CLOSED_HEAD}${list(closed)}` : ''}`;
 }
 
 /** What the objective check found unmet, by name: measured and carried-forward checks first, then the criteria. */

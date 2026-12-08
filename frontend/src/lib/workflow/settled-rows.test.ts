@@ -187,3 +187,27 @@ describe('what is read against the user\'s words', () => {
     expect(describeSettled(marks, () => 'Coverage check')).toContain(`i5 (Coverage check): "${QUOTE}"`);
   });
 });
+
+describe('the finish names rows settled since they were deferred under their own heading (8 Dec hand pass)', () => {
+  // A test story on production (360de522): "Objective met. Deferred, not blocking …" listed these two rows, each
+  // "settled by your answer", and nothing else.
+  const T = { stages: [{ id: 'continuity_check', label: 'Continuity check' }, { id: 'critique', label: 'Critique' }] };
+  const ANSWER = 'Show his job early by extending the tide-tables sentence, e.g. "at the start of every shift';
+  const continuity = { row: '"He put the key in his coat, against his chest, and switched off the lamps one by one along the quay." This casts Tomas as quay staff. Nothing earlier says so. ', reason: 'I want to settle the last sentence together with the Critique review.', settled: ANSWER };
+  const critique = { row: '"Tomas read it twice, the way he read the tide tables." This is the only hint at Tomas\'s role.', reason: "Same question as Continuity i3: I want to decide how Tomas's job is shown once, for both.", settled: ANSWER };
+
+  it('two settled rows are closed, not deferred', async () => {
+    const { deferredNote } = await import('@/lib/agent/perform');
+    const note = deferredNote({ template: T, context: { deferred: { continuity_check: [continuity], critique: [critique] } } } as never);
+    expect(note).not.toContain('Deferred, not blocking');
+    expect(note.startsWith(' Deferred earlier, now closed: Continuity check: "')).toBe(true);
+    expect(note).toContain(`Critique: "${critique.row}" — settled by your answer`);
+  });
+
+  it('a row still deferred keeps its heading, and comes first', async () => {
+    const { deferredNote } = await import('@/lib/agent/perform');
+    const open = { row: 'Tighten the closing line', reason: 'style only' };
+    const note = deferredNote({ template: T, context: { deferred: { continuity_check: [continuity], critique: [open] } } } as never);
+    expect(note).toBe(` Deferred, not blocking (none says a requirement is unmet): Critique: "Tighten the closing line" — deferred because style only. Deferred earlier, now closed: Continuity check: "${continuity.row}" — settled by your answer: "${ANSWER}".`);
+  });
+});
