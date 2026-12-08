@@ -122,7 +122,7 @@ describe('a role for the side chat (L-481)', () => {
   });
   it('an entry added from a reply records the role that reply was thought in (L-481)', async () => {
     const user = userEvent.setup();
-    const onRunAction = vi.fn(async () => undefined);
+    const onRunAction = vi.fn<(action: unknown, role?: unknown) => Promise<void>>(async () => undefined);
     const action = { label: 'Add 1 entry to Claim ledger', kind: 'add_rows_to' as const, stage: 'Claim ledger', rows: [{ claim: 'L3 equals 7/12' }] };
     render(
       <ChatPanel
