@@ -6,6 +6,8 @@ export const hi: Record<keyof typeof en, string> = {
   'rail.skippedTitle': 'छोड़ा गया — {reason}',
   'rail.optional': 'वैकल्पिक',
   'rail.next': 'अगला',
+  'rail.ready': 'तैयार',
+  'rail.readyWhy': 'इस चरण की हर माँग पूरी हो गई है — इसे पूरा चिह्नित करें।',
   'rail.leftOpen': 'खुला छोड़ा गया',
   'rail.leftOpenWhy': 'आप आगे बढ़ गए जबकि कुछ ज़रूरी अभी भी खुला था — यह चरण पूरा नहीं हुआ है।',
   'rail.leftOpenApproval': ' यह केवल आपकी स्वीकृति की प्रतीक्षा कर रहा है।',

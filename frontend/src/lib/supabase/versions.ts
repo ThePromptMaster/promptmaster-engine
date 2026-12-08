@@ -157,6 +157,8 @@ export interface NewVersion {
    * revision or a Go step cannot overwrite a change made in between.
    */
   base_content?: string | null;
+  /** The role it was thought in, recorded in `inputs_used` (L-481). Never a column of its own. */
+  role?: InputsUsed['role'];
 }
 
 /**

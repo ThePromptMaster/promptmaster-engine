@@ -310,7 +310,8 @@ export interface ChatContext {
   /** False when the run record could not be read for this reply, so `go_run: null` does not mean no run. */
   go_run_read?: boolean;
   /** The files in the project's Data panel (5 Nov: the chat said there were none). */
-  files?: { name: string; note: string }[];
+  /** `passages`: the parts of a document that bear on the question, "[name, lines 12–19]\ntext" (L-481). */
+  files?: { name: string; note: string; passages?: string[] }[];
   /** The stage's status as the page shows it (31 Oct). */
   stage_status?: string;
   /** The stage's latest versions, oldest first, the one on screen marked (31 Oct). */
@@ -591,7 +592,9 @@ export interface StageItemSchemaRequest {
 /** One thing to do about a side-chat answer (POST /api/suggest-actions). */
 export interface ReplyAction {
   label: string;
-  kind: 'revise' | 'row_updates' | 'add_rows' | 'record_facts';
+  kind: 'revise' | 'row_updates' | 'add_rows' | 'record_facts' | 'add_rows_to';
+  /** `add_rows_to`: the other stage the new rows are for, by its name (L-481). */
+  stage?: string;
   instruction?: string;
   updates?: { id: string; status?: string; reason?: string; fields?: Record<string, string> }[];
   rows?: Record<string, string>[];
@@ -612,6 +615,16 @@ export interface SuggestActionsRequest {
     statuses: { value: string; label: string; requires_reason: boolean }[];
     rows: Record<string, string>[];
   } | null;
+  /** Tables of other stages the question names: entries may be proposed for them (L-481). */
+  other_tables?: {
+    stage: string;
+    table: {
+      item_label: string;
+      fields: { key: string; label: string }[];
+      statuses: { value: string; label: string; requires_reason: boolean }[];
+      rows: Record<string, string>[];
+    };
+  }[];
   model?: string;
 }
 

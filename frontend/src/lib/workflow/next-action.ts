@@ -242,7 +242,9 @@ function chooseAction(input: NextActionInput): StageAction {
     };
   }
 
-  if (input.evaluable && input.hasContent && !input.evaluated && !(input.framing && input.canAdvance)) {
+  // Everything the stage asks is done and the user has approved it: marking it complete is next, a check is optional
+  // (L-481, the client's Regge project: Objective approved, and the primary button was still "Check this stage").
+  if (input.evaluable && input.hasContent && !input.evaluated && !(input.canAdvance && (input.framing || input.accepted))) {
     return {
       kind: 'evaluate',
       label: tr('na.check'),
@@ -277,9 +279,11 @@ function chooseAction(input: NextActionInput): StageAction {
   const to = input.nextLabel ?? tr('na.theNextStage');
   return {
     kind: 'continue',
-    label: input.canAdvance ? tr('na.continueTo', { stage: to }) : tr('na.overrideTo', { stage: to }),
+    label: input.canAdvance ? (input.accepted ? tr('na.markCompleteTo', { stage: to }) : tr('na.continueTo', { stage: to })) : tr('na.overrideTo', { stage: to }),
     reason: input.canAdvance
-      ? input.checkSays
+      ? input.accepted && !input.checkSays
+        ? tr('na.everythingDone')
+        : input.checkSays
         ? tr('na.checkSays', { says: input.checkSays })
         : clean
         ? done

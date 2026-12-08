@@ -2,6 +2,7 @@ import { createClient } from './client';
 import type { DataPreview } from '@/lib/data/preview';
 import { storableText, storableValue } from '@/lib/data/clean-text';
 import type { ProjectFile } from '@/types/project';
+import { extractText } from '@/lib/data/extract-text';
 
 const BUCKET = 'project-files';
 const COLUMNS = 'id, project_id, user_id, name, path, content_type, bytes, preview, created_at';
@@ -90,4 +91,19 @@ export async function signedFileUrls(
     if (url) out[f.id] = url;
   }
   return out;
+}
+
+/** The words of a document the project holds, read once per page (L-481); null when it has none or cannot be read. */
+const readTexts = new Map<string, Promise<string | null>>();
+export function readProjectFileText(file: Pick<ProjectFile, 'id' | 'name' | 'path'>): Promise<string | null> {
+  const known = readTexts.get(file.id);
+  if (known) return known;
+  const reading = (async () => {
+    const { data, error } = await createClient().storage.from(BUCKET).download(file.path);
+    if (error || !data) return null;
+    const got = await extractText(file.name, await data.arrayBuffer());
+    return 'text' in got ? got.text : null;
+  })().catch(() => null);
+  readTexts.set(file.id, reading);
+  return reading;
 }

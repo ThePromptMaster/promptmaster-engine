@@ -124,6 +124,8 @@ export interface StageChatMessage extends ChatMessage {
   accounts?: ChatAccountSearch | null;
   /** An assistant reply: what it cost, as `spent.ts` totals it (31 Oct). */
   spent?: { cost: number | null; unpriced: number } | null;
+  /** An assistant reply: the role it was thought in, by name (L-481). */
+  thinkingAs?: string | null;
 }
 
 /** A search the chat made for a reply: what for, and what it saved. */
@@ -150,6 +152,7 @@ interface StageChatMeta {
   web?: ChatWebSearch | null;
   accounts?: ChatAccountSearch | null;
   spent?: { cost: number | null; unpriced: number } | null;
+  thinking_as?: string | null;
 }
 
 interface StageRow extends ConversationMessageRow {
@@ -169,6 +172,7 @@ function rowToStageMessage(row: StageRow): StageChatMessage {
     web: meta.web ?? null,
     accounts: meta.accounts ?? null,
     spent: meta.spent ?? null,
+    thinkingAs: meta.thinking_as ?? null,
   };
 }
 
@@ -223,6 +227,7 @@ export async function saveStageChatMessage(msg: {
   web?: ChatWebSearch | null;
   accounts?: ChatAccountSearch | null;
   spent?: { cost: number | null; unpriced: number } | null;
+  thinking_as?: string | null;
 }): Promise<StageChatMessage> {
   const local = (): StageChatMessage => ({
     id: crypto.randomUUID(),
@@ -236,6 +241,7 @@ export async function saveStageChatMessage(msg: {
     web: msg.web ?? null,
     accounts: msg.accounts ?? null,
     spent: msg.spent ?? null,
+    thinkingAs: msg.thinking_as ?? null,
   });
 
   const supabase = createClient();
@@ -249,6 +255,7 @@ export async function saveStageChatMessage(msg: {
     ...(msg.web ? { web: msg.web } : {}),
     ...(msg.accounts ? { accounts: msg.accounts } : {}),
     ...(msg.spent ? { spent: msg.spent } : {}),
+    ...(msg.thinking_as ? { thinking_as: msg.thinking_as } : {}),
   };
 
   const { data, error } = await supabase

@@ -86,7 +86,7 @@ def test_the_route_returns_parsed_actions():
     finally:
         app.dependency_overrides.pop(get_client, None)
     assert res.status_code == 200
-    assert res.json()["actions"] == [{"label": "Tighten the opening", "kind": "revise", "instruction": "Shorten it.", "updates": [], "rows": [], "facts": []}]
+    assert res.json()["actions"] == [{"label": "Tighten the opening", "kind": "revise", "instruction": "Shorten it.", "stage": "", "updates": [], "rows": [], "facts": []}]
     system = client.generate_json.call_args.kwargs["system"]
     assert "TURN AN ANSWER INTO ACTIONS" in system
 
@@ -168,3 +168,68 @@ def test_an_added_row_keeps_a_listed_status_the_user_asked_for():
     ]}]}
     parsed = parse_reply_actions(raw, TABLE)
     assert parsed[0].rows == [{"run": "Where this stopped", "status": "completed"}, {"run": "Made-up status"}, {"run": "Needs a reason"}]
+
+
+# --- L-481: entries for another stage the user names (the client's Regge project, 6 Dec) -----------------
+
+from promptmaster.reply_actions import OtherStageTable, asked_for_stage  # noqa: E402
+
+LEDGER = OtherStageTable(
+    stage="Claim inventory and evidence ledger",
+    table=ActionTable(
+        item_label="claim",
+        fields=[TableField(key="item", label="Claim"), TableField(key="evidence", label="Evidence"), TableField(key="depends_on", label="Depends on")],
+        statuses=[TableStatus(value="accepted", label="Accepted")],
+        rows=[{"id": "c1", "item": "Regge action is convex near flat"}],
+    ),
+)
+ASK = "Turn the closed spherical 1-to-5 Hessian result into a claim ledger entry, with its evidence."
+ANSWER = "The 1-to-5 Hessian is negative definite on the closed sphere; see proof.md lines 12–30."
+
+
+def test_a_stage_is_named_by_its_name_or_two_of_its_words():
+    assert asked_for_stage(ASK, LEDGER.stage)
+    assert asked_for_stage("add it to the Claim inventory and evidence ledger", LEDGER.stage)
+    assert not asked_for_stage("is the claim sound?", LEDGER.stage)
+    assert asked_for_stage("put it in the ledger", "Ledger")
+    assert not asked_for_stage(ASK, "Bridge routes ranked")
+
+
+def test_the_prompt_lists_a_named_stages_table_and_allows_rows_for_it_only_then():
+    system, user = build_reply_actions_prompt(INPUTS, "Objective", ASK, ANSWER, None, ["Claim inventory and evidence ledger"], [LEDGER])
+    assert 'kind "add_rows_to"' in system and "Never a status" in system
+    assert 'STAGE "Claim inventory and evidence ledger"' in user and "evidence (Evidence)" in user
+    assert "except as add_rows_to" in user
+    system, user = build_reply_actions_prompt(INPUTS, "Objective", "Is the proof sound?", ANSWER, None, ["Claim inventory and evidence ledger"], [LEDGER])
+    assert "add_rows_to" not in system and "OTHER TABLES" not in user
+
+
+def test_rows_for_a_named_stage_keep_its_columns_and_never_a_status():
+    raw = {"actions": [
+        {"label": "Add 1 entry to Claim ledger", "kind": "add_rows_to", "stage": "Claim inventory and evidence ledger",
+         "rows": [{"item": "1-to-5 Hessian negative definite", "evidence": "proof.md lines 12–30", "status": "accepted", "made_up": "x"}]},
+        {"label": "Add to Bridge routes", "kind": "add_rows_to", "stage": "Bridge routes ranked", "rows": [{"item": "x"}]},
+    ]}
+    out = parse_reply_actions(raw, None, ASK, [], ["Claim inventory and evidence ledger", "Bridge routes ranked"], [LEDGER])
+    assert len(out) == 1
+    assert out[0].kind == "add_rows_to" and out[0].stage == "Claim inventory and evidence ledger"
+    assert out[0].rows == [{"item": "1-to-5 Hessian negative definite", "evidence": "proof.md lines 12–30"}]
+    # The user did not name the stage: nothing for it.
+    assert parse_reply_actions(raw, None, "Is the proof sound?", [], [], [LEDGER]) == []
+
+
+def test_the_route_passes_the_named_tables_through():
+    client = AsyncMock()
+    client.generate_json.return_value = ({"actions": [
+        {"label": "Add 1 entry to Claim ledger", "kind": "add_rows_to", "stage": "Claim inventory and evidence ledger", "rows": [{"item": "1-to-5 Hessian"}]},
+    ]}, None)
+    app.dependency_overrides[get_client] = lambda: client
+    try:
+        res = TestClient(app).post("/api/suggest-actions", json={
+            "inputs": INPUTS.model_dump(), "stage_label": "Objective", "question": ASK, "reply": ANSWER,
+            "other_stages": ["Claim inventory and evidence ledger"], "other_tables": [LEDGER.model_dump()],
+        })
+    finally:
+        app.dependency_overrides.pop(get_client, None)
+    assert res.status_code == 200, res.text
+    assert res.json()["actions"][0]["stage"] == "Claim inventory and evidence ledger"

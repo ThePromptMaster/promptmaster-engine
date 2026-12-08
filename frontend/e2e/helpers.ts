@@ -79,7 +79,7 @@ export function transitionBar(page: Page) {
  */
 export async function pressTransition(page: Page) {
   const bar = transitionBar(page);
-  const name = /^(Continue to|Finish|Override and)/;
+  const name = /^(Continue to|Mark complete and continue to|Finish|Override and)/;
   const direct = bar.getByRole('button', { name });
   // While a stage drafts, moving on is under More; when the draft lands on a
   // stage that only frames the work, it becomes the primary and leaves More

@@ -31,6 +31,9 @@
 
 import type { MessageAttachment } from '@/lib/data/attachments';
 import { useT } from '@/lib/i18n/i18n-provider';
+import type { MessageKey } from '@/lib/i18n/messages/en';
+import { afterReply, readChatRole, writeChatRole, type ChatRolePick, type RoleFields } from '@/lib/workflow/chat-role';
+import { ChatRoleBar } from './chat-role-bar';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { describeLines } from '@/lib/workflow/preservation';
 import { removeClaimsInstruction, type AddedClaim } from '@/lib/workflow/fact-boundary';
@@ -90,6 +93,8 @@ interface Props {
   project: Project;
   /** The mode this stage is worked in (26 Nov). */
   stageMode?: Project['mode'];
+  /** How that mode is named, and whether it is the stage's or the project's one way of thinking (L-481). */
+  stageRole?: { name: string; chosenBy: 'stage' | 'project' };
   stageId: string;
   stageLabel: string;
   /** The stage's name as the page shows it (the interface's language); `stageLabel` is what prompts and records use. */
@@ -135,7 +140,7 @@ interface Props {
    * offered as at most four actions, asked for from the model, instead of
    * one Apply per bullet. The workspace owns what an action does.
    */
-  suggestActions?: (question: string, reply: string, signal: AbortSignal) => Promise<ReplyAction[]>;
+  suggestActions?: (question: string, reply: string, signal: AbortSignal, role?: RoleFields) => Promise<ReplyAction[]>;
   /** What a table action would change, for the row-by-row review. */
   previewRows?: (action: ReplyAction) => RowChange[];
   onRunAction?: (action: ReplyAction) => Promise<void> | void;
@@ -224,6 +229,7 @@ function writeOfferActions(on: boolean) {
 export function ChatPanel({
   project,
   stageMode,
+  stageRole,
   stageId,
   stageLabel,
   stageTitle,
@@ -267,9 +273,23 @@ export function ChatPanel({
   const t = useT();
   const [offerActions, setOfferActions] = useState(true);
   useEffect(() => setOfferActions(readOfferActions()), []);
+  // A role picked for this chat (L-481): for the next question, or kept for this stage's conversation in this tab.
+  const [role, setRole] = useState<ChatRolePick | null>(null);
+  useEffect(() => setRole(readChatRole(project.id, stageId)), [project.id, stageId]);
+  const pickRole = useCallback(
+    (next: ChatRolePick | null) => {
+      setRole(next);
+      writeChatRole(project.id, stageId, next?.scope === 'conversation' ? next : null);
+    },
+    [project.id, stageId]
+  );
+  const roleUsed = useCallback(() => setRole((r) => afterReply(r)), []);
   const chat = useStageChat({
     project,
     stageMode,
+    role,
+    stageRole,
+    onRoleUsed: roleUsed,
     stageId,
     stageLabel,
     content,
@@ -480,7 +500,7 @@ export function ChatPanel({
       const controller = new AbortController();
       actionsAbort.current = controller;
       setActions({ forId: replyId, list: null, loading: true, error: null });
-      suggestActions(question, reply.content, controller.signal).then(
+      suggestActions(question, reply.content, controller.signal, chat.repliedAs()).then(
         (list) => !controller.signal.aborted && setActions({ forId: replyId, list, loading: false, error: null }),
         () =>
           !controller.signal.aborted &&
@@ -667,6 +687,16 @@ export function ChatPanel({
         )}
       </header>
 
+      <ChatRoleBar
+        current={{
+          name: role?.name ?? stageRole?.name ?? (stageMode ? t(`mode.${stageMode}` as MessageKey) : ''),
+          source: role ? role.scope : (stageRole?.chosenBy ?? 'stage'),
+        }}
+        picked={role}
+        onPick={pickRole}
+        userId={project.user_id}
+        readOnly={readOnly}
+      />
       <ModeSwitch
         mode={mode}
         onChange={setMode}
@@ -1107,6 +1137,12 @@ function Bubble({ message }: { message: StageChatMessage }) {
               : ''}
             {message.accounts.note ? `${message.accounts.query ? ' ' : ''}${message.accounts.note}` : ''}
           </span>
+        </p>
+      )}
+      {message.role === 'assistant' && message.thinkingAs && (
+        <p data-thinking-as className="mt-1 flex items-center gap-1.5 text-label text-[var(--on-surface-variant)]">
+          <span aria-hidden className="material-symbols-outlined text-[16px]">psychology</span>
+          {t('crole.as', { name: message.thinkingAs })}
         </p>
       )}
       {message.role === 'assistant' && message.spent && <SpentLine spent={message.spent} />}

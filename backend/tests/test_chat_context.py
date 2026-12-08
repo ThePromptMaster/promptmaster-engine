@@ -208,3 +208,19 @@ def test_with_nothing_measured_the_rule_still_stands():
     block = format_chat_context(ChatContext(stage_label="Email"))
     assert "MEASURED IN CODE on" not in block
     assert "say it has not been counted" in block
+
+
+def test_a_files_passages_are_shown_with_the_rule_to_quote_and_name_them():
+    """L-481 (the client's Regge project, 6 Dec): the side chat saw a file's name and line count, never
+    its words, and answered from memory. Passages read for the question now go with the file."""
+    from promptmaster.page_context import ProjectFileBrief, format_files
+
+    text = format_files([
+        ProjectFileBrief(name="proof.md", note="markdown, 140 lines", passages=["[proof.md, lines 12–19]\nThe hinge Schur complement P has alpha_comp > 0."]),
+        ProjectFileBrief(name="data.csv", note="3 columns"),
+    ])
+    assert "- proof.md: markdown, 140 lines" in text
+    assert "[proof.md, lines 12–19]" in text and "alpha_comp > 0" in text
+    assert "--- END PASSAGES ---" in text
+    assert "name the file and lines" in text
+    assert "- data.csv: 3 columns" in text

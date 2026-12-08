@@ -67,8 +67,10 @@ describe('nextStageAction — one primary action per stage (PM-06)', () => {
     expect(kind(unchecked)).toBe('evaluate');
     expect(nextStageAction({ ...unchecked, accepted: true })).toMatchObject({ kind: 'finish', label: 'Finish project', reason: expect.stringMatching(/You accepted it/) });
     expect(kind({ ...base, isLast: true, applyableFixes: 2, evaluationClean: false, accepted: true })).toBe('finish');
-    // Not on a stage before the last, and not on an empty stage.
-    expect(kind({ ...unchecked, isLast: false, accepted: true })).toBe('evaluate');
+    // Before the last stage, an accepted stage whose every requirement is met is marked complete and left
+    // (L-481, the client's Regge project, 6 Dec: Objective was approved and the button was still a check;
+    // since L-460 an approval rests on a check of its version anyway). Not on an empty stage.
+    expect(nextStageAction({ ...unchecked, isLast: false, accepted: true })).toMatchObject({ kind: 'continue', label: 'Mark complete and continue to Audience' });
     expect(kind({ ...unchecked, accepted: true, draftable: true, hasContent: false })).toBe('draft');
   });
 

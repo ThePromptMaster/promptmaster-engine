@@ -20,6 +20,9 @@ import { shownGoWaiting } from '@/lib/i18n/stop-reasons';
 import { WebFoundNotice } from './web-found-notice';
 import { formOf, inFormWords } from '@/lib/workflow/work-form';
 import { modeForStage, thinkingFor } from '@/lib/workflow/stage-mode';
+import { inputsForStage } from '@/lib/workflow/stage-requests';
+import type { RoleFields } from '@/lib/workflow/chat-role';
+import type { MessageKey } from '@/lib/i18n/messages/en';
 import { newRecordId, sentSuperseded, sharedPayload, sharedVersions, undoPayload } from '@/lib/workflow/shared-versions';
 import { SentRecord } from './sent-record';
 import { SinceLastVisit } from './since-last-visit';
@@ -32,6 +35,7 @@ import { StageRailAside } from './stage-rail-aside';
 import { approvedVersions, ExitCriteriaChecklist } from './exit-criteria-checklist';
 import { commitmentsToCheck } from '@/lib/workflow/not-applicable';
 import { MORE_GROUPS, StageTransitionBar, type MoreAction } from './stage-transition-bar';
+import { namedStageTables, targetStage } from '@/lib/workflow/other-stage-rows';
 import { ConfirmOverwrite } from './renderers/stage-chrome';
 import { CheckpointPanel } from './checkpoint-panel';
 import { UpgradeBanner } from './upgrade-banner';
@@ -804,6 +808,18 @@ export function WorkflowWorkspace({
     return ids;
   }, [template, state, context, blockedStageIds]);
 
+  // Stages in progress whose every requirement is met: ready to mark complete (L-481, the client's Regge project:
+  // Objective was approved and read "In progress" with nothing saying it only needed marking complete).
+  const readyIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const s of template.stages) {
+      if (state.stages[s.id]?.status !== 'in_progress' || blockedStageIds.has(s.id)) continue;
+      const ev = evaluateStage(template, s.id, context);
+      if (ev.canAdvance && ev.criteria.length > 0 && !approvalPending(ev.criteria)) ids.add(s.id);
+    }
+    return ids;
+  }, [template, state, context, blockedStageIds]);
+
   const nextSuggested = useMemo(
     () => nextSuggestedStage(template, state),
     [template, state]
@@ -1422,14 +1438,17 @@ export function WorkflowWorkspace({
   // --- side-chat answers as a few actions (1 Oct, items 13, 15, 34) -------------
   const headItems = useMemo(() => parseItems(headVersion?.content) ?? [], [headVersion]);
   const suggestReplyActions = useCallback(
-    async (question: string, reply: string, signal: AbortSignal) => {
+    async (question: string, reply: string, signal: AbortSignal, role?: RoleFields) => {
       if (!stage) return [];
       const schema = itemSchemaFor(stage);
       const res = await api.suggestActions(
         {
-          inputs: inputsFrom(project),
+          // The role the reply was thought in, else the stage's own (L-481).
+          inputs: { ...inputsForStage(project, stage), ...(role ?? {}) },
           stage_label: stage.label,
           other_stages: template.stages.filter((s) => s.id !== stage.id).map((s) => s.label),
+          // Another list or review stage the user's own question names: its rows may be proposed (L-481).
+          other_tables: namedStageTables(template.stages, stage.id, question, (id) => stageBundles[id]?.versions.at(-1)?.content),
           question,
           reply,
           table: rendererHoldsItems(stage.renderer)
@@ -1451,11 +1470,15 @@ export function WorkflowWorkspace({
       );
       return res.actions;
     },
-    [stage, project, headItems, template.stages]
+    [stage, project, headItems, template.stages, stageBundles]
   );
   const previewReplyRows = useCallback(
-    (action: ReplyAction) => (stage ? previewRowAction(headItems, action, itemSchemaFor(stage)).changes : []),
-    [stage, headItems]
+    (action: ReplyAction) => {
+      const other = targetStage(template.stages, action);
+      if (other) return previewRowAction(parseItems(stageBundles[other.id]?.versions.at(-1)?.content) ?? [], { ...action, kind: 'add_rows' }, itemSchemaFor(other)).changes;
+      return stage ? previewRowAction(headItems, action, itemSchemaFor(stage)).changes : [];
+    },
+    [stage, headItems, template.stages, stageBundles]
   );
   const runReplyAction = useCallback(
     // `from` names where the action came from when it is not the side chat: a Challenge, a Reframe, a Self-audit.
@@ -1485,6 +1508,22 @@ export function WorkflowWorkspace({
         );
         return;
       }
+      if (action.kind === 'add_rows_to') {
+        // Rows for another stage the user named, added undecided to its current list as a new version (L-481).
+        const other = targetStage(template.stages, action);
+        if (!other) throw new Error(tr('wserr.noChange'));
+        const { items: rows, changes: added } = previewRowAction(parseItems(stageBundles[other.id]?.versions.at(-1)?.content) ?? [], { ...action, kind: 'add_rows' }, itemSchemaFor(other));
+        if (!added.length) throw new Error(tr('wserr.noChange'));
+        await appendStageVersion(other.id, other.label, {
+          content: serializeItems(rows),
+          source_operation: 'chat_rows',
+          instruction: action.label,
+          model: project.model,
+          mode: project.mode,
+          change_summary: `From ${from ?? 'the side chat'} on ${stage.label}: ${action.label} (${added.length} new row${added.length === 1 ? '' : 's'}).`,
+        });
+        return;
+      }
       const { items, changes } = previewRowAction(headItems, action, itemSchemaFor(stage));
       if (!changes.length) throw new Error(tr('wserr.noChange'));
       await appendStageVersion(stage.id, stage.label, {
@@ -1496,7 +1535,7 @@ export function WorkflowWorkspace({
         change_summary: `From ${from ?? 'the side chat'}: ${action.label} (${changes.length} row${changes.length === 1 ? '' : 's'}).`,
       });
     },
-    [stage, appendStageVersion, applyFindings, headItems, project, onReload]
+    [stage, appendStageVersion, applyFindings, headItems, project, onReload, template.stages, stageBundles]
   );
 
   const critiquePoints = useMemo(
@@ -3643,6 +3682,7 @@ export function WorkflowWorkspace({
             nextSuggestedId={nextSuggested}
             onSelect={(id) => (reapprove[id] ? showApproval(id) : openStage(id))}
             approvalPendingIds={approvalPendingIds}
+                readyIds={readyIds}
             projectOpenOn={projectOpenOn}
             openFindings={openFindings}
             reapprove={reapprove}
@@ -3700,6 +3740,7 @@ export function WorkflowWorkspace({
               declined={declinedStages}
               nextSuggestedId={nextSuggested}
               approvalPendingIds={approvalPendingIds}
+                readyIds={readyIds}
               onSelect={(stageId) => {
                 setViewingStageId(stageId);
                 // Picking a stage is the point of the drawer; leaving it open
@@ -4866,6 +4907,10 @@ export function WorkflowWorkspace({
             <ChatPanel
               project={project}
               stageMode={modeForStage(project, stage)}
+              stageRole={{
+                name: project.mode === 'custom' ? project.custom_name || t('mode.custom') : t(`mode.${modeForStage(project, stage)}` as MessageKey),
+                chosenBy: thinkingFor(project, stage).source === 'yours' || project.mode === 'custom' ? 'project' : 'stage',
+              }}
               stageId={stage.id}
               stageLabel={stage.label}
               stageTitle={stageText(locale, template.key, stage, 'label')}
