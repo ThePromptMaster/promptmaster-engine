@@ -12,6 +12,7 @@
  * what that check says stands in the way (`checkHoldsApproval`) holds the approval, which the user
  * may then give anyway, on purpose, or not yet.
  */
+import { QUOTE_DIFFERS } from './cited-quotes';
 import type { Evaluation } from '@/types/project';
 import { checkVerdict, WORDING_ONLY } from './check-verdict';
 import { isFailedEvaluation } from './evaluation-failure';
@@ -168,7 +169,8 @@ export function checkHoldsApproval(
   }
   const verdict = checkVerdict(evaluation, headId, stage);
   if (verdict) said.push(verdict);
-  const substantive = (evaluation.findings ?? []).filter((f) => !WORDING_ONLY.test(String(f.category ?? '')));
+  // A quote that contradicts the version it cites is named first (L-480): it is the one that misstates the record.
+  const substantive = (evaluation.findings ?? []).filter((f) => !WORDING_ONLY.test(String(f.category ?? ''))).sort((a, b) => Number(b.category === QUOTE_DIFFERS) - Number(a.category === QUOTE_DIFFERS));
   if (substantive.length) {
     const first = substantive[0].summary.trim().replace(/\.$/, '');
     said.push(`${substantive.length} problem${substantive.length === 1 ? '' : 's'}, for example: ${first}`);

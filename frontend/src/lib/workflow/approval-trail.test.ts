@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { approvalInAnswer } from '@/lib/agent/answer-approval';
+import { checkHoldsApproval } from './approval-check';
 import { approvalAnswersReplaced, approvalCovers, approvedThrough } from './approval-covers';
 import { citedQuoteConflicts, citedQuoteFindings, fixCitedQuotes } from './cited-quotes';
 import { answerNamesOtherRecord, approvesApproval } from './declines';
@@ -55,9 +56,11 @@ describe('the answer approves what the question asks, on the stage it was asked 
     expect(got?.criterion.id).toBe('human_approval.approved');
   });
 
-  it('the stage asked on outweighs a later stage the question only names as the destination', () => {
-    const got = reservedApprovalAsked(willow, WILLOW_Q3, { stageId: 'human_approval', anyAuthority: true });
-    expect(got?.criterion.id).toBe('human_approval.approved');
+  it('a later stage the question only names as the destination is not what it asks to approve, written or not', () => {
+    expect(reservedApprovalAsked(willow, WILLOW_Q3, { stageId: 'human_approval', anyAuthority: true })?.criterion.id).toBe('human_approval.approved');
+    expect(reservedApprovalAsked(willow, WILLOW_Q3, { stageId: 'human_approval', anyAuthority: true, open: () => true, written: () => true })?.criterion.id).toBe('human_approval.approved');
+    // Named as the thing approved, it is.
+    expect(reservedApprovalAsked(willow, 'Do you approve the Final handoff as written?', { stageId: 'final_handoff', anyAuthority: true, written: () => true })?.criterion.id).toBe('final_handoff.approved');
   });
 
   it('the control Go named is the approval', () => {
@@ -147,6 +150,12 @@ describe('a quote that contradicts the version it cites holds the approval (W3)'
     expect(found).toHaveLength(1);
     expect(found[0]).toMatchObject({ stageId: 'draft_notice', version: 3, quote: 'The Willow Room opens at 9:00 a.m.', says: 'The Willow Room opens at 11:45 a.m.', quoted: ['9:00 a.m.'], cited: ['11:45 a.m.'] });
     expect(citedQuoteFindings(found)[0].summary).toBe('Quotes 9:00 a.m. as Draft notice v3; Draft notice v3 says 11:45 a.m.: "The Willow Room opens at 11:45 a.m."');
+  });
+
+  it('holds the handoff\'s approval, naming the quote first', () => {
+    const findings = [{ id: 'f1', category: 'Accuracy', summary: 'The owner line says "to confirm".' }, ...citedQuoteFindings(citedQuoteConflicts(willow, bundles, 'final_handoff', HANDOFF_V3))];
+    const says = checkHoldsApproval({ version_id: 'fh3', findings, completeness_status: 'complete' } as never, willow.stages[2], 'fh3');
+    expect(says).toBe('2 problems, for example: Quotes 9:00 a.m. as Draft notice v3; Draft notice v3 says 11:45 a.m.: "The Willow Room opens at 11:45 a.m."');
   });
 
   it('reads history and a quote of the original as they are', () => {

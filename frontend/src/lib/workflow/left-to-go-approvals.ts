@@ -307,7 +307,8 @@ export function reservedApprovalAsked(
   for (const stage of template.stages) {
     // A stage with nothing written has no version to approve.
     if (here?.written && !here.written(stage.id)) continue;
-    const named = [stage.label, stage.short_label].some((l) => typeof l === 'string' && l.trim().length > 2 && lower.includes(l.toLowerCase()));
+    // Named as what is approved, not only as where it goes ("… for the final handoff", L-480).
+    const named = [stage.label, stage.short_label].some((l) => typeof l === 'string' && l.trim().length > 2 && namedAsObject(lower, l.toLowerCase()));
     for (const c of stage.exit_criteria) {
       // Reading the user's answer, a routine approval is theirs too (7 Dec hand pass, a client's Alder copy: "Do you
       // approve the Draft release packet as it stands …?" matched Final's reserved approval, already given, and the
@@ -317,7 +318,7 @@ export function reservedApprovalAsked(
       // An approval still to be given outranks one already given, when the answer is the user's.
       // The stage the question was asked on counts for its own approval (L-480): a later stage the question only
       // names as the destination ("for the final handoff") does not outweigh it.
-      const score = shared + (named ? 3 : 0) + (here?.anyAuthority && here.open?.(c.id) ? 1 : 0) + (shared >= 2 && stage.id === here?.stageId ? 2 : 0);
+      const score = shared + (named ? 3 : 0) + (here?.anyAuthority && here.open?.(c.id) ? 1 : 0) + (shared >= 2 && stage.id === here?.stageId ? 1 : 0);
       if (score >= 2 && (!best || score > best.score)) best = { stage, criterion: c, score };
     }
   }
@@ -340,6 +341,16 @@ function quotedApproval(template: Pick<WorkflowTemplate, 'stages'>, question: st
     }
   }
   return null;
+}
+
+/** The stage's name appears in the question other than only as a destination ("for the final handoff"). */
+function namedAsObject(question: string, name: string): boolean {
+  let at = question.indexOf(name);
+  while (at >= 0) {
+    if (!/\b(?:for|to|into|before|in)\s+(?:the\s+)?$/.test(question.slice(Math.max(0, at - 16), at))) return true;
+    at = question.indexOf(name, at + name.length);
+  }
+  return false;
 }
 
 /** The approval whose label is exactly these words. */
