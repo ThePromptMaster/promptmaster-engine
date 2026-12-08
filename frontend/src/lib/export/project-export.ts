@@ -39,7 +39,7 @@ import { factValues } from '@/lib/workflow/fact-values';
 import { replacedClause } from '@/lib/workflow/facts';
 import { decisionsPending, routineAwaiting, type PendingDecision } from '@/lib/workflow/pending-decisions';
 import { formatManuscript } from '@/lib/workflow/digest';
-import { isProposed, parseItems, positiveVerdict, primaryArtifactKind, rendererHoldsItems, statusOption, itemSchemaFor } from '@/lib/workflow/stage-artifact';
+import { isProposed, parseItems, positiveVerdict, primaryArtifactKind, replacedByLaterRows, rendererHoldsItems, statusOption, itemSchemaFor } from '@/lib/workflow/stage-artifact';
 import { STAMP_NOTE, stampFor } from '@/lib/workflow/version-stamp';
 import { forReader } from '@/lib/workflow/reader-text';
 import { sourcesSection, withoutSourcesList } from '@/lib/workflow/sources';
@@ -133,8 +133,10 @@ export function carriedForward(bundle: Pick<ExportBundle, 'template' | 'stages'>
   const schema = itemSchemaFor(stage);
   if (!statusOption(schema, CARRIED)) return [];
   const rows = parseItems(head(bundle.stages[stage.id]?.versions)?.content) ?? [];
+  // Nor one a later row of the same table replaced or closed, by its id (8 Dec).
+  const replaced = replacedByLaterRows(rows);
   return rows
-    .filter((r) => r.status === CARRIED && !isProposed(r) && (r.item ?? '').trim())
+    .filter((r) => r.status === CARRIED && !isProposed(r) && (r.item ?? '').trim() && !replaced.has(r.id))
     // Not a row the user's answer settled or a later fact replaced, nor one that reports a fix now in the text
     // (L-479, the client's Amber Compass: the handoff listed the cut the user had decided as still open).
     .filter((r) => !r.settled_by?.trim() && !r.superseded_by?.trim() && !positiveVerdict(r))

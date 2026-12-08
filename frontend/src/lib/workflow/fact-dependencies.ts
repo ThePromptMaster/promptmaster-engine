@@ -14,7 +14,7 @@
 
 import type { ProjectFact } from '@/types/project';
 import { describeValue, factValues, leftoverMentions, supersededValues, type FactValues } from './fact-values';
-import { replacedClause, withoutPlaces } from './facts';
+import { answerOf, replacedClause, withoutPlaces } from './facts';
 import { statedStages } from './stated-stages';
 
 const NUMBER = /\d[\d,]*(?:\.\d+)?/g;
@@ -188,7 +188,9 @@ export function stagesStatingReplaced(added: readonly string[], stages: readonly
  * that lists the workflow's stages or asks for a new one is about the workflow, not these stages.
  */
 export function stagesNamedIn(added: readonly string[], stages: readonly StageText[]): { stage_id: string; reason: string }[] {
-  const about = added.filter((statement) => statedStages(statement).length < 2 && !/\b(?:insert|add|create)\b[^.]*\b(?:after|before|between)\b/i.test(statement));
+  // An answer is read without the question it quotes (8 Dec, production, a two-scene book: "No… close the
+  // record on the text as it stands" reopened Critique and Editing, which only Go's question named).
+  const about = added.map(answerOf).filter((statement) => statedStages(statement).length < 2 && !/\b(?:insert|add|create)\b[^.]*\b(?:after|before|between)\b/i.test(statement));
   const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return stages.flatMap((stage) => {
     const label = stage.label.trim();
