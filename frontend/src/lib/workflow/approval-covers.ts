@@ -98,7 +98,7 @@ export function approvalAnswersReplaced(
     }
     // An approval given in the answer's own words under a question that asked for none (8 Dec hand pass).
     if (!asked && SAYS_APPROVE.test(answer) && approvesApproval(answer)) {
-      const given = reservedApprovalAsked(template, `${answer}\n${ref.question}`, { anyAuthority: true, ...(written ? { written } : {}) });
+      const given = reservedApprovalAsked(template, `${answer}\n${ref.question}`, { anyAuthority: true, answerApproves: true, ...(written ? { written } : {}) });
       if (given?.criterion.id === criterionId) out.push(f.id);
     }
   }

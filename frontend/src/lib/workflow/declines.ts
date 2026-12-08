@@ -158,7 +158,20 @@ const NEGATED = /\b(?:not|never|cannot|can't|don't|doesn't|won't)\s+(?:yet\s+)?(
 // retest); it is read only as the answer to a question that asked for that approval.
 const APPROVES = /\b(?:approv(?:e|es|ed|ing)|sign(?:s|ed)?\s+(?:it\s+)?off|yes|accept(?:s|ed)?|agree(?:s|d)?)\b/i;
 // "… with the approval section corrected" (Cobalt pass, 30 Nov) asks for a change first: not this version as it stands.
-const ON_CONDITION = /\b(?:if|unless|once|when|provided|after|until|subject\s+to|but|except|pending|first|instead)\b|\bwith\b[^.]{0,80}?\b(?:correct|chang|fix|updat|remov|amend|edit|revis|add|delet)\w*|\?\s*$/i;
+const ON_CONDITION = /\b(?:if|unless|once|when|provided|after|until|subject\s+to|but|except|pending|first|instead)\b|\?\s*$/i;
+const CHANGE_WORD = /\b(?:correct|chang|fix|updat|remov|amend|edit|revis|add|delet)\w*/i;
+/**
+ * A participle before its noun describes the version as it is: "I approve Final announcement v2 with the revised
+ * subject line" (8 Dec hand pass, the client's East Dock case on a test copy) approves v2, whose subject line was
+ * revised already. After its noun it asks for a change: "with the approval section corrected".
+ */
+const AS_IT_IS = /^\s+(?:the|its|this|that|these|those|my|your|our)\s+(?:revised|updated|corrected|changed|amended|edited|fixed)\s+/i;
+function asksForChange(text: string): boolean {
+  for (const m of text.matchAll(/\bwith\b([^.]{0,80})/gi)) {
+    if (CHANGE_WORD.test(m[1].replace(AS_IT_IS, ' '))) return true;
+  }
+  return false;
+}
 const words = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
 
 /**
@@ -197,7 +210,7 @@ export function approvesApproval(text: string, label = ''): boolean {
   const t = text.trim();
   if (!t || declinesApproval(t)) return false;
   if (label && words(t) === words(label)) return true;
-  return APPROVES.test(t) && !NEGATED.test(t) && !ON_CONDITION.test(t);
+  return APPROVES.test(t) && !NEGATED.test(t) && !ON_CONDITION.test(t) && !asksForChange(t);
 }
 
 /**
