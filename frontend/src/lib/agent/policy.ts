@@ -301,13 +301,29 @@ export const POLISH_MAX = 4;
  * longer allowed and Go replied it could not settle on a next step.
  */
 export function polishSinceDirection(
-  steps: readonly { action_key: string; stage_id?: string | null }[],
-  stageId: string
+  steps: readonly { action_key: string; stage_id?: string | null; started_at?: string | null }[],
+  stageId: string,
+  /**
+   * When the user last wrote this stage's text themselves (their edit, their instruction in the chat, a restore):
+   * that is direction too, and Go's polishing before it does not count against what it brought (8 Dec, production
+   * pass on a copy of the notice: a hand edit quoted 9:00 a.m. as Draft notice v2, the repairs Go had made to v1–v3
+   * had used the cap, and Go asked for the final approval over the misquote instead of copying the approved words).
+   */
+  userWroteAt?: string | null
 ): number {
   const lastAnswer = steps.map((s) => s.action_key).lastIndexOf(USER_ANSWER_STEP);
   return steps
     .slice(lastAnswer + 1)
+    .filter((s) => !(userWroteAt && s.started_at && s.started_at < userWroteAt))
     .filter((s) => s.stage_id === stageId && (POLISH_MOVES as readonly string[]).includes(s.action_key)).length;
+}
+
+/** Version operations that are the user's own writing (their edit, their chat instruction, a restore they chose). */
+export const USER_WRITTEN_OPERATIONS: ReadonlySet<string> = new Set(['stage_edit', 'chat_instruct', 'chat_save', 'restore', 'outline_edit']);
+
+/** When the stage's current text was written by the user, its time; otherwise nothing. */
+export function userWroteHeadAt(head: { source_operation?: string | null; created_at?: string | null } | undefined | null): string | null {
+  return head && head.created_at && USER_WRITTEN_OPERATIONS.has(head.source_operation ?? '') ? head.created_at : null;
 }
 
 /**

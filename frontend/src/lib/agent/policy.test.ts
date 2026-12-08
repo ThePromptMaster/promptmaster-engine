@@ -8,7 +8,7 @@ import type { StageEvaluation } from '@/lib/workflow/types';
 import type { AgentStep } from '@/types/agent';
 import { deriveExecutionLabel } from './labels';
 import { ITEM_SCHEMAS, itemSchemaFor } from '@/lib/workflow/stage-artifact';
-import { POLISH_MAX, allowedActions, asksForMoreWork, MAX_RETURNS, reconsiderNote, returnTargets, runAttemptsFor, alternating, unsavedDerivation, saveInsteadOfRepeating, moveOnInsteadOfRejudging, LIVE_TOOLS, NO_TOOLS, polishSinceDirection, withoutOverride, withoutEndlessPolish, withoutSettledRuns, fitsBudget, noChange, noProgress, plannedBeforeLatestChange, preempt, shouldPause, levelFor, stageMoveActor, stateFingerprint, repairedTooOften, REPAIRS_PER_STAGE_PER_RUN, unplannedMove } from './policy';
+import { POLISH_MAX, allowedActions, asksForMoreWork, MAX_RETURNS, reconsiderNote, returnTargets, runAttemptsFor, alternating, unsavedDerivation, saveInsteadOfRepeating, moveOnInsteadOfRejudging, LIVE_TOOLS, NO_TOOLS, polishSinceDirection, userWroteHeadAt, withoutOverride, withoutEndlessPolish, withoutSettledRuns, fitsBudget, noChange, noProgress, plannedBeforeLatestChange, preempt, shouldPause, levelFor, stageMoveActor, stateFingerprint, repairedTooOften, REPAIRS_PER_STAGE_PER_RUN, unplannedMove } from './policy';
 
 function step(over: Partial<AgentStep>): AgentStep {
   return {
@@ -588,6 +588,26 @@ describe('polishSinceDirection: the user asking for a revision restarts the poli
 
   it('counts only this stage', () => {
     expect(polishSinceDirection([step('revise_stage', 'question'), step('revise_stage')], 'literature')).toBe(1);
+  });
+});
+
+describe('a version the user wrote restarts the count on its stage (8 Dec, production pass on a copy of the notice)', () => {
+  // Go's repairs of Final handoff v1–v3, then the user's own edit v5 quoting 9:00 a.m. as Draft notice v2.
+  const at = (m: number) => `2026-12-08T02:${String(m).padStart(2, '0')}:00Z`;
+  const step = (action_key: string, m: number) => ({ action_key, stage_id: 'final_handoff', started_at: at(m) });
+  const before = [step('evaluate_stage', 15), step('apply_findings', 16), step('evaluate_stage', 16), step('apply_findings', 16), step('evaluate_stage', 17)];
+
+  it('counts nothing Go did before the user wrote the head', () => {
+    const head = { source_operation: 'stage_edit', created_at: '2026-12-08T04:04:42Z' };
+    expect(polishSinceDirection(before, 'final_handoff')).toBe(5);
+    expect(polishSinceDirection(before, 'final_handoff', userWroteHeadAt(head))).toBe(0);
+    const after = { action_key: 'apply_findings', stage_id: 'final_handoff', started_at: '2026-12-08T04:20:00Z' };
+    expect(polishSinceDirection([...before, after], 'final_handoff', userWroteHeadAt(head))).toBe(1);
+  });
+
+  it('a head Go wrote keeps the whole count', () => {
+    expect(userWroteHeadAt({ source_operation: 'agent_apply', created_at: '2026-12-08T04:04:42Z' })).toBeNull();
+    expect(userWroteHeadAt(undefined)).toBeNull();
   });
 });
 
