@@ -3295,7 +3295,11 @@ export function deferredNote(ctx: Pick<PerformContext, 'context' | 'template'>):
   const label = (id: string) => ctx.template.stages.find((s) => s.id === id)?.label ?? id;
   const rows = Object.entries(ctx.context.deferred ?? {}).flatMap(([id, rs]) =>
     rs.map((r) => `${label(id)}: "${r.row}"${
-      r.settled ? ` — settled by your answer: "${r.settled.replace(/[.\s]+$/, '')}"` : r.reason ? ` — deferred because ${r.reason.replace(/[.\s]+$/, '')}` : ''
+      r.settled
+        ? ` — settled by your answer: "${r.settled.replace(/[.\s]+$/, '')}"`
+        : r.superseded
+        ? ` — ${r.superseded.charAt(0).toLowerCase()}${r.superseded.slice(1).replace(/[.\s]+$/, '')}`
+        : r.reason ? ` — deferred because ${r.reason.replace(/[.\s]+$/, '')}` : ''
     }`)
   );
   if (!rows.length) return '';

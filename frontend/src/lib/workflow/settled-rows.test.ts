@@ -48,6 +48,22 @@ describe('a row the user answered is settled, with its status kept', () => {
     expect(note).not.toContain('deferred because Will confirm');
   });
 
+  it('a row the text no longer bears out is named with that, not as deferred (8 Dec, a two-scene book)', async () => {
+    const { deferredNote } = await import('@/lib/agent/perform');
+    // Critique v8's row c11 on production, as saved.
+    const c11 = absence({
+      id: 'c11', severity: 'moderate', status_source: 'model',
+      text: "The key is in two places. Scene One finds it 'on the slats where the crowd had been sitting'. Scene Two has Tomas sit 'on the bench, above the boards where the key had lain'.",
+      reason: 'Carried forward: a newer fix from a later review round. Go already merged one round of accepted fixes, so it is left open here instead of going back again.',
+      superseded_by: 'No longer applies to Editing v4: “He sat on the bench, on the slats where the key had lain.”',
+    });
+    const rows = deferredNotBlocking([c11], schema);
+    expect(rows).toEqual([expect.objectContaining({ superseded: expect.stringContaining('Editing v4') })]);
+    const note = deferredNote({ template: T, context: { deferred: { summary: rows } } } as never);
+    expect(note).toContain('— no longer applies to Editing v4: “He sat on the bench, on the slats where the key had lain.”');
+    expect(note).not.toContain('deferred because Carried forward');
+  });
+
   it('a fact that settles it is named by its id; an empty quote settles nothing', () => {
     expect(markSettled([absence()], 'i5', { quote: 'None expected.', source: 'fact', ref: 'fact-9' })[0].settled_ref).toBe('fact-9');
     expect(isSettled(markSettled([absence()], 'i5', { quote: '   ', source: 'note' })[0])).toBe(false);
