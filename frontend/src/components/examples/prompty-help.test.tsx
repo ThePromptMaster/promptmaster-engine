@@ -26,7 +26,7 @@ describe('Prompty', () => {
   it('waits for the beta notice, so the two never sit on each other', () => {
     localStorage.removeItem(BETA_NOTICE_STORAGE_KEY);
     render(<PromptyHelp place="list" />);
-    expect(screen.queryByRole('button', { name: 'Help' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Help & examples' })).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
@@ -42,21 +42,21 @@ describe('Prompty', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(localStorage.getItem(PROMPTY_STORAGE_KEY)).toBe('seen');
     // Still there to ask.
-    expect(screen.getByRole('button', { name: 'Help' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Help & examples' })).toBeInTheDocument();
   });
 
   it('does not repeat, and reopens from Help', async () => {
     localStorage.setItem(PROMPTY_STORAGE_KEY, 'seen');
     render(<PromptyHelp place="list" />);
     expect(screen.queryByRole('dialog')).toBeNull();
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Help' }));
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Help & examples' }));
     expect(screen.getByRole('dialog', { name: 'Prompty' })).toBeInTheDocument();
   });
 
   it('stays closed where it was not asked to open', () => {
     render(<PromptyHelp place="list" autoOpen={false} />);
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Help' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Help & examples' })).toBeInTheDocument();
   });
 
   it('offers the two ways in on the start screen, and the section on the landing page', async () => {
