@@ -8118,8 +8118,8 @@ The client's book run: an approved cut in Scene Two was in the saved book, yet F
 - L-322's check compares a step's start with the time the brief change was recorded, not with when its fact was saved. A repair that already used the fact is still reopened when the judge records the change after the repair began. #966 removes the common case, an answer to Go.
 
 **Seen in the handoff on production:** the test book's Markdown export, read before and after #968 was deployed. Before, "Open issues carried forward" had six items. After, it has three: the word count not yet verified, the user's final acceptance, and the note on what the earlier reviews read.
-**Unit-only, on production's texts:** the false repeat stop, the answer reopening the question's stages, and the finish's wording for a superseded row. Each needs a new run to reach the same point again.
-**Unit-only:** one answer settling findings on several stages (no question on the test book named findings on two stages), and "Addressed in Editing vN" on a review row (every row on the test book had its `superseded_by` set by the recheck instead).
+**Unit-only, on production's texts:** the false repeat stop, the answer reopening the question's stages, and the finish's wording for a superseded row. Each needs a new run to reach the same point again. Since then (L-485): an answer reopening stages it settled rows on was reached again by hand and fixed further (#976); the finish's wording was seen by hand for settled rows (#977); the false repeat stop was not reached.
+**Unit-only:** one answer settling findings on several stages (no question on the test book named findings on two stages), and "Addressed in Editing vN" on a review row (every row on the test book had its `superseded_by` set by the recheck instead). Both since seen by hand (L-485).
 
 ### L-480 — The approval trail: what an answer approves, what an approval covers, and a misquote holds the approval (2026-12-08)
 The client's three-stage notice tests (6 Dec, emails 2, 3 and 6):
@@ -8144,7 +8144,7 @@ Found in the production hand pass and fixed (#962, #963), on a copy of the notic
 - On a rebuild, the new approval recorded `covers` Draft notice v2, the draft showed "v2 approved through Human approval v3", and the Final handoff named Draft notice v2 and kept 11:45.
 - A fresh check of the handoff no longer named "Version" as an approver or called "Approval pending" unsupported (fixed in #957).
 - **The forced 9:00 handoff, after #963.** On the copy, "Fix it first" repaired the handoff to 11:45 (v6, checked complete). A second hand edit (v7, 9:00 again) and Resume: Go checked v7, applied the check's findings (v8 quotes "The Willow Room opens at 11:45 a.m. on Saturday."), checked v8, and only then asked for the approval of v8. The approval, then "Objective met." in 5 steps.
-- **Unit-only:** a typed approval in the waiting list and at Go's own question (on production, Go stopped on the draft with buttons and set no question aside), and the earlier approving answer retired by a later approval.
+- **Unit-only:** a typed approval in the waiting list. Since run by hand or forced (L-485): the earlier approving answer retired by a later approval (by hand, on Maple Room and East Dock copies), and a typed approval at Go's own question (forced locally with the scripted model).
 
 ### L-481 — The side chat reads files, says when a stage is ready, proposes entries for another stage, and takes a role (2026-12-08)
 The client's research project (6 Dec, emails 7 and 8):
@@ -8250,3 +8250,51 @@ Built:
 - "Ask for a decision" writes the question into the message; the answer is not recorded unless it goes through a review link.
 - A review answer that lands on an older version is shown there (L-348). "Apply to v6" is not offered: that would be an approval of a version the reviewer never saw, which an approval resting on a check of its own version (L-460) does not allow.
 - A drafted message counts as the version its reader has, for "they have vN" and a correction. Whether it was really sent is the user's to say.
+
+### L-485 — The remaining hand checks of the 6 Dec round, and what they found (2026-12-08)
+The items L-477 to L-484 had left to tests were run by hand on production, or forced locally where production could not reach them. They found fifteen defects, fixed in #971 to #978 and #980.
+
+What changed:
+- **Word keeps a quote as a quote.** The share dialog's Word download printed ">" before each quoted line of a handoff. A Markdown quote is now an indented paragraph with a rule on its left (`docx-export.ts`).
+- **The stage line names your own role.** With a combination preset's role applied, the stage read "Thinking as your own role". It now reads "Thinking as Mathematical Referee, your own role" in every interface language.
+- **The projects list fits a narrow row.** At 768–820px beside the folders, the tags kept their full width and the title shrank to 22px. A row narrower than 42rem now puts its tags under the title (a container query on the row), and with a mouse it shows the one menu button instead of the four hover icons, which held 160px even while invisible. Wide rows are unchanged.
+- **The colours menu opens on a phone's screen.** At 390px it opened 224px off the left edge. On a phone it is now a fixed panel.
+- **An approval retires the answer that gave it.** L-480's retirement read the facts from the stored project, which never holds them (the store keeps them beside it), so it never ran (#971).
+- **That retirement is not a change.** Once it ran, the brief watcher read the retired answer as a removed fact. On Maple Room its question mentioned doors at 9:15, so all four stages reopened. A fact retired "Replaced by your approval of …" (`replacedByApproval`) now reads as still there to the watcher, in every tab and after a reload (#972).
+- **An answer naming the stage and version it approves is that approval.** "I approve Literature context v1 as shown", the client's Juniper wording, typed under a question that asked for no approval, matched nothing, because `reservedApprovalAsked` stops unless the text asks for an approval ("approve v1" did, "approve Literature context v1" did not). It was kept as a fact and reopened the stage it approved. `approvalNamedInAnswer`, which has already checked that the answer says "approve", now passes `answerApproves` (#972).
+- **"With the revised subject line" approves the version.** On a test copy of the client's East Dock, the approval retired one earlier approving answer but not "Yes, I approve Final announcement v2 with the revised subject line, to send to warehouse staff." Any "with … revis…" read as a condition. A participle before its noun now describes the version as it is; "with the subject line revised" and "with changes" are still conditions (#973).
+- **A finding's single-quoted wording is a quote.** The reviews on a test book quote the text 'like this'. Only double quotes were read, so no accepted fix ever showed "Addressed in Editing v4", and no finding on another stage could be found quoting the same words. Amber's rows happened to use double quotes. Single quotes are now read, with apostrophes inside words left alone (#974).
+- **"Stages: A, B, C." is a list of stages.** A request with that line was sized a one-stage Quick answer. Both readers needed a verb before "stages". The backend also lacked the words L-441 added in the browser ("actionable", "individual" …) (#975).
+- **An answer that settles findings leaves their stages alone.** On a test story, one answer in the list of what is waiting settled Continuity check i3 and Critique i3. The change judge then reopened Critique (for the row just settled) and My draft (the user's own text, kept word for word), and Go rewrote My draft, Continuity check and Critique for a change Revision then made. `answeredOnStages` now counts the stages of `row_ids` as answered on, and when a later stage writes the text, the stages before those reviews too, as it already did for a decision on an approval (#976).
+- **The finish never calls a closed row deferred.** The same run finished "Objective met. Deferred, not blocking: …" listing only those two rows, each "settled by your answer". Settled or superseded rows now come under "Deferred earlier, now closed" (#977).
+- **The exported record says a row was settled.** The Markdown export printed both rows "Defer — …" and nothing more. A row's decision now adds "Settled by your answer: …" or "Superseded by: …" (#978).
+- **A stage the brief names as a record is always judged after an answer.** #976 leaves the stages before an answered review to Go when a later stage writes the text. A stage the brief names as one of its records (`recordStages`) is never left out, so it is not left stating what the decision changed (#978).
+- **Go never says the user confirmed what Go confirmed.** On a second test story under "Handle them for me", I pressed "Fix it first" on Revision v4. Go repaired it, committed the stage's routine approval on v5 itself (`criterion_committed`, `reconfirmed`), and marked it complete with the planner's words "You have confirmed the current revision." Timeline showed that as fact. A sentence in Go's reason that says the user confirmed or approved the stage is now checked against the record, and replaced with "Go confirmed "…" on v5 itself, under "Handle them for me"." when the latest record on that version is Go's (`attributedRationale`, #980).
+
+**Seen by hand on production:**
+- Excel of a chosen old version.
+- The share dialog's Word download (the quote fix re-checked after #971: the quote is an indented paragraph, with no ">").
+- Open in email: the link and the "drafted" record. The mail app's own window was not opened.
+- A combination preset's role applied, and the stage line naming it.
+- The side chat's Ask while history loads, and the Swahili header at 390px.
+- **Retirement on Maple Room:** taking back and giving again the approval of Final handoff v13 retired "I ticked 'I approve this one-page setup handoff…'" ("Replaced by your approval of Final handoff v13."). That pass found the reopen above. The other answer on record, a decision ("Correct the approval line"), stayed live.
+
+- **East Dock after #973:** taking back and giving again Final announcement's approval recorded `approval_given` with its check, and retired the second answer, "Replaced by your approval of Final announcement v6." Nothing reopened.
+- **The "Stages:" line after #975:** the same request, typed again, got a designed five-stage workflow (My draft, Continuity check, Critique, Revision, Final review) instead of Quick answer. No project was made.
+- **"Addressed in Editing v4" after #974,** on the test book: five Continuity rows show it. Critique's rows don't, because the recheck had already marked each one "No longer applies to Editing v4".
+- **One answer settling findings on two stages,** on a test story with the five stages above. Continuity check and Critique each deferred their i3 to decide Tomas's job once. The list of what is waiting offered "One answer settles 2 things", and the answer settled both (`settled_by` on Continuity check v4 and Critique v4, each page showing "Settled by your answer … It no longer holds up the finish"). Revision applied it. Go ran to "Objective met". That run found #976 and #977.
+- **The finish after #977:** Go run again on the same project finished "Objective met. Deferred earlier, now closed: Continuity check: … — settled by your answer: …; Critique: …", on the run and on the page.
+- **The export after #978:** the same project's Markdown prints both rows "Defer — … · Settled by your answer: …".
+- **A question that names its options, on a second test story:** Go asked whether to use Option A or B for the theme sentence. The answer was kept as a fact and reopened nothing. Go then asked to approve Critique's accepted findings; the option press recorded `approval_given` (`rows_decided`). Final review's open choice ("cut or keep" one of my sentences) was answered "keep", reopened only Final review, and the sign-off was asked of the version that records it, then recorded with its check. "Objective met".
+
+**Simulated:** phone and tablet widths, in a same-origin frame at 390, 768 and 820px. The desktop window cannot be resized, and no real phone or iPad was used.
+
+**Forced locally with the scripted model** (`go-mode.spec.ts`): Go asks a question that names no approval, and the user types "I approve Literature context v1 as shown".
+- Before the version was checked, nothing was recorded ("v1 has not been checked"), and no fact was kept.
+- After the check, the answer became `approval_given` on `lit.gap`, ticked, and no fact was kept.
+- On production, Go stopped on approvals with buttons and asked no question, so a typed approval could not be reached by hand.
+
+**Still unit-only:**
+- #976 after its fix. The second story's run asked its questions at Go's stop, not in the list of what is waiting, so no answer settled rows on two reviews before a writer.
+- #980 on production. It needs Go to commit a routine approval and the planner to word its reason as the user's.
+- From #968: the false "I asked this before" stop, which neither run reached; and "deferred" for a superseded row (only settled rows were reached; #977 handles both the same way).
