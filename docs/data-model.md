@@ -42,7 +42,7 @@ Migration `20260927000000_stage_statuses` widened `we_type_chk`:
 | `stage_blocked` / `stage_unblocked` | `blocked` with `{kind, reason}` (`we_block_reason_chk`: reason required, kind ∈ tool_missing / data_missing / needs_decision) / back to `in_progress` |
 | `project_finalized` / `project_reopened` | `WorkflowState.project_status`; `projects.status` is the denormalised copy |
 | `template_upgraded` | re-pin to a newer workflow version; payload records from/to |
-| `version_shared` | nothing: the user's record of which version went to whom (20261213, `we_shared_chk`: actor user, no run, payload names `version_id`); a later one with `undoes` takes one back |
+| `version_shared` | nothing: the user's record of which version went to whom (20261213, `we_shared_chk`: actor user, no run, payload names `version_id`); a later one with `undoes` takes one back. Since 8 Dec (L-484) `payload.status` says how it went: `drafted` (Copy or Open in email), `sent` (a confirmed send from the person's Gmail, with `message_id`), `review` (a review link, with `review_id`; its state is the review's) or none (recorded by hand); `link` is the exact-version link that went with it |
 | `stage_completed` (legacy) | `complete` — kept so every existing log replays unchanged; new code does not write it |
 
 Finish is gated on the **deliverable** (`deliverableStage`: the manuscript on the first
@@ -55,6 +55,14 @@ finishing without it is allowed and said out loud. `decisions_type_chk` was deli
 
 `sessions`, `templates`, `usage_tracking`, `custom_modes`, `conversation_messages`,
 `user_presets`.
+
+`custom_modes` and `user_presets` are in use again since 8 Dec (L-481, L-482): the side chat's roles, and
+**My presets** (`user_presets` gained `name`, `payload` and the type `combo`; archived, never deleted;
+migration `20261231000000_named_presets.sql`).
+
+`review_requests` (L-348) gained `kind` (`review` | `share`) and `open_to` (`link` | `invited`) on 8 Dec (L-484,
+migrations `20261231000100_share_links.sql` and `20261231000200_review_open_restricted.sql`). A `share` row is the
+exact-version link a shared message carries, and `review_open` shows nothing of an `invited` row to any other account.
 
 `sessions` holds a whole legacy `Session` in a `data` JSONB blob (the per-row columns
 exist only for listing). **It is the rollback path for the M1 import and must not be

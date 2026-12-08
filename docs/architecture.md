@@ -235,6 +235,17 @@ the log from a per-browser marker and lists each change, what was redone or kept
 A stage that still states a value a fact replaced is always rewritten, never closed by the
 earlier-stage check (L-292).
 
+**Share or hand off one version (2026-12-08, L-484).** `components/workflow/share-dialog.tsx` sends one
+saved version for a purpose. The browser reads, in code, the approvals standing on that exact version
+(`approvalsOn`, including a later approval that `covers` it, L-480), what is still open, and the
+changes since the version the reader has (`changesBetween`: each version's note, then the lines that
+differ). `POST /api/share/draft` turns them into a message and adds no link it was not given. The only
+link is a `review_requests` row with `kind = 'share'`, which always opens that version; `open_to =
+'invited'` opens it only to the named address, signed in, and `review_open` returns nothing of the
+project to anyone else (migrations `20261231000100`, `20261231000200`). Copy and Open in email are
+recorded as `drafted`; Send from Gmail goes through `POST /api/share/send` on the person's own press and
+is recorded as `sent`. Go has no path to either route. "Who has this?" lists every standing record.
+
 **A chapter takes the mode as a voice, not as a scaffold (2026-10-03).** Every stage
 prompt goes through `_shared_system` (`backend/promptmaster/conversation.py`): the
 PromptMaster context, then the mode's lock, tone and `[INTERNAL SCAFFOLDING]`. Architect

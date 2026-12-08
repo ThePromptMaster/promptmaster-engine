@@ -8064,3 +8064,189 @@ Every added stage has `allow_skip`, and `allowedActions` offered `propose_skip` 
 **Seen by hand on production after the deploy (#947):** on a copy of that project, a fresh run marked the drafted Lender clearance complete and went on to Final handoff, with no skip offered. Final handoff carried the clearance's seven open items, the objective check turned them into tasks, and both exports list the four records in order.
 
 **Still open:** the objective check reports the brief's "exactly three stages" as "Not verified" once the user has added a fourth. It doesn't fail, and the run ended "Objective met.", but it doesn't yet read the user's later stage as replacing the count.
+
+### L-477 — A chosen earlier version of a book is what every output shows (2026-12-07)
+The client's long-form test (6 Dec, emails 1, 4 and 5): with Drafting v1 chosen in the Timeline, the reader said v1 but showed later edits. So did Copy, Markdown, Word and print ("Printed: Drafting v1" above the newer ending). A three-stage notice was right.
+
+A long-form stage's text lives in its chapters, which are always current. The page cut the chosen stage's version list, but `deliverableDocument` and the Markdown record's `manuscriptOf` built the book from the live chapters. `chosenLongFormVersion` now makes a long-form stage cut to an earlier version read that version's saved copy. The reader, Copy, Word, Excel, print and the Markdown record all use it, and the record says which version it printed. The book alone (reader, Copy, Word, print) no longer ends with "Open issues carried forward". The Markdown record still does, but never under an earlier version. The export menu says every document follows the chosen version.
+
+**Seen by hand on production (#949):** a screenplay at Drafting v1. The reader, Copy, Markdown, Word and print all held v1's ending with no carried section; the current version printed its own ending. A short handoff project was unchanged. Excel follows the same cut and was not opened by hand.
+
+### L-478 — Review currency follows the text, not the version number (2026-12-08)
+The client's book run: Drafting v13, v14 and v15 held the same text, copies saved before each repair pass. Each copy renumbered the reopen reasons ("now v15") and sent the reviews back. The objective check was shown "Drafting v1–v15" and Editing's text under the label "Drafting", and asked for the reviews again on Drafting v15, a copy of the text from before Editing.
+
+- **No identical copies.** A `manuscript_snapshot` whose text equals the stage's current version is not saved (`unchangedRevision`). A save identical to the head reopens nothing and renames no reason. The exception is a stage being repaired after a change, which still reopens what was built on it.
+- **The live chapters have a name.** `deliverableDocument` returns `named`: the saved version, on any long-form stage, whose text is exactly the live chapters (Editing v3). `manuscriptNaming` tells the objective check that the text is the live manuscript, saved as Editing v3, and that Drafting v13–v15 are identical copies of an earlier text.
+- **Each review says what it checked.** `reviewCurrency` finds, by text, the saved draft that was current when each review was written (the first of a run of identical copies), and whether the chapters are still that text: "Critique checked Drafting v13; the manuscript has changed since: it is now Editing v3." The objective check gets the same lines.
+- **The findings re-check reads the live chapters** under their saved name, not Drafting's head.
+
+**Seen by hand on production (#950):**
+- On a screenplay, each review named the draft it checked (Fact-check and Critique: Drafting v4; Continuity: Revision v1; live: Drafting v5).
+- On a two-scene test book, after the deploy, no stage saved a copy of its own current text. The reviews reopened naming "Drafting was changed (now v3)".
+- **The objective check naming the live version, seen on the test book (8 Dec):** after Editing, Final review's line read "Final checked Editing v1, the same text as the manuscript now", and Fact-check's "Fact-check checked Revision v3, the same text as the manuscript now".
+- **Found and fixed (#967): a review of an earlier text failed a finished book.** Every review that had not read the live text went to the objective check as a failed check. Continuity comes before Revision and Editing, which change the text by design, so the test book's objective was "not met" on "Continuity… checked Drafting v3; the manuscript has changed since: it is now Editing v4", and Go offered to "fix Drafting". This was although Final review had checked Editing v4. Now such a review is owed only when no review has read the text now. Otherwise its line ends ", which Final review checked." and the objective check gets it as information.
+
+### L-479 — One answer settles every finding it answers; the handoff lists only what is open (2026-12-08)
+The client's book run: an approved cut in Scene Two was in the saved book, yet Final review kept a row listing the removed wording as unresolved. Go asked separately to accept two findings that requested the cut, and after the recheck the old wording still appeared under "Open issues carried forward".
+
+- **One answer, every finding.** A typed yes or no to a question that asks for one change ("Should the lines be cut?" → "Yes, cut them") decides every finding the question named, as the user's. Findings on other stages that quote the same wording take the same decision with the answer's time and words; rows already deferred are settled (`settled_by`).
+- **The handoff.** `carriedForward` leaves out settled rows, superseded rows, and rows whose verdict reports the issue fixed (`positiveVerdict` now reads the finding's own text). A review row whose quoted wording is gone from the live text says "Addressed in Editing v3".
+- **Go waiting.** With every stage done and Go stopped on the objective check, the caption reads "Go is waiting on the objective check".
+- **A finding the user's change left behind (#955).** A review's rewrite also reads again the undecided findings carried from its last version (`findingsToRecheck`). A finding that no longer applies is set aside with the words that show it, the backend checks that quote against the text, and a set-aside row waits on nobody (`isTriaged`). Found by hand: on the test book, the user answered "Cut the lone sitter…", Go made the cut, and the Critique rewrite noted its major finding as resolved without anyone deciding it. Go asked whether it "counts as resolved" until its repeat guard stopped the run.
+
+**Seen by hand on production:** the "Go is waiting on the objective check" caption; Go's stop settling the left-behind finding, after which Critique showed every finding decided.
+**Seen by hand on the test book (8 Dec):**
+- The two fixes the user accepted at Go's repeat-guard question went into Revision v3 and stayed in Editing.
+- An accepted cut the text still lacked was caught by the objective step. The user chose "Go back to Editing and make the cut", and Go went back by itself and made it (Editing v2).
+
+**Found and fixed on the test book:**
+- **A question set aside and the same question asked again (#964).** The stop listed both, the second time in other words. `restOfQueue` now also treats two wordings that share a run of 10 words as one question.
+- **One change, one repair of the chapters (#965).** That answer also reopened Revision, judged on its own older version. Revision rewrote the text Editing had just cut, and Critique, Fact-check, Editing and Final review were redone for nothing. Affected long-form stages that share a manuscript now fold into the latest finished one, with every reason (`oneManuscriptRepair`).
+- **Go planned before the answer was judged (#966).** After a free-text answer, the planner asked "Shall I go back to Editing and replace…?" a second before the answer reopened Editing. Answering that cost a needless go-back and two repairs of Fact-check, which L-322 took as "saved before this change". Go now waits, at most 30 s, while a change the user just made is judged (`untilChangeJudged`).
+
+**The end of the test book (8 Dec, after #967):**
+- **Seen by hand.** Continuity reads "Continuity checked Drafting v3; the manuscript has changed since: it is now Editing v4, which Final checked." Go was run again and judged the objective met. It named the final acceptance, an optional sign-off in the book workflow, as still pending.
+- **Found and fixed on that run (#968):**
+  - **A false "I asked this before" stop.** "Should the current text be critiqued again?" was stopped as a repeat of the street-name question the user had answered and Go had carried out. The new question told that change as its background. Two questions that each ask in a sentence of at least 3 content words must now share those sentences' words too (`askingOverlap`).
+  - **An answer reopened every stage its question named.** "No. Final review has already checked the current text… Close the record" reopened Critique and Editing as well as Final review, because the stage-name rule read Go's question in the fact. Critique and Fact-check were rewritten for nothing. The rule now reads the answer only (`answerOf`).
+  - **The finish called resolved rows deferred.** It printed "The key is in two places… deferred because Carried forward…", though Critique recorded it as no longer applying to Editing v4. It now prints that instead.
+  - **The handoff listed closed rows.** "Open issues carried forward" listed "Accepted finding i13 is not applied" and "'Callow Street' … never checked", each below a later row that said it closed or replaced it, and "No real places: met.". Rows a later row replaces, supersedes or closes by id are left out (`replacedByLaterRows`), as is a requirement reported met.
+
+**Still open:**
+- An answer to Go's repeat-guard question names no findings by id, so it decides none of them. Go reads it as direction and carries it out, as here.
+- The Final review table can still carry a row only because a model's triage deferred it as "a newer fix from a later review round", when it is a statement of record. Here that was "Scope of the earlier reviews…", the closure the user asked for. It is listed in the handoff with that reason.
+- L-322's check compares a step's start with the time the brief change was recorded, not with when its fact was saved. A repair that already used the fact is still reopened when the judge records the change after the repair began. #966 removes the common case, an answer to Go.
+
+**Seen in the handoff on production:** the test book's Markdown export, read before and after #968 was deployed. Before, "Open issues carried forward" had six items. After, it has three: the word count not yet verified, the user's final acceptance, and the note on what the earlier reviews read.
+**Unit-only, on production's texts:** the false repeat stop, the answer reopening the question's stages, and the finish's wording for a superseded row. Each needs a new run to reach the same point again.
+**Unit-only:** one answer settling findings on several stages (no question on the test book named findings on two stages), and "Addressed in Editing vN" on a review row (every row on the test book had its `superseded_by` set by the recheck instead).
+
+### L-480 — The approval trail: what an answer approves, what an approval covers, and a misquote holds the approval (2026-12-08)
+The client's three-stage notice tests (6 Dec, emails 2, 3 and 6):
+- Go's "I approve v3 (11:45 a.m.)" answer recorded nothing and said to open Final handoff v0.
+- Go applied a check finding built on the original 9:00 fact, so the handoff quoted 9:00 while naming Draft notice v3, which says 11:45, as its approved source. A later check caught the mismatch, and Go asked for the final approval anyway.
+- The linked Draft notice v3 said "not approved", though Human approval v3 approved it.
+- In a second test, the answer "I approve Draft notice v3 as shown" was kept as a fact. It reopened the draft, and the objective check later treated it as a contradiction of the checklist approval of v4.
+
+What changed:
+- **The answer approves what it names.** The target is the stage the question was asked on, then the approval whose own label matches. A stage named only as the destination ("for the final handoff") is not what is being approved, and a stage with no version is never chosen. A version number counts only after its own stage's name.
+- **An approval is never kept as a fact.** An approval-shaped answer becomes `approval_given` through the approval gate, or is refused with its reason. Once the same criterion is approved later, an earlier approving answer is retired ("Replaced by your approval of X vN"). This holds at Go's question, in the list of what is waiting (#954) and at a question kept from another stage (#955). "Yes, I approve cutting it" approves nothing: the answer must name a version or quote the approval.
+- **What an approval covers.** `approval_given.payload.covers` lists the earlier records the approved version read (`inputs_used.read_versions`), and a stage counts as named when every word of its name is in the label. Timeline, the stage status line, record status and the exports say "approved through Human approval v3".
+- **Prompts.** Prompts are told what each approval approves, when, and that a later approval outranks an earlier fact or answer for that record.
+- **A misquote holds the approval.** `citedQuoteConflicts` flags a quote that differs from the version it cites as a `QUOTE_DIFFERS` finding. It holds approval, is listed first, Go fixes it by code with one more repair allowed, and Go never asks for the approval while it stands.
+- `version-refs` ignores "current" inside quoted approval labels and lines about an approval.
+
+Found in the production hand pass and fixed (#962, #963), on a copy of the notice whose Final handoff the user edited by hand to quote 9:00 a.m. as Draft notice v2:
+- **A misquote a section apart from its citation passed.** The handoff cited "**Draft notice v2.**" under "## Version approved" and quoted the sentence under "## Approved opening sentence". The search for a citation stops at a heading, so only the model's check caught it. A block quote with no citation in its own section is now read against the one version the text cites, when it cites only one (#962).
+- **Go asked for the final approval over it.** The repairs Go had made to the handoff's earlier versions had used the polishing cap, so the one extra repair for a misquote was not offered, and Go stopped on the approval with 0 steps. A version the user wrote (their edit, chat instruction or save, a restore, an outline edit) now restarts the count, as an answer does (`userWroteHeadAt`, #963).
+
+**Seen by hand on production:**
+- On a rebuild, the new approval recorded `covers` Draft notice v2, the draft showed "v2 approved through Human approval v3", and the Final handoff named Draft notice v2 and kept 11:45.
+- A fresh check of the handoff no longer named "Version" as an approver or called "Approval pending" unsupported (fixed in #957).
+- **The forced 9:00 handoff, after #963.** On the copy, "Fix it first" repaired the handoff to 11:45 (v6, checked complete). A second hand edit (v7, 9:00 again) and Resume: Go checked v7, applied the check's findings (v8 quotes "The Willow Room opens at 11:45 a.m. on Saturday."), checked v8, and only then asked for the approval of v8. The approval, then "Objective met." in 5 steps.
+- **Unit-only:** a typed approval in the waiting list and at Go's own question (on production, Go stopped on the draft with buttons and set no question aside), and the earlier approving answer retired by a later approval.
+
+### L-481 — The side chat reads files, says when a stage is ready, proposes entries for another stage, and takes a role (2026-12-08)
+The client's research project (6 Dec, emails 7 and 8):
+- **Files.** The side chat reads the passages of a document-type data file (.md, .txt, .docx, .pdf) that match the question, labelled by file and lines, and is told to quote and name them.
+- **Ready stage.** A stage whose every criterion is met says so. The primary button reads "Mark complete and continue to X", and the rail shows "ready".
+- **Entries for another stage.** `suggest-actions` may propose rows (`add_rows_to`) for a list or review stage the user named, following that stage's fields and never with a status. The card reads "Proposed for Claim ledger: 1 entry", and Add saves a version of that stage.
+- **Roles.** The chat shows the role it thinks in and can take another, for the next question or for the conversation: a built-in role, one of the user's (`custom_modes`) or a new one. The project's way of thinking, Ask / Change it and Go are not changed. Each reply says its role, and a version saved from the chat records it in `inputs_used.role`.
+
+**Seen by hand on production (#953):** every item above, on a research project with an attached .md file. The chat quoted the file and its lines; the ready button and rail; the proposed ledger entry, added and saved as a row; Critic for one question and back; a new role kept for the conversation; the role on a chat-saved version; and the project's settings unchanged in the database.
+**Not built:** a role per stage chosen from the chat. The stage's own picker still sets that.
+
+### L-482 — My presets, presets in a project, settings per version, and examples in the helper (2026-12-08)
+The client's home-screen idea (6 Dec, email 9, and email 10's preset notes):
+- **My presets.** One "My presets" entry on `/projects/new` and `/projects`, with Roles (`custom_modes`), Constraints, Output formats and Combinations. Each can be added, edited or archived; nothing is deleted. Migration `20261231000000_named_presets.sql`.
+- **In a project.** "Use a preset" and "Save as preset" sit beside constraints and output format, in the start setup and in the brief. A preset applies only from its preview, which shows each field now and after, and a combination's role only when ticked. On a project with work, the change goes through the ordinary brief-change path.
+- **What a version used.** `inputs_used.settings` records the objective, audience, constraints, output format, role and presets in use. "What this used" shows them, and a later edit to a preset changes no older record.
+- **Examples in the helper.** The helper is labelled "Help & examples" and opens a panel by industry (6) and by task: 12 starting points plus the 7 prepared samples. Hover or tap shows what you get, what to bring, the stages and what the example shows. "Use this example" fills the start box with the goal and its stages, which the setup keeps as stated stages (L-400).
+
+**Seen by hand on production (#956):** saving a constraint, a format and a combination; applying the table after its preview to another project; settings and presets on a version; an edited preset leaving the old record alone; the helper by industry and by task; "Use this example" → edit → create with the stages kept; a preset in the start setup.
+**Not seen:** a phone or iPad (the test browser's viewport could not be resized); tap is covered by a component test. The combination's role was seen in the preview only.
+**Not built:** examples that walk through a change (the client's "make one change and see what happens"), and saving a finished project as a reusable workflow without its facts.
+
+### L-483 — See what a change affects before it applies, and choose what to update (2026-12-08)
+The client asked (6 Dec, email 10) to see, before a change applies, which documents state the old value, which might rely on it, which stay usable, which approvals would reopen and who already has an affected version. Then to choose what to update and have the rest marked as left as it is.
+
+Built, for a fact changed in the Facts panel ("Show what this affects before anything is reopened", ticked by default):
+- The change is recorded as offered (`brief_changed`, `offered: true`, `impact_preview: true`) and nothing is reopened.
+- The panel lists:
+  - each stage whose current version states the old value, with the sentence and how it would read (not saved);
+  - stages the change check says rely on it, marked "inferred: confirm";
+  - the approvals each update would reopen, and who already has each affected version;
+  - a decision that would be set aside;
+  - every other saved record, as still usable.
+- "Update selected (n)" records `affected` = the ticked stages and `not_updated` = the rest, with the sentence each still says (`takes_up` the offer). "Keep on record only" changes nothing.
+- A selected stage whose version moved after the panel was built needs a second press.
+- A stage left as it is says so on the stage and in Latest update, and every writer is told (`PMInput.left_as_is`), so it is not "fixed" on the side. A later change that names it, or a newer version of it, ends that.
+
+Seen on production (8 Dec, a four-stage test pack: Setup plan, Staff briefing, Draft notice, Parking note, with the Draft notice approved):
+- The opening time changed from 9:00 to 11:45 a.m. The panel quoted the three drafts that state 9:00 and named the three approvals that would reopen.
+- I ticked two. Only those two were reopened and repaired. Setup plan stayed v1 with "Left as it was by you on Dec 8: it still says …", and Latest update named it.
+- The Draft notice was saved as v2 and waits for my approval again.
+
+Found in that pass and fixed (#958):
+- **An untouched draft was rewritten.** The Parking note, drafted and waiting only for my approval, was rewritten after Staff briefing's repair, only to add "Approval pending.", and its approval was asked again of a new version. A reopened stage was checked against what changed before it ("did it rely on it?") only when it was finished. Now a draft that waits only for the user's approval is checked the same way, and kept on its version, still waiting, when it relied on nothing.
+- **A false "Outdated" banner.** The same note read "Outdated: 1 decision recorded after Parking note v1" for the new opening time, which it never gave. A record waiting for its recheck is no longer outdated by a fact that replaced something it never stated.
+- **The usable list missed it.** It listed only finished stages, so a drafted record the change left alone was not listed. It is now.
+- **Raw markdown in quotes.** Quotes showed the record's markdown ("**9:00 a.m.**"); they now read as the document does.
+- **Latest update listed the replaced fact.** It read "Recorded: The facts changed · … 11:45 a.m. … · … 9:00 a.m. …", listing the fact the same update replaced. It now says what the change was to, once.
+
+**Not built yet** (beyond the client's "where I'd start"):
+- The same panel from a Timeline change entry, after the fact, with the chain: change → each new version → its approval → the handoff.
+- A "Show what this affects" action in the side chat.
+- Changes other than a fact: a stage, a constraint, an output, an outside source, a claim.
+- A change offered from the side chat still uses the earlier Update / Keep card (L-168).
+
+### L-484 — Share or hand off one version (2026-12-08)
+The client asked (6 Dec, emails 11 and 12) for one way to send a version to someone for a purpose, with the message written from the record, and approval kept apart from permission to send.
+
+Built:
+- **The button.** A "Share or hand off" button on a saved version. When the readers recorded for this stage have an older version, there is also "Draft a correction with vN".
+- **The purpose:**
+  - deliver it;
+  - ask for a decision (a decision that counts as an approval still goes through "Send vN for review", L-348);
+  - get someone up to speed;
+  - correct something sent. This starts from the last version recorded as sent and lists each version's change since.
+- **The message.** `POST /api/share/draft` writes the subject and body, in the version's language, from:
+  - the approvals that stand on this exact version, read in code, including a later approval that covered it (L-480);
+  - what is still open;
+  - what changed.
+  - It is told to state no other approval, never to say the sender approved sending, and to add no link it was not given. A link it adds anyway is removed.
+- **The preview.** It shows the approvals apart from "Sending it is a separate decision, and it is yours". It warns when the brief says the project is internal, or the version changed after its approval. To, subject and message are editable, and the link can be taken out.
+- **One link.** The only link offered opens this exact version, even after later versions: a `review_requests` row with `kind = 'share'` and `ask = 'view'`. A link to whatever is current is not offered, because what the recipient reads could change after it was sent.
+- **Who can open it.** "Anyone with the link" or "Only this email, signed in" (`open_to = 'invited'`, migration `20261231000100_share_links.sql`). `review_open` shows nothing of the document to any other account and names the masked address. The review form has the same choice, and says who can respond.
+- **How it travels:**
+  - Copy, or Open in email (`mailto:`). Each is recorded as drafted.
+  - Download vN (Word).
+  - Send from the connected Gmail, after a confirming press that names the recipient and the address it sends from (`POST /api/share/send`). The route takes the user's own credential only (`connecting_user`: no guest, no worker), sends from the caller's own Gmail, and is stopped by `OUTREACH_SENDING=off`. It is recorded as sent with its message id. Go has no path to it.
+- **The record.** `version_shared` carries `status` (drafted / sent / recorded) and the link, and "Who has this?" shows each.
+
+**Found in the production hand pass and fixed (#959, #960):**
+- **The message's own link was removed.** The share message for Draft notice v2 ended "This link opens Draft notice v2 exactly…: [link removed]". `without_foreign_links` compares links lowercased, and the share route allowed the raw link, so any token with a capital letter (every real one) was stripped. It now builds the allowed set as every other caller does (`addresses_in`).
+- **Copy ended the dialog.** After Copy, Open in email and Send were gone, though a copy sends nothing. The actions now stay after a drafted copy or email; only a confirmed send ends the dialog, and a second press of the same way records nothing new.
+- **An invited link told another account the project's name.** `review_open` withheld the text from another account but still returned the project title, the stage, the approval asked, the reviewer's name and any answer, and the page printed the title. Migration `20261231000200_review_open_restricted.sql` withholds all of them while the link is restricted, and the page draws no header without a title.
+- **The form contradicted the choice.** With "Only maya@…, signed in" chosen, the line under the review form still said "Anyone with the link reads only this version and your note". It now says who can open it.
+- **"The note above"** was said under a version sent with no note.
+- **"Who has this?" showed one record.** It drew only the newest record, and after a newer version only the last send, so a review link to one person hid the copies drafted for another. Every standing record is listed now, newest first, each with its own Undo (#961, #962).
+- **A review link read "recorded by you".** A link made with "Send vN for review" is recorded with `status: 'review'` and the review's id, and reads that review's state: awaiting response, approved, declined, responded, withdrawn. Links recorded earlier read the same by their "review link" way (#961).
+- **A correction after a hand edit could not say what changed.** A hand edit's note is only "Edited by hand", and the message said "the record does not list the individual edits". `changesBetween` now adds the lines taken out and added since the version the reader has, in code; the correction then named the added sentence and said the rest was unchanged (#961).
+
+**Seen by hand on production** (8 Dec, a copy of the three-stage notice, as john@):
+- The dialog on Draft notice v2: "Approved through Human approval v3", the internal warning, "Sending it is a separate decision, and it is yours", and the correction purpose disabled with its reason.
+- The message, written from the record, with its link kept (after #959) and "Take it out" beside it.
+- Copy recorded as drafted, with Send still offered (after #960); then Send from Gmail to my own address, through the confirming press that named recipient, sender and the internal warning. The email arrived, and the record reads "sent from PromptMaster" with its message id.
+- The share link opened v2 with "This link always opens v2, even after later versions". After a hand edit made v3, it still opened v2.
+- "Draft a correction with v3": "They have v2 (…, Dec 8)", preselected, and the message named the added sentence (after #961).
+- "Who has this?" under "Current is v3": the Gmail send, then two copies and the review link, "awaiting response" (after #962).
+- An invited link opened in another account: "This link opens only for m***@example.com, signed in", with no title, stage or text (after #960).
+**Not seen by hand:** Open in email (`mailto:`) launching a mail program, and the Word download from the dialog; both are covered by component tests.
+
+**Limits:**
+- Gmail only. Outlook, Slack and Teams are not offered.
+- No attachment is sent: the message carries the link, and the Word file is a separate download.
+- "Ask for a decision" writes the question into the message; the answer is not recorded unless it goes through a review link.
+- A review answer that lands on an older version is shown there (L-348). "Apply to v6" is not offered: that would be an approval of a version the reviewer never saw, which an approval resting on a check of its own version (L-460) does not allow.
+- A drafted message counts as the version its reader has, for "they have vN" and a correction. Whether it was really sent is the user's to say.
