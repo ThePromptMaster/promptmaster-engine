@@ -344,6 +344,13 @@ describe('an answer that settled findings leaves their stages, and the text befo
     expect(leftToGo(judged, on).affected.map((a) => a.stage_id)).toEqual(['my_draft']);
   });
 
+  it('a stage the brief names as one of its records is judged as before (a record must not stay stale)', () => {
+    // As if the brief named My draft and Revision as its records: My draft is judged, Critique is still left.
+    const on = answeredOnStages('', [answer], order, writers, new Set(['my_draft', 'revision']))!;
+    expect([...on].sort()).toEqual(['continuity_check', 'critique']);
+    expect(leftToGo(judged, on).affected.map((a) => a.stage_id)).toEqual(['my_draft']);
+  });
+
   it('an answer that settled no rows is left on its own stage only, as before', () => {
     const plain = { ...answer, source_ref: { ...answer.source_ref, row_ids: undefined } };
     expect([...answeredOnStages('', [plain], order, writers)!]).toEqual(['continuity_check']);

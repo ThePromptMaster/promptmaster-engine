@@ -243,13 +243,16 @@ export function settledChange(
  * answer had just settled). And when a later stage writes the text (`writers`, Revision there), the stages
  * before those reviews are what the decision was made from, as for an approval: the same judge reopened My
  * draft, the user's own text kept word for word, and Go rewrote My draft, Continuity check and Critique for
- * a decision Revision then carried out. With no later stage that writes, they are judged as before.
+ * a decision Revision then carried out. With no later stage that writes, they are judged as before, and a stage
+ * the brief names as one of its records (`records`, `recordStages`) is always judged: it must not be left stating
+ * what the decision changed.
  */
 export function answeredOnStages(
   before: string,
   facts: readonly ProjectFact[] | undefined,
   order: readonly string[] = [],
-  writers: ReadonlySet<string> = new Set()
+  writers: ReadonlySet<string> = new Set(),
+  records: ReadonlySet<string> = new Set()
 ): Set<string> | null {
   const had = new Set(before.split('\n'));
   const added = currentFacts(facts).filter((f) => !had.has(factLine(f)));
@@ -268,7 +271,9 @@ export function answeredOnStages(
     if (rowStages.length) {
       const first = Math.min(...rowStages.map((id) => order.indexOf(id)));
       const last = Math.max(...rowStages.map((id) => order.indexOf(id)));
-      if (order.slice(last + 1).some((id) => writers.has(id))) for (const earlier of order.slice(0, first)) stages.add(earlier);
+      if (order.slice(last + 1).some((id) => writers.has(id))) {
+        for (const earlier of order.slice(0, first)) if (!records.has(earlier)) stages.add(earlier);
+      }
     }
   }
   return stages;

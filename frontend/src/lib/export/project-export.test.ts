@@ -487,3 +487,24 @@ describe('what leaves PromptMaster carries the version stamp (17 Oct)', () => {
     expect(toMarkdown(single)).toContain('[PromptMaster output v2 2f3e4d5c]');
   });
 });
+
+describe('a row settled or superseded since it was deferred says so in the record (8 Dec hand pass)', () => {
+  it('Continuity check i3 and Critique i3, settled by one answer, are not printed as only deferred', async () => {
+    const { rowsAsMarkdown } = await import('./project-export');
+    // The stage as production's designed workflow defines it.
+    const stage = { id: 'continuity_check', label: 'Continuity check', renderer: 'review', expected_artifacts: [{ cardinality: 'one', kind: 'critique_report', primary: true }] };
+    // Continuity check v5's row on production (360de522), as saved.
+    const i3 = {
+      id: 'i3', severity: 'major', status: 'deferred', status_source: 'user',
+      finding: '"He put the key in his coat, against his chest, and switched off the lamps one by one along the quay." This casts Tomas as quay staff.',
+      reason: 'I want to settle the last sentence together with the Critique review.',
+      settled_by: 'Show his job early by extending the tide-tables sentence, e.g. "at the start of every shift', settled_source: 'fact',
+    };
+    const i5 = { id: 'i5', severity: 'minor', status: 'deferred', status_source: 'model', finding: 'A bench the draft has not placed.', reason: 'style only', superseded_by: 'No longer applies to Revision v5: “He turned back to the bench by the board.”' };
+    const open = { id: 'i6', severity: 'minor', status: 'deferred', status_source: 'model', finding: 'The red letters add colour only.', reason: 'style only' };
+    const table = rowsAsMarkdown(stage as never, JSON.stringify({ kind: 'stage_items', items: [i3, i5, open] }))!;
+    expect(table).toContain('| Defer — I want to settle the last sentence together with the Critique review. · Settled by your answer: "Show his job early by extending the tide-tables sentence')
+    expect(table).toContain('Defer — style only · Superseded by: No longer applies to Revision v5: “He turned back to the bench by the board.” |');
+    expect(table).toMatch(/\| i6 \|[^\n]*\| Defer — style only \|$/m);
+  });
+});
