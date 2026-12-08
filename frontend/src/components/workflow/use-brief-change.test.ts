@@ -276,3 +276,53 @@ describe('an approving answer retired by the approval it gave is not a change (L
     expect(await afterRetiring('Taken out by the user')).toHaveBeenCalled();
   });
 });
+
+describe('a review answer leaves the text before it to the stage that writes, though the brief names every stage (L-485)', () => {
+  // A test story on production (994880d5), its designed workflow as saved, and its brief: "Sections in the user's order"
+  // names all five stages, so every one is a record. The second answer to Critique c1 was judged to reopen My draft
+  // and Continuity check (seq 16), and #978 let both through because they are records.
+  const template = {"key": "custom_c3e8ec2897", "version": 1, "outline_stage": "none", "stages": [{"id": "my_draft", "label": "My draft", "renderer": "prose", "required": true, "group": "planning", "exit_criteria": [{"id": "my_draft.objective", "label": "Objective is stated", "check": "auto", "rule": {"field": "objective", "type": "field_non_empty"}, "blocking": true}, {"id": "my_draft.written", "label": "My draft is written", "check": "auto", "rule": {"type": "artifact_non_empty"}, "blocking": true}, {"id": "my_draft.approved", "label": "I confirm this is my draft exactly as I wrote it", "check": "manual", "authority": "delegable", "blocking": true}], "expected_artifacts": [{"cardinality": "one", "kind": "my_draft_text", "primary": true}], "transitions": {"allow_return_to": [], "allow_skip": false, "default_next": "continuity_check"}}, {"id": "continuity_check", "label": "Continuity check", "renderer": "review", "required": true, "group": "evaluation", "exit_criteria": [{"id": "continuity_check.triaged", "label": "Every finding accepted or rejected", "check": "auto", "rule": {"type": "all_findings_triaged"}, "blocking": false}, {"id": "continuity_check.approved", "label": "I agree the continuity findings I accepted are the ones to fix", "check": "manual", "authority": "delegable", "blocking": true}], "expected_artifacts": [{"cardinality": "one", "kind": "critique_report", "primary": true}], "transitions": {"allow_return_to": ["my_draft"], "allow_skip": false, "default_next": "critique"}}, {"id": "critique", "label": "Critique", "renderer": "review", "required": true, "group": "evaluation", "exit_criteria": [{"id": "critique.triaged", "label": "Every finding accepted or rejected", "check": "auto", "rule": {"type": "all_findings_triaged"}, "blocking": false}, {"id": "critique.approved", "label": "I agree the critique findings I accepted are the ones to act on", "check": "manual", "authority": "delegable", "blocking": true}], "expected_artifacts": [{"cardinality": "one", "kind": "critique_report", "primary": true}], "transitions": {"allow_return_to": ["my_draft", "continuity_check"], "allow_skip": false, "default_next": "revision"}}, {"id": "revision", "label": "Revision", "renderer": "prose", "required": true, "group": "drafting", "exit_criteria": [{"id": "revision.written", "label": "Revision is written", "check": "auto", "rule": {"type": "artifact_non_empty"}, "blocking": true}, {"id": "revision.approved", "label": "I approve this revision as the version to review", "check": "manual", "authority": "delegable", "blocking": true}], "expected_artifacts": [{"cardinality": "one", "kind": "revision_text", "primary": true}], "transitions": {"allow_return_to": ["my_draft", "continuity_check", "critique"], "allow_skip": false, "default_next": "final_review"}}, {"id": "final_review", "label": "Final review", "renderer": "prose", "required": true, "group": "final_review", "exit_criteria": [{"id": "final_review.written", "label": "Final review is written", "check": "auto", "rule": {"type": "artifact_non_empty"}, "blocking": true}, {"id": "final_review.approved", "label": "I approve this finished story as ready to submit", "check": "manual", "authority": "reserved", "blocking": true}], "expected_artifacts": [{"cardinality": "one", "kind": "final_review_text", "primary": true}], "transitions": {"allow_return_to": ["my_draft", "continuity_check", "critique", "revision"], "allow_skip": false, "default_next": null}}]} as never;
+  const first = fact('f1', "Decided by the user — asked \"\"It was midnight now, though the clock still said 11:10, and Tomas understood at last that the key was really about how strangers leave their warmth in us without ever knowing it.\" The clause from \"and Tomas understood\" states the theme outright. \"Really about\" and \"us\" turn a character beat into the author's commentary. — This breaks your rule against stating the theme. It also undercuts the ending: the final sentence already carries this meaning through the key against his chest. An editor will mark the clause as telling the reader what to feel one line before the story shows it. — Proposed\", answered: Rewrite it, don't cut it: keep \"It was midnight now, though the clock still said 11:10,\" and replace the rest with something Tomas does with the key, without naming what it means.", { run_id: '1d815206', stage_id: 'critique', via: 'go answer' }, { created_at: '2026-12-08T23:12:54Z' });
+  const second = fact('f2', "Decided by the user — asked \"\"It was midnight now, though the clock still said 11:10, and Tomas understood at last that the key was really about how strangers leave their warmth in us without ever knowing it.\" The clause from \"and Tomas understood\" states the theme outright. \"Really about\" and \"us\" turn a character beat into the author's commentary. — This breaks your rule against stating the theme. It also undercuts the ending: the final sentence already carries this meaning through the key against his chest. An editor will mark the clause as telling the reader what to feel one line before the story shows it. — Proposed\", answered: In that sentence keep the key in his hand: he closes his fingers over it under the stopped clock. He only puts it in his coat in the last sentence.", {"about_row_ids": ["critique::c1"], "row_ids": ["critique::c1"], "run_id": "1d815206-665a-4a2f-951c-340e91652abe", "stage_id": "critique", "via": "go answer"}, { created_at: '2026-12-08T23:25:33Z' });
+
+  it('My draft and Continuity check are not reopened', async () => {
+    vi.useFakeTimers();
+    const { api } = await import('@/lib/api/client');
+    const assess = vi.mocked(api.assessChange);
+    assess.mockReset();
+    assess.mockResolvedValue({
+      kind: 'intent', calculations_hold: true,
+      affected: [
+        { stage_id: 'my_draft', reason: "The draft's midnight sentence and ending must now keep the key in Tomas's hand, with his fingers closing over it under the stopped clock, and put it in his coat only in the last sentence." },
+        { stage_id: 'continuity_check', reason: "It tracked where the key is from sentence to sentence, including 'the key closing in his hand', and has not checked the new rule that the key stays in hand until the final sentence." },
+      ],
+    } as never);
+    const done = (id: string, seq: number) => ({ seq, type: 'stage_marked_complete', stage_id: id, payload: {}, created_at: `2026-12-08T23:0${seq}:00Z`, actor: 'system' });
+    const events = [done('my_draft', 1), done('continuity_check', 2), done('critique', 3)] as never[];
+    const state = projectState(template, events);
+    const bundle = (content: string) => ({ versions: [{ id: `v-${content.length}`, version_number: 1, content }] });
+    const bundles = {
+      my_draft: bundle('The Last Ferry. It was midnight now, though the clock still said 11:10, and Tomas understood at last that the key was really about how strangers leave their warmth in us without ever knowing it.'),
+      continuity_check: bundle('{"kind":"stage_items","items":[]}'),
+      critique: bundle('{"kind":"stage_items","items":[]}'),
+      revision: bundle('The Last Ferry, revised.'),
+    } as never;
+    const appendEvent = vi.fn(async (e: unknown) => e);
+    const base = {
+      id: 'p', user_id: 'u', status: 'active', audience: 'Readers and editors of a literary magazine',
+      objective: 'Hand check 3 (8 Dec): edit my flash fiction draft below into a finished piece of about 250 words for a literary magazine.',
+      output_format: "Sections in the user's order: My draft (kept exactly as I wrote it), Continuity check, Critique, Revision, Final review; revised story about 250 words",
+    } as unknown as Project;
+    const props = { template, state, events, bundles, stageId: 'revision', appendEvent, enabled: true };
+    const { rerender } = renderHook((p: { project: Project }) => useBriefChange({ ...props, project: p.project }), {
+      initialProps: { project: { ...base, facts: [first] } as Project },
+    });
+    rerender({ project: { ...base, facts: [first, second] } as Project });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3_000);
+    });
+    expect(assess).toHaveBeenCalledTimes(1);
+    const payload = (appendEvent.mock.calls[0]?.[0] as { payload: { affected: { stage_id: string }[] } } | undefined)?.payload;
+    expect(payload?.affected.map((a) => a.stage_id) ?? []).toEqual([]);
+  });
+});
