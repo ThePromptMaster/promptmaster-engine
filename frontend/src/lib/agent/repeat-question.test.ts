@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { asksForApproval, questionOverlap, repeatedQuestion, repeatPause, SAME_QUESTION, type AskedStep } from './repeat-question';
+import { askingOverlap, asksForApproval, questionOverlap, repeatedQuestion, repeatPause, SAME_QUESTION, type AskedStep } from './repeat-question';
 
 /**
  * 4 Nov (Sean, Lakeside proposal, run d1bd9ea9): Go asked steps 10, 15 and 19
@@ -213,3 +213,27 @@ describe('a decision made on the approval is a change, not the old answer (L-275
   });
 });
 
+
+describe('a new question that tells an earlier, settled change as its background is not a repeat (8 Dec, a two-scene book)', () => {
+  // As asked on production: the first was answered and carried out in Editing v4; the second asks something else.
+  const CALLOW =
+    'Shall I go back to Editing and replace "Callow Street" with "Wrenhaven Row" in Scene One, changing nothing else? If yes, the work goes back to Editing now, that one street name changes, and Final review then records no real places as met. If no, the text keeps "Callow Street" and Final review records it as a real London street still in Scene One.';
+  const RECRITIQUE =
+    "The continuity check and the critique were done on earlier copies of the story. Since then, Editing cut the middle mention of the merged warmth and replaced 'Callow Street' with 'Wrenhaven Row'. Should the current text be critiqued again before the story is closed? If yes, the work goes back to Critique, the reviewer reads the current text, and any new findings come back to you. If no, Final review states that those two reviews covered earlier copies, lists the Editing changes they did not see, and closes the record on the text as it stands.";
+  const t = (m: number) => `2026-12-08T04:${String(m).padStart(2, '0')}:00Z`;
+  const steps: AskedStep[] = [
+    { action_key: 'request_user_decision', stage_id: 'final_review', decision_question: CALLOW, params: {}, started_at: t(10), finished_at: t(10) },
+    { action_key: 'user_answer', stage_id: 'final_review', output: 'Yes, go back to Editing and make the change', started_at: t(12), finished_at: t(12) },
+    ...[13, 15, 17, 19].map((m): AskedStep => ({ action_key: 'evaluate_stage', stage_id: 'final_review', started_at: t(m), finished_at: t(m) })),
+  ];
+
+  it('the paragraphs share words; the sentences that ask do not', () => {
+    expect(questionOverlap(CALLOW, RECRITIQUE)).toBeGreaterThanOrEqual(SAME_QUESTION);
+    expect(askingOverlap(CALLOW, RECRITIQUE)).toBe(0);
+    expect(repeatedQuestion({ question: RECRITIQUE, stageId: 'final_review', steps })).toBeNull();
+  });
+
+  it('the same question asked again is still a repeat', () => {
+    expect(repeatedQuestion({ question: CALLOW, stageId: 'final_review', steps })).toMatchObject({ moves: 4 });
+  });
+});

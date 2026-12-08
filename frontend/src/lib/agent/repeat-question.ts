@@ -58,6 +58,34 @@ function contentWords(question: string): Set<string> {
   );
 }
 
+/** The sentences of the question's first paragraph that ask something, as content words. */
+function askingWords(question: string): Set<string> {
+  const asking = (question.split(/\n\s*\n/)[0] ?? '')
+    .split(/(?<=[.?!])\s+/)
+    .filter((sentence) => sentence.trim().endsWith('?'))
+    .join(' ');
+  return contentWords(asking);
+}
+
+/** Below this many content words, a question's asking sentence is too short to compare by itself. */
+const ASKING_WORDS = 3;
+
+/**
+ * Whether the sentences that ask are about the same thing, when both say enough to tell; null when
+ * either is too short ("How do you want it removed?"), so the whole paragraph decides.
+ *
+ * 8 Dec, production, a two-scene book: "Should the current text be critiqued again before the story is
+ * closed?" was stopped as a repeat of "Shall I go back to Editing and replace "Callow Street" with
+ * "Wrenhaven Row"…?", which the user had answered and Go had carried out. The new question told the
+ * story of that change as its background, so the paragraphs shared a third of their words.
+ */
+export function askingOverlap(a: string, b: string): number | null {
+  const A = askingWords(a);
+  const B = askingWords(b);
+  if (A.size < ASKING_WORDS || B.size < ASKING_WORDS) return null;
+  return [...A].filter((w) => B.has(w)).length / Math.min(A.size, B.size);
+}
+
 /** Shared content words as a share of the shorter question's. */
 export function questionOverlap(a: string, b: string): number {
   const A = contentWords(a);
@@ -175,7 +203,8 @@ export function repeatedQuestion(input: {
     }
     const sameButton = Boolean(control) && controlOf(step) === control;
     const overlap = questionOverlap(asked, question);
-    const sameWords = overlap >= SAME_QUESTION;
+    const asks = askingOverlap(asked, question);
+    const sameWords = overlap >= SAME_QUESTION && (asks === null || asks >= SAME_QUESTION);
     if (!sameButton && !sameWords) return;
     const since = steps.slice(answerAt + 1).filter((s) => s.stage_id === stageId && s.action_key !== USER_ANSWER_STEP);
     // Right after an answer, with nothing done since, sharing some words is a
