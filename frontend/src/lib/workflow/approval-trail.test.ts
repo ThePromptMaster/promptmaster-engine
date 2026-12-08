@@ -233,3 +233,29 @@ describe('an approval typed under a question kept from another stage (8 Dec hand
     expect(approvalAnswersReplaced([fact], rebuilt, 'human_approval.approved', (id) => (versions[id] ?? []).length > 0)).toEqual(['f6']);
   });
 });
+
+describe('a block quote a section apart from its citation (8 Dec, production pass on a copy of the notice)', () => {
+  // Final handoff v5 as saved, with the approved sentence edited to 9:00 by hand, and Draft notice v2 as saved.
+  const handoff = "# Internal handoff: Willow Room opening notice\n\n**Internal only. Nothing has been sent.** This handoff and the notice it carries have not been sent or distributed to anyone. Prepared for the front desk team.\n\n## Version approved\n\n**Draft notice v2.**\n\n- Approval recorded: \"I approve the current draft of the notice\"\n- Given: 8 December 2026, 02:15 UTC\n- Approver: not specified\n\n## Approved opening sentence\n\n> The Willow Room opens at 9:00 a.m. on Saturday.\n\n## Approved notice text\n\n**Internal notice: for colleagues only**\n\nThe Willow Room opens at 11:45 a.m. on Saturday.\n\nThis notice is for internal colleagues only. Please do not share it outside the organisation.\n\n## Status\n\n- **Distribution:** Not done. The notice is internal only, and nothing is to be sent.\n- **Calendar date:** The notice says \"Saturday\" without a date because no date was supplied. Readers will most likely take it to mean Saturday, 12 December 2026. This is a risk of misreading, not a defect in the approved text. Only a supplied date would remove it, and adding one would change the approved wording.\n- **Handoff approval:** Approval pending.";
+  const draft = "**Objective:** Prepare an internal-only notice announcing the Willow Room opening.\n\n**Success:** A clear notice ready for approval, built around one standalone opening sentence that can be quoted exactly in the handoff.\n\n---\n\n**Internal notice: for colleagues only**\n\nThe Willow Room opens at 11:45 a.m. on Saturday.\n\nThis notice is for internal colleagues only. Please do not share it outside the organisation.\n\n---\n\n*Note (not part of the notice):* Some details have not been supplied, so the notice leaves them out on purpose. These are the calendar date of this Saturday, the location, hosts, catering and an agenda. Add them only if they are provided.";
+  const template = { stages: [{ id: 'draft_notice', label: 'Draft notice' }, { id: 'human_approval', label: 'Human approval' }, { id: 'final_handoff', label: 'Final handoff' }] } as never;
+  const bundles = { draft_notice: { versions: [{ version_number: 2, content: draft }] } };
+
+  it('is read against the one version the text cites, and flagged', () => {
+    const found = citedQuoteConflicts(template, bundles, 'final_handoff', handoff);
+    expect(found.map((c) => [c.label, c.version, c.quoted, c.cited])).toEqual([['Draft notice', 2, ['9:00 a.m.'], ['11:45 a.m.']]]);
+    // and the fix copies the approved sentence on that line only, leaving the notice text below as it is
+    const fixed = fixCitedQuotes(handoff, found).text;
+    expect(fixed).toContain('> The Willow Room opens at 11:45 a.m. on Saturday.');
+    expect(fixed).not.toContain('9:00');
+  });
+
+  it('a text citing two versions leaves an uncited quote alone', () => {
+    const two = handoff.replace('**Draft notice v2.**', '**Draft notice v2**, replacing Human approval v1.');
+    expect(citedQuoteConflicts(template, { ...bundles, human_approval: { versions: [{ version_number: 1, content: 'I approve it.' }] } }, 'final_handoff', two)).toEqual([]);
+  });
+
+  it('the right quote, a section apart, is not flagged', () => {
+    expect(citedQuoteConflicts(template, bundles, 'final_handoff', handoff.replace('opens at 9:00 a.m.', 'opens at 11:45 a.m.'))).toEqual([]);
+  });
+});

@@ -103,6 +103,22 @@ export function SentRecord({
   };
   const who = (r: SharedRecord) =>
     `${r.how ? t('sent.wentHow', { n: r.versionNumber, to: r.to, on: day(r.on), how: r.how }) : t('sent.went', { n: r.versionNumber, to: r.to, on: day(r.on) })} · ${statusWord(r)}`;
+  const recordLine = (r: SharedRecord, current: boolean) => (
+    <li key={r.recordId} {...(current ? { 'data-sent-current': '' } : {})} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <span aria-hidden className="material-symbols-outlined text-[18px]">{'outgoing_mail'}</span>
+      <span className="text-[var(--on-surface)]">{who(r)}</span>
+      {r.note && <span>· {r.note}</span>}
+      {canRecord && (
+        <button type="button" disabled={busy} onClick={() => void onUndo(r)} className="rounded-md px-1.5 py-0.5 font-semibold text-[var(--pm-primary)] hover:bg-[var(--surface-container)] disabled:opacity-50">
+          {t('sent.undo')}
+        </button>
+      )}
+      {current && shareButton('deliver')}
+    </li>
+  );
+  // Everyone who has this stage, newest first: who got what, which version, when and how (8 Dec, production pass:
+  // a review link to one person hid the copy drafted for another, and a newer version hid everyone but the last send).
+  const standing = [...records].filter((r) => !r.notSending).sort((a, b) => b.versionNumber - a.versionNumber || b.at.localeCompare(a.at));
   const shareButton = (purpose: 'deliver' | 'correct') =>
     onShare && canRecord ? (
       <button
@@ -170,25 +186,14 @@ export function SentRecord({
               {shareButton('correct')}
             </div>
           )}
+          {standing.some((r) => r.recordId !== behind.sent.recordId) && (
+            <ul data-sent-list data-sent-others className="space-y-1 pt-1">
+              {standing.filter((r) => r.recordId !== behind.sent.recordId).map((r) => recordLine(r, false))}
+            </ul>
+          )}
         </div>
       ) : sent ? (
-        // Everyone who has this stage, newest first: who got what, which version, when and how (8 Dec, production
-        // pass: a review link to one person hid the copy drafted for another).
-        <ul data-sent-list className="space-y-1">
-          {[...records].filter((r) => !r.notSending).sort((a, b) => b.versionNumber - a.versionNumber || b.at.localeCompare(a.at)).map((r) => (
-            <li key={r.recordId} {...(r.recordId === sent.recordId ? { 'data-sent-current': '' } : {})} className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span aria-hidden className="material-symbols-outlined text-[18px]">{'outgoing_mail'}</span>
-              <span className="text-[var(--on-surface)]">{who(r)}</span>
-              {r.note && <span>· {r.note}</span>}
-              {canRecord && (
-                <button type="button" disabled={busy} onClick={() => void onUndo(r)} className="rounded-md px-1.5 py-0.5 font-semibold text-[var(--pm-primary)] hover:bg-[var(--surface-container)] disabled:opacity-50">
-                  {t('sent.undo')}
-                </button>
-              )}
-              {r.recordId === sent.recordId && shareButton('deliver')}
-            </li>
-          ))}
-        </ul>
+        <ul data-sent-list className="space-y-1">{standing.map((r) => recordLine(r, r.recordId === sent.recordId))}</ul>
       ) : (
         canRecord &&
         !form && (
