@@ -1,0 +1,49 @@
+/**
+ * "Who has this?" (L-289, L-484). A review link PromptMaster made says the review's own state, never "recorded by you",
+ * which is for something the person wrote down themselves (8 Dec, production pass on a three-stage notice).
+ */
+import { describe, expect, it } from 'vitest';
+import { render, screen } from '@testing-library/react';
+
+import { SentRecord } from './sent-record';
+import type { SharedRecord } from '@/lib/workflow/shared-versions';
+
+const rec = (over: Partial<SharedRecord>): SharedRecord => ({
+  recordId: 'r', stageId: 'draft_notice', versionId: 'dn2', versionNumber: 2, to: 'Maya (test) (maya@example.com)', on: '2026-12-08', at: '2026-12-08T03:42:48Z',
+  how: 'review link', status: 'review', ...over,
+});
+
+function show(records: SharedRecord[], state: ReturnType<NonNullable<Parameters<typeof SentRecord>[0]['reviewStateOf']>>) {
+  render(<SentRecord head={{ id: 'dn2', version_number: 2 }} records={records} behind={null} canRecord onRecord={async () => {}} onUndo={async () => {}} reviewStateOf={() => state} />);
+}
+
+describe('who has this, for a review link', () => {
+  it('says the review is awaiting a response', () => {
+    show([rec({})], 'waiting');
+    expect(screen.getByText(/v2 went to Maya \(test\).*· awaiting response/)).toBeInTheDocument();
+    expect(screen.queryByText(/recorded by you/)).toBeNull();
+  });
+
+  it('says the reviewer approved, once they have', () => {
+    show([rec({})], 'approved');
+    expect(screen.getByText(/· approved$/)).toBeInTheDocument();
+  });
+
+  it('a review it cannot find still reads as a review link', () => {
+    show([rec({})], null);
+    expect(screen.getByText(/· review link$/)).toBeInTheDocument();
+  });
+
+  it('a record by hand still reads "recorded by you"', () => {
+    show([rec({ how: 'printed', status: 'recorded', to: 'Front desk' })], null);
+    expect(screen.getByText(/· recorded by you$/)).toBeInTheDocument();
+  });
+
+  it('lists everyone who has it, newest first, each with its own state', () => {
+    show([rec({ recordId: 'a', how: 'copied', status: 'drafted', to: 'john@example.com', at: '2026-12-08T03:40:15Z' }), rec({ recordId: 'b' })], 'waiting');
+    const lines = [...document.querySelectorAll('[data-sent-list] li')].map((li) => li.textContent);
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toMatch(/Maya.*awaiting response/);
+    expect(lines[1]).toMatch(/john@example.com.*copied.*drafted/);
+  });
+});

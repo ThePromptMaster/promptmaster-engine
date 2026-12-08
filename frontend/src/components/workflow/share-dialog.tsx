@@ -40,7 +40,7 @@ interface Props {
   stages: readonly Pick<StageDefinition, 'id' | 'exit_criteria'>[];
   /** The version on screen: what is shared. */
   version: Pick<ArtifactVersion, 'id' | 'version_number' | 'content'>;
-  versions: readonly Pick<ArtifactVersion, 'id' | 'version_number' | 'change_summary'>[];
+  versions: readonly Pick<ArtifactVersion, 'id' | 'version_number' | 'change_summary' | 'content'>[];
   records: readonly SharedRecord[];
   events: readonly Pick<WorkflowEvent, 'type' | 'stage_id' | 'payload'>[];
   stageLabel: (id: string) => string;

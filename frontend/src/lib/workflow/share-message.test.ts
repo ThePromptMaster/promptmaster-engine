@@ -79,6 +79,22 @@ describe('a correction', () => {
     ];
     expect(changesBetween(versions, 3, 4)).toEqual(['v4: Opening moved to 12:15 p.m.']);
   });
+
+  it('a hand edit, whose note says only "Edited by hand", is listed by the lines that differ (8 Dec, production pass)', () => {
+    const v2 = 'Internal notice\n\nThe Willow Room opens at 11:45 a.m. on Saturday.\n\nPlease do not share it outside the organisation.';
+    const v3 = 'Internal notice\n\nThe Willow Room opens at 11:45 a.m. on Saturday.\n\nPlease do not share it outside the organisation. Use the east entrance on the day.';
+    const versions = [
+      { id: 'dn2', version_number: 2, change_summary: null, content: v2 },
+      { id: 'dn3', version_number: 3, change_summary: 'Edited by hand', content: v3 },
+    ];
+    expect(changesBetween(versions, 2, 3)).toEqual([
+      'v3: Edited by hand',
+      'Since v2, taken out: "Please do not share it outside the organisation."',
+      'Since v2, added: "Please do not share it outside the organisation. Use the east entrance on the day."',
+    ]);
+    // The same text again lists nothing of its own.
+    expect(changesBetween([{ ...versions[0] }, { ...versions[1], content: v2 }], 2, 3)).toEqual(['v3: Edited by hand']);
+  });
 });
 
 describe('how it travels', () => {

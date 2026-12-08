@@ -14,6 +14,7 @@ import { useEffect, useState } from 'react';
 
 import { useLocale, useT } from '@/lib/i18n/i18n-provider';
 import { lastSent, SHARED_LIMITS, type SentBehind, type SharedRecord } from '@/lib/workflow/shared-versions';
+import type { ReviewState } from '@/lib/workflow/reviews';
 
 export interface RecordInput {
   versionId: string;
@@ -40,6 +41,7 @@ export function SentRecord({
   askOpen = false,
   onAsked,
   onShare,
+  reviewStateOf,
 }: {
   /** The stage's current version. */
   head: { id: string; version_number: number } | null;
@@ -55,6 +57,8 @@ export function SentRecord({
   onAsked?: () => void;
   /** Share or hand off (L-484): open the dialog, for a correction when the readers have an older version. */
   onShare?: (purpose: 'deliver' | 'correct') => void;
+  /** A review link's own state (awaiting response, approved…), read from the review it is (8 Dec). */
+  reviewStateOf?: (record: SharedRecord) => ReviewState | null;
 }) {
   const t = useT();
   const locale = useLocale();
@@ -92,8 +96,13 @@ export function SentRecord({
       setBusy(false);
     }
   };
+  const statusWord = (r: SharedRecord) => {
+    if (r.status !== 'review') return t(`sent.status.${r.status}` as const);
+    const state = reviewStateOf?.(r);
+    return state ? t(`sent.review.${state}` as const) : t('sent.status.review');
+  };
   const who = (r: SharedRecord) =>
-    `${r.how ? t('sent.wentHow', { n: r.versionNumber, to: r.to, on: day(r.on), how: r.how }) : t('sent.went', { n: r.versionNumber, to: r.to, on: day(r.on) })} · ${t(`sent.status.${r.status}` as const)}`;
+    `${r.how ? t('sent.wentHow', { n: r.versionNumber, to: r.to, on: day(r.on), how: r.how }) : t('sent.went', { n: r.versionNumber, to: r.to, on: day(r.on) })} · ${statusWord(r)}`;
   const shareButton = (purpose: 'deliver' | 'correct') =>
     onShare && canRecord ? (
       <button
@@ -163,17 +172,23 @@ export function SentRecord({
           )}
         </div>
       ) : sent ? (
-        <p data-sent-current className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span aria-hidden className="material-symbols-outlined text-[18px]">{'outgoing_mail'}</span>
-          <span className="text-[var(--on-surface)]">{who(sent)}</span>
-          {sent.note && <span>· {sent.note}</span>}
-          {canRecord && (
-            <button type="button" disabled={busy} onClick={() => void onUndo(sent)} className="rounded-md px-1.5 py-0.5 font-semibold text-[var(--pm-primary)] hover:bg-[var(--surface-container)] disabled:opacity-50">
-              {t('sent.undo')}
-            </button>
-          )}
-          {shareButton('deliver')}
-        </p>
+        // Everyone who has this stage, newest first: who got what, which version, when and how (8 Dec, production
+        // pass: a review link to one person hid the copy drafted for another).
+        <ul data-sent-list className="space-y-1">
+          {[...records].filter((r) => !r.notSending).sort((a, b) => b.versionNumber - a.versionNumber || b.at.localeCompare(a.at)).map((r) => (
+            <li key={r.recordId} {...(r.recordId === sent.recordId ? { 'data-sent-current': '' } : {})} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span aria-hidden className="material-symbols-outlined text-[18px]">{'outgoing_mail'}</span>
+              <span className="text-[var(--on-surface)]">{who(r)}</span>
+              {r.note && <span>· {r.note}</span>}
+              {canRecord && (
+                <button type="button" disabled={busy} onClick={() => void onUndo(r)} className="rounded-md px-1.5 py-0.5 font-semibold text-[var(--pm-primary)] hover:bg-[var(--surface-container)] disabled:opacity-50">
+                  {t('sent.undo')}
+                </button>
+              )}
+              {r.recordId === sent.recordId && shareButton('deliver')}
+            </li>
+          ))}
+        </ul>
       ) : (
         canRecord &&
         !form && (

@@ -3,7 +3,7 @@
 import { declineRipple, rippleKey } from '@/lib/workflow/decline-ripple';
 import { ReviewRequests } from './review-requests';
 import { createReviewRequest, listReviewRequests, revokeReviewRequest, type ReviewRequest } from '@/lib/supabase/reviews';
-import { reviewerLabel, reviewLink, reviewsForStage, waitingReview } from '@/lib/workflow/reviews';
+import { reviewerLabel, reviewLink, reviewsForStage, reviewState, waitingReview } from '@/lib/workflow/reviews';
 import { ShareDialog } from './share-dialog';
 import { heldStages, mismatchOutstanding } from '@/lib/folders/holds';
 import { HeldStageNotice } from '@/components/folders/held-stage-notice';
@@ -4099,6 +4099,11 @@ export function WorkflowWorkspace({
           <SentRecord
             head={headVersion ? { id: headVersion.id, version_number: headVersion.version_number } : null}
             records={sharedByStage[stage.id] ?? []}
+            reviewStateOf={(r) => {
+              // A review link's state is the review's own (8 Dec): by its id, or, for links recorded before ids, by version and reviewer.
+              const row = reviews.find((x) => (r.reviewId ? x.id === r.reviewId : x.version_id === r.versionId && reviewerLabel(x) === r.to));
+              return row ? reviewState(row) : null;
+            }}
             behind={sentBehind.find((b) => b.stageId === stage.id) ?? null}
             canRecord={Boolean(appendStageVersion)}
             askOpen={askSentOn === stage.id}
@@ -4180,7 +4185,7 @@ export function WorkflowWorkspace({
               // Who has which version (L-289): a review link is the version sent.
               await appendEvent({
                 type: 'version_shared', stage_id: stage.id, actor: 'user',
-                payload: sharedPayload({ recordId: newRecordId(), versionId: headVersion.id, versionNumber: headVersion.version_number, to: reviewerLabel(made), on: new Date().toISOString().slice(0, 10), how: 'review link' }),
+                payload: sharedPayload({ recordId: newRecordId(), versionId: headVersion.id, versionNumber: headVersion.version_number, to: reviewerLabel(made), on: new Date().toISOString().slice(0, 10), how: 'review link', status: 'review', reviewId: made.id }),
               }).catch(() => undefined);
               await reloadReviews();
               return made;
