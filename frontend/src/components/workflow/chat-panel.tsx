@@ -570,12 +570,14 @@ export function ChatPanel({
     [chat, onRunAction, project, stageId, stageLabel, getChatContext, headVersion?.id, askPriority, keepUnderRoutine]
   );
 
+  // Not while the stage's thread is loading: the chat would drop the question it was given, after the box
+  // had been cleared (8 Dec CI: a question asked just after the stage changed was never sent).
   const canSend =
-    !readOnly && !chat.busy && !checking && !conflicting && draft.trim().length > 0 && (mode === 'discuss' || changeAsRows || scopeReady);
+    !readOnly && !chat.busy && !chat.loading && !checking && !conflicting && draft.trim().length > 0 && (mode === 'discuss' || changeAsRows || scopeReady);
 
   const send = useCallback(async () => {
     const text = draft.trim();
-    if (!text) return;
+    if (!text || chat.loading) return;
     // Cleared up front: a message the user has to delete by hand before typing
     // the next one reads as a failure even when it succeeded.
     setDraft('');
