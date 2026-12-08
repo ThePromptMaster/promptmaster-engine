@@ -200,7 +200,7 @@ export function runAccount(
       return {
         did, kind: 'complete', setAside,
         now: /objective (?:is )?met/i.test(reason)
-          ? `${t('acct.met')}${reason.match(/ Deferred, not blocking[\s\S]*$/)?.[0] ?? ''}`
+          ? `${t('acct.met')}${reason.match(/ (?:Deferred, not blocking|Deferred earlier, now closed)[\s\S]*$/)?.[0] ?? ''}`
           : t('acct.finished', { why: firstSentence(shown) || t('acct.nothingLeft') }),
       };
     case 'failed':
