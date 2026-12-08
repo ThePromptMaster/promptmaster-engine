@@ -225,6 +225,7 @@ import {
 } from '@/lib/workflow/decision-options';
 import { itemLabels } from '@/lib/workflow/item-labels';
 import { decisionAsFact, delegatedWhy, queueAnswerAsFact, rowAnswerAsFact } from '@/lib/workflow/answers';
+import { approvalGivenInAnswer } from '@/lib/agent/answer-approval';
 import { cachedDecisionOffer, readDecisionOffer, useDecisionOptions } from './agent/use-decision-options';
 import { deliverableDocument, reviewCurrency } from '@/lib/workflow/deliverable';
 import type { MessageAttachment } from '@/lib/data/attachments';
@@ -1582,7 +1583,7 @@ export function WorkflowWorkspace({
   });
 
   const handleToggleManual = useCallback(
-    async (id: string, checked: boolean, reason?: string, onStageId?: string, versionId?: string, opts?: { overCheck?: boolean; decision?: boolean }): Promise<boolean> => {
+    async (id: string, checked: boolean, reason?: string, onStageId?: string, versionId?: string, opts?: { overCheck?: boolean; decision?: boolean; keptStepIds?: string[] }): Promise<boolean> => {
       // The stage the approval belongs to. Go's card can ask for one while
       // another stage is on the page, and the tick used to be stamped with the
       // viewed stage's version (12 Nov).
@@ -1659,14 +1660,14 @@ export function WorkflowWorkspace({
         try {
           await appendEvent({
             type: 'approval_given', stage_id: at, actor: 'user',
-            payload: { criterion_id: id, version_id: head, version_number: target.version_number, label: (criterion?.label ?? '').slice(0, 300), ...record, ...(reason ? { note: reason.slice(0, 300) } : {}), ...(covers.length ? { covers } : {}) },
+            payload: { criterion_id: id, version_id: head, version_number: target.version_number, label: (criterion?.label ?? '').slice(0, 300), ...record, ...(reason ? { note: reason.slice(0, 300) } : {}), ...(covers.length ? { covers } : {}), ...(opts?.keptStepIds?.length ? { kept_step_ids: opts.keptStepIds } : {}) },
           });
         } catch (e) {
           setTransitionError(t('ap.notOnScreen', { what: asError(e, t('wsa.failed')).message.replace(/\.$/, '') }));
           return false;
         }
         // An earlier answer that gave this approval in words is replaced by it, not left to outrank it (L-480).
-        const replaced = approvalAnswersReplaced(currentFacts(latest.facts ?? []), template, id);
+        const replaced = approvalAnswersReplaced(currentFacts(latest.facts ?? []), template, id, (sid) => (stageBundles[sid]?.versions.length ?? 0) > 0);
         if (replaced.length) {
           void Promise.all(replaced.map((f) => retireFact(f, `Replaced by your approval of ${targetStage?.label ?? at} v${target.version_number}.`).catch(() => undefined))).then(() => onReload?.());
         }
@@ -2889,8 +2890,8 @@ export function WorkflowWorkspace({
   // update the work, and the question set aside before it was gone from the list after the next Resume.
   const keptNow = useMemo(() => {
     const all = [...go.priorSteps, ...go.steps];
-    return keptQuestions(all, answeredKept(project.facts, all));
-  }, [go.priorSteps, go.steps, project.facts]);
+    return keptQuestions(all, answeredKept(project.facts, all, events ?? []));
+  }, [go.priorSteps, go.steps, project.facts, events]);
   // A change whose decision is still to be made again keeps its summary up (L-277 follow-up).
   const awaitedDecision = useMemo(() => {
     if (briefChange || settled) return null;
@@ -3037,6 +3038,21 @@ export function WorkflowWorkspace({
       // nothing is closed.
       const said = (answer.kind === 'choose' ? answer.choice : answer.text).replace(/\s+/g, ' ').trim();
       const asked = entry.question ?? first.text;
+      // An answer that gives a reserved approval is that approval, given through the gate on the version it names,
+      // and never kept as a fact (L-480; 8 Dec hand pass, a Willow rebuild: "I approve v2 (11:45 a.m.) for the final
+      // handoff", typed under a question kept from Draft notice, was saved as a fact and approved nothing).
+      const approval = approvalGivenInAnswer({
+        template, stageId: first.stageId, question: asked, answer: said,
+        open: (id) => !context.manualChecks?.[id],
+        versions: (id) => stageBundles[id]?.versions ?? [],
+      });
+      if (approval?.gives === 'approval') {
+        const kept = entry.items.filter((i) => i.kind === 'kept_question' && i.stepId).map((i) => i.stepId!);
+        const given = await handleToggleManual(approval.criterionId, true, undefined, approval.stageId, approval.versionId, { keptStepIds: kept });
+        if (!given) throw new ChoiceRefused(tr('ap.answerNotRecorded'));
+        await onReload?.();
+        return;
+      }
       const draft = queueAnswerAsFact(asked, said, { stage_id: first.stageId, run_id: goRunId });
       if (!draft) return;
       const verdict = await api
@@ -3068,7 +3084,7 @@ export function WorkflowWorkspace({
       await onReload?.();
       return { open };
     },
-    [decideApproval, handleToggleManual, goNeedsActions, goRunId, project, template, bundles, appendStageVersion, onReload]
+    [decideApproval, handleToggleManual, goNeedsActions, goRunId, project, template, bundles, appendStageVersion, onReload, context.manualChecks, stageBundles]
   );
 
   // For Go's card on a stuck stage: has anything changed since it was marked

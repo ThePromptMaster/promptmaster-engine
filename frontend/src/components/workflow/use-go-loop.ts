@@ -1057,7 +1057,7 @@ export function useGoLoop(opts: Options) {
         // since covered: it is not asked again at the end.
         const allStepsNow = [...priorStepsRef.current, ...stepsRef.current];
         const keptToRead = o.project.routine_decisions === 'handle'
-          ? keptQuestions(allStepsNow, answeredKept(o.project.facts, allStepsNow)).slice(0, 4).map((k) => ({ id: `kept::${k.stepId}`, stage: stageLabelFor(k.stageId), text: k.question, note: '' }))
+          ? keptQuestions(allStepsNow, answeredKept(o.project.facts, allStepsNow, o.events)).slice(0, 4).map((k) => ({ id: `kept::${k.stepId}`, stage: stageLabelFor(k.stageId), text: k.question, note: '' }))
           : [];
         if (openRowsToRead.length || keptToRead.length) {
           const { statements, factOf } = userStatements(o.project.facts);
@@ -1543,7 +1543,7 @@ export function useGoLoop(opts: Options) {
                     ...queueLines(userQueue({
                       template: o.template, state: o.state, outstanding: outstandingWork(o.template, o.state, context, { approvalsOnEarlier: approvalsOnEarlierVersion(o.project, o.template, o.bundles) }),
                       bundles: o.bundles, manualChecks: context.manualChecks, routine,
-                      kept: keptQuestions([...priorStepsRef.current, ...stepsRef.current], answeredKept(o.project.facts, [...priorStepsRef.current, ...stepsRef.current])),
+                      kept: keptQuestions([...priorStepsRef.current, ...stepsRef.current], answeredKept(o.project.facts, [...priorStepsRef.current, ...stepsRef.current], o.events)),
                     })),
                     // A folder rule and a note the user has not chosen between (L-280): theirs, already on the page.
                     ...mismatchLines(mismatchOutstanding(o.project.inherited, freshEvents, stageLabelFor)),

@@ -56,7 +56,9 @@ export function approvalAnswersReplaced(
   /** The current facts (`currentFacts`). */
   facts: readonly Pick<ProjectFact, 'id' | 'statement' | 'source_ref' | 'retired_at'>[],
   template: Pick<WorkflowTemplate, 'stages'>,
-  criterionId: string
+  criterionId: string,
+  /** Whether a stage has a version written: an answer approving in its own words is read as the page reads it. */
+  written?: (stageId: string) => boolean
 ): string[] {
   const out: string[] = [];
   for (const f of facts) {
@@ -66,10 +68,20 @@ export function approvalAnswersReplaced(
     const answer = f.statement.split(/, answered: /).slice(1).join(', answered: ').trim();
     if (!answer) continue;
     const asked = reservedApprovalAsked(template, ref.question, { stageId: typeof ref.stage_id === 'string' ? ref.stage_id : undefined, anyAuthority: true });
-    if (asked?.criterion.id === criterionId && approvesApproval(answer, asked.criterion.label)) out.push(f.id);
+    if (asked?.criterion.id === criterionId && approvesApproval(answer, asked.criterion.label)) {
+      out.push(f.id);
+      continue;
+    }
+    // An approval given in the answer's own words under a question that asked for none (8 Dec hand pass).
+    if (!asked && SAYS_APPROVE.test(answer) && approvesApproval(answer)) {
+      const given = reservedApprovalAsked(template, `${answer}\n${ref.question}`, { anyAuthority: true, ...(written ? { written } : {}) });
+      if (given?.criterion.id === criterionId) out.push(f.id);
+    }
   }
   return out;
 }
+
+const SAYS_APPROVE = /\b(?:approv(?:e|es|ed|ing)|sign(?:s|ed)?\s+(?:it\s+)?off)\b/i;
 
 /** "Human approval v3": the approving version, said on the version it covers. */
 export function throughLabel(stages: readonly Pick<StageDefinition, 'id' | 'label' | 'short_label'>[], stageId: string, n: unknown): string {

@@ -134,6 +134,7 @@ export const zh: Record<keyof typeof en, string> = {
   "ap.awaitingRecheckWhy": "v{n} 正在等待重新检查：{reason}。更新并检查后即可批准。",
   "ap.recheckFirst": "批准前先重新检查 v{n}",
   "ap.notOnScreen": "未记录任何内容。{what}。",
+  "ap.answerNotRecorded": "你的回答给出了这项批准，但未被记录：请在其阶段查看该批准。",
   "ap.checkingNow": "正在检查 v{n}…检查完成后即可批准",
   "ap.checkFirst": "v{n} 尚未检查。请在它所在的阶段批准，那里会先进行检查",
   "ap.heldSeeStage": "未记录任何内容：对 v{n} 的检查先发现了问题。请在该阶段修正，或在那里仍然批准",
