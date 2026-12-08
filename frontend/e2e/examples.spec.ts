@@ -69,7 +69,7 @@ test('an example from a signed-out visit: nothing is spent until a press says so
   // Moving on writes nothing and asks no model: the next stage waits for a press.
   await approve(page.getByRole('checkbox', { name: 'I approve this brief' }));
   const bar = transitionBar(page);
-  await bar.getByRole('button', { name: /^Continue to/ }).click();
+  await bar.getByRole('button', { name: /^(Continue|Mark complete and continue) to/ }).click();
   await expect(page.getByRole('heading', { name: 'Financial analysis' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Draft this stage' }).first()).toBeVisible({ timeout: 15_000 });
   await page.waitForTimeout(2_000);
@@ -129,7 +129,7 @@ test('meeting briefing: from the card to the briefing stage, nothing spent befor
   expect(calls).toEqual([]);
 
   await approve(page.getByRole('checkbox', { name: 'I approve this as what the meeting is for' }));
-  await transitionBar(page).getByRole('button', { name: /^Continue to/ }).click();
+  await transitionBar(page).getByRole('button', { name: /^(Continue|Mark complete and continue) to/ }).click();
   await expect(page.getByRole('heading', { name: 'Briefing' })).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('02-briefing-stage.png'), fullPage: true });
   expect(calls).toEqual([]);
@@ -166,7 +166,7 @@ test('deal screening: the sample batch fills the box, and only Assess runs anyth
 
   await expect(page.getByRole('heading', { name: 'Mandate and criteria' })).toBeVisible();
   await approve(page.getByRole('checkbox', { name: 'I approve these criteria for judging every deal' }));
-  await transitionBar(page).getByRole('button', { name: /^Continue to/ }).click();
+  await transitionBar(page).getByRole('button', { name: /^(Continue|Mark complete and continue) to/ }).click();
   await expect(page.getByRole('heading', { name: 'Screen the deals' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Use the sample batch' }).click();

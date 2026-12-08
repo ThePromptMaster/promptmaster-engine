@@ -103,6 +103,9 @@ class ProjectFileBrief(BaseModel):
 
     name: str = Field(max_length=300)
     note: str = Field(default="", max_length=600)
+    #: The parts of a document that bear on the question, each "[name, lines 12–19]\ntext", read by the browser
+    #: from the user's own storage (L-481, the client's Regge project: the chat saw "42 lines" and nothing else).
+    passages: list[str] = Field(default_factory=list, max_length=6)
 
 
 class VersionTrace(BaseModel):
@@ -333,10 +336,18 @@ def format_files(files: list[ProjectFileBrief]) -> str:
     if not files:
         return ""
     lines = ["FILES IN THIS PROJECT'S DATA PANEL (all of them are in the project; never say one is not there):"]
-    lines += [f"- {f.name}{f': {f.note}' if f.note else ''}" for f in files]
+    for f in files:
+        lines.append(f"- {f.name}{f': {f.note}' if f.note else ''}")
+        for p in f.passages[:6]:
+            lines.append("  --- PASSAGE ---")
+            lines += [f"  {line}" for line in p[:1_800].splitlines()]
+        if f.passages:
+            lines.append("  --- END PASSAGES ---")
     lines.append(
-        "You see more of a file than this line only when its text is in the project context or it is attached to the "
-        "user's latest message. A file attached to an earlier message is not shown again: to look at it, ask for it again."
+        "Where passages of a file are shown above, they are its own words, read for this question: answer from them, "
+        "quote the words you rely on, and name the file and lines (\"notes.md, lines 12–19\"). Say plainly when they do "
+        "not answer the question rather than guessing at the rest of the file. You see nothing else of a file unless "
+        "its text is in the project context or it is attached to the user's latest message."
     )
     return "\n".join(lines)
 

@@ -31,7 +31,7 @@ from promptmaster.page_context import MAX_ATTACHMENTS, ChatAttachment, ChatConte
 from promptmaster.schemas import AccountUse, ChatMessage, Iteration, PMInput
 from promptmaster.source_access import without_foreign_links
 from promptmaster.session_context import _label_trigger
-from promptmaster.reply_actions import ActionTable, ReplyAction, suggest_reply_actions
+from promptmaster.reply_actions import ActionTable, OtherStageTable, ReplyAction, suggest_reply_actions
 from promptmaster.revision_facts import RevisionFactsRequest, RevisionFactsResponse, revision_facts
 from promptmaster.claim_check import NewClaimsRequest, NewClaimsResponse, check_new_claims
 from promptmaster.patch_edit import PatchEditRequest, PatchEditResponse, patch_edit
@@ -143,6 +143,8 @@ class SuggestActionsRequest(BaseModel):
     table: ActionTable | None = None
     #: The workflow's other stages: an action may change this stage only (17 Nov).
     other_stages: list[str] = Field(default_factory=list, max_length=60)
+    #: Tables of other stages the user's question names: entries may be proposed for them (L-481).
+    other_tables: list[OtherStageTable] = Field(default_factory=list, max_length=3)
     model: str = ""
 
 
@@ -375,7 +377,7 @@ async def api_suggest_actions(
     try:
         actions = await suggest_reply_actions(
             client, req.model or None, req.inputs, req.stage_label, req.question, req.reply, req.table,
-            [o[:200] for o in req.other_stages],
+            [o[:200] for o in req.other_stages], req.other_tables,
         )
     except OpenRouterError as e:
         raise llm_http_error(e, PRESERVED_NOTHING_WRITTEN)

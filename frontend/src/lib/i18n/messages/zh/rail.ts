@@ -6,6 +6,8 @@ export const zh: Record<keyof typeof en, string> = {
   'rail.skippedTitle': '已跳过——{reason}',
   'rail.optional': '可选',
   'rail.next': '下一个',
+  'rail.ready': '就绪',
+  'rail.readyWhy': '此阶段要求的一切都已完成——请将其标记为完成。',
   'rail.leftOpen': '未完成',
   'rail.leftOpenWhy': '你在仍有必需项未完成时继续了下一步——此阶段尚未完成。',
   'rail.leftOpenApproval': '它唯一在等待的是你的批准。',

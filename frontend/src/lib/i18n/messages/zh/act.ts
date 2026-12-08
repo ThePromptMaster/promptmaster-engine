@@ -45,6 +45,8 @@ export const zh: Record<keyof typeof en, string> = {
   'na.requiredOpen': '仍有必需项未完成——强行越过需要说明理由。',
   'na.theNextStage': '下一阶段',
   'na.continueTo': '继续到 {stage}',
+  'na.markCompleteTo': '标记为完成并继续到 {stage}',
+  'na.everythingDone': '此阶段要求的一切都已完成——请将其标记为完成。',
   'na.overrideTo': '强行越过并继续到 {stage}',
   'na.checkSays': '清单已满足，但最近一次检查指出{says}。在此问题修复前，Go 不会继续；你仍可以自己继续。',
   'na.allDone': '本阶段所需的一切均已完成。',

@@ -45,6 +45,8 @@ export const sw: Record<keyof typeof en, string> = {
   'na.requiredOpen': 'Baadhi ya vipengele vinavyohitajika bado viko wazi — kuvipuuza kunahitaji sababu.',
   'na.theNextStage': 'hatua inayofuata',
   'na.continueTo': 'Endelea hadi {stage}',
+  'na.markCompleteTo': 'Weka kama imekamilika na uendelee hadi {stage}',
+  'na.everythingDone': 'Kila kitu ambacho hatua hii inaomba kimefanyika — iweke kama imekamilika.',
   'na.overrideTo': 'Puuza na uendelee hadi {stage}',
   'na.checkSays': 'Orodha ya ukaguzi imetimizwa, lakini ukaguzi wa karibuni unasema {says}. Go haitaendelea mpaka hilo lirekebishwe; wewe bado unaweza kuendelea mwenyewe.',
   'na.allDone': 'Kila kitu ambacho hatua hii inahitaji kimekamilika.',

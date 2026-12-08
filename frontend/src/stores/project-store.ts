@@ -882,7 +882,8 @@ export const useProjectStore = create<ProjectState>()((set, get) => ({
 
     // What it was made with, recorded with it (Sean, 23 Nov: "see the prompt version, source
     // transcript, and requirements applied"; L-281). A caller that knows better passes its own.
-    const created = await appendVersionRow(current, version.inputs_used !== undefined ? version : { ...version, inputs_used: inputsUsedNow(get(), stageId, version.model) });
+    const used = version.inputs_used !== undefined ? version.inputs_used : inputsUsedNow(get(), stageId, version.model);
+    const created = await appendVersionRow(current, { ...version, inputs_used: used && version.role ? { ...used, role: version.role } : used });
 
     let saved: Evaluation | null = null;
     if (evaluation) saved = await saveEvaluation(created, evaluation);

@@ -1,5 +1,7 @@
 'use client';
 
+import { withFilePassages } from '@/lib/data/file-passages';
+import { readProjectFileText } from '@/lib/supabase/project-files';
 import { strayWorkingText } from '@/lib/workflow/working-text';
 import { withinMessage, type MessageAttachment } from '@/lib/data/attachments';
 import { withProjectCost, withRunRecord } from '@/lib/workflow/chat-run-record';
@@ -38,7 +40,7 @@ import { RefusedRevision } from '@/lib/workflow/commit-check';
  * Persistence is to `conversation_messages`, keyed by project and stage.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { api, ApiError } from '@/lib/api/client';
 import { applyEdits, integrityLoss, PATCH_FROM_CHARS } from '@/lib/workflow/integrity';
@@ -78,6 +80,7 @@ import { leftoverValues } from '@/lib/workflow/fact-values';
 import { supersededFactValues } from '@/lib/workflow/facts';
 import { notRemovedByUser } from '@/lib/workflow/removed-text';
 import { addedClaims, noInventedDetails, suppliedText, type AddedClaim } from '@/lib/workflow/fact-boundary';
+import { roleFields, roleRecord, type ChatRolePick, type RoleRecord } from '@/lib/workflow/chat-role';
 
 /** An instruction as it was sent, ready to be drafted again. */
 export interface RedraftRequest {
@@ -124,6 +127,8 @@ export interface ChatProposal {
   changeSummary: string;
   /** How the version is recorded when accepted; defaults to 'chat_instruct'. */
   source?: string;
+  /** The role the proposal was thought in (L-481): recorded on the version, whatever the chat holds by then. */
+  thinking?: RoleRecord;
   /**
    * Accepted facts whose values the revision replaces (10 Oct, Sean: the draft
    * said Wednesday while the facts still said Thursday, and Go changed it back).
@@ -167,6 +172,15 @@ interface Options {
   project: Project;
   /** The mode this stage is worked in (`modeForStage`, 26 Nov): the chat thinks the way its draft was written. */
   stageMode?: Project['mode'];
+  /**
+   * A role the user picked in the chat (L-481), for the next question or this conversation: sent instead of
+   * the stage's mode, recorded with each reply and on a version saved from the chat. Never the project's.
+   */
+  role?: ChatRolePick | null;
+  /** How the stage's own role is named and who chose it, for the record when no role was picked. */
+  stageRole?: { name: string; chosenBy: 'stage' | 'project' };
+  /** After a reply or a proposal: a role picked for the next question only is put down. */
+  onRoleUsed?: () => void;
   stageId: string;
   stageLabel: string;
   /** The content of the version being viewed — what a scope resolves against. */
@@ -266,8 +280,23 @@ export function useStageChat({
   onSourcesChanged,
   checkRevision,
   autoApply = false,
+  role = null,
+  stageRole,
+  onRoleUsed,
 }: Options) {
   const thinking = stageMode ?? project.mode;
+  // What the chat sends for its role, and what it records (L-481).
+  const { custom_name, custom_preamble, custom_tone } = project;
+  const sent = useMemo(
+    () => roleFields(role, thinking, { mode: project.mode, custom_name, custom_preamble, custom_tone }),
+    [role, thinking, project.mode, custom_name, custom_preamble, custom_tone]
+  );
+  /** The role fields the latest reply was thought in: the actions offered for it think the same way. */
+  const repliedAs = useRef<ReturnType<typeof roleFields> | null>(null);
+  const usedRole = useMemo(
+    () => roleRecord(role, thinking, stageRole?.chosenBy ?? 'stage', stageRole?.name ?? thinking),
+    [role, thinking, stageRole?.chosenBy, stageRole?.name]
+  );
   const [messages, setMessages] = useState<StageChatMessage[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -334,7 +363,8 @@ export function useStageChat({
       scope?: string,
       web?: ChatWebSearch | null,
       spent?: Spent | null,
-      accounts?: ChatAccountSearch | null
+      accounts?: ChatAccountSearch | null,
+      thinkingAs?: string | null
     ): Promise<StageChatMessage> => {
       const own = `${project.id}:${stageId}`;
       const saved = await saveStageChatMessage({
@@ -349,6 +379,7 @@ export function useStageChat({
         web: web ?? null,
         accounts: accounts ?? null,
         spent: spent ? { cost: spent.cost, unpriced: spent.unpriced } : null,
+        thinking_as: role === 'assistant' ? thinkingAs ?? null : null,
       });
       if (live.current && thread.current === own) setMessages((prior) => [...prior, saved]);
       return saved;
@@ -379,12 +410,14 @@ export function useStageChat({
         const [withRun, spentNow] = built
           ? await Promise.all([withRunRecord(built, project.id, Date.now(), stageName), projectSpent(project.id)])
           : [built, null];
-        const sentContext = withRun ? withProjectCost(withRun, spentNow) : withRun;
+        const costed = withRun ? withProjectCost(withRun, spentNow) : withRun;
+        // The passages of the project's documents that bear on the question, with their file and lines (L-481).
+        const sentContext = costed ? await withFilePassages(costed, project.data_files, message, readProjectFileText) : costed;
         const attachments = withinMessage(nextMessageAttachments?.current ?? []);
 
         const response = await api.chatMessage({
-          inputs: { ...inputsFrom(project), mode: thinking },
-          active_iteration: asIteration(content, versionNumber, thinking),
+          inputs: { ...inputsFrom(project), ...sent },
+          active_iteration: asIteration(content, versionNumber, sent.mode),
           chat_history: priorHistory,
           user_message: message,
           model: project.model,
@@ -418,9 +451,12 @@ export function useStageChat({
         // What the reply cost, kept with it (31 Oct, client: "Billing isn't visible").
         await persist(
           'assistant', response.assistant_message.content, 'discuss', undefined, web, spentOn(response),
-          accounts ? { query: accounts.query, read: accounts.read, ...(accounts.note ? { note: accounts.note } : {}) } : null
+          accounts ? { query: accounts.query, read: accounts.read, ...(accounts.note ? { note: accounts.note } : {}) } : null,
+          usedRole.name
         );
+        repliedAs.current = sent;
         onAnswered?.(sentContext);
+        onRoleUsed?.();
       } catch (err) {
         if (live.current) {
           setError(errorText(err, 'Could not reach the model. Try again in a moment.'));
@@ -429,7 +465,7 @@ export function useStageChat({
         if (live.current) setBusy(false);
       }
     },
-    [busy, loading, messages, persist, project, stageId, content, versionNumber, getChatContext, onSourcesChanged, onAnswered, thinking, stageName]
+    [busy, loading, messages, persist, project, stageId, content, versionNumber, getChatContext, onSourcesChanged, onAnswered, stageName, sent, usedRole.name, onRoleUsed]
   );
 
   /**
@@ -581,7 +617,7 @@ export function useStageChat({
         let patched: { text: string; note: string } | null = null;
         if (target.text.length >= PATCH_FROM_CHARS) {
           const res = await api
-            .patchEdit({ inputs: { ...inputsFrom(current), mode: thinking }, text: target.text, instruction: [ask, ...(options.precedence ?? [])].join('\n\n'), stage_label: stageLabel, model: project.model })
+            .patchEdit({ inputs: { ...inputsFrom(current), ...sent }, text: target.text, instruction: [ask, ...(options.precedence ?? [])].join('\n\n'), stage_label: stageLabel, model: project.model })
             .catch(() => null);
           const applied = res && !res.rewrite_needed ? applyEdits(target.text, res.edits) : null;
           if (applied) patched = { text: applied, note: res?.note ?? '' };
@@ -589,7 +625,7 @@ export function useStageChat({
         const response = patched
           ? null
           : await api.applyToAnswer({
-              inputs: { ...inputsFrom(current), mode: thinking },
+              inputs: { ...inputsFrom(current), ...sent },
               active_iteration: asIteration(target.text, versionNumber, thinking),
               chat_history: [...priorHistory, scoped],
               iteration_number: headNumber + 1,
@@ -634,6 +670,7 @@ export function useStageChat({
           baseContent: content,
           ask: { instruction: text, kind, options },
           messageId: saved.id,
+          thinking: usedRole,
           factChanges: await withMeaningChanges(
             factChangesFromRevision({ facts: current.facts, instruction: ask, before: content, after: checked.nextContent }),
             { facts: current.facts, instruction: ask, before: content, after: checked.nextContent, model: project.model, setup: { objective: project.objective ?? '', constraints: project.constraints ?? '', output_format: project.output_format ?? '' } },
@@ -645,6 +682,7 @@ export function useStageChat({
           ),
           revisedFrom,
         });
+        onRoleUsed?.();
       } catch (err) {
         if (live.current) {
           // Nothing to retype (L-276; 22 Nov, Sean, Migration Week: "said nothing was changed",
@@ -657,7 +695,7 @@ export function useStageChat({
         if (live.current) setBusy(false);
       }
     },
-    [busy, loading, content, messages, persist, project, versionNumber, headNumber, checkedRevision, instructionFor, stageId, stageLabel, thinking]
+    [busy, loading, content, messages, persist, project, versionNumber, headNumber, checkedRevision, instructionFor, stageId, stageLabel, thinking, sent, usedRole, onRoleUsed]
   );
 
   /**
@@ -676,8 +714,8 @@ export function useStageChat({
     setError(null);
     try {
       const response = await api.saveAsNewVersion({
-        inputs: { ...inputsFrom(project), mode: thinking },
-        active_iteration: asIteration(content, versionNumber, thinking),
+        inputs: { ...inputsFrom(project), ...sent },
+        active_iteration: asIteration(content, versionNumber, sent.mode),
         chat_history: asHistory(messages),
         iteration_number: headNumber + 1,
         model: project.model,
@@ -714,13 +752,15 @@ export function useStageChat({
         messageId: null,
         changeSummary: withWebLine(response.iteration.summary?.trim() || 'Revised from the side-chat discussion.', web),
         source: 'chat_save',
+        thinking: usedRole,
       });
+      onRoleUsed?.();
     } catch (err) {
       if (live.current) setError(errorText(err, 'Could not turn the discussion into a new version.'));
     } finally {
       if (live.current) setBusy(false);
     }
-  }, [busy, messages, content, project, versionNumber, headNumber, getChatContext, checkedRevision, stageId, thinking]);
+  }, [busy, messages, content, project, versionNumber, headNumber, getChatContext, checkedRevision, stageId, sent, usedRole, onRoleUsed]);
 
   /**
    * Accept the proposal: append it as a new version.
@@ -745,7 +785,8 @@ export function useStageChat({
         ...(proposal.baseContent !== undefined ? { base_content: proposal.baseContent } : {}),
         instruction: proposal.instruction,
         model: project.model,
-        mode: project.mode,
+        mode: (proposal.thinking?.mode as Project['mode'] | undefined) ?? sent.mode,
+        role: proposal.thinking ?? usedRole,
         change_summary: proposal.changeSummary,
       });
       // The same text as an approved version is not saved again (L-365): the version that stands came
@@ -853,7 +894,7 @@ export function useStageChat({
     } finally {
       if (live.current) setBusy(false);
     }
-  }, [proposal, appendStageVersion, busy, headVersion?.id, headNumber, stageId, stageLabel, project, persist, onFactsChanged, onPatchSetup, checkRevision]);
+  }, [proposal, appendStageVersion, busy, headVersion?.id, headNumber, stageId, stageLabel, project, persist, onFactsChanged, onPatchSetup, checkRevision, sent.mode, usedRole]);
 
   // Under delegated routine decisions, a proposal that changes no accepted
   // fact is applied as soon as it is drafted, once (13 Oct). The previous
@@ -958,6 +999,8 @@ export function useStageChat({
     /** True when this surface can write at all. */
     canApply: Boolean(appendStageVersion),
     canUndo: Boolean(restoreStageVersion),
+    /** The mode and persona the latest reply was thought in (L-481). */
+    repliedAs: () => repliedAs.current ?? sent,
   };
 }
 

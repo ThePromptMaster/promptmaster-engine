@@ -45,6 +45,8 @@ export const ar: Record<keyof typeof en, string> = {
   'na.requiredOpen': 'لا تزال بعض البنود المطلوبة مفتوحة — تجاوزها يتطلب ذكر السبب.',
   'na.theNextStage': 'المرحلة التالية',
   'na.continueTo': 'المتابعة إلى {stage}',
+  'na.markCompleteTo': 'وضع علامة مكتمل والمتابعة إلى {stage}',
+  'na.everythingDone': 'تم كل ما تطلبه هذه المرحلة — ضع عليها علامة مكتملة.',
   'na.overrideTo': 'التجاوز والمتابعة إلى {stage}',
   'na.checkSays': 'قائمة التحقق مستوفاة، لكن الفحص الأخير يقول {says}. لن ينتقل Go حتى يُصلَح ذلك؛ ولا يزال بإمكانك المتابعة بنفسك.',
   'na.allDone': 'كل ما تحتاجه هذه المرحلة منجز.',

@@ -72,9 +72,18 @@ class FactToRecord(BaseModel):
     reported: bool = False
 
 
+class OtherStageTable(BaseModel):
+    """Another stage's table, sent only when the user's question names that stage (L-481, the client's
+    Regge project: "turn this into a Claim ledger entry" asked on another stage got nothing)."""
+    stage: str = Field(max_length=200)
+    table: ActionTable
+
+
 class ReplyAction(BaseModel):
     label: str
-    kind: Literal["revise", "row_updates", "add_rows", "record_facts"]
+    kind: Literal["revise", "row_updates", "add_rows", "record_facts", "add_rows_to"]
+    #: `add_rows_to`: the other stage the rows are for, exactly as named under OTHER TABLES.
+    stage: str = ""
     #: `revise`: what to change about the draft, as one instruction.
     instruction: str = ""
     #: `row_updates`: changes to existing rows.
@@ -143,6 +152,16 @@ _FACTS_KIND = (
     "ask you to. If they ask, record it as what was said and add \"reported\": true.\n"
 )
 
+_OTHER_KIND = (
+    "\nENTRIES FOR ANOTHER STAGE: only when THE USER asked for an entry, row or item in one of "
+    "the stages listed under OTHER TABLES (\"turn this into a Claim ledger entry\"), offer kind "
+    "\"add_rows_to\": \"stage\" is that stage's name exactly as listed, and \"rows\" is a list "
+    "of new rows using that table's field keys, each taken from the answer and the material it "
+    "quotes, with where it came from in a field that holds evidence or sources when there is one. "
+    "Never a status. Label it like \"Add 1 entry to Claim ledger\". Nothing is saved until the "
+    "user reviews it.\n"
+)
+
 _SHAPE = (
     "Return JSON only:\n"
     '{"actions": [{"label": "...", "kind": "revise", "instruction": "..."}, '
@@ -152,19 +171,57 @@ _SHAPE = (
 )
 
 
+def _table_lines(table: ActionTable) -> list[str]:
+    lines = ["Columns: " + ", ".join(f"{f.key} ({f.label or f.key})" for f in table.fields)]
+    if table.statuses:
+        lines.append(
+            "Statuses: "
+            + ", ".join(f"{s.value} ({s.label or s.value}{'; needs a reason' if s.requires_reason else ''})" for s in table.statuses)
+        )
+    for row in table.rows:
+        rid = row.get("id", "")
+        cells = "; ".join(f"{k}: {str(v)[:160]}" for k, v in row.items() if k != "id" and str(v).strip())
+        lines.append(f"- id={rid}: {cells}")
+    return lines
+
+
+_NAME_STOP = {"and", "the", "of", "for", "to", "a", "an", "in", "on", "with", "by", "or", "stage", "next"}
+
+
+def _stem(word: str) -> str:
+    return word[:-1] if len(word) > 4 and word.endswith("s") and not word.endswith("ss") else word
+
+
+def asked_for_stage(question: str, stage: str) -> bool:
+    """The user's own words name the stage: its whole name, or two of its words ("the claim ledger" for
+    "Claim inventory and evidence ledger"; one word when that is all the name has). Mirrors
+    `namesStage` in the browser's `lib/workflow/other-stage-rows.ts`."""
+    name = _norm(stage)
+    asked = f" {_norm(question)} "
+    if len(name) >= 4 and f" {name} " in asked:
+        return True
+    words = {_stem(w) for w in name.split() if len(w) >= 3 and w not in _NAME_STOP}
+    said = {_stem(w) for w in asked.split()}
+    return bool(words) and len(words & said) >= min(2, len(words))
+
+
 def build_reply_actions_prompt(
     inputs: PMInput, stage_label: str, question: str, reply: str, table: ActionTable | None,
-    other_stages: list[str] | None = None,
+    other_stages: list[str] | None = None, other_tables: list[OtherStageTable] | None = None,
 ) -> tuple[str, str]:
     """Build (system, user). Pure."""
     kinds = _TABLE_KINDS if table else _PROSE_KINDS
-    system = _shared_system(inputs, [], f"{_REPLY_ACTIONS_INSTRUCTION}\n{kinds}{_FACTS_KIND}\n{_SHAPE}")
+    others = [o for o in (other_tables or []) if asked_for_stage(question, o.stage)]
+    system = _shared_system(
+        inputs, [], f"{_REPLY_ACTIONS_INSTRUCTION}\n{kinds}{_FACTS_KIND}{_OTHER_KIND if others else ''}\n{_SHAPE}"
+    )
     parts = [f"STAGE: {stage_label or '(unnamed)'}", f"OBJECTIVE: {inputs.objective or '(none)'}", ""]
     if other_stages:
         parts += [
-            "Every action changes THIS stage only. A change another stage needs ("
+            "Every revise, row_updates or add_rows action changes THIS stage only. A change another stage needs ("
             + ", ".join(other_stages[:20])
-            + ") is not an action here; leave it out.",
+            + ") is not one of those; leave it out"
+            + (", except as add_rows_to for a stage under OTHER TABLES that the user asked for." if others else "."),
             "",
         ]
     facts = facts_block(inputs)
@@ -172,16 +229,13 @@ def build_reply_actions_prompt(
         parts += [facts, ""]
     if table:
         parts.append(f"THE TABLE (one {table.item_label} per row):")
-        parts.append("Columns: " + ", ".join(f"{f.key} ({f.label or f.key})" for f in table.fields))
-        if table.statuses:
-            parts.append(
-                "Statuses: "
-                + ", ".join(f"{s.value} ({s.label or s.value}{'; needs a reason' if s.requires_reason else ''})" for s in table.statuses)
-            )
-        for row in table.rows:
-            rid = row.get("id", "")
-            cells = "; ".join(f"{k}: {str(v)[:160]}" for k, v in row.items() if k != "id" and str(v).strip())
-            parts.append(f"- id={rid}: {cells}")
+        parts += _table_lines(table)
+        parts.append("")
+    if others:
+        parts.append("OTHER TABLES (stages the user named; add_rows_to only):")
+        for o in others[:3]:
+            parts.append(f"STAGE \"{o.stage}\" (one {o.table.item_label} per row):")
+            parts += _table_lines(o.table.model_copy(update={"statuses": [], "rows": o.table.rows[-20:]}))
         parts.append("")
     parts += [
         "--- THE USER ASKED ---",
@@ -207,9 +261,25 @@ def _names_another_stage(label: str, others: list[str] | None) -> bool:
     return any(len(_norm(o)) >= 5 and f" {_norm(o)} " in text for o in (others or []))
 
 
+def _new_rows(rows: object, field_keys: set[str], statuses: dict[str, TableStatus] | None = None) -> list[dict[str, str]]:
+    out = []
+    for r in (rows if isinstance(rows, list) else [])[:MAX_ROWS_PER_ACTION]:
+        if not isinstance(r, dict):
+            continue
+        row = {k: str(v).strip() for k, v in r.items() if k in field_keys and str(v).strip()}
+        # A listed status the user asked the new row to have ("add it as accepted", 28 Nov
+        # production pass: the button said "as accepted" and the row was saved undecided).
+        status = str(r.get("status") or "").strip()
+        if row and statuses and status in statuses and not statuses[status].requires_reason:
+            row["status"] = status
+        if row:
+            out.append(row)
+    return out
+
+
 def parse_reply_actions(
     raw: object, table: ActionTable | None, question: str = "", known_facts: list[str] | None = None,
-    other_stages: list[str] | None = None,
+    other_stages: list[str] | None = None, other_tables: list[OtherStageTable] | None = None,
 ) -> list[ReplyAction]:
     """Keep only actions that can be carried out as stated.
 
@@ -261,20 +331,19 @@ def parse_reply_actions(
             if updates:
                 out.append(ReplyAction(label=label, kind="row_updates", updates=updates))
         elif kind == "add_rows" and table:
-            rows = []
-            for r in (item.get("rows") or [])[:MAX_ROWS_PER_ACTION]:
-                if not isinstance(r, dict):
-                    continue
-                row = {k: str(v).strip() for k, v in r.items() if k in field_keys and str(v).strip()}
-                # A listed status the user asked the new row to have ("add it as accepted", 28 Nov
-                # production pass: the button said "as accepted" and the row was saved undecided).
-                status = str(r.get("status") or "").strip()
-                if row and status in statuses and not statuses[status].requires_reason:
-                    row["status"] = status
-                if row:
-                    rows.append(row)
+            rows = _new_rows(item.get("rows"), field_keys, statuses)
             if rows:
                 out.append(ReplyAction(label=label, kind="add_rows", rows=rows))
+        elif kind == "add_rows_to":
+            # Only a stage the user named, whose table was sent; its own columns; never a status.
+            named = _norm(str(item.get("stage") or ""))
+            target = next(
+                (o for o in (other_tables or []) if _norm(o.stage) == named and asked_for_stage(question, o.stage)), None
+            )
+            if target:
+                rows = _new_rows(item.get("rows"), {f.key for f in target.table.fields})
+                if rows:
+                    out.append(ReplyAction(label=label, kind="add_rows_to", stage=target.stage, rows=rows))
     return out
 
 
@@ -319,8 +388,9 @@ def parse_record_facts(item: dict, question: str, known: list[str] | None = None
 async def suggest_reply_actions(
     client: OpenRouterClient, model: str | None, inputs: PMInput, stage_label: str,
     question: str, reply: str, table: ActionTable | None, other_stages: list[str] | None = None,
+    other_tables: list[OtherStageTable] | None = None,
 ) -> list[ReplyAction]:
-    system, user = build_reply_actions_prompt(inputs, stage_label, question, reply, table, other_stages)
-    raw, _usage = await client.generate_json(prompt=user, system=system, temperature=0.2, max_tokens=1_500, model=model)
+    system, user = build_reply_actions_prompt(inputs, stage_label, question, reply, table, other_stages, other_tables)
+    raw, _usage = await client.generate_json(prompt=user, system=system, temperature=0.2, max_tokens=2_000, model=model)
     known = [f.statement for f in (inputs.facts or [])]
-    return parse_reply_actions(raw, table, question, known, other_stages)
+    return parse_reply_actions(raw, table, question, known, other_stages, other_tables)

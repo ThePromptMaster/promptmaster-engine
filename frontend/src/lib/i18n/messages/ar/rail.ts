@@ -6,6 +6,8 @@ export const ar: Record<keyof typeof en, string> = {
   'rail.skippedTitle': 'متخطاة — {reason}',
   'rail.optional': 'اختيارية',
   'rail.next': 'التالية',
+  'rail.ready': 'جاهزة',
+  'rail.readyWhy': 'تم كل ما تطلبه هذه المرحلة — ضع عليها علامة مكتملة.',
   'rail.leftOpen': 'تُركت مفتوحة',
   'rail.leftOpenWhy': 'انتقلتَ وما زال أمر مطلوب مفتوحًا — هذه المرحلة غير مكتملة.',
   'rail.leftOpenApproval': ' الشيء الوحيد الذي تنتظره هو موافقتك.',

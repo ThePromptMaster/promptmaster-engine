@@ -52,6 +52,12 @@ export interface InputsUsed {
    * Absent on versions saved before it was recorded.
    */
   read_versions?: { stage: string; id: string; number: number; hash: string }[];
+  /**
+   * The role the work was thought in, when it was made from the side chat (L-481): its name, the mode, who
+   * chose it (the stage's own, the project's one way of thinking, or the user for this chat), and for the
+   * user's own role how it thinks. Absent on versions saved before it was recorded.
+   */
+  role?: { name: string; mode: string; chosen_by: 'stage' | 'project' | 'you'; how?: string; tone?: string };
 }
 
 const STATEMENT_MAX = 240;

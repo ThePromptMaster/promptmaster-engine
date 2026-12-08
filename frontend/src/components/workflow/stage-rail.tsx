@@ -74,6 +74,8 @@ interface Props {
   onSelect: (stageId: string) => void;
   /** Open stages where the only required thing left is the user's approval. */
   approvalPendingIds?: ReadonlySet<string>;
+  /** Stages in progress with every requirement met: ready to mark complete (L-481). */
+  readyIds?: ReadonlySet<string>;
   /**
    * The finished last stage, while the project's objective is not met: it is
    * drawn as waiting, not ticked (13 Oct, Sean, workshop: "Summary appeared
@@ -105,7 +107,7 @@ interface Props {
   viewingId?: string;
 }
 
-export function StageRail({ template, state, nextSuggestedId, onSelect, approvalPendingIds, projectOpenOn, openFindings, reapprove, declined, compact = false, onAddStage, viewingId }: Props) {
+export function StageRail({ template, state, nextSuggestedId, onSelect, approvalPendingIds, readyIds, projectOpenOn, openFindings, reapprove, declined, compact = false, onAddStage, viewingId }: Props) {
   // Group consecutive stages so the rail reads as phases rather than a flat
   // list of 13. Consecutive, not sorted: a template may legitimately revisit a
   // group later (Research returns to planning for Mechanism).
@@ -137,7 +139,8 @@ export function StageRail({ template, state, nextSuggestedId, onSelect, approval
     const declinedHere = declined?.[stage.id]?.length ? declined[stage.id] : null;
     const icon = projectOpen ? 'pending_actions' : openElsewhere ? OPEN_ELSEWHERE_ICON : toReapprove || (awaitingApproval && isDone(status)) ? REAPPROVE_ICON : declinedHere && isDone(status) ? 'cancel' : STATUS_ICON[status];
     const iconColour = openElsewhere || projectOpen || ((openCount || toReapprove || (awaitingApproval && isDone(status))) && !isCurrent) ? 'text-[var(--pm-tertiary)]' : statusColor(status, isCurrent);
-    return { status, isCurrent, isNext, openElsewhere, leftOpen, awaitingApproval, projectOpen, openCount, toReapprove, declinedHere, icon, iconColour };
+    const ready = status === 'in_progress' && Boolean(readyIds?.has(stage.id)) && !awaitingApproval;
+    return { status, isCurrent, isNext, openElsewhere, leftOpen, awaitingApproval, projectOpen, openCount, toReapprove, declinedHere, icon, iconColour, ready };
   };
 
   if (compact) {
@@ -160,6 +163,8 @@ export function StageRail({ template, state, nextSuggestedId, onSelect, approval
                       ? t('rail.doneOpen', { count: m.openCount })
                       : m.awaitingApproval && (m.isCurrent || isDone(m.status))
                         ? t('rail.yourApproval')
+                        : m.ready
+                          ? t('rail.ready')
                         : m.leftOpen
                           ? t('rail.leftOpen')
                           : m.openElsewhere
@@ -208,7 +213,7 @@ export function StageRail({ template, state, nextSuggestedId, onSelect, approval
 
           <ul className="space-y-0.5">
             {group.stages.map((stage) => {
-              const { status, isCurrent, isNext, openElsewhere, leftOpen, awaitingApproval, projectOpen, openCount, toReapprove, declinedHere, icon, iconColour } = marks(stage);
+              const { status, isCurrent, isNext, openElsewhere, leftOpen, awaitingApproval, projectOpen, openCount, toReapprove, declinedHere, icon, iconColour, ready } = marks(stage);
               const skipReason = state.stages[stage.id]?.skipped_reason;
 
               return (
@@ -260,6 +265,11 @@ export function StageRail({ template, state, nextSuggestedId, onSelect, approval
                         className="shrink-0 text-label uppercase tracking-wide text-[var(--pm-tertiary)]"
                       >
                         {t('rail.leftOpen')}
+                      </span>
+                    )}
+                    {ready && (
+                      <span data-ready title={t('rail.readyWhy')} className="shrink-0 text-label uppercase tracking-wide text-[var(--pm-primary)]">
+                        {t('rail.ready')}
                       </span>
                     )}
                     {awaitingApproval && (isCurrent || (isDone(status) && !toReapprove)) && (

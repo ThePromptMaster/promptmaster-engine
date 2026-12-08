@@ -77,6 +77,12 @@ export function VersionInputs({ version }: { version: ArtifactVersion }) {
               {` · ${when}`}
             </p>
             {used.stage.instruction && <p className="mt-1 text-label text-[var(--on-surface-variant)]">{t('evid.instruction', { text: used.stage.instruction })}</p>}
+            {used.role && (
+              <p data-used-role className="mt-1 text-label text-[var(--on-surface-variant)]">
+                {t(used.role.chosen_by === 'you' ? 'evid.roleYours' : used.role.chosen_by === 'project' ? 'evid.roleProject' : 'evid.roleStage', { name: used.role.name })}
+                {used.role.how ? ` — ${used.role.how}` : ''}
+              </p>
+            )}
           </div>
 
           <div>

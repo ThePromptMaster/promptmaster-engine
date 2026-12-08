@@ -6,6 +6,8 @@ export const sw: Record<keyof typeof en, string> = {
   'rail.skippedTitle': 'Imerukwa — {reason}',
   'rail.optional': 'si lazima',
   'rail.next': 'inayofuata',
+  'rail.ready': 'tayari',
+  'rail.readyWhy': 'Kila kitu ambacho hatua hii inaomba kimefanyika — iweke kama imekamilika.',
   'rail.leftOpen': 'imeachwa wazi',
   'rail.leftOpenWhy': 'Uliendelea huku kitu kinachohitajika bado kiko wazi — hatua hii haijakamilika.',
   'rail.leftOpenApproval': ' Kitu pekee inachosubiri ni idhini yako.',

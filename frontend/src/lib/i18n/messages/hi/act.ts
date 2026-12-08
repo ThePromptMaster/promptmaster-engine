@@ -45,6 +45,8 @@ export const hi: Record<keyof typeof en, string> = {
   "na.requiredOpen": "कुछ आवश्यक चीज़ें अभी भी खुली हैं — उन्हें ओवरराइड करने के लिए कारण चाहिए।",
   "na.theNextStage": "अगला चरण",
   "na.continueTo": "{stage} पर आगे बढ़ें",
+  "na.markCompleteTo": "पूरा चिह्नित करें और {stage} पर आगे बढ़ें",
+  "na.everythingDone": "इस चरण की हर माँग पूरी हो गई है — इसे पूरा चिह्नित करें।",
   "na.overrideTo": "ओवरराइड करके {stage} पर आगे बढ़ें",
   "na.checkSays": "चेकलिस्ट पूरी है, लेकिन नवीनतम जाँच कहती है {says}। जब तक यह ठीक न हो, Go आगे नहीं बढ़ेगा; आप खुद फिर भी आगे बढ़ सकते हैं।",
   "na.allDone": "इस चरण के लिए ज़रूरी सब कुछ हो चुका है।",

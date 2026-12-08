@@ -134,6 +134,11 @@ export function ReplyActions({
     return (
       <section aria-label={t('ra.reviewLabel')} className="rounded-xl bg-[var(--surface-container-low)] px-4 py-3">
         <p className="text-title text-[var(--on-surface)]">{confirming.label}</p>
+        {confirming.kind === 'add_rows_to' && confirming.stage && (
+          <p data-proposed-for className="mt-0.5 text-label text-[var(--on-surface-variant)]">
+            {t('ra.proposedFor', { stage: confirming.stage, count: changes.length })}
+          </p>
+        )}
         {changes.length === 0 ? (
           <p className="mt-1 text-label text-[var(--on-surface-variant)]">
             {t('ra.nothingInTable')}
@@ -158,7 +163,7 @@ export function ReplyActions({
         <div className="mt-3 flex flex-wrap gap-2">
           {changes.length > 0 && (
             <button onClick={() => void run(confirming)} disabled={working || busy} className={primary}>
-              {working ? t('ra.saving') : t('ra.saveRows', { count: changes.length })}
+              {working ? t('ra.saving') : confirming.kind === 'add_rows_to' && confirming.stage ? t('ra.addTo', { count: changes.length, stage: confirming.stage }) : t('ra.saveRows', { count: changes.length })}
             </button>
           )}
           <button onClick={() => setConfirming(null)} disabled={working} className={quiet}>
