@@ -928,7 +928,9 @@ export const useProjectStore = create<ProjectState>()((set, get) => ({
       // carries out (4 Nov): reopening the deliverable would revise it again.
       // Nor does one that only says a row is settled by the user's answer (12 Nov).
       // Nor does one that holds the same text as the version it follows (L-478): nothing anyone read changed.
-      const sameText = Boolean(head) && (head?.content ?? '') === version.content;
+      // A stage repaired after a change is the exception: what was built on it is checked again with the change
+      // known, as before (D6, 8 Oct), even when the repair kept the wording.
+      const sameText = Boolean(head) && (head?.content ?? '') === version.content && state.stages[stageId]?.status !== 'stale';
       const later = options?.keepLaterStages || sameText || onlyConfirmsProposals(head?.content, version.content) || onlyRewords(head?.content, version.content) || onlyRecordsCarriedOut(head?.content, version.content) || onlySettles(head?.content, version.content)
         ? []
         : laterDoneStages(template, state, laterOf(template, stageId, options?.writtenFor), drafted);
