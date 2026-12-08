@@ -306,7 +306,8 @@ export function useBriefChange({
             // An answer given to Go is judged against every finished stage, and
             // the stage it was given on is then left to Go, which acts on it
             // there (4 Nov).
-            const judged = leftToGo(impact.affected, field === 'facts' ? answeredOnStages(before, step.facts, t.stages.map((st) => st.id)) : null);
+            const writers = new Set(t.stages.filter((st) => st.renderer === 'prose' || st.renderer === 'long_form').map((st) => st.id));
+            const judged = leftToGo(impact.affected, field === 'facts' ? answeredOnStages(before, step.facts, t.stages.map((st) => st.id), writers) : null);
             // One manuscript is repaired once, in its latest stage (8 Dec).
             const affected = oneManuscriptRepair(withSeries(judged.affected), t, b, s);
             const left = judged.left;

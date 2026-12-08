@@ -236,8 +236,21 @@ export function settledChange(
  * each written to inform that decision — and Go set about revising all three.
  * What the decision changes is written by the stage it was made on and the
  * stages after it. `order` is the workflow's stages, first to last.
+ *
+ * An answer that settled findings (`source_ref.row_ids`, the list of what is waiting) was given on each of
+ * their stages too: it settled them there, in their own versions (8 Dec hand pass, a test story: one answer
+ * settled Continuity check i3 and Critique i3, and the judge then reopened Critique for the row the same
+ * answer had just settled). And when a later stage writes the text (`writers`, Revision there), the stages
+ * before those reviews are what the decision was made from, as for an approval: the same judge reopened My
+ * draft, the user's own text kept word for word, and Go rewrote My draft, Continuity check and Critique for
+ * a decision Revision then carried out. With no later stage that writes, they are judged as before.
  */
-export function answeredOnStages(before: string, facts: readonly ProjectFact[] | undefined, order: readonly string[] = []): Set<string> | null {
+export function answeredOnStages(
+  before: string,
+  facts: readonly ProjectFact[] | undefined,
+  order: readonly string[] = [],
+  writers: ReadonlySet<string> = new Set()
+): Set<string> | null {
   const had = new Set(before.split('\n'));
   const added = currentFacts(facts).filter((f) => !had.has(factLine(f)));
   if (!added.length) return null;
@@ -248,6 +261,15 @@ export function answeredOnStages(before: string, facts: readonly ProjectFact[] |
     stages.add(ref.stage_id);
     const at = typeof ref.criterion_id === 'string' && ref.criterion_id ? order.indexOf(ref.stage_id) : -1;
     for (const earlier of order.slice(0, Math.max(0, at))) stages.add(earlier);
+    const rowStages = (Array.isArray(ref.row_ids) ? ref.row_ids : [])
+      .map((r) => (typeof r === 'string' ? r.split('::')[0] : ''))
+      .filter((id) => order.includes(id));
+    for (const id of rowStages) stages.add(id);
+    if (rowStages.length) {
+      const first = Math.min(...rowStages.map((id) => order.indexOf(id)));
+      const last = Math.max(...rowStages.map((id) => order.indexOf(id)));
+      if (order.slice(last + 1).some((id) => writers.has(id))) for (const earlier of order.slice(0, first)) stages.add(earlier);
+    }
   }
   return stages;
 }
