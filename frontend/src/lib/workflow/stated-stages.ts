@@ -29,6 +29,12 @@ const LISTED = new RegExp(
   String.raw`\b(?:use|uses|using|with|has|have|in|into|needs?|keep|create)\s+(?:exactly\s+|only\s+|these\s+)?(?:(${COUNT})\s+)?(?:${ADJ}\s+){0,4}stages\b([^:\n.]{0,80}):\s*([^\n]+?)(?:\.(?=\s|$)|\n|$)`,
   'i'
 );
+/**
+ * "Stages: A, B, C." on a line of its own (8 Dec hand pass: a request set out "Stages: My draft, Continuity check,
+ * Critique, Revision, Final review." and was sized a one-stage Quick answer, as the client's Cedar Span was, L-400).
+ * The plainest way to name them; "Workflow stages (in order): …" and a bulleted "- Stages: …" too.
+ */
+const HEADED = /^[ \t]*(?:[-*•][ \t]*)?(?:the[ \t]+)?(?:(?:workflow|project|my|our)[ \t]+)?stages(?:[ \t]+in[ \t]+order|[ \t]*\(in[ \t]+order\))?[ \t]*:[ \t]*([^\n]+?)(?:\.(?=\s|$)|\n|$)/im;
 /** "Use exactly one clickable stage called Final handoff." */
 const SINGLE = new RegExp(
   String.raw`\b(?:exactly\s+one|one|a\s+single|only\s+one)\s+(?:${ADJ}\s+){0,4}stage\s+(?:called|named|titled)\s+["“']?([A-Za-z][^"”'.,;:\n]{1,40}?)["”']?(?=[.,;:\n]|\s+(?:with|and|that|which|for)\b|$)`,
@@ -92,6 +98,11 @@ export function statedStages(text: string): string[] {
     const count = listed[1] ? NUM[listed[1].toLowerCase()] ?? Number(listed[1]) : null;
     const labels = split(listed[3], count);
     if (labels.length && labels.length <= 10 && labels.every(usable) && (count === null || count === labels.length)) return labels;
+  }
+  const headed = HEADED.exec(source);
+  if (headed) {
+    const labels = split(headed[1], null);
+    if (labels.length >= 2 && labels.length <= 10 && labels.every(usable)) return labels;
   }
   const single = SINGLE.exec(source);
   if (single) {

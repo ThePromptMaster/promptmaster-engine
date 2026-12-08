@@ -338,3 +338,36 @@ def test_stages_named_in_any_alphabet_are_stated_stages():
     assert stated_stages("推出计划。\nUse these stages: 范围, 时间表, 人员配置, 推出计划.") == ["范围", "时间表", "人员配置", "推出计划"]
     assert stated_stages("Use these stages: Ámbito, Calendario, Plan de despliegue.") == ["Ámbito", "Calendario", "Plan de despliegue"]
     assert stated_stages("Use these stages: 1, 2, 3.") == []
+
+
+# ── 8 Dec hand pass: "Stages: A, B, C." on its own line was sized a one-stage Quick answer ─────────────
+
+STAGES_LINE = (
+    "Settle test (8 Dec): edit my flash fiction draft below into a finished piece of about 250 words for a literary magazine.\n\n"
+    "Stages: My draft (kept exactly as I wrote it), Continuity check, Critique, Revision, Final review.\n\n"
+    "Rules: never state the story's theme outright. Ask me before cutting any sentence of mine."
+)
+
+
+@pytest.mark.parametrize(("text", "stages"), [
+    (STAGES_LINE, ["My draft", "Continuity check", "Critique", "Revision", "Final review"]),
+    ("Workflow stages (in order): Facts, Plan, Handoff", ["Facts", "Plan", "Handoff"]),
+    ("- Stages: Brief › Draft › Review\n- Approvals wanted: Review, by me", ["Brief", "Draft", "Review"]),
+    # Not a list of stages: one name, or prose after the colon.
+    ("Stages: one.", []),
+    ("Stages: we will work out the stages together once the draft is in, so do not fix them now.", []),
+    ("Stages of grief: denial, anger and acceptance run under the story.", []),
+])
+def test_a_stages_line_is_read(text, stages):
+    assert stated_stages(text) == stages
+
+
+def test_a_stages_line_is_never_concise():
+    size = size_by_rule(STAGES_LINE)
+    assert size is not None and size.depth == "standard"
+
+
+def test_the_same_words_before_stages_as_the_browser():
+    # L-441, the client's Alder: "five separately actionable, clickable workflow stages" (read in the browser since 6 Dec).
+    text = "Use five separately actionable, clickable workflow stages: Intake, Draft, Check, Approve, Handoff."
+    assert stated_stages(text) == ["Intake", "Draft", "Check", "Approve", "Handoff"]

@@ -90,3 +90,26 @@ describe('the outline gives stages with what each does (3 Dec production pass)',
     expect(outlineStageLabels(['A very long description of a stage that is no name at all and runs on'])).toEqual([]);
   });
 });
+
+describe('"Stages: A, B, C." on a line of its own is a list of stages (8 Dec hand pass)', () => {
+  // The request was sized a one-stage Quick answer; the backend reads the same (`request_size._HEADED`).
+  const STAGES_LINE = [
+    'Settle test (8 Dec): edit my flash fiction draft below into a finished piece of about 250 words for a literary magazine.',
+    '',
+    'Stages: My draft (kept exactly as I wrote it), Continuity check, Critique, Revision, Final review.',
+    '',
+    "Rules: never state the story's theme outright. Ask me before cutting any sentence of mine.",
+  ].join('\n');
+
+  it('reads it, in a bullet and with "(in order)" too', () => {
+    expect(statedStages(STAGES_LINE)).toEqual(['My draft', 'Continuity check', 'Critique', 'Revision', 'Final review']);
+    expect(statedStages('Workflow stages (in order): Facts, Plan, Handoff')).toEqual(['Facts', 'Plan', 'Handoff']);
+    expect(statedStages('- Stages: Brief › Draft › Review\n- Approvals wanted: Review, by me')).toEqual(['Brief', 'Draft', 'Review']);
+  });
+
+  it('reads nothing when what follows is no list of names', () => {
+    expect(statedStages('Stages: one.')).toEqual([]);
+    expect(statedStages('Stages: we will work out the stages together once the draft is in, so do not fix them now.')).toEqual([]);
+    expect(statedStages('Stages of grief: denial, anger and acceptance run under the story.')).toEqual([]);
+  });
+});
