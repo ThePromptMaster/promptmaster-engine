@@ -555,10 +555,10 @@ export default function ProjectsPage() {
                   }}
                   className={dragging?.id === p.id ? 'opacity-60' : undefined}
                 >
-                  <div style={accentVariables(p.accent) as React.CSSProperties} className="group relative flex items-center gap-1 rounded-2xl bg-[var(--surface-container-low)] sm:gap-4 transition-all duration-200 hover:bg-[var(--surface-container-lowest)] hover:shadow-[0_1px_2px_rgba(25,28,30,0.04),0_8px_20px_-10px_rgba(25,28,30,0.2)]">
+                  <div style={accentVariables(p.accent) as React.CSSProperties} className="group @container relative flex items-center gap-1 rounded-2xl bg-[var(--surface-container-low)] sm:gap-4 transition-all duration-200 hover:bg-[var(--surface-container-lowest)] hover:shadow-[0_1px_2px_rgba(25,28,30,0.04),0_8px_20px_-10px_rgba(25,28,30,0.2)]">
                     {/* The project's own colour, as a bar and a tinted icon: the icon alone was easy to miss (21 Oct). */}
                     {p.accent && <span aria-hidden className="absolute inset-y-3 start-0 w-1 rounded-e-full bg-[var(--pm-primary)]" />}
-                    <Link href={`/projects/${p.id}`} className="flex min-w-0 flex-1 items-center gap-3 py-4 ps-5 pe-1 sm:gap-4 sm:px-6 sm:py-5">
+                    <Link href={`/projects/${p.id}`} className="flex min-w-0 flex-1 flex-wrap items-center gap-3 py-4 ps-5 pe-1 sm:gap-4 sm:px-6 sm:py-5 @2xl:flex-nowrap">
                       <span
                         aria-hidden
                         className={`material-symbols-outlined shrink-0 text-[22px] ${p.accent ? 'rounded-lg bg-[color-mix(in_srgb,var(--pm-primary)_14%,transparent)] p-1.5 text-[var(--pm-primary)]' : 'text-[var(--on-surface-variant)]'}`}
@@ -583,9 +583,10 @@ export default function ProjectsPage() {
                         </span>
                       </span>
 
-                      {/* At most a little over half the row, wrapping inside it (8 Dec hand pass: at 820px, beside the
-                          folders, the tags kept their whole width, the title shrank to nothing and the page scrolled sideways). */}
-                      <span className="hidden max-w-[55%] flex-wrap items-center justify-end gap-2 text-label text-[var(--on-surface-variant)] sm:flex">
+                      {/* Under the title on a narrow row, beside it on a wide one (8 Dec hand pass: at 768–820px, beside
+                          the folders, the tags kept their whole width, the title shrank to nothing and the page scrolled
+                          sideways). The row's own width decides, not the window's: the folders take a share of it. */}
+                      <span className="hidden basis-full flex-wrap items-center justify-start gap-2 ps-[2.375rem] text-label text-[var(--on-surface-variant)] sm:flex @2xl:max-w-[55%] @2xl:basis-auto @2xl:justify-end @2xl:ps-0">
                         {p.example_key && (
                           <span className="rounded-md bg-[var(--surface-container-high)] px-2 py-1 font-semibold text-[var(--pm-primary)]">
                             {t('ex.chip')}
