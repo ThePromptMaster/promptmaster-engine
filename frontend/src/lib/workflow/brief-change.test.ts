@@ -311,3 +311,41 @@ describe('a change to the chapters is made once, in the latest stage that holds 
     expect(oneManuscriptRepair([revision], BOOK_V1, separate, finished)).toEqual([revision]);
   });
 });
+
+describe('an answer that settled findings leaves their stages, and the text before them, to Go (8 Dec hand pass)', () => {
+  // A test story on production (360de522): the fact the list of what is waiting recorded, word for word.
+  const answer: ProjectFact = {
+    id: '47c66ad1', project_id: 'p', user_id: 'u', kind: 'fact', source_kind: 'user_edit', subject: null,
+    statement: 'Decided by the user — asked "Should the story show early that Tomas works on the quay, so the lamp-switching at the end follows from his job, or should his role stay unstated until the last sentence?", answered: Show his job early by extending the tide-tables sentence, e.g. "at the start of every shift',
+    source_ref: {
+      question: 'Should the story show early that Tomas works on the quay, so the lamp-switching at the end follows from his job, or should his role stay unstated until the last sentence?',
+      row_ids: ['continuity_check::i3', 'critique::i3'], run_id: '3c10c42d', stage_id: 'continuity_check', via: 'go answer',
+    },
+    accepted_by: 'user', agent_run_id: null, supersedes: null, retired_at: null, retired_reason: null, created_at: '2026-12-08T21:42:43Z',
+  };
+  const order = ['my_draft', 'continuity_check', 'critique', 'revision', 'final_review'];
+  // The stages' renderers: prose, review, review, prose, prose.
+  const writers = new Set(['my_draft', 'revision', 'final_review']);
+  // What the change judge said on production (seq 9).
+  const judged = [
+    { stage_id: 'my_draft', reason: "The draft leaves Tomas's job unstated, with only the tide-tables sentence as a hint, and the user has now decided that sentence should be extended to show early that he works on the quay." },
+    { stage_id: 'critique', reason: "It deferred its point that the tide-tables sentence is the only hint at Tomas's role, and the user has now settled that question by choosing to show his job early in that sentence." },
+  ];
+
+  it('nothing is reopened: the rows were settled where they are, and Revision writes the change', () => {
+    const on = answeredOnStages('', [answer], order, writers)!;
+    expect([...on].sort()).toEqual(['continuity_check', 'critique', 'my_draft']);
+    expect(leftToGo(judged, on)).toEqual({ affected: [], left: ['my_draft', 'critique'] });
+  });
+
+  it('with no stage after the reviews that writes, the text before them is judged as before', () => {
+    const on = answeredOnStages('', [answer], ['my_draft', 'continuity_check', 'critique'], new Set(['my_draft']))!;
+    expect([...on].sort()).toEqual(['continuity_check', 'critique']);
+    expect(leftToGo(judged, on).affected.map((a) => a.stage_id)).toEqual(['my_draft']);
+  });
+
+  it('an answer that settled no rows is left on its own stage only, as before', () => {
+    const plain = { ...answer, source_ref: { ...answer.source_ref, row_ids: undefined } };
+    expect([...answeredOnStages('', [plain], order, writers)!]).toEqual(['continuity_check']);
+  });
+});
