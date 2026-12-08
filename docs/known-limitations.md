@@ -8298,3 +8298,22 @@ What changed:
 - #976 after its fix. The second story's run asked its questions at Go's stop, not in the list of what is waiting, so no answer settled rows on two reviews before a writer.
 - #980 on production. It needs Go to commit a routine approval and the planner to word its reason as the user's.
 - From #968: the false "I asked this before" stop, which neither run reached; and "deferred" for a superseded row (only settled rows were reached; #977 handles both the same way).
+
+### L-486 — The start conversation suggests what to say next (2026-12-08)
+Sean: "when in outline mode, a suggestion of what the next prompt could be that the user may want to use." In the start conversation, the chat beside "Outline — not a project yet", the front-door turn's own JSON now carries `next_prompts`: up to three messages the user might send next, in their voice and language. It adds no model call.
+- **What is offered.** The parser (`_next_prompts` in `promptmaster/front_door.py`) drops a suggestion with a figure the user never gave (outside a bracket), one that repeats a user turn, a duplicate, or one over 160 characters. What only the user knows is a `[placeholder]` (up to 80 characters). Nothing is offered while Ask me questions is asking: the next question comes as a card.
+- **What a press does.** It puts the words in the message box, focused, with the first placeholder selected. Nothing is sent for the user, because what they send becomes their words in the outline (L-266). Send refuses while a placeholder from the chosen suggestion is still there ("Replace [name] with your own words, or delete it, before sending.").
+- **Seen by hand on production (#979, #981):** an offsite conversation got three suggestions under the latest reply only. A press filled the box and selected `[dates]`, and no request was made. Send with `[name]` left was refused; filled in, it sent, and the next reply brought new suggestions. None appeared while Ask me questions was asking, and they came back on the next ordinary reply. They survived leaving the page and Continue where I left off. In the Spanish interface the label was Spanish and so were the suggestions. The outline held no placeholder and nothing from suggestions never sent.
+- **Found and fixed in that pass (#981):** a Spanish suggestion put a 43-character choice in brackets, so it was neither selected nor held back. Placeholders now run to 80 characters, and the rule asks for each choice as its own suggestion.
+- **Still possible:** a suggestion that answers the reply's own question can add a claim of its own ("the venue is already booked"). The rule forbids it and the code only catches figures. The user still reads it in the box before sending.
+
+### L-487 — On an outline, the side chat suggests what to ask next (2026-12-08)
+The second half of the same request, on the Outline stage of Book and the Chapter plan of a designed workflow (`renderer: 'outline'`). After each reply in Ask, "You could ask next" lists the outline questions not yet asked: covers the objective, weakest, missing, order, overlap, split. They come two at a time, then the stage's own "still needs" or "ready for" line (`nextQuestions` in `lib/workflow/chat-starters.ts`, code only). A press puts the question in the Ask box; it is never sent for the user. The empty-thread starters still ask on one press.
+- **Found while building it:** an outline generated but not yet saved got "What should the Outline stage produce?", and the chat read only saved versions. The panel now reports its unsaved draft (`onDraftChange`, after typing pauses). It counts as content for the suggestions, and it is what the chat reads.
+- **Seen by hand on production (#983), on a Book test project:**
+  - Objective (a prose stage) showed no next questions after a reply.
+  - On an empty Outline, the starters asked what it should produce.
+  - After Generate the outline (three unsaved sections), the starters asked about the outline, and the reply to "Which section is weakest" discussed those three sections by their content.
+  - The next questions left out the ones asked. A press filled and focused the box, and nothing was sent. None showed while a reply was on its way.
+  - The Spanish interface showed them in Spanish.
+- **Not covered:** questions are fixed text, not written from the outline itself. A question asked in one interface language is not recognised as asked after switching to another, because the match is on its words. Research's outline sits on its Drafting stage, which keeps the drafting questions.
