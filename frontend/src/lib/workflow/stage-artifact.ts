@@ -960,6 +960,10 @@ export function awaitsAttempt(item: StageItem, schema: StageItemSchema): boolean
 }
 
 export function isTriaged(item: StageItem, schema: StageItemSchema): boolean {
+  // A row set aside as no longer applying, with the words that show it, is history: nothing is left to decide
+  // (L-479, a test book on 8 Dec: a major finding about a passage the user's answer had cut stayed open, and Go
+  // asked the user whether it "counts as resolved" until its repeat guard stopped the run).
+  if (item.superseded_by?.trim()) return true;
   // PromptMaster's proposal is not the user's decision until they confirm it.
   if (isProposed(item)) return false;
   if (awaitsAttempt(item, schema)) return false;
