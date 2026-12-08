@@ -179,7 +179,12 @@ export function rowsAsMarkdown(stage: StageDefinition, content: string | null | 
     if (!it.status) return '';
     // A status the table does not name is said in words, not as its stored key ("candidate source").
     const label = statusOption(schema, it.status)?.label ?? String(it.status).replace(/_/g, ' ');
-    return `${isProposed(it) ? `Proposed: ${label}` : label}${it.reason ? ` — ${String(it.reason).trim()}` : ''}`;
+    // A row closed since, by the user's answer or by a later version, says so (8 Dec hand pass, a test story: Continuity
+    // check i3 and Critique i3, settled by one answer, printed "Defer — …" and nothing more, as if still open).
+    const closed = it.settled_by?.trim()
+      ? ` · Settled by your answer: "${it.settled_by.trim().replace(/[.\s]+$/, '')}"`
+      : it.superseded_by?.trim() ? ` · Superseded by: ${it.superseded_by.trim()}` : '';
+    return `${isProposed(it) ? `Proposed: ${label}` : label}${it.reason ? ` — ${String(it.reason).trim()}` : ''}${closed}`;
   };
   return [
     `| ${['#', ...fields.map((f) => f.label || f.key), ...(decided ? ['Decision'] : [])].map(cell).join(' | ')} |`,
