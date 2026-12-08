@@ -14,6 +14,7 @@ export const ar: Record<keyof typeof en, string> = {
   'progress.reconfirm_one': 'موافقة واحدة ({count}) لإعادة التأكيد',
   'progress.reconfirm_other': '{count} موافقات لإعادة التأكيد',
   'progress.goWaiting': 'Go بانتظارك',
+  'progress.goWaitingObjective': 'Go ينتظر فحص الهدف',
 
   'ws.workflowForm': 'سير عمل {name} · {form}',
   'ws.closeStages': 'إغلاق المراحل',

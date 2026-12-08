@@ -85,14 +85,56 @@ const sameChoice = (a: string, b: string) => a.replace(/\s+/g, ' ').trim().toLow
  * decision on that finding: accepted, with the choice as its reason (20 Nov). Not an
  * answer about approving or carrying on, which decides no finding.
  */
-export function decisionsFromAnswer(answer: string, rows: readonly NamedRow[], choices: readonly string[] = []): RowDecision[] | null {
+export function decisionsFromAnswer(answer: string, rows: readonly NamedRow[], choices: readonly string[] = [], question = ''): RowDecision[] | null {
+  // A yes or no to the change asked about is read first ("No, keep them" is not "keep them" accepting a fix);
+  // an answer that names findings by id is read clause by clause.
+  const namesIds = rows.some((r) => mentions(answer, r.id));
+  const yesNo = byAskedChange(answer, question, rows);
+  if (yesNo && !namesIds) return yesNo;
   const decided = byVerb(answer, rows);
   if (decided) return decided;
+  // "Cut the line as Critique i8 suggests": names a finding, and takes the asked change.
+  if (yesNo) return yesNo;
   const [only] = rows;
   if (rows.length === 1 && only.asked && choices.some((c) => sameChoice(c, answer)) && !NOT_ABOUT_THE_FINDING.test(answer)) {
     return [{ id: only.id, status: 'accepted', reason: `You chose: ${answer.trim().slice(0, 300)}` }];
   }
   return null;
+}
+
+const CHANGE_VERBS = 'cut|remove|delete|trim|shorten|rewrite|reword|replace|change|add|move|merge|split|rename|fix|correct|include|insert|restore|update';
+const ASKED_CHANGE = new RegExp(
+  `\\bshould\\s+(?:it|they|this|these|that|those|both|the\\s+(?:line|lines|sentence|sentences|passage|paragraph|word|words|phrase|wording|row|rows|section|ending))\\b[^?]{0,80}?\\bbe\\s+(${CHANGE_VERBS})(?:d|ed|n|t)?\\b[^?]*\\?`,
+  'i'
+);
+const YES = /^\s*(?:yes|yeah|yep|ok(?:ay)?|sure|please do|go ahead|do it|agreed)\b/i;
+const NO = /^\s*(?:(?:no|nope|don'?t|do\s+not)\b|keep\s+(?:it|them|the\s+\w+)|leave\s+(?:it|them|the\s+\w+)\s+(?:as|in)\b)/i;
+
+/**
+ * The change a question asks about, when it asks it as "should it be cut?" (L-479): "cut".
+ * Null for any other question.
+ */
+export function askedChange(question: string): string | null {
+  const m = question.match(ASKED_CHANGE);
+  return m ? m[1].toLowerCase() : null;
+}
+
+/**
+ * "Yes, cut them" to "Should it be cut?" (L-479, the client's Amber Compass, 6 Dec): the answer took the change
+ * the question asked about, for every finding the question named, and nothing read it, so Go asked a second
+ * question to record both findings as accepted. Yes, or the asked verb itself, accepts them all; No, "keep it" or
+ * "leave it as it is" rejects them all. An answer with a condition, or about the run, decides nothing.
+ */
+function byAskedChange(answer: string, question: string, rows: readonly NamedRow[]): RowDecision[] | null {
+  const verb = askedChange(question);
+  if (!verb || !rows.length) return null;
+  const said = answer.trim();
+  if (!said || NOT_ABOUT_THE_FINDING.test(said) || /\b(?:but|except|unless|only|if)\b/i.test(said)) return null;
+  const takes = YES.test(said) || new RegExp(`^\\s*(?:please\\s+)?${verb}\\b`, 'i').test(said);
+  const declines = !takes && NO.test(said);
+  if (!takes && !declines) return null;
+  const reason = `Your answer to "${question.replace(/\s+/g, ' ').trim().slice(0, 160)}": ${said.slice(0, 200)}`;
+  return rows.map((r) => ({ id: r.id, status: takes ? 'accepted' : 'rejected', reason }));
 }
 
 function byVerb(answer: string, rows: readonly NamedRow[]): RowDecision[] | null {
@@ -116,10 +158,10 @@ function byVerb(answer: string, rows: readonly NamedRow[]): RowDecision[] | null
  * press accepted it). Computed with `decisionsFromAnswer`, the reading the answer is
  * given, so what the question says is what happens.
  */
-export function choiceEffects(choices: readonly string[], rows: readonly NamedRow[]): string {
+export function choiceEffects(choices: readonly string[], rows: readonly NamedRow[], question = ''): string {
   if (!rows.length || !choices.length) return '';
   const lines = choices.map((choice) => {
-    const decided = decisionsFromAnswer(choice, rows, choices) ?? [];
+    const decided = decisionsFromAnswer(choice, rows, choices, question) ?? [];
     const effect = rows
       .map((r) => {
         const d = decided.find((x) => x.id === r.id);

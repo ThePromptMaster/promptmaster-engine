@@ -132,6 +132,7 @@ export const sw: Record<keyof typeof en, string> = {
   'stage.showEarlier': 'Matokeo ya awali (yaliyopitwa) — {count}, onyesha',
   'stage.supersededBy': 'Imepitwa na: {by}',
   'stage.rowSettled': 'Limetatuliwa na jibu lako: "{quote}". Halizuii tena kumaliza.',
+  'stage.rowAddressed': 'Limeshughulikiwa katika {where}: maneno inayonukuu hayapo tena kwenye maandishi.',
   'stage.rowKeepOpen': 'Liache wazi badala yake',
   'stage.notLookedAt': 'Haijaangaliwa',
   'stage.proposedBy': 'Imependekezwa na PromptMaster',

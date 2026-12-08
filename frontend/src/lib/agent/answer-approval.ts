@@ -35,7 +35,7 @@ export function approvalInAnswer(args: {
 }): AnswerApproval | null {
   const { template, answer, question } = args;
   const rows = args.rows ?? [];
-  if (rows.length && (isDelegatedAnswer(answer) || decisionsFromAnswer(answer, rows, args.choices ?? []) !== null)) return null;
+  if (rows.length && (isDelegatedAnswer(answer) || decisionsFromAnswer(answer, rows, args.choices ?? [], question) !== null)) return null;
   const target = reservedApprovalAsked(template, question, { stageId: args.stageId, open: args.open, anyAuthority: true });
   if (!target) return null;
   const gives = declinesApproval(answer)

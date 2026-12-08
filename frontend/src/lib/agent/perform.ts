@@ -51,7 +51,8 @@ import { findInstructionConflicts, recordConflictChoice } from '@/lib/workflow/c
 import { approverOf, choiceLabels, gist, isUnconfirmedApproval, type InstructionConflict } from '@/lib/workflow/instruction-conflicts';
 import { keepWithoutAsking, routinePrecedenceNote, type KeptConflicts } from '@/lib/workflow/routine-conflicts';
 import { defaultOutlineForm, deriveOutlineItems, sectionRecords } from '@/lib/workflow/derived-outline';
-import { carriedText, confirmableProposals, effectiveRenderer, itemSchemaFor, parseItems, proposableStatuses, rendererHoldsItems, serializeItems } from '@/lib/workflow/stage-artifact';
+import { carriedText, confirmableProposals, effectiveRenderer, itemSchemaFor, parseItems, proposableStatuses, rendererHoldsItems, serializeItems, type StageItem, type StageItemSchema } from '@/lib/workflow/stage-artifact';
+import { markSettled } from '@/lib/workflow/settled-rows';
 import { enoughWorksFound, lookupQueries, recordLine, rowsFromSearch } from '@/lib/workflow/lookup';
 import { lookupAndVerify } from '@/lib/workflow/verify';
 import { figuresFromOutput, readStageFigures, withRunFigures, type StageFigures } from '@/lib/workflow/figures';
@@ -124,6 +125,7 @@ import type { AgentStateDigest } from './digest';
 import type { StageFacts } from './facts';
 import { carriedRowsOf, listOpenRows, openRowsElsewhere, openRowsOf, type NeedsUser, type OpenRow } from './needs';
 import { askedIds, choiceEffects, namedRows, type NamedRow, type RowDecision } from './left-to-go';
+import { rowsQuotingSame } from './same-wording';
 import { addressedRows, carriedOutReason, describeAddressed, type AddressedRow } from './addressed-rows';
 import { deriveExecutionLabel } from './labels';
 import { returnInstruction } from './return-work';
@@ -594,6 +596,31 @@ async function decideNamedFindings(ctx: PerformContext, key: string, inputs: Ret
   const given = Array.isArray(params.decisions) ? (params.decisions as RowDecision[]) : null;
   if (!rows.length) return done(key, { status: 'failed', output: 'No finding was named.', toolsUsed: [], changes: {} });
   if (!ctx.appendStageVersion) throw new Error('This view cannot save versions.');
+  // Other findings that quote the same lines are answered by the same words (L-479): one decision, every stage.
+  const oneWay = given?.length && given.every((d) => d.status === given[0].status) ? given[0].status : null;
+  const answerWords = String(params.answer ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  const sameWording = oneWay && answerWords ? rowsQuotingSame(ctx.template, ctx.bundles, rows) : [];
+  const namedLabel = rows.map((r) => { const s = ctx.template.stages.find((x) => x.id === r.stageId); return `${s?.short_label ?? s?.label ?? r.stageId} ${r.id}`; }).join(' and ');
+  const answeredAt = new Date().toISOString().slice(0, 16).replace('T', ' ');
+  const sameReason = `Decided by your answer at ${answeredAt} UTC ("${answerWords}") on ${namedLabel}, which quote${rows.length === 1 ? 's' : ''} the same lines.`;
+  /** The same-wording rows of one stage, decided or settled on its rows. */
+  const withSame = (stageId: string, items: StageItem[], schema: StageItemSchema): { items: StageItem[]; ids: string[] } => {
+    const here = sameWording.filter((r) => r.stage.id === stageId);
+    if (!here.length || !oneWay) return { items, ids: [] };
+    let next = items;
+    const ids: string[] = [];
+    for (const r of here) {
+      if (r.action === 'settle') {
+        next = markSettled(next, r.id, { quote: sameReason, source: 'user' });
+        ids.push(r.id);
+      } else if (proposableStatuses(schema).some((s) => s.value === oneWay)) {
+        next = next.map((i) => (i.id === r.id ? { ...i, status: oneWay, status_source: 'user', reason: sameReason } : i));
+        ids.push(r.id);
+      }
+    }
+    return { items: next, ids };
+  };
+  const alsoAnswered: string[] = [];
   const decided: string[] = [];
   const versionIds: string[] = [];
   const left: string[] = [];
@@ -609,7 +636,21 @@ async function decideNamedFindings(ctx: PerformContext, key: string, inputs: Ret
     const ids = rows.filter((r) => r.stageId === stageId).map((r) => r.id);
     const targets = items.filter((i) => ids.includes(i.id) && !(i.status ?? '').trim());
     already.push(...items.filter((i) => ids.includes(i.id) && (i.status ?? '').trim()).map((i) => `${i.id} on ${stage.label}`));
-    if (!targets.length) continue;
+    if (!targets.length) {
+      // Nothing named left to decide here, but a row quoting the same lines may be.
+      const same = withSame(stageId, items, schema);
+      if (same.ids.length) {
+        const created = await ctx.appendStageVersion(stageId, stage.label, {
+          content: serializeItems(same.items), source_operation: 'agent_triage', base_content: head?.content ?? '',
+          instruction: `Your answer: ${answerWords}`, model: ctx.project.model, mode: modeForStage(ctx.project, stage),
+          change_summary: `${same.ids.join(', ')} on ${stage.label}: answered by your decision on ${namedLabel}, which quote the same lines.`,
+        });
+        const id = (created as { id?: unknown } | null)?.id;
+        if (typeof id === 'string') versionIds.push(id);
+        alsoAnswered.push(...same.ids.map((x) => `${x} on ${stage.label}`));
+      }
+      continue;
+    }
     const statuses = proposableStatuses(schema);
     const decisions = given
       ? given.filter((d) => targets.some((t) => t.id === d.id)).map((d) => ({ id: d.id, status: statuses.some((s) => s.value === d.status) ? d.status : '', reason: d.reason ?? 'Your answer.' }))
@@ -627,7 +668,10 @@ async function decideNamedFindings(ctx: PerformContext, key: string, inputs: Ret
     if (!applied.length) continue;
     const why = given ? 'Your answer' : 'Left to Go by you';
     // The user's decision, made by them or left by them to Go: never Go's own triage.
-    const marked = next.map((i) => (applied.includes(i.id) ? { ...i, status_source: 'user', reason: `${why}${i.reason && i.reason !== 'Your answer.' ? ` — ${i.reason}` : '.'}` } : i));
+    const own = next.map((i) => (applied.includes(i.id) ? { ...i, status_source: 'user', reason: `${why}${i.reason && i.reason !== 'Your answer.' ? ` — ${i.reason}` : '.'}` } : i));
+    const same = withSame(stageId, own, schema);
+    alsoAnswered.push(...same.ids.map((x) => `${x} on ${stage.label}`));
+    const marked = same.items;
     const created = await ctx.appendStageVersion(stageId, stage.label, {
       content: serializeItems(marked),
       source_operation: 'agent_triage',
@@ -642,11 +686,29 @@ async function decideNamedFindings(ctx: PerformContext, key: string, inputs: Ret
     const labelOf = (v: string | undefined) => (schema.statuses ?? []).find((s) => s.value === v)?.label ?? v ?? '';
     decided.push(...marked.filter((i) => applied.includes(i.id)).map((i) => `${i.id} on ${stage.label}: ${labelOf(i.status)}${i.reason ? ` (${i.reason})` : ''}`));
   }
+  for (const stageId of [...new Set(sameWording.map((r) => r.stage.id))].filter((id) => !rows.some((r) => r.stageId === id))) {
+    const stage = ctx.template.stages.find((s) => s.id === stageId);
+    const head = ctx.bundles[stageId]?.versions.at(-1);
+    const items = parseItems(head?.content);
+    if (!stage || !items) continue;
+    const same = withSame(stageId, items, itemSchemaFor(stage));
+    if (!same.ids.length) continue;
+    const created = await ctx.appendStageVersion(stageId, stage.label, {
+      content: serializeItems(same.items), source_operation: 'agent_triage', base_content: head?.content ?? '',
+      instruction: `Your answer: ${answerWords}`, model: ctx.project.model, mode: modeForStage(ctx.project, stage),
+      change_summary: `${same.ids.join(', ')} on ${stage.label}: answered by your decision on ${namedLabel}, which quote the same lines.`,
+    });
+    const id = (created as { id?: unknown } | null)?.id;
+    if (typeof id === 'string') versionIds.push(id);
+    alsoAnswered.push(...same.ids.map((x) => `${x} on ${stage.label}`));
+  }
+  const alsoLine = alsoAnswered.length ? `\n\nAnswered by the same decision, as they quote the same lines: ${alsoAnswered.join(', ')}.` : '';
   if (!decided.length && !left.length) {
     // Every named row was decided already (by the user on the table, or a step since): said, not asked again.
     return done(key, {
       status: 'succeeded', toolsUsed: [], changes: {},
-      output: already.length ? `Nothing left to decide: ${already.join(', ')} ${already.length === 1 ? 'was' : 'were'} already decided.` : 'Nothing left to decide: the findings the question named are no longer open.',
+      ...(versionIds.length ? { changes: { version_ids: versionIds } } : {}),
+      output: (already.length ? `Nothing left to decide: ${already.join(', ')} ${already.length === 1 ? 'was' : 'were'} already decided.` : 'Nothing left to decide: the findings the question named are no longer open.') + alsoLine,
     });
   }
   if (!decided.length) {
@@ -662,7 +724,7 @@ async function decideNamedFindings(ctx: PerformContext, key: string, inputs: Ret
     status: 'succeeded', toolsUsed: given ? [] : ['model'],
     changes: { version_ids: versionIds, items_triaged: decided.map((d) => d.split(' ')[0]) },
     output: `Decided as ${given ? 'you answered' : 'you left it to Go'}, recorded as your decision:\n${decided.map((d) => `- ${d}`).join('\n')}` +
-      (left.length ? `\n\nNot decided: ${left.join(', ')}; ${left.length === 1 ? 'it stays' : 'they stay'} for you.` : ''),
+      (left.length ? `\n\nNot decided: ${left.join(', ')}; ${left.length === 1 ? 'it stays' : 'they stay'} for you.` : '') + alsoLine,
   });
 }
 
@@ -2847,7 +2909,7 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
       const recorded = saved.rows.length
         ? `\n\nAlready carried out in this version, so recorded as accepted on ${stagesOf(saved.rows)} under your routine-decision policy (yours to change there): ${describeAddressed(saved.rows)}.`
         : '';
-      const question = `${ctx.step.decision_question || 'Which way should this go?'}${pointer}${choiceEffects(choices.length >= 2 ? choices : [], rows)}${undecided}${carriedOut}${recorded}`;
+      const question = `${ctx.step.decision_question || 'Which way should this go?'}${pointer}${choiceEffects(choices.length >= 2 ? choices : [], rows, ctx.step.decision_question ?? '')}${undecided}${carriedOut}${recorded}`;
       // What Go checked before interrupting (Q1b): on the record, under the question.
       const audit = typeof params.stop_audit === 'string' ? `\n\n${params.stop_audit}` : '';
       // Q3a: a question for an expert carries the package for them, on the record.

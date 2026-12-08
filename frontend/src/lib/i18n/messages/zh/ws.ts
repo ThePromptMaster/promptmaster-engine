@@ -14,6 +14,7 @@ export const zh: Record<keyof typeof en, string> = {
   'progress.reconfirm_one': '{count} 项批准待重新确认',
   'progress.reconfirm_other': '{count} 项批准待重新确认',
   'progress.goWaiting': 'Go 正在等待你',
+  'progress.goWaitingObjective': 'Go 正在等待目标检查',
 
   'ws.workflowForm': '{name}工作流 · {form}',
   'ws.closeStages': '关闭阶段列表',

@@ -138,6 +138,7 @@ export const ar: Record<keyof typeof en, string> = {
   'stage.showEarlier': 'ملاحظات سابقة (مستبدلة) — {count}، عرض',
   'stage.supersededBy': 'استُبدلت بـ: {by}',
   'stage.rowSettled': 'حُسم بإجابتك: «{quote}». لم يعد يعطّل الإنهاء.',
+  'stage.rowAddressed': 'عولج في {where}: لم يعد النص يحتوي ما يقتبسه.',
   'stage.rowKeepOpen': 'أبقِه مفتوحًا',
   'stage.notLookedAt': 'لم يُنظر فيه',
   'stage.proposedBy': 'اقترحه PromptMaster',

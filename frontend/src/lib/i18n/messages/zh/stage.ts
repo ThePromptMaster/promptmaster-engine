@@ -134,6 +134,7 @@ export const zh: Record<keyof typeof en, string> = {
   'stage.showEarlier': '较早的发现项（已被取代）——{count} 个，显示',
   'stage.supersededBy': '已被取代：{by}',
   'stage.rowSettled': '已由你的回答解决：“{quote}”。它不再阻碍完成。',
+  'stage.rowAddressed': '已在 {where} 中处理：文本中已不再有它引用的文字。',
   'stage.rowKeepOpen': '仍保持未解决',
   'stage.notLookedAt': '未查看',
   'stage.proposedBy': '由 PromptMaster 提议',

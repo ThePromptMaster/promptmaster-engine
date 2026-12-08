@@ -845,7 +845,22 @@ export function positiveVerdict(i: StageItem): boolean {
   const finding = (i.finding ?? '').trim();
   const change = (i.suggested_change ?? '').trim();
   if (/^no changes? (?:is |are )?(?:required|needed)\b/i.test(change) || /^none(?: required| needed)?\.?$/i.test(change)) return true;
-  return /^accept(?:ed)?\s*[:.—–-]/i.test(finding) && !/\b(?:caveat|but|however|except)\b/i.test(finding.slice(0, 80));
+  if (/^accept(?:ed)?\s*[:.—–-]/i.test(finding) && !/\b(?:caveat|but|however|except)\b/i.test(finding.slice(0, 80))) return true;
+  // A closing review's row is its `item` (L-479, the client's Amber Compass: "The departure is now completed on the
+  // page", "The closing image is no longer doubled" were carried forward as fixes still to make).
+  return reportsFixed((i.item ?? '').trim());
+}
+
+/**
+ * A row whose opening sentence reports a fix that is now in the text: "is now in the text", "now completed",
+ * "no longer doubled", "now points to the right place". Never one that says something is still missing, not
+ * applied, open or still to check.
+ */
+export function reportsFixed(text: string): boolean {
+  const first = text.split(/(?<=[.!?])\s+(?=[A-Z"“])/)[0] ?? '';
+  if (!first || first.length > 240) return false;
+  if (/\b(?:not|still|must|should|needs?|remains?|open|missing|yet|unless|but|however|except|no review|nobody|none)\b/i.test(first)) return false;
+  return /\b(?:is|are|now)\s+(?:now\s+)?(?:resolved|completed?|fixed|applied|made|in the text|in place|correct(?:ed)?|consistent)\b|\bno longer\s+(?:doubled|repeated|duplicated|present|in the text|there|says?|states?|appears?)\b|\bnow points to the right\b|\bnow (?:reads|matches)\b/i.test(first);
 }
 
 /**
