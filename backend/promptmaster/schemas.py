@@ -142,6 +142,18 @@ class UserApproval(BaseModel):
     covers_text: list[str] = Field(default_factory=list, max_length=10)
 
 
+class LeftAsIs(BaseModel):
+    """A stage the user left as it was when they took up a change (L-483; the client, 6 Dec: "let me choose
+    what to update"). It still states what it stated, by their choice."""
+    stage: str = Field(default="", max_length=200)
+    version: int = 0
+    #: The sentence it still states, as the stage has it.
+    still_says: str = Field(default="", max_length=400)
+    #: The change it was left out of, in the facts' words.
+    change: str = Field(default="", max_length=400)
+    on: str = Field(default="", max_length=10)
+
+
 class PendingDecision(BaseModel):
     """A reserved approval not on record for its stage's current text (28 Nov, Sean's Northline,
     L-346): the repair wrote "The committee recommends proceeding with the $62m equity bid" while
@@ -230,6 +242,8 @@ class PMInput(BaseModel):
     approvals: list[UserApproval] = Field(default_factory=list, max_length=60)
     # 28 Nov (L-346): the decisions still to be made, so no writer states one as made.
     decisions_pending: list[PendingDecision] = Field(default_factory=list, max_length=20)
+    # L-483: the stages the user chose to leave as they were when a change was offered.
+    left_as_is: list[LeftAsIs] = Field(default_factory=list, max_length=20)
     #: The stage this request writes or revises, by label; "" for a check, the chat or anything else
     #: (6 Dec, L-451). Only that stage's record states its own pending approval.
     writing_stage: str = Field(default="", max_length=300)

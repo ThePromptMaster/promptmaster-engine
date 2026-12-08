@@ -78,6 +78,7 @@ export function inputsFrom(project: Project, citing = '', focus: { user?: string
       : {}),
     ...(project.approvals?.length ? { approvals: project.approvals } : {}),
     ...(project.decisions_pending?.length ? { decisions_pending: project.decisions_pending } : {}),
+    ...(project.left_as_is?.length ? { left_as_is: project.left_as_is } : {}),
     // The user's other projects this one draws on (client, 21 Oct, email 5).
     ...(project.references?.some((r) => !r.deleted) ? { references: referencePayload(project.references) } : {}),
     mode: project.mode,

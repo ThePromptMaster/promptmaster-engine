@@ -5,7 +5,8 @@ import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 
 import { api } from '@/lib/api/client';
 import { recordsWorkElsewhere } from '@/lib/agent/linked-project';
-import { BRIEF_FIELDS, answeredOnStages, finishedConclusions, leftToGo, onlyFromTheChat, presentationOnly, withGoFacts, type WatchedField } from '@/lib/workflow/brief-change';
+import { BRIEF_FIELDS, answeredOnStages, finishedConclusions, leftToGo, onlyFromTheChat, presentationOnly, previewFirst, withGoFacts, type WatchedField } from '@/lib/workflow/brief-change';
+import type { ImpactEntry } from '@/lib/workflow/change-impact';
 import { decisionsSetAside, setAsideLater, setAsideReason, type SetAsideDecision } from '@/lib/workflow/approvals';
 import { factLine, factsText } from '@/lib/workflow/facts';
 import { replacementOf, rewordedOnly, stagesExtendingSeries, stagesNamedIn, stagesStatingReplaced, stagesUsingFacts, statementsOf } from '@/lib/workflow/fact-dependencies';
@@ -50,6 +51,7 @@ export function useBriefChange({
   revisedWith,
   onDecisionSetAside,
   events,
+  setAsideNow,
 }: {
   project: Project;
   template: WorkflowTemplate;
@@ -71,6 +73,11 @@ export function useBriefChange({
    * reopens its stage, so Go's recheck finds the approval not given and asks.
    */
   onDecisionSetAside?: (decision: SetAsideDecision) => Promise<unknown>;
+  /**
+   * Filled with what sets a decision aside when the user takes up a change they previewed (L-483): its fact is
+   * retired, and that retirement is not read as another change.
+   */
+  setAsideNow?: MutableRefObject<((decision: SetAsideDecision) => Promise<void>) | null>;
 }) {
   const baseline = useRef<Record<WatchedField, string> | null>(null);
   /** When the brief was last edited away from the baseline. */
@@ -79,6 +86,19 @@ export function useBriefChange({
   latest.current = { project, template, state, bundles, stageId, appendEvent, onDecisionSetAside, events };
   const values = watched(project);
   const key = WATCHED.map((f) => values[f]).join('\u0000');
+  if (setAsideNow) {
+    setAsideNow.current = async (d: SetAsideDecision) => {
+      const { onDecisionSetAside: setAside, project: p } = latest.current;
+      if (!setAside) return;
+      await setAside(d);
+      if (baseline.current) {
+        baseline.current = {
+          ...baseline.current,
+          facts: factsText((p.facts ?? []).filter((f) => !recordsWorkElsewhere(f)).map((f) => (f.id === d.factId ? { ...f, retired_at: f.retired_at ?? new Date().toISOString() } : f))),
+        };
+      }
+    };
+  }
   // Between a change and its event: the page says it is being worked out
   // rather than showing nothing (Sean, 14 Oct: "I couldn't tell whether it
   // had worked").
@@ -163,6 +183,40 @@ export function useBriefChange({
                 removed,
                 finishedConclusions(t, s, b, since, true, true).filter((st) => st.stage_id !== carried).map((st) => ({ stage_id: st.stage_id, label: st.label, text: b[st.stage_id]?.versions.at(-1)?.content ?? '' }))
               ));
+              // Shown first and chosen by the user (L-483): what states the old value, read in code, and what a
+              // model judges relies on it, marked inferred. Nothing reopens and no decision is set aside yet.
+              if (previewFirst(before, step.facts)) {
+                const tag = (a: { stage_id: string; reason: string }, how: ImpactEntry['how']): ImpactEntry => {
+                  const head = b[a.stage_id]?.versions.at(-1);
+                  return { stage_id: a.stage_id, reason: a.reason, how, ...(head ? { version_id: head.id, version_number: head.version_number } : {}) };
+                };
+                const proposed = affected.map((a) => tag(a, 'quotes'));
+                const aside = setAside ? decisionsSetAside(p, removed) : [];
+                for (const d of aside) {
+                  const entry = { ...tag({ stage_id: d.stageId, reason: setAsideReason(d) }, 'quotes'), decision: d.choice };
+                  const idx = proposed.findIndex((a) => a.stage_id === d.stageId);
+                  if (idx >= 0) proposed[idx] = { ...proposed[idx], decision: d.choice };
+                  else proposed.push(entry);
+                }
+                const rest = stages.filter((st) => !proposed.some((a) => a.stage_id === st.stage_id));
+                if (rest.length) {
+                  try {
+                    const judged = await api.assessChange({ field, ...changeWindow(before, after), stages: rest, model: p.model });
+                    for (const a of judged.affected) if (!proposed.some((x) => x.stage_id === a.stage_id)) proposed.push(tag(a, 'inferred'));
+                  } catch {
+                    // What code found is still shown; a model's guess is not needed to choose.
+                  }
+                }
+                await append({
+                  type: 'brief_changed', stage_id: at,
+                  payload: {
+                    field, kind: 'fact', presentation_only: false, affected: [], method: 'fact_match', changed_facts: removed, now_facts: added,
+                    offered: true, impact_preview: true, ...(proposed.length ? { proposed } : {}), ...(aside.length ? { pending_set_aside: aside } : {}),
+                    ...texts,
+                  },
+                });
+                continue;
+              }
               // A decision whose option the change concerns no longer stands (L-272): its
               // approval is taken back first, then its stage reopens with the reason, and
               // Go asks again with the options.
@@ -226,7 +280,7 @@ export function useBriefChange({
             // the facts before it could not be told apart, L-322). Nothing reopens: there is nothing
             // finished, and a draft saved from before it is caught by what Go saves next.
             if (field === 'facts') {
-              const onlyOffered = onlyFromTheChat(before, step.facts);
+              const onlyOffered = onlyFromTheChat(before, step.facts) || previewFirst(before, step.facts);
               await append({ type: 'brief_changed', stage_id: at, payload: { field, kind: 'fact', presentation_only: false, affected: onlyOffered ? [] : series, ...(onlyOffered && series.length ? { proposed: series } : {}), ...(onlyOffered ? { offered: true } : {}), ...texts } });
             } else {
               // So is an edit of the brief itself, with what it said before (L-430, a client's Granite Quay:
@@ -244,11 +298,16 @@ export function useBriefChange({
             const affected = withSeries(judged.affected);
             const left = judged.left;
             // Recorded from a side-chat reply: offered, and nothing reopens until the user says so (5 Nov).
-            const onlyOffered = field === 'facts' && onlyFromTheChat(before, step.facts);
+            const onlyOffered = field === 'facts' && (onlyFromTheChat(before, step.facts) || previewFirst(before, step.facts));
+            // Offered: each entry says how it was found and which version it was judged on (L-483).
+            const proposed: ImpactEntry[] = affected.map((a) => {
+              const head = b[a.stage_id]?.versions.at(-1);
+              return { stage_id: a.stage_id, reason: a.reason, how: series.some((x) => x.stage_id === a.stage_id) ? 'quotes' : 'inferred', ...(head ? { version_id: head.id, version_number: head.version_number } : {}) };
+            });
             await append({
               type: 'brief_changed', stage_id: at,
               payload: {
-                field, kind: impact.kind, presentation_only: false, affected: onlyOffered ? [] : affected, ...(onlyOffered && affected.length ? { proposed: affected } : {}), ...(onlyOffered ? { offered: true } : {}),
+                field, kind: impact.kind, presentation_only: false, affected: onlyOffered ? [] : affected, ...(onlyOffered && affected.length ? { proposed, now_facts: added } : {}), ...(onlyOffered ? { offered: true } : {}),
                 ...(left.length ? { left_to_go: left } : {}),
                 calculations_hold: impact.calculations_hold, had_computed: stages.some((st) => st.computed),
                 ...texts,
