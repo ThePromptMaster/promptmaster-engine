@@ -8252,7 +8252,7 @@ Built:
 - A drafted message counts as the version its reader has, for "they have vN" and a correction. Whether it was really sent is the user's to say.
 
 ### L-485 — The remaining hand checks of the 6 Dec round, and what they found (2026-12-08)
-The items L-477 to L-484 had left to tests were run by hand on production, or forced locally where production could not reach them. They found fifteen defects, fixed in #971 to #978 and #980.
+The items L-477 to L-484 had left to tests were run by hand on production, or forced locally where production could not reach them. They found seventeen defects, fixed in #971 to #978, #980, #986 and #987.
 
 What changed:
 - **Word keeps a quote as a quote.** The share dialog's Word download printed ">" before each quoted line of a handoff. A Markdown quote is now an indented paragraph with a rule on its left (`docx-export.ts`).
@@ -8268,7 +8268,8 @@ What changed:
 - **An answer that settles findings leaves their stages alone.** On a test story, one answer in the list of what is waiting settled Continuity check i3 and Critique i3. The change judge then reopened Critique (for the row just settled) and My draft (the user's own text, kept word for word), and Go rewrote My draft, Continuity check and Critique for a change Revision then made. `answeredOnStages` now counts the stages of `row_ids` as answered on, and when a later stage writes the text, the stages before those reviews too, as it already did for a decision on an approval (#976).
 - **The finish never calls a closed row deferred.** The same run finished "Objective met. Deferred, not blocking: …" listing only those two rows, each "settled by your answer". Settled or superseded rows now come under "Deferred earlier, now closed" (#977).
 - **The exported record says a row was settled.** The Markdown export printed both rows "Defer — …" and nothing more. A row's decision now adds "Settled by your answer: …" or "Superseded by: …" (#978).
-- **A stage the brief names as a record is always judged after an answer.** #976 leaves the stages before an answered review to Go when a later stage writes the text. A stage the brief names as one of its records (`recordStages`) is never left out, so it is not left stating what the decision changed (#978).
+- **An answer about a row it does not settle leaves the stages before it too.** On a third test story, an answer in the list of what is waiting to Critique c1 settled nothing, so its fact named only Critique. The judge reopened My draft and Continuity check, and Go rewrote both. The list now records the rows an answer was about (`about_row_ids`), and `answeredOnStages` reads them as it reads `row_ids` (#986).
+- **A brief that names every stage no longer undoes #976.** #978 had kept judging a stage the brief names as one of its records (`recordStages`). This story's format line, "Sections in the user's order: My draft (kept exactly as I wrote it), Continuity check, …", makes every stage a record. So the second answer to c1, which did settle it, still reopened My draft and Continuity check. The exception is gone: the stages before an answered review are left to the stage that writes. An earlier record the answer contradicts is not rewritten; the writer carries the decision (#987).
 - **Go never says the user confirmed what Go confirmed.** On a second test story under "Handle them for me", I pressed "Fix it first" on Revision v4. Go repaired it, committed the stage's routine approval on v5 itself (`criterion_committed`, `reconfirmed`), and marked it complete with the planner's words "You have confirmed the current revision." Timeline showed that as fact. A sentence in Go's reason that says the user confirmed or approved the stage is now checked against the record, and replaced with "Go confirmed "…" on v5 itself, under "Handle them for me"." when the latest record on that version is Go's (`attributedRationale`, #980).
 
 **Seen by hand on production:**
@@ -8285,6 +8286,10 @@ What changed:
 - **One answer settling findings on two stages,** on a test story with the five stages above. Continuity check and Critique each deferred their i3 to decide Tomas's job once. The list of what is waiting offered "One answer settles 2 things", and the answer settled both (`settled_by` on Continuity check v4 and Critique v4, each page showing "Settled by your answer … It no longer holds up the finish"). Revision applied it. Go ran to "Objective met". That run found #976 and #977.
 - **The finish after #977:** Go run again on the same project finished "Objective met. Deferred earlier, now closed: Continuity check: … — settled by your answer: …; Critique: …", on the run and on the page.
 - **The export after #978:** the same project's Markdown prints both rows "Defer — … · Settled by your answer: …".
+- **The superseded case after #977,** on the test book: the finish lists its superseded rows under "Deferred earlier, now closed", never as deferred.
+- **Typed approvals, on the third story.** At Go's question asking for Continuity check v2's approval, the typed approval became `approval_given`, and no fact was kept. In the list of what is waiting, Critique v4's approval, typed, recorded `approval_given` with `rows_decided`, and no fact was kept.
+- **#980 under "Handle them for me",** on the third story. Go committed Revision's routine approval on v4 itself (`criterion_committed`, actor system). Timeline reads "Go confirmed "I approve this revision as the version to review" on v4 itself, under "Handle them for me"."
+- **After #986 and #987,** on the third story. Two more answers in the list, to Critique c9, reopened only Revision and Final review. Neither time did the judge name a stage before Critique, so the path that leaves them was not reached live. A hook test does reach it, built from this project's saved workflow, brief, facts and the judge's earlier verdict: without the fix it reopens My draft and Continuity check, and with it nothing.
 - **A question that names its options, on a second test story:** Go asked whether to use Option A or B for the theme sentence. The answer was kept as a fact and reopened nothing. Go then asked to approve Critique's accepted findings; the option press recorded `approval_given` (`rows_decided`). Final review's open choice ("cut or keep" one of my sentences) was answered "keep", reopened only Final review, and the sign-off was asked of the version that records it, then recorded with its check. "Objective met".
 
 **Simulated:** phone and tablet widths, in a same-origin frame at 390, 768 and 820px. The desktop window cannot be resized, and no real phone or iPad was used.
@@ -8292,12 +8297,11 @@ What changed:
 **Forced locally with the scripted model** (`go-mode.spec.ts`): Go asks a question that names no approval, and the user types "I approve Literature context v1 as shown".
 - Before the version was checked, nothing was recorded ("v1 has not been checked"), and no fact was kept.
 - After the check, the answer became `approval_given` on `lit.gap`, ticked, and no fact was kept.
-- On production, Go stopped on approvals with buttons and asked no question, so a typed approval could not be reached by hand.
+- On production, the only typed approval reached at Go's question was one that question asked for (above). A question naming no approval was not reached.
 
-**Still unit-only:**
-- #976 after its fix. The second story's run asked its questions at Go's stop, not in the list of what is waiting, so no answer settled rows on two reviews before a writer.
-- #980 on production. It needs Go to commit a routine approval and the planner to word its reason as the user's.
-- From #968: the false "I asked this before" stop, which neither run reached; and "deferred" for a superseded row (only settled rows were reached; #977 handles both the same way).
+**Still unit-only:** from #968, the false "I asked this before" stop, which no run reached.
+
+**Still possible:** neither c9 answer settled c9. The settle rule says a finding that says the work is wrong closes when the work changes (`settled_items.py`). Critique reviews My draft, which stays as the user wrote it, so the row stays in the list until it is accepted or rejected in Critique. The first answer to c1, of the same kind, was settled, so the model does not apply the rule consistently.
 
 ### L-486 — The start conversation suggests what to say next (2026-12-08)
 Sean: "when in outline mode, a suggestion of what the next prompt could be that the user may want to use." In the start conversation, the chat beside "Outline — not a project yet", the front-door turn's own JSON now carries `next_prompts`: up to three messages the user might send next, in their voice and language. It adds no model call.
