@@ -80,6 +80,12 @@ describe('Share or hand off', () => {
     fireEvent.click(document.querySelector('[data-share-copy]')!);
     await waitFor(() => expect(onRecord).toHaveBeenCalledWith({ to: 'maya@example.com', status: 'drafted', how: 'copied', link: LINK }));
     expect(api.shareSend).not.toHaveBeenCalled();
+    // A copy sends nothing: the person can still send it, and a second press records nothing new (8 Dec, production pass).
+    expect(await screen.findByText(/Recorded as drafted for maya@example.com/)).toBeInTheDocument();
+    expect(screen.getByText('Send now from me@example.com')).toBeInTheDocument();
+    fireEvent.click(document.querySelector('[data-share-copy]')!);
+    await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledTimes(2));
+    expect(onRecord).toHaveBeenCalledTimes(1);
   });
 
   it('sends from the connected Gmail only after the confirming press, and records it as sent', async () => {

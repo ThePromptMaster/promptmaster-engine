@@ -223,7 +223,9 @@ export function ReviewRequests({
             <textarea value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} rows={2} maxLength={2000} disabled={busy}
               className="mt-1 w-full rounded-lg bg-[var(--surface-container-lowest)] px-3 py-2 text-body text-[var(--on-surface)]" />
           </label>
-          <p className="text-label text-[var(--on-surface-variant)]">{t('rv.linkNote')}</p>
+          <p data-review-link-note className="text-label text-[var(--on-surface-variant)]">
+            {form.openTo === 'invited' && form.reviewerEmail?.trim() ? t('rv.linkNoteInvited', { email: form.reviewerEmail.trim() }) : t('rv.linkNote')}
+          </p>
           <div className="flex items-center gap-3">
             <button type="button" data-review-create onClick={() => void create()} disabled={busy || !(form.reviewerName.trim() || form.reviewerEmail?.trim())}
               className="rounded-lg bg-[var(--pm-primary)] px-3 py-1.5 text-label font-semibold text-[var(--on-primary)] disabled:opacity-50">
