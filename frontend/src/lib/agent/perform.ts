@@ -8,6 +8,7 @@
  * a workflow event the database checks like any other.
  */
 
+import { attributedRationale } from './step-reason';
 import { mismatchOutstanding } from '@/lib/folders/holds';
 import { assessPaste } from '@/lib/workflow/assess-run';
 import { withRecordedDecision } from '@/lib/workflow/decision-status';
@@ -2534,7 +2535,10 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
         to_stage_id: target ?? undefined,
         actor,
         agent_run_id: actor === 'system' ? ctx.run.id : null,
-        reason: ctx.step.rationale || undefined,
+        // The planner's words, except a sentence saying the user approved what the record shows Go approved.
+        reason: (actor === 'system' && ctx.step.rationale && ctx.loadEvents
+          ? attributedRationale(ctx.step.rationale, ctx.stage, await ctx.loadEvents(), evidence ?? ctx.bundles[ctx.stage.id]?.versions.at(-1)?.id, ctx.bundles[ctx.stage.id]?.versions.find((v) => v.id === (evidence ?? ctx.bundles[ctx.stage.id]?.versions.at(-1)?.id))?.version_number)
+          : ctx.step.rationale) || undefined,
         // The user's Approve on Go's proposal is recorded as theirs, and as
         // given through Go — not as a click on the stage (5 Oct, history).
         payload: {
