@@ -35,6 +35,7 @@ import type { Project, ProjectPatch, Thinking } from '@/types/project';
 import { LANGUAGES, resolveLanguage, type LanguageCode } from '@/lib/workflow/languages';
 import { ACCENTS } from '@/lib/appearance/colours';
 import { AutoGrowTextarea } from '@/components/shared/auto-grow-textarea';
+import { PresetFieldTools } from '@/components/presets/preset-field-tools';
 import { LimitCounter } from '@/components/shared/limit-counter';
 import { INPUT_LIMITS, withinLimit } from '@/lib/projects/input-limits';
 import { CONTEXT_REQUEST_CHARS } from '@/lib/data/context-for-request';
@@ -107,6 +108,29 @@ interface Props {
   onPatch: (patch: ProjectPatch) => void;
   /** Browsing an earlier stage: readable, not editable. */
   readOnly: boolean;
+  /** Whether any stage has a version: a preset's preview says finished work will be checked (L-482). */
+  hasWork?: boolean;
+}
+
+/** How the project thinks now, by name, for a combination preset's preview (L-482). */
+function useRoleNow(project: Project): string {
+  const t = useT();
+  if (project.mode === 'custom') return project.custom_name?.trim() || t('mode.custom');
+  return project.stage_modes === 'project' ? t(`mode.${project.mode}` as MessageKey) : t('think.auto');
+}
+
+function presetTools(key: FieldKey, project: Project, onPatch: (patch: ProjectPatch) => void, hasWork: boolean, roleNow: string, readOnly: boolean) {
+  if (key !== 'constraints' && key !== 'output_format') return null;
+  return (
+    <PresetFieldTools
+      field={key}
+      project={{ constraints: project.constraints ?? '', output_format: project.output_format ?? '', mode: project.mode, custom_name: project.custom_name, stage_modes: project.stage_modes }}
+      onPatch={(patch) => onPatch(patch as ProjectPatch)}
+      hasWork={hasWork}
+      roleNow={roleNow}
+      readOnly={readOnly}
+    />
+  );
 }
 
 /** A field's label and placeholder in the interface's language. */
@@ -115,9 +139,10 @@ function useFieldText() {
   return (key: FieldKey) => ({ label: t(`brief.field.${key}`), placeholder: t(`brief.field.${key}Hint`) });
 }
 
-export function ProjectSetup({ project, stage, onPatch, readOnly }: Props) {
+export function ProjectSetup({ project, stage, onPatch, readOnly, hasWork = false }: Props) {
   const t = useT();
   const text = useFieldText();
+  const roleNow = useRoleNow(project);
   const required = useMemo(() => requiredFields(stage), [stage]);
   if (required.length === 0) return null;
 
@@ -167,6 +192,7 @@ export function ProjectSetup({ project, stage, onPatch, readOnly }: Props) {
                 className="w-full rounded-lg bg-[var(--surface-container-low)] px-4 py-3 text-body leading-relaxed text-[var(--on-surface)] outline-none placeholder:text-[var(--on-surface-variant)] focus:ring-2 focus:ring-[var(--pm-primary)]/40 read-only:opacity-70"
               />
               {!readOnly && <LimitCounter length={value.length} limit={INPUT_LIMITS[key]} />}
+              {presetTools(key, project, onPatch, hasWork, roleNow, readOnly)}
             </div>
           );
         })}
@@ -188,10 +214,11 @@ export function ProjectSetup({ project, stage, onPatch, readOnly }: Props) {
  * than the thing every stage is generated against. Collapsed by default so it
  * costs one line; open, it is the same four fields.
  */
-export function ProjectBrief({ project, onPatch, readOnly }: Omit<Props, 'stage'>) {
+export function ProjectBrief({ project, onPatch, readOnly, hasWork = false }: Omit<Props, 'stage'>) {
   const t = useT();
   const locale = useLocale();
   const text = useFieldText();
+  const roleNow = useRoleNow(project);
   const objective = project.objective.trim();
   return (
     <details className="group mb-6 rounded-xl bg-[var(--surface-container-lowest)] px-7 py-4">
@@ -240,6 +267,7 @@ export function ProjectBrief({ project, onPatch, readOnly }: Omit<Props, 'stage'
               />
               )}
               {!readOnly && <LimitCounter length={(project[key] ?? '').length} limit={INPUT_LIMITS[key]} />}
+              {presetTools(key, project, onPatch, hasWork, roleNow, readOnly)}
               {/* 15 Nov: the whole text is kept; how much each step reads is said here too. */}
               {key === 'context' && (project.context ?? '').length > CONTEXT_REQUEST_CHARS && (
                 <p role="note" data-context-kept className="mt-1 text-label text-[var(--on-surface-variant)]">

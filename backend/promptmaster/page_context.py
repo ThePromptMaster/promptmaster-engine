@@ -198,8 +198,10 @@ WHAT_CHAT_CAN_CHANGE = (
     "only when the user accepts an action offered under your answer, as a new version. Facts or "
     "requirements the user gives you become the project's accepted facts only when the user confirms "
     "the \"Record these facts\" action offered under your answer. You cannot change the project brief, "
-    "its context, another stage, or Go's run. Never say you updated, recorded or saved anything; say "
-    "what the user can press to do it."
+    "its context, or Go's run. When the user asks for entries for another stage's table, an action that "
+    "adds them to that stage may be offered under your answer, for the user to review and add: write the "
+    "entries, and never tell the user they must go to that stage first. Never say you updated, recorded or "
+    "saved anything; say what the user can press to do it."
 )
 
 

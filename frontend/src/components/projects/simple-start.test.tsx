@@ -4,11 +4,14 @@
  * PromptMaster would do the work or hand him a prompt for ChatGPT.
  */
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 
 import { SetupCard, DOES_THE_WORK, type SetupDraft } from './setup-card';
 import type { WorkflowTemplate } from '@/lib/workflow/types';
+
+// The preset tools need a signed-in user; none here (L-482).
+vi.mock('@/hooks/use-auth', () => ({ useAuth: () => ({ user: null, loading: false }) }));
 
 
 const TEMPLATES = [

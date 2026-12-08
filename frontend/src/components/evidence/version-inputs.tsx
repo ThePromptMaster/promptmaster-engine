@@ -5,6 +5,8 @@ import { effectiveTemplate } from '@/lib/workflow/added-stages';
 import { useEffect, useMemo, useState } from 'react';
 
 import { useLocale, useT } from '@/lib/i18n/i18n-provider';
+import type { MessageKey } from '@/lib/i18n/messages/en';
+import { MODE_DISPLAY } from '@/lib/constants';
 import { changedSince, projectFactsChangedSince, type InputsUsed } from '@/lib/folders/inputs-used';
 import { resolveInherited } from '@/lib/folders/inheritance';
 import { linkQuotes, quotesIn, sourceDocs, type QuoteLink } from '@/lib/evidence/quote-links';
@@ -13,6 +15,8 @@ import { useProjectStore } from '@/stores/project-store';
 import type { ArtifactVersion } from '@/types/project';
 import { useLevelName } from '@/components/folders/level-name';
 import { SourceViewer } from './source-viewer';
+
+const MODE_KEYS = Object.keys(MODE_DISPLAY);
 
 /**
  * What a version was made with, and the passages its quotes come from (Sean,
@@ -79,11 +83,35 @@ export function VersionInputs({ version }: { version: ArtifactVersion }) {
             {used.stage.instruction && <p className="mt-1 text-label text-[var(--on-surface-variant)]">{t('evid.instruction', { text: used.stage.instruction })}</p>}
             {used.role && (
               <p data-used-role className="mt-1 text-label text-[var(--on-surface-variant)]">
-                {t(used.role.chosen_by === 'you' ? 'evid.roleYours' : used.role.chosen_by === 'project' ? 'evid.roleProject' : 'evid.roleStage', { name: used.role.name })}
+                {t(used.role.chosen_by === 'you' ? 'evid.roleYours' : used.role.chosen_by === 'project' ? 'evid.roleProject' : 'evid.roleStage', {
+                  name: used.role.mode !== 'custom' && (MODE_KEYS as readonly string[]).includes(used.role.mode) ? t(`mode.${used.role.mode}` as MessageKey) : used.role.name,
+                })}
                 {used.role.how ? ` — ${used.role.how}` : ''}
               </p>
             )}
           </div>
+
+          {used.settings && (
+            <div data-used-settings>
+              <h3 className={head}>{t('evid.settings')}</h3>
+              <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-label">
+                {([
+                  ['evid.setObjective', used.settings.objective],
+                  ['evid.setAudience', used.settings.audience],
+                  ['evid.setConstraints', used.settings.constraints],
+                  ['evid.setFormat', used.settings.output_format],
+                ] as const).filter(([, v]) => v.trim()).map(([k, v]) => (
+                  <div key={k} className="contents">
+                    <dt className="text-[var(--on-surface-variant)]">{t(k)}</dt>
+                    <dd className="whitespace-pre-wrap text-[var(--on-surface)]">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+              {used.settings.presets?.length ? (
+                <p data-used-presets className="mt-1 text-label text-[var(--on-surface-variant)]">{t('evid.setPresets', { names: used.settings.presets.join(', ') })}</p>
+              ) : null}
+            </div>
+          )}
 
           <div>
             <h3 className={head}>{t('evid.requirements')}</h3>

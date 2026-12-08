@@ -293,6 +293,8 @@ export function useStageChat({
   );
   /** The role fields the latest reply was thought in: the actions offered for it think the same way. */
   const repliedAs = useRef<ReturnType<typeof roleFields> | null>(null);
+  // The role the latest reply was thought in, for what is saved from it (L-482: an entry added from the chat).
+  const repliedRole = useRef<RoleRecord | null>(null);
   const usedRole = useMemo(
     () => roleRecord(role, thinking, stageRole?.chosenBy ?? 'stage', stageRole?.name ?? thinking),
     [role, thinking, stageRole?.chosenBy, stageRole?.name]
@@ -455,6 +457,7 @@ export function useStageChat({
           usedRole.name
         );
         repliedAs.current = sent;
+        repliedRole.current = usedRole;
         onAnswered?.(sentContext);
         onRoleUsed?.();
       } catch (err) {
@@ -1001,6 +1004,8 @@ export function useStageChat({
     canUndo: Boolean(restoreStageVersion),
     /** The mode and persona the latest reply was thought in (L-481). */
     repliedAs: () => repliedAs.current ?? sent,
+    /** The role record of the latest reply, for a version saved from its actions. */
+    repliedRole: () => repliedRole.current ?? usedRole,
   };
 }
 

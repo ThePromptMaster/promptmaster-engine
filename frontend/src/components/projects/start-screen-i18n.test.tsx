@@ -16,6 +16,9 @@ import { sourceAccessNote } from '@/lib/projects/links';
 import { startLanguage } from '@/lib/workflow/languages';
 import type { WorkflowTemplate } from '@/lib/workflow/types';
 
+// The preset tools need a signed-in user; none here (L-482).
+vi.mock('@/hooks/use-auth', () => ({ useAuth: () => ({ user: null, loading: false }) }));
+
 const frontDoor = vi.fn();
 vi.mock('@/lib/api/client', () => ({ api: { frontDoor: (...a: unknown[]) => frontDoor(...a) } }));
 

@@ -32,7 +32,7 @@
 import type { MessageAttachment } from '@/lib/data/attachments';
 import { useT } from '@/lib/i18n/i18n-provider';
 import type { MessageKey } from '@/lib/i18n/messages/en';
-import { afterReply, readChatRole, writeChatRole, type ChatRolePick, type RoleFields } from '@/lib/workflow/chat-role';
+import { afterReply, readChatRole, writeChatRole, type ChatRolePick, type RoleFields, type RoleRecord } from '@/lib/workflow/chat-role';
 import { ChatRoleBar } from './chat-role-bar';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { describeLines } from '@/lib/workflow/preservation';
@@ -143,7 +143,8 @@ interface Props {
   suggestActions?: (question: string, reply: string, signal: AbortSignal, role?: RoleFields) => Promise<ReplyAction[]>;
   /** What a table action would change, for the row-by-row review. */
   previewRows?: (action: ReplyAction) => RowChange[];
-  onRunAction?: (action: ReplyAction) => Promise<void> | void;
+  /** `role`: the role the reply was thought in, recorded on a version the action saves (L-482). */
+  onRunAction?: (action: ReplyAction, role?: RoleRecord) => Promise<void> | void;
   /** An action that has already done its job (its facts are on record). */
   isActionDone?: (action: ReplyAction) => boolean;
   /** What to do after a done action: the next step, pointed at. */
@@ -564,9 +565,9 @@ export function ChatPanel({
           return;
         }
       }
-      await onRunAction(action);
+      await onRunAction(action, chat.repliedRole());
     },
-    [onRunAction, project, stageId, stageLabel, getChatContext, headVersion?.id, askPriority, keepUnderRoutine]
+    [chat, onRunAction, project, stageId, stageLabel, getChatContext, headVersion?.id, askPriority, keepUnderRoutine]
   );
 
   const canSend =

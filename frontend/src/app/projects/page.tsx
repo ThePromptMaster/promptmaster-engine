@@ -26,6 +26,7 @@ import { DeletedProjects } from '@/components/projects/deleted-projects';
 import { ExampleCards } from '@/components/examples/example-cards';
 import { ExampleQuestionnaire } from '@/components/examples/example-questionnaire';
 import { PromptyHelp } from '@/components/examples/prompty-help';
+import { MyPresetsButton } from '@/components/presets/my-presets';
 import { useLocale, useT } from '@/lib/i18n/i18n-provider';
 import { shownStageId } from '@/lib/i18n/stage';
 import { workflowName } from '@/lib/i18n/templates';
@@ -356,6 +357,7 @@ export default function ProjectsPage() {
         {selectedFolder && (projects?.length ?? 0) > 0 && (
           <MoveHereMenu folder={selectedFolder} onMove={(p) => handleMove(p.id, selectedFolder.id, p)} />
         )}
+        <MyPresetsButton userId={user?.id ?? null} />
         <Link
           // Started in a folder, a project is filed there and follows its rules from the start (Sean, 23 Nov).
           href={selectedFolder ? `/projects/new?folder=${selectedFolder.id}` : '/projects/new'}

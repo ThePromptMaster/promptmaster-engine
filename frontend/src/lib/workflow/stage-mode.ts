@@ -11,6 +11,7 @@
  * worked in the project's mode (the setup suggester's pick, or Architect). The
  * user's own persona (`custom`) is never replaced.
  */
+import { MODE_DISPLAY } from '@/lib/constants';
 import type { Project } from '@/types/project';
 import type { StageDefinition } from './types';
 
@@ -43,4 +44,23 @@ export function modeForStage(project: ModeProject, stage: Pick<StageDefinition, 
 /** Whether PromptMaster chooses the way of thinking for each step (the default). */
 export function choosesPerStep(project: ModeProject): boolean {
   return project.mode !== 'custom' && project.stage_modes !== 'project';
+}
+
+/**
+ * The role a stage version was written in, for its record (L-482): the mode's name, and whose choice it was;
+ * the user's own role with how it thinks. The side chat records its own (`chat-role.ts`).
+ */
+export function stageRoleRecord(
+  project: ModeProject & Partial<Pick<Project, 'custom_name' | 'custom_preamble' | 'custom_tone'>>,
+  stage: Pick<StageDefinition, 'recommended_modes'> | null | undefined
+): { name: string; mode: string; chosen_by: 'stage' | 'project'; how?: string; tone?: string } {
+  const th = thinkingFor(project, stage);
+  if (th.mode === 'custom') {
+    return {
+      name: project.custom_name?.trim() || 'Custom', mode: 'custom', chosen_by: 'project',
+      ...(project.custom_preamble?.trim() ? { how: project.custom_preamble.trim().slice(0, 400) } : {}),
+      ...(project.custom_tone?.trim() ? { tone: project.custom_tone.trim().slice(0, 120) } : {}),
+    };
+  }
+  return { name: MODE_DISPLAY[th.mode]?.display_name ?? th.mode, mode: th.mode, chosen_by: th.source === 'yours' ? 'project' : 'stage' };
 }

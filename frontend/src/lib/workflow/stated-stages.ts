@@ -45,8 +45,9 @@ function cleanLabel(raw: string): string {
     .trim();
 }
 
+/** A stage name begins with a letter, in any alphabet (L-482: an example's stages in Chinese or Arabic are kept too). */
 function usable(label: string): boolean {
-  return /^[A-Za-z]/.test(label) && label.length <= 40 && label.split(' ').length <= 6;
+  return /^\p{L}/u.test(label) && label.length <= 40 && label.split(' ').length <= 6;
 }
 
 /**

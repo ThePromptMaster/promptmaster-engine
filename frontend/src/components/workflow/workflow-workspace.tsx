@@ -21,12 +21,12 @@ import { WebFoundNotice } from './web-found-notice';
 import { formOf, inFormWords } from '@/lib/workflow/work-form';
 import { modeForStage, thinkingFor } from '@/lib/workflow/stage-mode';
 import { inputsForStage } from '@/lib/workflow/stage-requests';
-import type { RoleFields } from '@/lib/workflow/chat-role';
+import type { RoleFields, RoleRecord } from '@/lib/workflow/chat-role';
 import type { MessageKey } from '@/lib/i18n/messages/en';
 import { newRecordId, sentSuperseded, sharedPayload, sharedVersions, undoPayload } from '@/lib/workflow/shared-versions';
 import { SentRecord } from './sent-record';
 import { SinceLastVisit } from './since-last-visit';
-import { thinkingPatch, thinkingValue } from './thinking-select';
+import { ownRolePatch, thinkingPatch, thinkingValue } from './thinking-select';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { StageHeader } from './stage-header';
@@ -636,6 +636,8 @@ export function WorkflowWorkspace({
   }, [focusEdit, canReopen]);
 
   const stageBundles = useMemo(() => bundles ?? {}, [bundles]);
+  // Whether any stage has a version: a preset applied now is a change to finished work (L-482).
+  const hasAnyWork = useMemo(() => Object.values(stageBundles).some((b) => (b?.versions.length ?? 0) > 0), [stageBundles]);
 
   // Viewing resets per stage: a version pill selected on one stage means
   // nothing on the next — unless the timeline asked for a version there.
@@ -1486,7 +1488,7 @@ export function WorkflowWorkspace({
   );
   const runReplyAction = useCallback(
     // `from` names where the action came from when it is not the side chat: a Challenge, a Reframe, a Self-audit.
-    async (action: ReplyAction, from?: string) => {
+    async (action: ReplyAction, from?: string, role?: RoleRecord) => {
       if (!stage || !appendStageVersion) return;
       if (action.kind === 'record_facts') {
         // The facts the user gave in the chat become the project's record,
@@ -1525,6 +1527,7 @@ export function WorkflowWorkspace({
           model: project.model,
           mode: project.mode,
           change_summary: `From ${from ?? 'the side chat'} on ${stage.label}: ${action.label} (${added.length} new row${added.length === 1 ? '' : 's'}).`,
+          ...(role ? { role } : {}),
         });
         return;
       }
@@ -1537,6 +1540,7 @@ export function WorkflowWorkspace({
         model: project.model,
         mode: project.mode,
         change_summary: `From ${from ?? 'the side chat'}: ${action.label} (${changes.length} row${changes.length === 1 ? '' : 's'}).`,
+        ...(role ? { role } : {}),
       });
     },
     [stage, appendStageVersion, applyFindings, headItems, project, onReload, template.stages, stageBundles]
@@ -4008,7 +4012,7 @@ export function WorkflowWorkspace({
             currentMode={modeForStage(project, stage)}
             thinking={thinkingFor(project, { recommended_modes: stage.recommended_modes.map((r) => ({ ...r, reason: shownModeReason(template.key, stage.id, r.mode, r.reason) })) })}
             thinkingChoice={thinkingValue(project)}
-            onPickThinking={isCurrent && project.status !== 'finalized' ? (v) => onPatchProject(thinkingPatch(v, project.mode)) : undefined}
+            onPickThinking={isCurrent && project.status !== 'finalized' ? (v, own) => onPatchProject(own ? ownRolePatch(own) : thinkingPatch(v, project.mode)) : undefined}
             leftOpen={Boolean(state.stages[stage.id]?.left_open)}
             isCurrent={isCurrent}
             approvalPending={approvalPendingIds.has(stage.id)}
@@ -4207,9 +4211,10 @@ export function WorkflowWorkspace({
                 stage={stage}
                 onPatch={onPatchProject}
                 readOnly={!isEditable}
+                hasWork={hasAnyWork}
               />
             ) : (
-              <ProjectBrief project={project} onPatch={onPatchProject} readOnly={!isEditable} />
+              <ProjectBrief project={project} onPatch={onPatchProject} readOnly={!isEditable} hasWork={hasAnyWork} />
             )}
             {objectiveAssessment && project.status !== 'finalized' && (
               <div className="mb-4">
@@ -5060,7 +5065,7 @@ export function WorkflowWorkspace({
               editElsewhere={editElsewhere}
               suggestActions={draftable && headVersion ? suggestReplyActions : undefined}
               previewRows={previewReplyRows}
-              onRunAction={runReplyAction}
+              onRunAction={(action, role) => runReplyAction(action, undefined, role)}
               isActionDone={(action) => factsAlreadyRecorded(action, project.facts)}
               afterActionDone={
                 <FactsNextStep

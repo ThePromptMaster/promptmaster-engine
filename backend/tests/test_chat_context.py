@@ -224,3 +224,12 @@ def test_a_files_passages_are_shown_with_the_rule_to_quote_and_name_them():
     assert "--- END PASSAGES ---" in text
     assert "name the file and lines" in text
     assert "- data.csv: 3 columns" in text
+
+
+def test_chat_may_offer_entries_for_another_stage_and_never_sends_the_user_there_first():
+    """L-481 (a referee project, 8 Dec): asked for a claim ledger entry from the Objective, the chat
+    told the user to move on to the ledger stage first, while the card under it offered to add the entry."""
+    block = format_chat_context(CONTEXT)
+    assert "an action that adds them to that stage may be offered" in block
+    assert "never tell the user they must go to that stage first" in block
+    assert "cannot change the project brief, its context, or Go's run" in block

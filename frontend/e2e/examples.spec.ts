@@ -258,8 +258,8 @@ test('Prompty offers a way in once, after the beta notice, and stays on as Help'
   await expect(prompty).toHaveCount(0);
 
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Help' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Help & examples' })).toBeVisible();
   await expect(prompty).toHaveCount(0);
-  await page.getByRole('button', { name: 'Help' }).click();
+  await page.getByRole('button', { name: 'Help & examples' }).click();
   await expect(prompty).toBeVisible();
 });

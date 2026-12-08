@@ -9,6 +9,8 @@ import { listProjectFacts } from '@/lib/supabase/facts';
 import { readInherited, type InheritedSource } from '@/lib/supabase/folder-rules';
 import { resolveInherited } from '@/lib/folders/inheritance';
 import { buildInputsUsed, type InputsUsed } from '@/lib/folders/inputs-used';
+import { knownPresets, presetsInUse } from '@/lib/presets/presets';
+import { stageRoleRecord } from '@/lib/workflow/stage-mode';
 import { listProjectSources } from '@/lib/supabase/sources';
 import { listCleanRunIds } from '@/lib/supabase/agent';
 import { listReferences, loadReferenceMaterial } from '@/lib/supabase/references';
@@ -390,6 +392,9 @@ function inputsUsedNow(state: ProjectState, stageId: string, model: string | und
       earlier: template
         ? template.stages.slice(0, Math.max(0, template.stages.findIndex((x) => x.id === stageId))).map((x) => ({ stage: x.id, version: stages[x.id]?.versions.at(-1) }))
         : [],
+      brief: project,
+      presets: presetsInUse(project, knownPresets()),
+      role: stage ? stageRoleRecord(project, stage) : undefined,
     });
   } catch {
     return null;
