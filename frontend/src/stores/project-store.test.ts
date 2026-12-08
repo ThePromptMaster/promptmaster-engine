@@ -723,3 +723,62 @@ describe('a saved version records the mode its stage is worked in (26 Nov)', () 
     expect((await saving('stage', 'clarity', 'other')).mode).toBe('analyst');
   });
 });
+
+describe('the same text saved again changes nothing anyone read (L-478, the client\'s Amber Compass)', () => {
+  const done = [
+    { type: 'stage_marked_complete', stage_id: 'objective', to_stage_id: 'audience', actor: 'user', created_at: '2026-10-06T10:00:00Z', payload: { evidence_version_id: 'v1' } },
+    { type: 'stage_marked_complete', stage_id: 'audience', to_stage_id: 'positioning', actor: 'user', created_at: '2026-10-06T10:01:00Z', payload: { evidence_version_id: 'x' } },
+  ];
+  async function onObjective() {
+    await loadFixture();
+    useProjectStore.setState({
+      template: BOOK_V1 as never,
+      events: done as never,
+      stages: { objective: { artifact: { ...ARTIFACT, stage_id: 'objective', current_version_id: 'v1', version_count: 1 } as never, versions: [V1 as never] } },
+    });
+    listWorkflowEvents.mockResolvedValue(done);
+  }
+
+  it('a copy of the manuscript kept before a pass is not saved when the current version already is that text', async () => {
+    await onObjective();
+    const kept = await useProjectStore.getState().appendStageVersion('objective', 'Objective', { content: V1.content, source_operation: 'manuscript_snapshot' });
+    expect(kept).toMatchObject({ id: 'v1' });
+    expect(appendVersionRow).not.toHaveBeenCalled();
+    expect(appendWorkflowEvent).not.toHaveBeenCalled();
+  });
+
+  it('a version with the same text reopens no later stage and renames no reason', async () => {
+    await onObjective();
+    appendVersionRow.mockResolvedValue({ ...V1, id: 'v2', version_number: 2 });
+    await useProjectStore.getState().appendStageVersion('objective', 'Objective', { content: V1.content, source_operation: 'agent_revise' });
+    expect(appendVersionRow).toHaveBeenCalled();
+    expect(appendWorkflowEvent).not.toHaveBeenCalledWith('p1', 'u1', expect.objectContaining({ type: 'stage_version_saved' }));
+  });
+
+  it('a changed text still reopens the done work after it', async () => {
+    await onObjective();
+    appendVersionRow.mockResolvedValue({ ...V1, id: 'v2', version_number: 2, content: 'changed' });
+    await useProjectStore.getState().appendStageVersion('objective', 'Objective', { content: 'changed', source_operation: 'agent_revise' });
+    expect(appendWorkflowEvent).toHaveBeenCalledWith('p1', 'u1', expect.objectContaining({ type: 'stage_version_saved', payload: expect.objectContaining({ affected: ['audience'] }) }));
+  });
+});
+
+describe('a stage repaired after a change still reopens what was built on it, even with the same words (D6, L-478)', () => {
+  it('a stale stage saving its unchanged text reopens the done stage after it', async () => {
+    const done = [
+      { type: 'stage_marked_complete', stage_id: 'objective', to_stage_id: 'audience', actor: 'user', created_at: '2026-10-06T10:00:00Z', payload: { evidence_version_id: 'v1' } },
+      { type: 'stage_marked_complete', stage_id: 'audience', to_stage_id: 'positioning', actor: 'user', created_at: '2026-10-06T10:01:00Z', payload: { evidence_version_id: 'x' } },
+      { type: 'brief_changed', stage_id: 'objective', actor: 'user', created_at: '2026-10-06T10:02:00Z', payload: { field: 'facts', affected: [{ stage_id: 'objective', reason: 'A new requirement.' }] } },
+    ];
+    await loadFixture();
+    useProjectStore.setState({
+      template: BOOK_V1 as never,
+      events: done as never,
+      stages: { objective: { artifact: { ...ARTIFACT, stage_id: 'objective', current_version_id: 'v1', version_count: 1 } as never, versions: [V1 as never] } },
+    });
+    listWorkflowEvents.mockResolvedValue(done);
+    appendVersionRow.mockResolvedValue({ ...V1, id: 'v2', version_number: 2 });
+    await useProjectStore.getState().appendStageVersion('objective', 'Objective', { content: V1.content, source_operation: 'agent_revise' });
+    expect(appendWorkflowEvent).toHaveBeenCalledWith('p1', 'u1', expect.objectContaining({ type: 'stage_version_saved' }));
+  });
+});

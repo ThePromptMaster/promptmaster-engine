@@ -45,7 +45,7 @@ import { approvalsLeftBehind, approvalsOnEarlierVersion, type ApprovalOnEarlierV
 import { applyEdits, integrityLoss, PATCH_FROM_CHARS } from '@/lib/workflow/integrity';
 import { reservedApprovalAsked } from '@/lib/workflow/left-to-go-approvals';
 import { decisionClaimFindings, pendingOn } from '@/lib/workflow/decision-claims';
-import { deliverableDocument } from '@/lib/workflow/deliverable';
+import { deliverableDocument, manuscriptNaming, reviewCurrency, versionsHolding, type DeliverableDocument, type ReviewCurrency } from '@/lib/workflow/deliverable';
 import { appliedFindingsVersion, carryUserFields, findingsInstruction, reviseWithFindings } from '@/lib/workflow/apply-findings';
 import { findInstructionConflicts, recordConflictChoice } from '@/lib/workflow/conflict-trail';
 import { approverOf, choiceLabels, gist, isUnconfirmedApproval, type InstructionConflict } from '@/lib/workflow/instruction-conflicts';
@@ -1978,21 +1978,34 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
       let noLongerApply = 0;
       if (before && effectiveRenderer(target) === 'review') {
         const reviewed = reviewedStage(ctx.template, target);
-        const reviewedHead = reviewed ? ctx.bundles[reviewed.id]?.versions.at(-1) : undefined;
         const ownHead = ctx.bundles[target.id]?.versions.at(-1);
+        // Chapters are read as they are now, by the saved version that holds them (L-478): Drafting's head was a
+        // copy from before Editing, and the findings were judged against the text Editing had replaced.
+        const chapters = reviewed?.renderer === 'long_form' ? deliverableDocument(ctx.template, ctx.bundles) : null;
+        const liveNamed = chapters ? chapters.version ? { stage: chapters.stage, version: chapters.version } : chapters.named ?? versionsHolding(ctx.template, ctx.bundles, chapters.text)[0] ?? null : null;
+        const reviewedHead = chapters
+          ? {
+              content: chapters.text,
+              version_number: liveNamed?.version.version_number ?? 0,
+              // Unsaved chapters date from the newest saved one: no saved text, no newer change to judge against.
+              created_at: liveNamed?.version.created_at ?? ctx.template.stages.filter((s) => s.renderer === 'long_form').map((s) => ctx.bundles[s.id]?.versions.at(-1)?.created_at ?? '').sort().at(-1) ?? '',
+            }
+          : reviewed ? ctx.bundles[reviewed.id]?.versions.at(-1) : undefined;
+        const readLabel = chapters && liveNamed ? liveNamed.stage.label : reviewed?.label;
         if (reviewed && reviewedHead?.content?.trim() && ownHead && reviewedHead.created_at > ownHead.created_at) {
           const rows = parseItems(content) ?? [];
           const decided = rows.filter((r) => r.status && !isSuperseded(r)).slice(0, 40);
           if (decided.length) {
             const res2 = await api
-              .findingsStillApply({ stage_label: reviewed.label, text: reviewedHead.content.slice(0, 400_000), findings: decided.map((r) => ({ id: r.id, text: carriedText(r).slice(0, 4_000) })), model: ctx.project.model || undefined }, ctx.signal)
+              .findingsStillApply({ stage_label: readLabel ?? reviewed.label, text: reviewedHead.content.slice(0, 400_000), findings: decided.map((r) => ({ id: r.id, text: carriedText(r).slice(0, 4_000) })), model: ctx.project.model || undefined }, ctx.signal)
               .catch((e: unknown) => {
                 if ((e as Error)?.name === 'AbortError') throw e;
                 return null;
               });
             const resolved = new Map((res2?.resolved ?? []).map((r) => [r.id, r.quote]));
             if (resolved.size) {
-              content = serializeItems(rows.map((r) => (resolved.has(r.id) ? { ...r, superseded_by: `No longer applies to ${reviewed.label} v${reviewedHead.version_number}: “${resolved.get(r.id)!.slice(0, 300)}”` } : r)));
+              const readAs = reviewedHead.version_number ? `${readLabel ?? reviewed.label} v${reviewedHead.version_number}` : `${reviewed.label} as it is now`;
+              content = serializeItems(rows.map((r) => (resolved.has(r.id) ? { ...r, superseded_by: `No longer applies to ${readAs}: “${resolved.get(r.id)!.slice(0, 300)}”` } : r)));
               noLongerApply = resolved.size;
             }
           }
@@ -2955,7 +2968,7 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
           : null;
         const { assessment, basis } = kept
           ? { assessment: kept, basis: kept.basis }
-          : await judgeObjective(ctx, holder ?? null, content, undefined, undefined, doc ? { version: doc.version } : undefined);
+          : await judgeObjective(ctx, holder ?? null, content, undefined, undefined, doc ? { version: doc.version } : undefined, liveNaming(ctx, doc));
         // The check ran and was recorded: the record says so (10 Oct, email 3:
         // "'Analyzed or performed' and 'Tools' show dashes").
         const judged = kept
@@ -4157,6 +4170,12 @@ function cutOffMessage(label: string, content: string): string {
  * `objective_assessed`, and return it (6–7 Oct). Used at the end of the work
  * and at the end of each round of ongoing work.
  */
+/** Which saved version live chapters are, and what each review of them checked (L-478). */
+function liveNaming(ctx: PerformContext, doc: DeliverableDocument | null): { note: string; reviews: ReviewCurrency[] } | undefined {
+  if (!doc || doc.stage.renderer !== 'long_form') return undefined;
+  return { note: manuscriptNaming(ctx.template, ctx.bundles, doc), reviews: reviewCurrency(ctx.template, ctx.bundles, doc.text) };
+}
+
 async function judgeObjective(
   ctx: PerformContext,
   holder: StageDefinition | null,
@@ -4164,7 +4183,9 @@ async function judgeObjective(
   labelOverride?: string,
   laterStage?: string,
   /** The saved version this text is, when the caller knows: for chapters, none may be. */
-  saved?: { version: { id: string; version_number: number } | null }
+  saved?: { version: { id: string; version_number: number } | null },
+  /** Which saved version live chapters are, and what each review of them checked (L-478). */
+  naming?: { note: string; reviews: readonly ReviewCurrency[] }
 ) {
   // An outreach deliverable is the emails as Go reads them, with what the earlier-contact check
   // found, never the saved JSON (27 Nov pass: the check asked the user for their Sent mail).
@@ -4184,6 +4205,10 @@ async function judgeObjective(
   // Limits on each chapter or section, counted on this text, which a stage's own checks may not reach.
   const eachPart = holder ? eachPartMeasurements(ctx.project, content).filter((m) => !stageCounts.some((c) => c.id === m.id)) : [];
   const measured = [...stageCounts, ...eachPart].filter((m) => m.satisfied).map((m) => `${m.label} — ${m.value ?? 'met'}`);
+  // Which text this is, by its saved name, and what each review checked, compared in code (L-478).
+  if (naming?.note) measured.unshift(`Which text this is — ${naming.note}`);
+  for (const r of naming?.reviews ?? []) if (r.same) measured.push(`What ${r.stage.label} checked — ${r.line}`);
+  const reviewsBehind = (naming?.reviews ?? []).filter((r) => !r.same).map((r) => `${r.line} A review of the manuscript now is of ${r.live ? `${r.live.stage.label} v${r.live.version.version_number}` : 'the chapters as they are now'}, never of an earlier copy.`);
   // The hedged length of the whole text, counted, so "not verified" isn't left to an estimate (8 Nov).
   const lengthLine = holder ? describeLengthTarget(wholeLengthTarget(ctx.project, content)) : '';
   if (lengthLine) measured.push(`Length of the whole text — ${lengthLine}`);
@@ -4206,6 +4231,7 @@ async function judgeObjective(
       // The criterion the workflow was designed against, kept from the objective (7 Oct).
       success_criterion: ctx.template.execution?.success_criterion ?? '',
       failed_checks: [
+        ...reviewsBehind,
         ...failedChecks(ctx),
         ...eachPart.filter((m) => !m.satisfied).map((m) => `${m.label} — measured ${m.detail ?? m.value ?? 'not met'}`),
         ...(check && !check.bounded && !check.failed ? check.issues : []),

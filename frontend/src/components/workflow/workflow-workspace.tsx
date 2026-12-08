@@ -219,7 +219,7 @@ import {
 import { itemLabels } from '@/lib/workflow/item-labels';
 import { decisionAsFact, delegatedWhy, queueAnswerAsFact, rowAnswerAsFact } from '@/lib/workflow/answers';
 import { cachedDecisionOffer, readDecisionOffer, useDecisionOptions } from './agent/use-decision-options';
-import { deliverableDocument } from '@/lib/workflow/deliverable';
+import { deliverableDocument, reviewCurrency } from '@/lib/workflow/deliverable';
 import type { MessageAttachment } from '@/lib/data/attachments';
 import { isFailedEvaluation, lastCompletedCheck, reconfirmationOf } from '@/lib/workflow/evaluation-failure';
 import { otherWorkFor } from '@/lib/agent/other-work';
@@ -1749,6 +1749,13 @@ export function WorkflowWorkspace({
   // What is still to do, one reading for every view of it: the panel, the finished screen, the status (L-315).
   const taskView = useMemo(() => currentTasks(recommendations.tasks, state), [recommendations.tasks, state]);
   // Written, checked, approved and still open in the world, when they differ (L-321).
+  // Which draft a review of the chapters checked, and whether the chapters are still that text (L-478).
+  const reviewChecked = useMemo(() => {
+    if (!stage || stage.renderer !== 'review') return null;
+    const doc = deliverableDocument(template, stageBundles);
+    if (!doc || doc.stage.renderer !== 'long_form') return null;
+    return reviewCurrency(template, stageBundles, doc.text).find((r) => r.stage.id === stage.id) ?? null;
+  }, [stage, template, stageBundles]);
   const stageStatus = useMemo(
     () =>
       stage
@@ -3942,6 +3949,17 @@ export function WorkflowWorkspace({
             })()}
           />
           <StageStatusLine line={stageStatus} />
+          {reviewChecked?.checked && (
+            <p data-review-checked className="mt-1 text-label text-[var(--on-surface-variant)]">
+              {(() => {
+                const checked = `${stageNameShown(reviewChecked.checked.stage.id, 'short')} v${reviewChecked.checked.version.version_number}`;
+                const live = reviewChecked.live ? `${stageNameShown(reviewChecked.live.stage.id, 'short')} v${reviewChecked.live.version.version_number}` : null;
+                return reviewChecked.same
+                  ? t('rc.same', { review: stageNameShown(stage.id, 'short'), checked, live: live && live !== checked ? ` (${live})` : '' })
+                  : t('rc.changed', { review: stageNameShown(stage.id, 'short'), checked, live: live ?? t('rc.liveUnsaved') });
+              })()}
+            </p>
+          )}
           {viewedLine && (
             <p data-viewed-version className="mt-1 mb-4 text-label text-[var(--on-surface-variant)]">{viewedLine}</p>
           )}
