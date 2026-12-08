@@ -11,7 +11,7 @@
 import { useMemo, useState } from 'react';
 
 import { useT } from '@/lib/i18n/i18n-provider';
-import type { ChangeImpact, ImpactStage } from '@/lib/workflow/change-impact';
+import { shownQuote, type ChangeImpact, type ImpactStage } from '@/lib/workflow/change-impact';
 
 export function ChangeImpactPanel({
   impact,
@@ -83,12 +83,12 @@ export function ChangeImpactPanel({
                   <span className="font-semibold">{stageName(a.stage_id)}{a.version_number ? ` v${a.version_number}` : ''}</span>
                   <span className="ms-2 text-label text-[var(--on-surface-variant)]">{a.how === 'inferred' ? t('imp.inferred') : a.how === 'quotes' ? t('imp.quotes') : ''}</span>
                   {a.quote && !a.decision ? (
-                    <span className="mt-1 block text-label text-[var(--on-surface)]" data-impact-quote>“{a.quote}”</span>
+                    <span className="mt-1 block text-label text-[var(--on-surface)]" data-impact-quote>“{shownQuote(a.quote)}”</span>
                   ) : (
                     <span className="mt-1 block text-label text-[var(--on-surface-variant)]">{a.reason}</span>
                   )}
                   {a.decision && <span className="mt-0.5 block text-label text-[var(--pm-tertiary)]" data-impact-decision>{t('imp.decisionSetAside', { choice: a.decision })}</span>}
-                  {a.wouldRead && <span className="mt-0.5 block text-label text-[var(--on-surface-variant)]" data-impact-would-read>{t('imp.wouldRead', { text: a.wouldRead })}</span>}
+                  {a.wouldRead && <span className="mt-0.5 block text-label text-[var(--on-surface-variant)]" data-impact-would-read>{t('imp.wouldRead', { text: shownQuote(a.wouldRead) })}</span>}
                   {a.approvals.map((ap) => (
                     <span key={ap.label} className="mt-0.5 block text-label text-[var(--pm-tertiary)]" data-impact-approval>{t('imp.approvalReopens', { label: ap.label, n: ap.version_number })}</span>
                   ))}

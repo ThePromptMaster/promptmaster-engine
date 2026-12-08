@@ -64,6 +64,17 @@ function ctx(b = bundles()): PerformContext {
   } as unknown as PerformContext;
 }
 
+/** Realignment with an approval only the user gives, and a written draft required: what blocks it is the user's approval. */
+function withApproval(c: PerformContext): PerformContext {
+  const template = structuredClone(SINGLE_OUTPUT_V1);
+  const realign = template.stages.find((x) => x.id === 'realign')!;
+  realign.exit_criteria = [
+    { id: 'realign.written', label: 'Realignment is written', check: 'auto', rule: { type: 'artifact_non_empty' }, blocking: true },
+    { id: 'realign.applied', label: 'I approve this realignment', check: 'manual', blocking: true },
+  ];
+  return { ...c, template, stage: template.stages.find((x) => x.id === 'summary')! } as PerformContext;
+}
+
 beforeEach(() => {
   for (const f of [generateStageArtifact, assessChange, appendWorkflowEvent]) f.mockReset();
   generateStageArtifact.mockResolvedValue({ content: 'What changed: nothing.\nThe correction applied.', finish_reason: 'stop', model: 'm' });
@@ -88,6 +99,31 @@ describe('a reopened stage is checked before it is rewritten (17 Nov)', () => {
     const event = appendWorkflowEvent.mock.calls[0][2];
     expect(event).toMatchObject({ type: 'stage_marked_complete', stage_id: 'realign', actor: 'system', agent_run_id: 'run1' });
     expect(event.payload).toMatchObject({ evidence_version_id: 'r2', checked_unchanged: true });
+  });
+
+  // L-483, Phase 7 hand pass: the Parking note, drafted and waiting only for the user's approval, was rewritten after
+  // an earlier stage's repair just to add "Approval pending.", and its approval asked again of the new version.
+  it('a draft waiting only for the user\'s approval that relied on nothing is kept, still waiting on the same version', async () => {
+    assessChange.mockResolvedValue({ kind: 'fact', affected: [], calculations_hold: true });
+    const c = withApproval(ctx());
+    (c.state.stages as Record<string, unknown>).realign = { status: 'stale', stale: { reason: 'Output was changed (now v4) after this stage used it.', since: SINCE, was: 'in_progress' } };
+    c.context = { ...c.context, manualChecks: {} };
+    const out = await performStep(c);
+    expect(generateStageArtifact).not.toHaveBeenCalled();
+    expect(out.changes).toMatchObject({ checked_unchanged: true, event_types: ['stage_advanced'] });
+    expect(out.output).toContain('so v2 was kept as it is. It still waits for your approval.');
+    const event = appendWorkflowEvent.mock.calls[0][2];
+    expect(event).toMatchObject({ type: 'stage_advanced', stage_id: 'realign' });
+    expect(event.payload).toMatchObject({ left_version_id: 'r2', awaiting_approval: true, checked_unchanged: true });
+  });
+
+  it('a draft still being written is rewritten, never kept', async () => {
+    assessChange.mockResolvedValue({ kind: 'fact', affected: [], calculations_hold: true });
+    const c = withApproval(ctx());
+    (c.state.stages as Record<string, unknown>).realign = { status: 'stale', stale: { reason: 'Output was changed (now v4) after this stage used it.', since: SINCE, was: 'in_progress' } };
+    c.context = { ...c.context, manualChecks: {}, artifactNonEmpty: {} };
+    await performStep(c);
+    expect(generateStageArtifact).toHaveBeenCalled();
   });
 
   it('relied on it: rewritten as before', async () => {

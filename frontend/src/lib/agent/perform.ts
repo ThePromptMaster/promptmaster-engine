@@ -1762,7 +1762,10 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
       // Nor for a stage a change to the brief or facts named since its current version (L-360): it is
       // rewritten for that reason, whatever the earlier stages that also changed did to it.
       const namedByChange = ctx.loadEvents ? reopenedByBriefChange(await ctx.loadEvents(), target.id, ctx.bundles[target.id]?.versions.at(-1)?.created_at) : false;
-      if (st?.status === 'stale' && st.stale?.since && isDone(st.stale.was) && !measuredRepair && !carriedRepair && !userNote && !statesReplaced && !namedByChange) {
+      // A draft waiting only for the user's approval is checked the same way (Phase 7 hand pass, L-483): the Parking
+      // note, which a fact change left alone, was rewritten after an earlier stage's repair only to add "Approval
+      // pending.", and its approval was asked again of a new version.
+      if (st?.status === 'stale' && st.stale?.since && (isDone(st.stale.was) || st.stale.was === 'in_progress') && !measuredRepair && !carriedRepair && !userNote && !statesReplaced && !namedByChange) {
         const kept = await keptAfterCheck(ctx, key, target, why);
         if (kept) return kept;
       }
@@ -3765,7 +3768,11 @@ async function keptAfterCheck(ctx: PerformContext, key: string, target: StageDef
   // What this stage was built on: the earlier stages as they stood when its current version was written.
   const changes = upstreamChanges(ctx.template, ctx.bundles, target.id, head.created_at);
   if (!changes?.length) return null;
-  if (!evaluateStage(ctx.template, target.id, ctx.context).canAdvance) return null;
+  // Finished, or finished but for the user's approval (L-483): anything else is still being written, and is rewritten.
+  const evaluation = evaluateStage(ctx.template, target.id, ctx.context);
+  const goCommitsRoutine = ctx.project.routine_decisions === 'handle' && Boolean(ctx.commitCriterion);
+  const onlyApprovalLeft = !evaluation.canAdvance && evaluation.unmet.filter((c) => c.blocking).every((c) => c.manual && (target.exit_criteria.find((x) => x.id === c.id)?.authority !== 'delegable' || !goCommitsRoutine));
+  if (!evaluation.canAdvance && !onlyApprovalLeft) return null;
   // A check whose findings quote what the change took out is checked again (1 Dec second pass, Pine Bell).
   const rows = rendererHoldsItems(target.renderer) ? parseItems(head.content) ?? [] : [];
   if (rows.length && findingsQuoteChange(rows.map((r) => `${r.finding ?? ''} ${r.suggested_change ?? ''}`), changes)) return null;
@@ -3805,6 +3812,24 @@ async function keptAfterCheck(ctx: PerformContext, key: string, target: StageDef
   if (affected) return null;
   const actor = stageMoveActor(ctx.run.policy, ctx.approvedByUser);
   const what = changes.map((c) => `${c.label} (v${c.before.number} to v${c.after.number})`).join(' and ');
+  if (onlyApprovalLeft) {
+    // Kept as it is, still waiting for the user's approval of the same version: no new version, nothing re-asked.
+    await appendWorkflowEvent(ctx.project.id, ctx.project.user_id, {
+      type: 'stage_advanced',
+      stage_id: target.id,
+      actor,
+      agent_run_id: actor === 'system' ? ctx.run.id : null,
+      reason: `Checked after a change: ${what} changed, and nothing in ${target.label} relied on what changed. Your approval is asked on v${head.version_number}, as before.`,
+      payload: { left_version_id: head.id, repaired_after: why, awaiting_approval: true, checked_unchanged: true },
+    });
+    await ctx.afterStageEvent();
+    return done(key, {
+      status: 'succeeded',
+      toolsUsed: ['model'],
+      changes: { checked_unchanged: true, stage_closed: true, event_types: ['stage_advanced'] },
+      output: `Checked ${target.label} against the change to ${what} before rewriting it: nothing in it relied on what changed, so v${head.version_number} was kept as it is. It still waits for your approval.`,
+    });
+  }
   await appendWorkflowEvent(ctx.project.id, ctx.project.user_id, {
     type: 'stage_marked_complete',
     stage_id: target.id,

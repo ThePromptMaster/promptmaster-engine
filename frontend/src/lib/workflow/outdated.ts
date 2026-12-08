@@ -62,8 +62,16 @@ export function outdatedRecord(input: {
   const waiting = status === 'stale';
   if (!waiting && !isDone(status)) return null;
   const text = head.content;
+  // A fact that replaced one this record never stated changed nothing in it (Phase 7 hand pass, L-483): the
+  // Parking note, waiting only because an earlier stage was saved again, read "Outdated" for the new opening
+  // time, which it never gave.
+  const all = input.facts ?? [];
+  const replacedUnstated = (f: ProjectFact) => {
+    const old = f.supersedes ? all.find((x) => x.id === f.supersedes) : undefined;
+    return Boolean(old) && !carries(text, old!.statement);
+  };
   const later = currentFacts(input.facts ?? undefined)
-    .filter((f) => f.created_at > head.created_at! && !carries(text, f.statement) && (waiting || extendsSeries(text, f.statement)))
+    .filter((f) => f.created_at > head.created_at! && !carries(text, f.statement) && (extendsSeries(text, f.statement) || (waiting && !replacedUnstated(f))))
     .sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
   if (!later.length) return null;
   const newest = later[0];

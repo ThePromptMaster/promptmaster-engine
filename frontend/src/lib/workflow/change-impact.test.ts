@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { stagesUsingFacts } from './fact-dependencies';
-import { changeImpact, leftAsTheyAre, quotedSentence, withLeftAsIs, wouldRead, type ImpactEntry } from './change-impact';
+import { shownQuote, changeImpact, leftAsTheyAre, quotedSentence, withLeftAsIs, wouldRead, type ImpactEntry } from './change-impact';
 import { latestUpdate } from './latest-update';
 import type { WorkflowEvent, WorkflowState, WorkflowTemplate } from './types';
 import type { StageArtifactBundle } from './digest';
@@ -73,6 +73,12 @@ describe('what the change affects, before anything applies', () => {
     expect(impact.usable).toEqual([{ stage_id: 'stock_checklist', label: 'Stock checklist', version_number: 1 }]);
   });
 
+  it('a drafted record still awaiting its approval, which does not state it, is listed as usable too (Phase 7 hand pass)', () => {
+    const awaiting = { stages: { ...state.stages, stock_checklist: { status: 'in_progress' } } } as unknown as WorkflowState;
+    const impact = changeImpact({ template, state: awaiting, bundles, project, shared: {}, entries: offered(), was: [OLD], now: [NEW] });
+    expect(impact.usable).toEqual([{ stage_id: 'stock_checklist', label: 'Stock checklist', version_number: 1 }]);
+  });
+
   it('a stage that changed after the panel was built says so', () => {
     const entries = offered();
     const moved = asBundles({ ...raw, staff_briefing: { versions: [...raw.staff_briefing.versions, v('sb3', 3, 'Rewritten by hand.')] } });
@@ -128,5 +134,12 @@ describe('what the user left as it is', () => {
   it('Latest update names it as left by the user, not as redone', () => {
     const update = latestUpdate({ events: events(), state, summary: null, steps: [], tasks: [], onHold: 0 });
     expect(update?.records).toContainEqual({ stageId: 'staff_briefing', state: 'left_as_is', version: 2 });
+  });
+});
+
+describe('a quote reads as the document does (L-483 hand pass)', () => {
+  it('drops the markdown marks and keeps the sentence\'s own full stop', () => {
+    expect(shownQuote('The Willow Room reopens this Saturday and opens at **9:00 a.m.** Nothing is sent.')).toBe('The Willow Room reopens this Saturday and opens at 9:00 a.m. Nothing is sent.');
+    expect(shownQuote('## Opening\n  at 9:00 a.m.')).toBe('Opening at 9:00 a.m.');
   });
 });

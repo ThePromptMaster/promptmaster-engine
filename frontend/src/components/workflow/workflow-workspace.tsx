@@ -161,7 +161,7 @@ import { holdPendingChange, pendingChanges, settlePendingChange, type PendingCha
 import { keptConflictsOf } from '@/lib/workflow/routine-conflicts';
 import { FactsNextStep } from './facts-next-step';
 import { ChangeImpactPanel } from './change-impact-panel';
-import { changeImpact, leftAsTheyAre, withLeftAsIs, type ImpactStage } from '@/lib/workflow/change-impact';
+import { changeImpact, leftAsTheyAre, shownQuote, withLeftAsIs, type ImpactStage } from '@/lib/workflow/change-impact';
 import type { SetAsideDecision } from '@/lib/workflow/approvals';
 import { FactReconcileNotice } from './fact-change-list';
 import { factChangesFromRevision, withMeaningChanges, type FactChange } from '@/lib/workflow/fact-reconcile';
@@ -4089,7 +4089,7 @@ export function WorkflowWorkspace({
             return (
               <p data-left-as-is className="mt-1 mb-3 text-label text-[var(--on-surface-variant)]">
                 <span aria-hidden className="material-symbols-outlined me-1 align-[-3px] text-[16px]">front_hand</span>
-                {left.quote ? t('imp.leftAsIs', { date, quote: left.quote }) : t('imp.leftAsIsNoQuote', { date })}
+                {left.quote ? t('imp.leftAsIs', { date, quote: shownQuote(left.quote) }) : t('imp.leftAsIsNoQuote', { date })}
               </p>
             );
           })()}
