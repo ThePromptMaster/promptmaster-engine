@@ -85,7 +85,8 @@ export function ReviewPage({ token }: { token: string }) {
 
   return (
     <main data-review-page className="mx-auto w-full max-w-[720px] px-4 py-8 sm:px-6 sm:py-12">
-      <p className="text-label uppercase tracking-wide text-[var(--on-surface-variant)]">{heading}</p>
+      {/* An invited link tells another account nothing of the project, not even its title (8 Dec, L-484). */}
+      {review.project_title && <p className="text-label uppercase tracking-wide text-[var(--on-surface-variant)]">{heading}</p>}
       {review.revoked ? (
         <p data-review-withdrawn className="mt-4 text-title text-[var(--on-surface)]">{t('rvp.withdrawn')}</p>
       ) : review.restricted ? (
@@ -114,7 +115,7 @@ export function ReviewPage({ token }: { token: string }) {
           <article data-review-content className="mt-6 rounded-xl bg-[var(--surface-container-lowest)] px-5 py-4 shadow-sm">
             <MarkdownOutput content={review.content ?? ''} />
           </article>
-          <p className="mt-2 text-label text-[var(--on-surface-variant)]">{t('rvp.onlyThis')}</p>
+          <p className="mt-2 text-label text-[var(--on-surface-variant)]">{review.message ? t('rvp.onlyThis') : t('rvp.onlyThisNoNote')}</p>
 
           {review.response ? (
             <p data-review-answered className="mt-6 text-title text-[var(--on-surface)]">

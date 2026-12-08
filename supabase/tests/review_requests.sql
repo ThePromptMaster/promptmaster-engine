@@ -22,6 +22,7 @@ declare
   failed   boolean;
   n        int;
   p        record;
+  claims   jsonb;
 begin
   insert into auth.users (id, email) values (owner_id, 'rv-owner-' || owner_id || '@promptmaster.test');
   insert into auth.users (id, email) values (guest_id, null);
@@ -142,6 +143,31 @@ begin
   exception when check_violation or foreign_key_violation then failed := true;
   end;
   if not failed then raise exception 'a version was sent from someone else''s project'; end if;
+
+  -- 9. A link open only to the invited account (8 Dec, L-484): anyone else learns nothing of the project, not even its
+  --    title, the stage, the approval asked, the reviewer's name or an answer; the invited account sees all of it.
+  perform set_config('request.jwt.claims', json_build_object('sub', owner_id, 'role', 'authenticated')::text, true);
+  insert into public.review_requests (project_id, user_id, stage_id, version_id, ask, kind, open_to, reviewer_name, reviewer_email, snapshot, token)
+    values (proj, owner_id, 'committee', v3, 'view', 'share', 'invited', 'Sam Rowe', 'sam-' || sam_id || '@promptmaster.test',
+            '{"project_title":"Northline","stage_label":"Committee Recommendation"}', repeat('i', 43));
+  foreach claims in array array[
+    json_build_object('sub', owner_id, 'role', 'authenticated', 'email', 'rv-owner-' || owner_id || '@promptmaster.test')::jsonb,
+    '{}'::jsonb
+  ] loop
+    perform set_config('request.jwt.claims', claims::text, true);
+    opened := public.review_open(repeat('i', 43));
+    if not (opened ->> 'restricted')::boolean or opened ->> 'content' is not null or opened ->> 'project_title' is not null
+       or opened ->> 'stage_label' is not null or opened ->> 'approval' is not null or opened ->> 'reviewer_name' is not null
+       or opened ->> 'saved_at' is not null then
+      raise exception 'an invited link should tell another account nothing of the project, got %', opened;
+    end if;
+    if opened ->> 'invited_email' not like 's***@%' then raise exception 'the invited address should be masked, got %', opened ->> 'invited_email'; end if;
+  end loop;
+  perform set_config('request.jwt.claims', json_build_object('sub', sam_id, 'role', 'authenticated', 'email', 'sam-' || sam_id || '@promptmaster.test')::text, true);
+  opened := public.review_open(repeat('i', 43));
+  if (opened ->> 'restricted')::boolean or opened ->> 'content' is null or opened ->> 'project_title' <> 'Northline' or opened ->> 'reviewer_name' <> 'Sam Rowe' then
+    raise exception 'the invited account should see the version and the project, got %', opened;
+  end if;
 end $$;
 
 rollback;

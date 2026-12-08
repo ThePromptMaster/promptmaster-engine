@@ -121,7 +121,7 @@ export interface OpenedReview {
   /** Open only to the invited account, and this is not it: no text is shown. */
   restricted?: boolean;
   message: string;
-  reviewer_name: string;
+  reviewer_name: string | null;
   invited_email: string | null;
   sent_at: string;
   revoked: boolean;

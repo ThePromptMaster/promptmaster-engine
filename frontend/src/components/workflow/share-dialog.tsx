@@ -82,6 +82,9 @@ export function ShareDialog(props: Props) {
   const [mailbox, setMailbox] = useState<string | null | undefined>(undefined);
   const [confirming, setConfirming] = useState(false);
   const [done, setDone] = useState<string | null>(null);
+  // A copied or opened draft sends nothing, so the actions stay: the person may still send it (8 Dec, production pass).
+  const [drafted, setDrafted] = useState<string | null>(null);
+  const [draftedFor, setDraftedFor] = useState<Set<string>>(() => new Set());
   const [threadUrl, setThreadUrl] = useState<string | null>(null);
 
   useEffect(() => {
@@ -157,15 +160,22 @@ export function ShareDialog(props: Props) {
   const who = () => draft?.to.trim() || name.trim() || t('sh.someone');
   const linkInBody = Boolean(link && draft?.body.includes(link.url));
 
+  /** Recorded once per recipient and way, however often it is pressed. */
+  const recordDrafted = async (how: string) => {
+    const key = `${who().toLowerCase()}|${how}`;
+    if (draftedFor.has(key)) return;
+    setDraftedFor((prev) => new Set(prev).add(key));
+    await record({ to: who(), status: 'drafted', how, ...(linkInBody ? { link: link!.url } : {}) });
+  };
   const copy = async () => {
     if (!draft) return;
     await navigator.clipboard.writeText(`${draft.subject}\n\n${draft.body}`);
-    await record({ to: who(), status: 'drafted', how: t('sh.howCopied'), ...(linkInBody ? { link: link!.url } : {}) });
-    setDone(t('sh.copied', { to: who() }));
+    await recordDrafted(t('sh.howCopied'));
+    setDrafted(t('sh.copied', { to: who() }));
   };
   const opened = async () => {
-    await record({ to: who(), status: 'drafted', how: t('sh.howEmailApp'), ...(linkInBody ? { link: link!.url } : {}) });
-    setDone(t('sh.opened', { to: who() }));
+    await recordDrafted(t('sh.howEmailApp'));
+    setDrafted(t('sh.opened', { to: who() }));
   };
   const download = async () => {
     const blob = await manuscriptToDocx(version.content, label);
@@ -342,38 +352,45 @@ export function ShareDialog(props: Props) {
                   <a href={threadUrl} target="_blank" rel="noreferrer" className="ms-2 font-semibold text-[var(--pm-primary)]">{t('sh.openThread')}</a>
                 )}
               </p>
-            ) : confirming && mailbox ? (
-              <div data-share-confirm className="rounded-xl bg-[var(--surface-container-low)] px-4 py-3 text-label text-[var(--on-surface)]">
-                <p className="font-semibold">{t('sh.confirm', { to: oneAddress(draft.to) ?? draft.to, address: mailbox })}</p>
-                {internal && <p className="mt-1 text-[var(--pm-tertiary)]">{t('sh.internal')}</p>}
-                <div className="mt-2 flex gap-2">
-                  <button type="button" data-share-send-confirm onClick={() => void send()} disabled={busy} className={solid}>
-                    {busy ? t('sh.sending') : t('sh.confirmSend')}
-                  </button>
-                  <button type="button" onClick={() => setConfirming(false)} disabled={busy} className={quiet}>{t('sh.back')}</button>
-                </div>
-              </div>
             ) : (
-              <div className="flex flex-wrap items-center gap-2">
-                <button type="button" data-share-copy onClick={() => void copy()} className={solid}>{t('sh.copy')}</button>
-                <a href={mailtoHref(draft.to, draft.subject, draft.body)} data-share-mailto onClick={() => void opened()} className={quiet}>
-                  {t('sh.openEmail')}
-                </a>
-                <button type="button" onClick={() => void download()} className={quiet}>{t('sh.download', { n: version.version_number })}</button>
-                {mailbox ? (
-                  <button
-                    type="button"
-                    data-share-send
-                    onClick={() => (oneAddress(draft.to) ? setConfirming(true) : setError(t('sh.needOneEmail')))}
-                    className={quiet}
-                  >
-                    {t('sh.sendFrom', { address: mailbox })}
-                  </button>
-                ) : mailbox === null && canSend ? (
-                  <span className="text-label text-[var(--on-surface-variant)]">{t('sh.noMailbox')}</span>
-                ) : null}
-                <button type="button" onClick={() => setDraft(null)} className={quiet}>{t('sh.back')}</button>
-              </div>
+              <>
+                {drafted && (
+                  <p data-share-drafted role="status" className="text-label text-[var(--on-surface)]">{drafted}</p>
+                )}
+                {confirming && mailbox ? (
+                  <div data-share-confirm className="rounded-xl bg-[var(--surface-container-low)] px-4 py-3 text-label text-[var(--on-surface)]">
+                    <p className="font-semibold">{t('sh.confirm', { to: oneAddress(draft.to) ?? draft.to, address: mailbox })}</p>
+                    {internal && <p className="mt-1 text-[var(--pm-tertiary)]">{t('sh.internal')}</p>}
+                    <div className="mt-2 flex gap-2">
+                      <button type="button" data-share-send-confirm onClick={() => void send()} disabled={busy} className={solid}>
+                        {busy ? t('sh.sending') : t('sh.confirmSend')}
+                      </button>
+                      <button type="button" onClick={() => setConfirming(false)} disabled={busy} className={quiet}>{t('sh.back')}</button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button type="button" data-share-copy onClick={() => void copy()} className={solid}>{t('sh.copy')}</button>
+                    <a href={mailtoHref(draft.to, draft.subject, draft.body)} data-share-mailto onClick={() => void opened()} className={quiet}>
+                      {t('sh.openEmail')}
+                    </a>
+                    <button type="button" onClick={() => void download()} className={quiet}>{t('sh.download', { n: version.version_number })}</button>
+                    {mailbox ? (
+                      <button
+                        type="button"
+                        data-share-send
+                        onClick={() => (oneAddress(draft.to) ? setConfirming(true) : setError(t('sh.needOneEmail')))}
+                        className={quiet}
+                      >
+                        {t('sh.sendFrom', { address: mailbox })}
+                      </button>
+                    ) : mailbox === null && canSend ? (
+                      <span className="text-label text-[var(--on-surface-variant)]">{t('sh.noMailbox')}</span>
+                    ) : null}
+                    <button type="button" onClick={() => { setDraft(null); setDrafted(null); }} className={quiet}>{t('sh.back')}</button>
+                  </div>
+                )}
+              </>
             )}
           </div>
         )}
