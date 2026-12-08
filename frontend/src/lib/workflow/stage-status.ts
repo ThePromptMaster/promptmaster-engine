@@ -10,6 +10,7 @@
 
 import type { ProjectTask } from '@/lib/supabase/tasks';
 import type { StageDefinition, WorkflowEvent } from './types';
+import { approvedThrough } from './approval-covers';
 
 export interface StageStatusSummary {
   written: number;
@@ -37,6 +38,11 @@ export interface StageStatusSummary {
    * what its check found.
    */
   approvedNote?: 'unchecked' | 'over_check';
+  /**
+   * Approved through a later stage's approval that names this record (L-480, the client's Willow Room: Draft
+   * notice v3 said "not approved" after Human approval v3 approved it): its version and the approving version.
+   */
+  approvedThrough?: { version: number; through: string };
 }
 
 export function stageStatusSummary(input: {
@@ -55,6 +61,8 @@ export function stageStatusSummary(input: {
   declined?: readonly { criterionId: string; versionNumber: number; by: string }[];
   /** The user's approvals without a passing check of their version, by criterion (`approvalCheckNotes`), L-461. */
   checkNotes?: Readonly<Record<string, 'unchecked' | 'over_check'>>;
+  /** The workflow's stages, to name an approval given through a later stage (L-480). */
+  stages?: readonly Pick<StageDefinition, 'id' | 'label' | 'short_label'>[];
 }): StageStatusSummary | null {
   const head = input.versions.at(-1);
   if (!head) return null;
@@ -88,6 +96,9 @@ export function stageStatusSummary(input: {
     const before = numberOf(input.manualCheckVersions?.[no.criterionId]);
     if (typeof before === 'number' && before !== no.versionNumber) line.approvedBefore = before;
   }
-  const differs = (checked !== null && checked !== line.written) || (approved !== null && approved !== line.written) || open.length > 0 || Boolean(no) || (goApproved !== null && goApproved !== checked) || Boolean(line.approvedNote);
+  // The newest standing approval elsewhere that names a version of this stage (L-480).
+  const through = approvedThrough(input.events, input.stages ?? [], input.stage.id, input.manualChecks);
+  if (through) line.approvedThrough = { version: through.version, through: through.through };
+  const differs = (checked !== null && checked !== line.written) || (approved !== null && approved !== line.written) || open.length > 0 || Boolean(no) || (goApproved !== null && goApproved !== checked) || Boolean(line.approvedNote) || Boolean(line.approvedThrough);
   return differs ? line : null;
 }

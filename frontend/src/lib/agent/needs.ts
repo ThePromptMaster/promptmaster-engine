@@ -88,6 +88,8 @@ type Need =
       questions?: string[];
       /** Answers the user can click (13 Oct); the text box stays for anything else. */
       choices?: string[];
+      /** The control Go named beside the question (L-480): the approval an answer gives, when it is one. */
+      control?: string;
       /** A pause on a question already answered: "do whatever is best" would only bring it back. */
       repeat?: boolean;
       /**
@@ -1243,6 +1245,9 @@ export function needsUser(input: {
       const e = input.earlierChoice;
       return { kind: 'tick_criterion', stageId: e.stageId, criterionId: e.criterionId, label: e.label, authority: 'reserved' };
     }
+    // A version that quotes a cited version in other values is repaired before its approval is asked (L-480, the
+    // client's Willow Room: the final approval was asked of a handoff quoting 9:00 a.m. as Draft notice v3).
+    if (facts.evaluationFindings?.quoteDiffers && (allowed.includes('apply_findings') || allowed.includes('revise_stage'))) return null;
     // A plan the check found blocked is not approved as it stands (L-413, a client's Willow Room: "approve
     // this seating plan as it stands" of a plan that seats 18 of 24). The decision is a constraint.
     if (facts.evaluationFindings?.blocked) {

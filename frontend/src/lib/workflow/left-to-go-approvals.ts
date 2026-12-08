@@ -280,6 +280,15 @@ export function reservedApprovalAsked(
      * Never for deciding what Go itself may answer.
      */
     anyAuthority?: boolean;
+    /**
+     * Whether a stage has a version written (L-480): an approval on a stage with nothing written is never the
+     * one asked for. The client's Willow Room (6 Dec): "Do you approve Draft notice v3 … for the final handoff?"
+     * asked on Human approval named "final handoff", and the answer was read as approving Final handoff, which
+     * had no version, so the press was refused ("Open Final handoff v0").
+     */
+    written?: (stageId: string) => boolean;
+    /** The approval control Go named beside its question (`params.control`): that approval, when it is one. */
+    control?: string;
   }
 ): { stage: StageDefinition; criterion: ExitCriterion } | null {
   // A question that quotes a reserved approval's own words asks for it, however it is put (1 Dec second
@@ -288,12 +297,18 @@ export function reservedApprovalAsked(
   // asking for no approval, and the typed "I accept the verdicts as they stand" was kept as a note).
   const quoted = quotedApproval(template, question, here?.anyAuthority);
   if (quoted) return quoted;
+  // The control Go named is the approval it asks for (L-480).
+  const control = here?.control ? quotedApproval(template, here.control, here.anyAuthority) ?? labelled(template, here.control, here.anyAuthority) : null;
+  if (control) return control;
   if (!ASKS_APPROVAL.test(question)) return null;
   const asked = stems(question);
   const lower = question.toLowerCase();
   let best: { stage: StageDefinition; criterion: ExitCriterion; score: number } | null = null;
   for (const stage of template.stages) {
-    const named = [stage.label, stage.short_label].some((l) => typeof l === 'string' && l.trim().length > 2 && lower.includes(l.toLowerCase()));
+    // A stage with nothing written has no version to approve.
+    if (here?.written && !here.written(stage.id)) continue;
+    // Named as what is approved, not only as where it goes ("… for the final handoff", L-480).
+    const named = [stage.label, stage.short_label].some((l) => typeof l === 'string' && l.trim().length > 2 && namedAsObject(lower, l.toLowerCase()));
     for (const c of stage.exit_criteria) {
       // Reading the user's answer, a routine approval is theirs too (7 Dec hand pass, a client's Alder copy: "Do you
       // approve the Draft release packet as it stands …?" matched Final's reserved approval, already given, and the
@@ -301,7 +316,9 @@ export function reservedApprovalAsked(
       if (c.check !== 'manual' || (c.authority === 'delegable' && !here?.anyAuthority)) continue;
       const shared = [...stems(c.label)].filter((w) => asked.has(w)).length;
       // An approval still to be given outranks one already given, when the answer is the user's.
-      const score = shared + (named ? 3 : 0) + (here?.anyAuthority && here.open?.(c.id) ? 1 : 0);
+      // The stage the question was asked on counts for its own approval (L-480): a later stage the question only
+      // names as the destination ("for the final handoff") does not outweigh it.
+      const score = shared + (named ? 3 : 0) + (here?.anyAuthority && here.open?.(c.id) ? 1 : 0) + (shared >= 2 && stage.id === here?.stageId ? 1 : 0);
       if (score >= 2 && (!best || score > best.score)) best = { stage, criterion: c, score };
     }
   }
@@ -324,6 +341,45 @@ function quotedApproval(template: Pick<WorkflowTemplate, 'stages'>, question: st
     }
   }
   return null;
+}
+
+/** The stage's name appears in the question other than only as a destination ("for the final handoff"). */
+function namedAsObject(question: string, name: string): boolean {
+  let at = question.indexOf(name);
+  while (at >= 0) {
+    if (!/\b(?:for|to|into|before|in)\s+(?:the\s+)?$/.test(question.slice(Math.max(0, at - 16), at))) return true;
+    at = question.indexOf(name, at + name.length);
+  }
+  return false;
+}
+
+/** The approval whose label is exactly these words. */
+function labelled(template: Pick<WorkflowTemplate, 'stages'>, words: string, anyAuthority = false): { stage: StageDefinition; criterion: ExitCriterion } | null {
+  const w = plain(words);
+  for (const stage of template.stages) {
+    for (const c of stage.exit_criteria ?? []) {
+      if (c.check === 'manual' && (c.authority !== 'delegable' || anyAuthority) && plain(c.label) === w) return { stage, criterion: c };
+    }
+  }
+  return null;
+}
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * The version of `stage` a text names (L-480): "Human approval v3", or a bare "v3" when the text names no other
+ * stage. "Draft notice v3" is Draft notice's version, never the approving stage's: the client's Willow Room asked
+ * "Do you approve Draft notice v3 … for the final handoff?", and a bare number there is not Human approval's.
+ */
+export function namedVersionOf(text: string, stage: Pick<StageDefinition, 'id' | 'label' | 'short_label'>, stages: readonly Pick<StageDefinition, 'id' | 'label' | 'short_label'>[]): number | null {
+  const names = (s: Pick<StageDefinition, 'label' | 'short_label'>) => [s.label, s.short_label].filter((n): n is string => typeof n === 'string' && n.trim().length > 2);
+  for (const name of names(stage)) {
+    const m = text.match(new RegExp(`${escapeRe(name)}\\s*(?:[—–-]\\s*)?,?\\s*(?:v|version\\s+)(\\d{1,3})\\b`, 'i'));
+    if (m) return Number(m[1]);
+  }
+  const lower = text.toLowerCase();
+  if (stages.some((s) => s.id !== stage.id && names(s).some((n) => lower.includes(n.toLowerCase())))) return null;
+  return namedVersion(text);
 }
 
 /** The version a question or an answer names ("v6", "version 6"), or null. */

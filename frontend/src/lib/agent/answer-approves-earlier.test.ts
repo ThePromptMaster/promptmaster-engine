@@ -60,7 +60,8 @@ describe('an approval on an earlier, reopened stage is offered and read as that 
   it('the pressed or typed "I approve this draft …" is read as Draft\'s approval, not as a note', () => {
     expect(approvalInAnswer({
       template: ALDER, stageId: 'final_release_packet', question: QUESTION, answer: CHOICES[0], choices: CHOICES,
-      open: (id) => !CHECKS[id], versions: () => [],
+      // Every stage is written, as in the project (a stage with nothing written has no approval to give, L-480).
+      open: (id) => !CHECKS[id], versions: () => [{ id: 'v1', version_number: 1 }],
     })).toEqual({ criterionId: 'draft_release_packet.approved', stageId: 'draft_release_packet', gives: 'approval' });
   });
 

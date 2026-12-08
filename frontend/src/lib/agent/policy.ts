@@ -348,10 +348,16 @@ export function withoutEndlessPolish(
    * so this cannot loop (28 Nov, production pass: after a change, Final pack's repair was put to the user for
    * approval unchecked, because earlier checks of earlier versions had used up the cap; L-320).
    */
-  headUnchecked = false
+  headUnchecked = false,
+  /**
+   * The head quotes a cited version in other values (L-480): one repair past the cap, since the repair copies the
+   * cited words in code and cannot loop.
+   */
+  quoteDiffers = false
 ): string[] {
   if (!polishCapped(polishedHere, canAdvance, setup)) return [...allowed];
-  return allowed.filter((k) => !(POLISH_MOVES as readonly string[]).includes(k) || (unsavedReasoning && k === 'revise_stage') || (headUnchecked && k === 'evaluate_stage'));
+  const oneMore = quoteDiffers && !polishCapped(polishedHere - 1, false, setup);
+  return allowed.filter((k) => !(POLISH_MOVES as readonly string[]).includes(k) || (unsavedReasoning && k === 'revise_stage') || (headUnchecked && k === 'evaluate_stage') || (oneMore && (k === 'apply_findings' || k === 'revise_stage')));
 }
 
 /** Which tools a run can actually call. */

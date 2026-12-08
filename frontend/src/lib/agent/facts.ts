@@ -12,6 +12,7 @@
  * claim against it.
  */
 
+import { QUOTE_DIFFERS } from '@/lib/workflow/cited-quotes';
 import { sectionsSinceApproval, type ApprovalSections } from './approved-sections';
 import { outreachFacts, type OutreachFacts } from '@/lib/outreach/go-work';
 import { PREPARED_OPERATION } from '@/lib/projects/examples/cards';
@@ -113,6 +114,11 @@ export interface EvaluationFacts {
    * where the label fields come from).
    */
   substantive?: number;
+  /**
+   * The head quotes a cited version in other values (L-480, the client's Willow Room: Final handoff quoted 9:00 a.m.
+   * as Draft notice v3, which says 11:45 a.m.): the finding, in words. Go repairs it before asking for an approval.
+   */
+  quoteDiffers?: string;
   /**
    * The check of the head says the work rightly finds no version can meet the requirements as they stand
    * (L-413, a client's Willow Room: 18 seats for 24 attendees), in the check's words. There is no plan to
@@ -401,6 +407,10 @@ export async function readStageFacts(input: {
           : {}),
       ...(aboutHead && (latestEvaluation.completeness_status ?? '').toLowerCase() === 'blocked' ? { blocked: (latestEvaluation.completeness_reason ?? '').trim() || 'no version can meet the requirements as they stand' } : {}),
       ...(substantive ? { substantive } : {}),
+      ...((() => {
+        const q = aboutHead ? (latestEvaluation.findings ?? []).find((f) => f.category === QUOTE_DIFFERS) : undefined;
+        return q ? { quoteDiffers: q.summary.slice(0, 400) } : {};
+      })()),
       ...(latestEvaluation.created_at ? { at: latestEvaluation.created_at } : {}),
       ...(off ? { offObjective: { finding: (first?.summary || latestEvaluation.alignment_explanation || '').slice(0, 400) } } : {}),
       ...(first?.summary ? { first: first.summary.slice(0, 400) } : {}),

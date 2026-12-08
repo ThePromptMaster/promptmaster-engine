@@ -68,12 +68,23 @@ function earlierVersion(a: { version?: number; current?: number }): string {
     : '';
 }
 
+/**
+ * The earlier record an approval approves, with its words (L-480, the client's Willow Room: the claim check was told
+ * "Human approval v3: approved by the user" and never that it approved Draft notice v3's "The Willow Room opens at
+ * 11:45 a.m.", so a finding built on an older 9:00 a.m. fact was applied over the approved sentence).
+ */
+function approvesAlso(a: { covers?: string[]; covers_text?: string[]; given_at?: string }): string {
+  if (!a.covers?.length) return '';
+  const what = a.covers.map((c, i) => (a.covers_text?.[i] ? `${c}, which says: "${a.covers_text[i]}"` : c)).join('; ');
+  return ` — it approves ${what}${a.given_at ? ` (given ${a.given_at.slice(0, 16).replace('T', ' ')} UTC; it outranks any earlier fact or answer about that record)` : ''}`;
+}
+
 export function suppliedMaterial(project: SuppliedProject): string {
   // A folder's rules and documents are the user's too (Sean, 23 Nov).
   const facts = factsForRequest(project.facts, project.inherited).map((f) => `- ${f.statement}`);
   const approvals = (project.approvals ?? [])
     .filter((a) => !a.by_policy)
-    .map((a) => `- ${a.stage}${a.version ? ` v${a.version}` : ''}: approved by the user ("${a.approval}")${a.choice ? `, choosing: ${a.choice}` : ''}${earlierVersion(a)}`);
+    .map((a) => `- ${a.stage}${a.version ? ` v${a.version}` : ''}: approved by the user ("${a.approval}")${a.choice ? `, choosing: ${a.choice}` : ''}${earlierVersion(a)}${approvesAlso(a)}`);
   const brief = (
     [
       ['Objective', project.objective],
