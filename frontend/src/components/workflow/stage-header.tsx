@@ -66,7 +66,7 @@ export function StageHeader({ stage, status, skippedReason, position, onPickMode
   const thinkingLine = !thinking
     ? null
     : thinking.source === 'custom'
-      ? t('think.custom')
+      ? thinking.name ? t('think.customNamed', { name: thinking.name }) : t('think.custom')
       : thinking.source === 'yours'
         ? t('think.yours', { mode: modeName })
         : thinking.source === 'step'

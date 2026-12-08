@@ -583,7 +583,9 @@ export default function ProjectsPage() {
                         </span>
                       </span>
 
-                      <span className="hidden shrink-0 items-center gap-2 text-label text-[var(--on-surface-variant)] sm:flex">
+                      {/* At most a little over half the row, wrapping inside it (8 Dec hand pass: at 820px, beside the
+                          folders, the tags kept their whole width, the title shrank to nothing and the page scrolled sideways). */}
+                      <span className="hidden max-w-[55%] flex-wrap items-center justify-end gap-2 text-label text-[var(--on-surface-variant)] sm:flex">
                         {p.example_key && (
                           <span className="rounded-md bg-[var(--surface-container-high)] px-2 py-1 font-semibold text-[var(--pm-primary)]">
                             {t('ex.chip')}

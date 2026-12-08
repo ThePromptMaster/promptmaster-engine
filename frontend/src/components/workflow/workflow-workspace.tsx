@@ -1677,7 +1677,10 @@ export function WorkflowWorkspace({
           return false;
         }
         // An earlier answer that gave this approval in words is replaced by it, not left to outrank it (L-480).
-        const replaced = approvalAnswersReplaced(currentFacts(latest.facts ?? []), template, id, (sid) => (stageBundles[sid]?.versions.length ?? 0) > 0);
+        // The store keeps the facts beside the project, not on it (8 Dec hand pass: read from the stored project,
+        // there were none, and an approving answer on a Willow rebuild stayed live after the approval it gave).
+        const facts = useProjectStore.getState().facts.length ? useProjectStore.getState().facts : (project.facts ?? []);
+        const replaced = approvalAnswersReplaced(currentFacts(facts), template, id, (sid) => (stageBundles[sid]?.versions.length ?? 0) > 0);
         if (replaced.length) {
           void Promise.all(replaced.map((f) => retireFact(f, `Replaced by your approval of ${targetStage?.label ?? at} v${target.version_number}.`).catch(() => undefined))).then(() => onReload?.());
         }

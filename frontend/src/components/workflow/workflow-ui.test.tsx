@@ -672,3 +672,13 @@ describe('the finished screen puts the work at the centre (C4, Sean 28 Sep item 
     expect(onReopen).toHaveBeenCalled();
   });
 });
+
+describe('the stage line names the user\'s own role (8 Dec hand pass)', () => {
+  it('says which role, not only "your own persona"', () => {
+    const stage = RESEARCH_V1.stages.find((s) => s.id === 'method')!;
+    const { rerender } = render(<StageHeader stage={stage} status="in_progress" thinking={{ mode: 'custom', source: 'custom', name: 'Mathematical Referee' }} />);
+    expect(screen.getByText('Thinking as Mathematical Referee, your own role')).toBeInTheDocument();
+    rerender(<StageHeader stage={stage} status="in_progress" thinking={{ mode: 'custom', source: 'custom' }} />);
+    expect(screen.getByText('Thinking as your own persona')).toBeInTheDocument();
+  });
+});

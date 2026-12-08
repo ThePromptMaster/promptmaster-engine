@@ -20,6 +20,7 @@ export const sw: Record<keyof typeof en, string> = {
   "think.yours": "Inafikiri kama {mode}, chaguo lako kwa kila hatua",
   "think.default": "Inafikiri kama {mode}, chaguo-msingi la mradi",
   "think.custom": "Inafikiri kwa haiba yako mwenyewe",
+  "think.customNamed": "Inafikiri kama {name}, jukumu lako mwenyewe",
   "think.change": "Badilisha",
   "think.label": "Jinsi PromptMaster inavyofikiri",
   "think.done": "Imekamilika",

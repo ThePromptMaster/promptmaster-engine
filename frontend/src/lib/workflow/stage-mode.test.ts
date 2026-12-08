@@ -27,6 +27,9 @@ describe('how PromptMaster thinks on a stage (26 Nov, Sean: "or have PromptMaste
 
   it('the user\'s own persona is never replaced', () => {
     expect(thinkingFor({ mode: 'custom', stage_modes: 'stage' }, critic)).toEqual({ mode: 'custom', source: 'custom' });
+    // The role's own name, when it has one (8 Dec hand pass: "Thinking as your own persona" after applying
+    // the Referee pack with its Mathematical Referee role).
+    expect(thinkingFor({ mode: 'custom', stage_modes: 'project', custom_name: ' Mathematical Referee ' }, critic)).toEqual({ mode: 'custom', source: 'custom', name: 'Mathematical Referee' });
   });
 
   it('modeForStage answers as it did before', () => {

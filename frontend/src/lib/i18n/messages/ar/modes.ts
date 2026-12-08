@@ -20,6 +20,7 @@ export const ar: Record<keyof typeof en, string> = {
   "think.yours": "يفكر بأسلوب {mode}، اختيارك لكل خطوة",
   "think.default": "يفكر بأسلوب {mode}، الافتراضي للمشروع",
   "think.custom": "يفكر بشخصيتك الخاصة",
+  "think.customNamed": "يفكر بصفته {name}، دورك الخاص",
   "think.change": "تغيير",
   "think.label": "كيف يفكر PromptMaster",
   "think.done": "تم",
