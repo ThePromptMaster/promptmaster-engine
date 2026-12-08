@@ -46,7 +46,7 @@ export interface LatestRecord {
    * kept; being_redone / waiting / to_check: not yet updated; awaiting_approval: written or redone, and its
    * approval is the user's to give on this version (L-343).
    */
-  state: 'redone' | 'written' | 'kept' | 'being_redone' | 'waiting' | 'to_check' | 'awaiting_approval' | 'declined';
+  state: 'redone' | 'written' | 'kept' | 'being_redone' | 'waiting' | 'to_check' | 'awaiting_approval' | 'declined' | 'left_as_is';
   version?: number | null;
   /** Its sections against the last version before the change, when it had one and has sections (L-343). */
   parts?: { name: string; state: 'revised' | 'unchanged' | 'new' | 'removed' }[];
@@ -155,6 +155,18 @@ export function latestUpdate(input: {
   }
   for (const u of input.summary?.usable ?? []) {
     if (u.kept === 'checked' || u.kept === 'by_you' || touched.has(u.stageId)) records.push({ stageId: u.stageId, state: 'kept' });
+  }
+  // Left as it was by the user when they took up the change (L-483): said, never counted as redone.
+  for (const e of input.events) {
+    if ((e.type !== 'brief_changed' && e.type !== 'brief_change_dismissed') || e.created_at < at || !Array.isArray(e.payload?.not_updated)) continue;
+    for (const k of e.payload!.not_updated as { stage_id?: unknown; version_number?: unknown }[]) {
+      if (typeof k.stage_id !== 'string') continue;
+      const i = records.findIndex((r) => r.stageId === k.stage_id);
+      if (i >= 0 && records[i].state !== 'kept') continue;
+      const record: LatestRecord = { stageId: k.stage_id, state: 'left_as_is', ...(typeof k.version_number === 'number' ? { version: k.version_number } : {}) };
+      if (i >= 0) records[i] = record;
+      else records.push(record);
+    }
   }
   // A stage the change did not touch whose approval is now asked again: Final pack v4 (Quartz, 28 Nov).
   for (const [stageId, approve] of approvals) {

@@ -118,6 +118,8 @@ export interface Project {
   approvals?: import('@/lib/workflow/approvals').GivenApproval[];
   /** The reserved approvals not on record for their stage's current text, for prompts (`withApprovals`, L-346); not a column. */
   decisions_pending?: import('@/lib/workflow/pending-decisions').PendingDecision[];
+  /** The stages the user left as they were when they took up a change, for prompts (`withLeftAsIs`, L-483); not a column. */
+  left_as_is?: { stage: string; version: number; still_says: string; change: string; on: string }[];
   /**
    * The project's sandbox runs that exited cleanly, by id. Not a column:
    * joined on in the browser, so a result called "calculated" can be checked

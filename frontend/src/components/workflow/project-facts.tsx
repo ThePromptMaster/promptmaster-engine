@@ -73,6 +73,8 @@ export function ProjectFacts({
   const [adding, setAdding] = useState('');
   const [kind, setKind] = useState<ProjectFact['kind']>('fact');
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
+  // A changed fact is shown with what it affects before anything is reopened, unless the user says otherwise (L-483).
+  const [previewChange, setPreviewChange] = useState(true);
   const [showHistory, setShowHistory] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -129,12 +131,16 @@ export function ProjectFacts({
                         aria-label={t('facts.changeLabel')}
                         className={field}
                       />
+                      <label className="flex items-start gap-2 text-label text-[var(--on-surface-variant)]">
+                        <input type="checkbox" data-preview-impact checked={previewChange} onChange={(e) => setPreviewChange(e.target.checked)} className="mt-0.5" />
+                        {t('imp.previewFirst')}
+                      </label>
                       <div className="flex gap-2">
                         <button
                           type="button"
                           disabled={busy || !editing.text.trim() || editing.text.trim() === f.statement}
                           onClick={() => void act(async () => {
-                            await supersedeFact(project, f, editing.text);
+                            await supersedeFact(project, f, editing.text, previewChange ? { preview_impact: true } : undefined);
                             setEditing(null);
                           })}
                           className="rounded-lg bg-[var(--pm-primary)] px-3 py-1 text-label text-[var(--on-primary)] disabled:opacity-40"

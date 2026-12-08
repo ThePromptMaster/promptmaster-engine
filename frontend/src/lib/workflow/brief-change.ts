@@ -13,6 +13,8 @@ import { isDone, type StageDefinition, type WorkflowEvent, type WorkflowState, t
 import { summariseStageContent, type StageArtifactBundle } from './digest';
 import { currentFacts, factLine } from './facts';
 import type { ProjectFact } from '@/types/project';
+import type { ImpactEntry } from './change-impact';
+import type { SetAsideDecision } from './approvals';
 
 export const BRIEF_FIELDS = ['objective', 'audience', 'constraints', 'output_format', 'context'] as const;
 export type BriefField = (typeof BRIEF_FIELDS)[number];
@@ -263,13 +265,30 @@ export function onlyFromTheChat(before: string, facts: readonly ProjectFact[] | 
   return added.length > 0 && added.every((f) => f.source_kind === 'chat' && f.source_ref?.via !== 'front door');
 }
 
+/**
+ * A fact the user changed with "Show what this affects first" (L-483; the client, 6 Dec: "show me what this
+ * affects, and let me choose"): offered like a fact from the chat, so nothing reopens until they choose.
+ */
+export function previewFirst(before: string, facts: readonly ProjectFact[] | undefined): boolean {
+  const had = new Set(before.split('\n'));
+  const added = currentFacts(facts).filter((f) => !had.has(factLine(f)));
+  return added.length > 0 && added.every((f) => (f.source_ref as { preview_impact?: unknown } | null | undefined)?.preview_impact === true);
+}
+
 /** What a recorded fact may affect, offered and not yet decided. */
 export interface ProposedChange {
   /** When the change was recorded: what deciding it refers to. */
   at: string;
   stageId: string;
-  affected: { stage_id: string; reason: string }[];
+  affected: ImpactEntry[];
+  /** The facts as they were, and as they are (L-483). */
+  was?: string[];
+  now?: string[];
+  /** Decisions that rested on the old value, set aside only for the stages the user chooses to update. */
+  setAside?: SetAsideDecision[];
 }
+
+const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 
 /** The latest change offered and not yet decided. Null once it is taken, kept on record, or overtaken by a stage it names going stale. */
 export function proposedChange(events: readonly WorkflowEvent[]): ProposedChange | null {
@@ -280,7 +299,14 @@ export function proposedChange(events: readonly WorkflowEvent[]): ProposedChange
     const decided = events.slice(i + 1).some((later) =>
       (later.type === 'brief_changed' && later.payload?.takes_up === at) ||
       (later.type === 'brief_change_dismissed' && later.payload?.change_at === at));
-    return decided ? null : { at, stageId: e.stage_id, affected: e.payload.proposed as ProposedChange['affected'] };
+    if (decided) return null;
+    const was = strings(e.payload.changed_facts);
+    const now = strings(e.payload.now_facts);
+    const setAside = Array.isArray(e.payload.pending_set_aside) ? (e.payload.pending_set_aside as SetAsideDecision[]) : [];
+    return {
+      at, stageId: e.stage_id, affected: e.payload.proposed as ProposedChange['affected'],
+      ...(was.length ? { was } : {}), ...(now.length ? { now } : {}), ...(setAside.length ? { setAside } : {}),
+    };
   }
   return null;
 }

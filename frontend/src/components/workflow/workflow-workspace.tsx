@@ -158,7 +158,10 @@ import { accentVariables, backgroundOfVersion, rootSurfaces, versionTintVariable
 import { goIsAsking, nextAction } from '@/lib/workflow/next-step';
 import { holdPendingChange, pendingChanges, settlePendingChange, type PendingChange } from '@/lib/workflow/conflict-trail';
 import { keptConflictsOf } from '@/lib/workflow/routine-conflicts';
-import { FactsNextStep, OfferedChangeNotice } from './facts-next-step';
+import { FactsNextStep } from './facts-next-step';
+import { ChangeImpactPanel } from './change-impact-panel';
+import { changeImpact, leftAsTheyAre, withLeftAsIs, type ImpactStage } from '@/lib/workflow/change-impact';
+import type { SetAsideDecision } from '@/lib/workflow/approvals';
 import { FactReconcileNotice } from './fact-change-list';
 import { factChangesFromRevision, withMeaningChanges, type FactChange } from '@/lib/workflow/fact-reconcile';
 import { useBriefChange } from './use-brief-change';
@@ -354,7 +357,11 @@ export function WorkflowWorkspace({
   // Every request built from the project carries the instructions the user
   // applied, beside its facts (12 Oct, Atlas and Meridian).
   // …and the approvals they gave (25 Oct), so no stage or check calls them unresolved.
-  const project = useMemo(() => withApprovals(withAppliedInstructions(projectProp, template, bundles, storeEvents ?? undefined), template, bundles, storeEvents), [projectProp, template, bundles, storeEvents]);
+  // With the stages the user left as they were when they took up a change, so no writer or check undoes it (L-483).
+  const project = useMemo(
+    () => withLeftAsIs(withApprovals(withAppliedInstructions(projectProp, template, bundles, storeEvents ?? undefined), template, bundles, storeEvents), template, bundles, storeEvents),
+    [projectProp, template, bundles, storeEvents]
+  );
   // The interface's language (client, 21 Oct); the work's own language is the project's.
   const t = useT();
   const locale = useLocale();
@@ -1776,10 +1783,12 @@ export function WorkflowWorkspace({
     },
     [handleToggleManual, flushProject, onReload]
   );
+  // Filled by the hook: sets a previewed change's decision aside without reading it as another change (L-483).
+  const setAsideNow = useRef<((d: SetAsideDecision) => Promise<void>) | null>(null);
   const judgingChange = useBriefChange({
     project, template, state, bundles: stageBundles, stageId, appendEvent,
     enabled: project.status !== 'finalized' && events !== null, revisedWith,
-    onDecisionSetAside: setDecisionAside, events,
+    onDecisionSetAside: setDecisionAside, events, setAsideNow,
   });
   // A linked project updated from its original reopens what used the old copy (L-326).
   const referenceUpdated = useReferenceChange({ project, template, state, bundles: stageBundles, stageId, appendEvent });
@@ -1913,6 +1922,12 @@ export function WorkflowWorkspace({
   const mainZone = useRef<HTMLElement | null>(null);
   // What a fact recorded from the chat may affect: offered, nothing reopened (5 Nov).
   const offeredChange = useMemo(() => proposedChange(events ?? []), [events]);
+  const offeredImpact = useMemo(
+    () => (offeredChange ? changeImpact({ template, state, bundles: stageBundles, project, shared: sharedByStage, entries: offeredChange.affected, was: offeredChange.was, now: offeredChange.now }) : null),
+    [offeredChange, template, state, stageBundles, project, sharedByStage]
+  );
+  // The stages the user left as they were, still standing: said on the stage itself (L-483).
+  const leftAsIs = useMemo(() => leftAsTheyAre(events ?? [], stageBundles), [events, stageBundles]);
   // The last step of the sequence, "Updated and checked", until dismissed.
   const [settledDismissed, setSettledDismissed] = useState<string | null>(null);
   const settled = useMemo(() => {
@@ -2328,12 +2343,24 @@ export function WorkflowWorkspace({
    * and Output stayed "Reopened" after Go had finished).
    */
   /** The user takes the offered change up: the stages it names are reopened, with why, and Go updates them. */
-  const takeOfferedChange = useCallback(async (offer: ProposedChange) => {
+  const takeOfferedChange = useCallback(async (offer: ProposedChange, chosen?: readonly ImpactStage[], left?: readonly ImpactStage[]) => {
     setTransitionError(null);
     try {
+      const take = chosen ?? offer.affected;
+      // A decision that rested on the old value is set aside only for a stage the user chose to update (L-483).
+      for (const d of offer.setAside ?? []) {
+        if (take.some((a) => a.stage_id === d.stageId)) await setAsideNow.current?.(d).catch(() => undefined);
+      }
+      const kept = (left ?? []).map((a) => ({
+        stage_id: a.stage_id, reason: a.reason,
+        ...(a.quote ? { quote: a.quote } : {}), ...(a.version_id ? { version_id: a.version_id } : {}), ...(a.version_number ? { version_number: a.version_number } : {}),
+      }));
       await appendEvent({
-        type: 'brief_changed', stage_id: offer.stageId, reason: 'Update the work with what was recorded',
-        payload: { field: 'facts', kind: 'fact', presentation_only: false, affected: offer.affected, takes_up: offer.at },
+        type: 'brief_changed', stage_id: offer.stageId, reason: kept.length ? 'Update the stages chosen; leave the rest as they are' : 'Update the work with what was recorded',
+        payload: {
+          field: 'facts', kind: 'fact', presentation_only: false, affected: take.map((a) => ({ stage_id: a.stage_id, reason: a.reason })), takes_up: offer.at,
+          ...(kept.length ? { not_updated: kept, now_facts: offer.now ?? [] } : {}),
+        },
       });
       await go.applyAndContinue();
     } catch (e) {
@@ -2341,7 +2368,15 @@ export function WorkflowWorkspace({
     }
   }, [appendEvent, go, t]);
   const keepOfferedChange = useCallback(
-    (offer: ProposedChange) => appendEvent({ type: 'brief_change_dismissed', stage_id: offer.stageId, reason: 'Kept on record only', payload: { change_at: offer.at, stage_ids: [] } }),
+    (offer: ProposedChange) => appendEvent({
+      type: 'brief_change_dismissed', stage_id: offer.stageId, reason: 'Kept on record only',
+      // Everything it may affect is left as it is, by the user, and said so wherever those stages are read (L-483).
+      payload: {
+        change_at: offer.at, stage_ids: [],
+        not_updated: offer.affected.map((a) => ({ stage_id: a.stage_id, reason: a.reason, ...(a.version_id ? { version_id: a.version_id } : {}), ...(a.version_number ? { version_number: a.version_number } : {}) })),
+        now_facts: offer.now ?? [],
+      },
+    }),
     [appendEvent]
   );
 
@@ -4044,6 +4079,17 @@ export function WorkflowWorkspace({
           {viewedLine && (
             <p data-viewed-version className="mt-1 mb-4 text-label text-[var(--on-surface-variant)]">{viewedLine}</p>
           )}
+          {(() => {
+            const left = leftAsIs.find((l) => l.stage_id === stage.id);
+            if (!left) return null;
+            const date = left.at ? new Date(left.at).toLocaleDateString(locale, { day: 'numeric', month: 'short' }) : '';
+            return (
+              <p data-left-as-is className="mt-1 mb-3 text-label text-[var(--on-surface-variant)]">
+                <span aria-hidden className="material-symbols-outlined me-1 align-[-3px] text-[16px]">front_hand</span>
+                {left.quote ? t('imp.leftAsIs', { date, quote: left.quote }) : t('imp.leftAsIsNoQuote', { date })}
+              </p>
+            );
+          })()}
           <OutdatedNote record={outdatedHere} stageName={(id) => stageNameShown(id, 'short')} onOpenStage={(id) => (reapprove[id] || approvalPendingIds.has(id) ? showApproval(id) : openStage(id))} />
           <VersionConflictsNote conflicts={conflictsNow} stageName={(id) => stageNameShown(id, 'short')} onOpenStage={(id) => (reapprove[id] || approvalPendingIds.has(id) ? showApproval(id) : openStage(id))} />
           <WebFoundNotice projectId={project.id} stageId={stage.id} />
@@ -4250,11 +4296,16 @@ export function WorkflowWorkspace({
               }}
               onDiscard={(c) => void settlePendingChange(c.id, 'withdrawn').then(upsertRecommendation, () => undefined)}
             />
-            {offeredChange && appendStageVersion && project.status !== 'finalized' && (
-              <OfferedChangeNotice
-                names={offeredChange.affected.map((a) => { const s = template.stages.find((x) => x.id === a.stage_id); return s ? stageText(locale, template.key, s, 'label') : a.stage_id; })}
-                reasons={offeredChange.affected.map((a) => a.reason)}
-                onUpdate={() => void takeOfferedChange(offeredChange)}
+            {offeredChange && offeredImpact && appendStageVersion && project.status !== 'finalized' && (
+              // What it affects, each with its passage, what stays usable, the approvals it reopens and who has
+              // it; the user chooses what to update (L-483).
+              <ChangeImpactPanel
+                key={offeredChange.at}
+                impact={offeredImpact}
+                was={offeredChange.was ?? []}
+                now={offeredChange.now ?? []}
+                stageName={(id) => { const s = template.stages.find((x) => x.id === id); return s ? stageText(locale, template.key, s, 'label') : id; }}
+                onUpdate={(chosen, left) => void takeOfferedChange(offeredChange, chosen, left)}
                 onKeep={() => void keepOfferedChange(offeredChange)}
                 updating={go.active}
               />

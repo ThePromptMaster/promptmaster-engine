@@ -193,3 +193,54 @@ describe('taking back the request for a stage never added reopens nothing it was
     expect(stages.find((s) => s.stage_id === 'output')?.asked).toBeUndefined();
   });
 });
+
+describe('a changed fact shown with what it affects first (L-483; the client, 6 Dec)', () => {
+  it('reopens nothing and sets no decision aside; offers each stage with how it was found, and takes a decision aside only when asked', async () => {
+    vi.useFakeTimers();
+    const bOld = fact('b', 'Option B: two vendors; $49,000 equipment and installation + $6,000 training; all three sites live by December 18');
+    const decision = fact('d', 'Decided by the user — on "I choose the option to approve" (Review): I approve Option B at $60,000.', {
+      criterion_id: 'review.approved', stage_id: 'review', choice: 'I approve Option B at $60,000.',
+    }, { subject: 'Decision' });
+    const base = { id: 'p', user_id: 'u', status: 'active', objective: 'Memo', constraints: '', output_format: '', audience: '', manual_checks: { 'review.approved': true } } as unknown as Project;
+    const done = (id: string, seq: number) => ({ seq, type: 'stage_marked_complete', stage_id: id, payload: {}, created_at: `2026-11-22T00:0${seq}:00Z`, actor: 'system' });
+    const state = projectState(SINGLE_OUTPUT_V1, [done('input', 1), done('review', 2), done('output', 3)] as never);
+    const text = 'Option B: two vendors; $49,000 equipment and installation + $6,000 training; all three sites live by December 18.';
+    const bundle = (id: string, content: string) => ({ versions: [{ id, version_number: 2, content }] });
+    const appendEvent = vi.fn(async (e: unknown) => e);
+    const onDecisionSetAside = vi.fn(async () => undefined);
+    const setAsideNow = { current: null as null | ((d: never) => Promise<void>) };
+    const props = {
+      template: SINGLE_OUTPUT_V1, state, bundles: { review: bundle('r2', `Decision: ${text}`), output: bundle('o2', `Memo. ${text}`) } as never,
+      stageId: 'output', appendEvent, enabled: true, onDecisionSetAside, setAsideNow: setAsideNow as never,
+    };
+    const { rerender } = renderHook((p: { project: Project }) => useBriefChange({ ...props, project: p.project }), {
+      initialProps: { project: { ...base, facts: [bOld, decision] } as Project },
+    });
+    const newText = 'Option B: two vendors; $49,000 equipment and installation + $7,500 training; all three sites live by December 18';
+    const bNew = fact('b2', newText, { supersedes: 'b', preview_impact: true }, { supersedes: 'b' });
+    const changed = { ...base, facts: [{ ...bOld, retired_at: '2026-11-22T00:50:13Z' }, decision, bNew] } as Project;
+    rerender({ project: changed });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3_000);
+    });
+    expect(onDecisionSetAside).not.toHaveBeenCalled();
+    expect(appendEvent).toHaveBeenCalledTimes(1);
+    const payload = (appendEvent.mock.calls[0][0] as { payload: Record<string, unknown> }).payload;
+    expect(payload).toMatchObject({ affected: [], offered: true, impact_preview: true, changed_facts: [bOld.statement], now_facts: [newText] });
+    const proposed = payload.proposed as { stage_id: string; how: string; version_id: string; decision?: string }[];
+    expect(proposed.map((p) => [p.stage_id, p.how, p.version_id])).toEqual([['review', 'quotes', 'r2'], ['output', 'quotes', 'o2']]);
+    expect(proposed[0].decision).toBe('I approve Option B at $60,000.');
+    expect(payload.pending_set_aside).toEqual([expect.objectContaining({ criterionId: 'review.approved', stageId: 'review', factId: 'd' })]);
+
+    // The user chooses to update Review: its decision is set aside now, and the retired fact is not another change.
+    await act(async () => {
+      await setAsideNow.current!((payload.pending_set_aside as never[])[0]);
+    });
+    expect(onDecisionSetAside).toHaveBeenCalledTimes(1);
+    rerender({ project: { ...changed, facts: [{ ...bOld, retired_at: '2026-11-22T00:50:13Z' }, { ...decision, retired_at: '2026-11-22T00:51:00Z' }, bNew] } as Project });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3_000);
+    });
+    expect(appendEvent).toHaveBeenCalledTimes(1);
+  });
+});

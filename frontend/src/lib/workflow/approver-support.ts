@@ -75,6 +75,9 @@ const NOT_NAMES = new Set([
   'North', 'South', 'East', 'West', 'Northern', 'Southern', 'Eastern', 'Western', 'Central', 'Upper', 'Lower', 'Main',
   'Room', 'Rooms', 'Hall', 'Building', 'Site', 'Floor', 'Wing', 'Office', 'Suite', 'Studio', 'Venue', 'Dock', 'Warehouse', 'Store',
   'Team', 'Department', 'Section', 'Rule', 'Stage', 'Draft', 'Source', 'Phase', 'Zone', 'Area', 'Unit', 'Lot', 'Site',
+  // What was approved, as a heading names it (8 Dec production pass, a Willow Room copy: "Version approved" over
+  // "Draft notice v2." read as a person called Version; L-480).
+  'Version', 'Versions', 'Notice', 'Text', 'Wording', 'Sentence', 'Document', 'Record', 'Handoff', 'Item', 'Items', 'Status', 'Copy', 'Opening',
 ]);
 /** A person's name as written: a capital, then lower case. "Approver: unknown" and "Approver: TBD" name nobody. */
 const isName = (word: string) => /^[A-Z][a-z]/.test(word) && !NOT_NAMES.has(word);
@@ -107,7 +110,9 @@ const RULE = /\b(?:requires?|required|must|may only|may not|needs? (?:its|their|
 const APPROVING = /\b(?:approv|authori[sz]|sign(?:ed)?[- ]?off)/i;
 
 function sentences(text: string): string[] {
-  return text.replace(/\\n/g, '\n').split(/(?<=[.!?])\s+|\n+/).map((s) => s.trim()).filter(Boolean);
+  return text.replace(/\\n/g, '\n').split(/(?<=[.!?])\s+|\n+/).map((s) => s.trim()).filter(Boolean)
+    // A heading or a label alone ("## Version approved", "**Approved notice text**") records nobody's approval.
+    .filter((s) => !/^(?:#{1,6}\s+[^.!?]{1,60}|\*\*[^*.!?]{1,60}\*\*:?)$/.test(s));
 }
 
 /** The people `text` names as approving something. */

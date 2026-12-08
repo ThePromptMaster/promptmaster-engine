@@ -116,3 +116,20 @@ describe('steps a revision gives named people are read before it is saved', () =
     expect(api.claimSupport).not.toHaveBeenCalled();
   });
 });
+
+// 8 Dec production pass, a Willow Room copy (L-480): "Handoff approval: Approval pending." was called unsupported,
+// because the check was never told the workflow asks for that approval.
+describe('the workflow\'s approvals still to be given are supplied', () => {
+  it('names each with its stage, and says when one was given on an earlier version only', () => {
+    const text = suppliedMaterial({
+      context: '', facts: [], approvals: [], inherited: null,
+      decisions_pending: [
+        { stage: 'Final handoff', approval: 'I approve this final handoff', approver: '', given_on: 0, current: 3 },
+        { stage: 'Human approval', approval: 'I approve the current draft of the notice', approver: '', given_on: 2, current: 3 },
+      ],
+    } as never);
+    expect(text).toContain("THE WORKFLOW'S APPROVALS NOT YET GIVEN (a record may say each is pending):");
+    expect(text).toContain('- Final handoff: "I approve this final handoff" — not given yet');
+    expect(text).toContain('- Human approval: "I approve the current draft of the notice" — approved on v2 only; the current version awaits it');
+  });
+});

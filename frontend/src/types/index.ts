@@ -40,6 +40,8 @@ export interface PMInput {
   approvals?: { stage: string; approval: string; version: number; current: number; choice?: string; by_policy?: boolean }[];
   /** 28 Nov (L-346): the reserved approvals not on record for their stage's current text. */
   decisions_pending?: { stage: string; approval: string; approver: string; given_on: number; current: number; declined_on?: number; declined_by?: string; declined_note?: string }[];
+  /** Stages the user left as they were when they took up a change (L-483). */
+  left_as_is?: { stage: string; version: number; still_says: string; change: string; on: string }[];
   /** The stage this request writes or revises (6 Dec, L-451): only that stage states its own pending approval. */
   writing_stage?: string;
   /** The user's other projects this one draws on, cited as [R1]… (client, 21 Oct, email 5). */

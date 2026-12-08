@@ -459,6 +459,30 @@ def pending_decisions_block(inputs: PMInput) -> str:
     return f"{PENDING_HEADER}\n" + "\n".join(_pending_line(d, inputs.writing_stage) for d in pending)
 
 
+LEFT_AS_IS_HEADER = (
+    "LEFT AS THEY ARE BY THE USER'S CHOICE (L-483): when a change was offered, the user chose not to update these. "
+    "Each still states what it stated before the change, and that is their decision, not an error. Do not rewrite "
+    "them for the change, do not report the difference as a contradiction or something to fix, and do not ask "
+    "about it again. A record that mentions one may say it was left as it was by the user's choice:"
+)
+
+
+def _left_line(left) -> str:
+    where = f"{left.stage} v{left.version}" if left.version else left.stage
+    said = f' — still says "{left.still_says}"' if left.still_says.strip() else ""
+    change = f" (left out of the change: {left.change})" if left.change.strip() else ""
+    on = f", on {left.on}" if left.on.strip() else ""
+    return f"- {where}{said}{change}{on}"
+
+
+def left_as_is_block(inputs: PMInput) -> str:
+    """The stages the user left as they were when they took up a change, or "" (L-483)."""
+    left = [x for x in (inputs.left_as_is or []) if x.stage.strip()]
+    if not left:
+        return ""
+    return f"{LEFT_AS_IS_HEADER}\n" + "\n".join(_left_line(x) for x in left)
+
+
 def approvals_block(inputs: PMInput) -> str:
     """The approvals the user gave, and apart from them the ones PromptMaster gave under the routine policy."""
     given = [a for a in (inputs.approvals or []) if a.approval.strip()]
@@ -568,6 +592,7 @@ def context_block(inputs: PMInput, limit: int | None = None) -> str:
     removed = removed_block(inputs)
     approved = approvals_block(inputs)
     pending = pending_decisions_block(inputs)
+    left = left_as_is_block(inputs)
     text = (inputs.context or "").strip()
     if limit is not None and len(text) > limit:
         # At a line, and said plainly: "[…not shown]" read to the objective
@@ -585,7 +610,7 @@ def context_block(inputs: PMInput, limit: int | None = None) -> str:
     third_party = third_party_block(inputs, limit)
     # The rule about what the user supplied goes wherever their facts or material go.
     given = SUPPLIED_RULE if facts or context else ""
-    blocks = [b for b in (facts, approved, pending, sources, said, removed, boundary, context, given, sample, references, third_party) if b]
+    blocks = [b for b in (facts, approved, pending, left, sources, said, removed, boundary, context, given, sample, references, third_party) if b]
     # Dates in the facts and material are read against today, not the model's own year (18 Nov).
     return "\n\n".join([*blocks, today_line()]) if blocks else ""
 

@@ -25,7 +25,7 @@ export interface UnsupportedClaim {
 }
 
 /** What the check is given of the project: the brief and what was supplied with it. */
-export type SuppliedProject = Pick<Project, 'context' | 'facts' | 'approvals' | 'inherited'> & Partial<Pick<Project, 'objective' | 'audience' | 'constraints' | 'output_format' | 'references'>>;
+export type SuppliedProject = Pick<Project, 'context' | 'facts' | 'approvals' | 'inherited'> & Partial<Pick<Project, 'objective' | 'audience' | 'constraints' | 'output_format' | 'references' | 'decisions_pending'>>;
 
 /** Each linked project's text and facts, at most this much, as the check reads them. */
 const LINKED_MAX = 12_000;
@@ -85,6 +85,12 @@ export function suppliedMaterial(project: SuppliedProject): string {
   const approvals = (project.approvals ?? [])
     .filter((a) => !a.by_policy)
     .map((a) => `- ${a.stage}${a.version ? ` v${a.version}` : ''}: approved by the user ("${a.approval}")${a.choice ? `, choosing: ${a.choice}` : ''}${earlierVersion(a)}${approvesAlso(a)}`);
+  // The workflow's own approvals still to be given (8 Dec production pass, a Willow Room copy: the check called the
+  // handoff's "Handoff approval: Approval pending." unsupported because nothing it was sent named that approval, and Go
+  // asked for the approval over a finding it could not fix; L-480).
+  const pending = (project.decisions_pending ?? [])
+    .filter((d) => !d.declined_on)
+    .map((d) => `- ${d.stage}: "${d.approval}" — ${d.given_on ? `approved on v${d.given_on} only; the current version awaits it` : 'not given yet'}`);
   const brief = (
     [
       ['Objective', project.objective],
@@ -101,6 +107,7 @@ export function suppliedMaterial(project: SuppliedProject): string {
     materialWithInherited(project.context ?? '', project.inherited).trim(),
     facts.length ? `ACCEPTED FACTS:\n${facts.join('\n')}` : '',
     approvals.length ? `APPROVED BY THE USER:\n${approvals.join('\n')}` : '',
+    pending.length ? `THE WORKFLOW'S APPROVALS NOT YET GIVEN (a record may say each is pending):\n${pending.join('\n')}` : '',
     linkedMaterial(project.references),
   ]
     .filter(Boolean)

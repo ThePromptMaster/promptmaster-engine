@@ -325,3 +325,21 @@ def test_a_decline_elsewhere_is_left_out_too():
     block = context_block(PMInput(objective="Larch", mode="architect", writing_stage="Objective and success", decisions_pending=[{**LARCH_PENDING, "declined_on": 1, "declined_by": "you"}]))
     assert "— DECLINED on v1. It belongs to Final equipment note" in block
     assert "Write it as declined" not in block
+
+
+# L-483, the client's 6 Dec email on changes: "let me choose what to update". A stage the user chose to leave as
+# it was keeps its wording, and no writer or check is to treat that as an error to fix.
+def test_stages_left_as_they_are_reach_every_prompt_as_the_users_choice():
+    from promptmaster.project_context import context_block
+    from promptmaster.schemas import PMInput
+
+    inputs = PMInput(objective="Willow Room opening", mode="architect", left_as_is=[{
+        "stage": "Staff briefing", "version": 2, "still_says": "Doors open at 9:00 a.m.",
+        "change": "The opening time is 11:45 a.m.", "on": "2026-12-08",
+    }])
+    block = context_block(inputs)
+    assert "LEFT AS THEY ARE BY THE USER'S CHOICE" in block
+    assert '- Staff briefing v2 — still says "Doors open at 9:00 a.m." (left out of the change: The opening time is 11:45 a.m.), on 2026-12-08' in block
+    assert "do not report the difference as a contradiction or something to fix" in block
+    # Nothing left: nothing said.
+    assert "LEFT AS THEY ARE" not in context_block(PMInput(objective="Willow Room opening", mode="architect"))

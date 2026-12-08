@@ -118,3 +118,16 @@ describe('a rule about approvals is not a record of one (L-431, Juniper Terrace)
     expect(approverFindings('The plan was approved by Marcus.', [brief]).map((f) => f.id)).toEqual(['unsupported-approvers']);
   });
 });
+
+// 8 Dec production pass, a Willow Room copy (L-480): the handoff's heading "Version approved" over "Draft notice v2."
+// was read as a person called Version approving something, and the final approval was asked over that finding.
+describe('a heading that says what was approved names no approver', () => {
+  it('"Version approved" and "Approved notice text" are labels, not people', () => {
+    const text = '## Version approved\n\nDraft notice v2.\n\n**Approved notice text**\n\nThe Willow Room opens at 11:45 a.m. on Saturday.\n\nVersion approved: Draft notice v2.';
+    expect(approversNamed(text)).toEqual([]);
+  });
+
+  it('a person who approved is still read', () => {
+    expect(approversNamed('## Sign-off\n\nElena approved the budget on 2 Nov.')).toEqual(['Elena']);
+  });
+});
