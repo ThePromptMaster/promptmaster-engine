@@ -145,10 +145,11 @@ NEXT_PROMPTS_RULE = (
     "Also suggest, in \"next_prompts\", up to three short messages the user might send you next, written as "
     "they would type them: first person, in the language they write in, under 20 words each. Each should move "
     "the project on: give what the brief most lacks, ask you for a first draft, say who approves the result, or "
-    "say what the work must avoid. Never state a fact, figure, name or date the user has not given: where the "
-    "message needs something only they know, write a short placeholder in square brackets, as in "
-    "\"The deadline is [date].\" Never repeat what they have already said or asked. Leave the list empty when "
-    "nothing useful is left to say."
+    "say what the work must avoid. One may answer the question your reply asks, choosing one of the options you "
+    "gave and adding nothing else. Never state a fact, figure, name or date the user has not given: where the "
+    "message needs something only they know, write a short label in square brackets, as in \"The deadline is "
+    "[date].\" Never put a choice inside brackets: offer each choice as a suggestion of its own. Never repeat what "
+    "they have already said or asked. Leave the list empty when nothing useful is left to say."
 )
 
 #: How many next prompts are offered, and the longest kept.
@@ -205,7 +206,8 @@ def _said(item: str, user_text: str) -> bool:
     return all(n in user_text for n in numbers)
 
 
-_PLACEHOLDER = re.compile(r"\[[^\]\n]{1,40}\]")
+#: Long enough for the bracketed choice a model still writes now and then (8 Dec, prod: a 43-character one).
+_PLACEHOLDER = re.compile(r"\[[^\]\n]{1,80}\]")
 _LEAD = re.compile(r"^(?:[-*\u2022]+|\d+[.)])\s*")
 
 

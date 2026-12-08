@@ -177,5 +177,8 @@ describe('what the user might say next', () => {
     expect(unfilledPlaceholders('The offsite is on [date] in [city].', 'The offsite is on [date] in Lisbon.')).toEqual(['[date]']);
     expect(unfilledPlaceholders(null, 'See [1] for details')).toEqual([]);
     expect(unfilledPlaceholders('Draft it now.', 'Draft it now [please]')).toEqual([]);
+    // A bracketed choice, as one came back on prod (8 Dec), is held too.
+    const choice = 'El 15 de mayo cae en sábado; [mantenemos las fechas / las cambiamos a ...].';
+    expect(unfilledPlaceholders(choice, choice)).toEqual(['[mantenemos las fechas / las cambiamos a ...]']);
   });
 });
