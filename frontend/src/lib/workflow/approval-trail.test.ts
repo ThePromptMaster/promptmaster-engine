@@ -102,6 +102,12 @@ describe('an approval names what it covers (W4)', () => {
     expect(approvalCovers(willow, 'final_handoff', 'I approve this final handoff', read)).toEqual([]);
   });
 
+  it('names Draft notice when its words are apart: "the current draft of the notice" (8 Dec hand pass, a Willow rebuild)', () => {
+    expect(approvalCovers(willow, 'human_approval', 'I approve the current draft of the notice', read)).toEqual([{ stage_id: 'draft_notice', version_id: 'a6ac0a12', version_number: 3 }]);
+    // One word of the name is not the name: "the notice board" does not name Draft notice.
+    expect(approvalCovers(willow, 'human_approval', 'I approve the notice board', read)).toEqual([]);
+  });
+
   const events = [
     { type: 'approval_given', stage_id: 'human_approval', created_at: '2026-12-06T21:59:10Z', payload: { criterion_id: 'human_approval.approved', version_id: 'h3', version_number: 3, covers: [{ stage_id: 'draft_notice', version_id: 'a6ac0a12', version_number: 3 }] } },
   ];
