@@ -246,6 +246,11 @@ export function settledChange(
  * a decision Revision then carried out. With no later stage that writes, they are judged as before, and a stage
  * the brief names as one of its records (`records`, `recordStages`) is always judged: it must not be left stating
  * what the decision changed.
+ *
+ * The same holds for an answer given to a finding it does not settle (`about_row_ids`). A finding that says the
+ * text is wrong is settled only by changing the text, so a decision on how to change it settles nothing, yet it is
+ * still a decision made on that review for the stage that writes. 8 Dec, the next hand pass: "Rewrite it, don't
+ * cut it: keep …" given to Critique c1 (the theme sentence) reopened My draft and Continuity check.
  */
 export function answeredOnStages(
   before: string,
@@ -264,9 +269,12 @@ export function answeredOnStages(
     stages.add(ref.stage_id);
     const at = typeof ref.criterion_id === 'string' && ref.criterion_id ? order.indexOf(ref.stage_id) : -1;
     for (const earlier of order.slice(0, Math.max(0, at))) stages.add(earlier);
-    const rowStages = (Array.isArray(ref.row_ids) ? ref.row_ids : [])
+    const rowStages = [...new Set([
+      ...(Array.isArray(ref.row_ids) ? ref.row_ids : []),
+      ...(Array.isArray(ref.about_row_ids) ? ref.about_row_ids : []),
+    ]
       .map((r) => (typeof r === 'string' ? r.split('::')[0] : ''))
-      .filter((id) => order.includes(id));
+      .filter((id) => order.includes(id)))];
     for (const id of rowStages) stages.add(id);
     if (rowStages.length) {
       const first = Math.min(...rowStages.map((id) => order.indexOf(id)));
