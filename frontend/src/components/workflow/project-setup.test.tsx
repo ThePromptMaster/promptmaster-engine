@@ -5,6 +5,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { ProjectBrief, ProjectSetup } from './project-setup';
 import type { Project } from '@/types/project';
 
+// The preset tools need a signed-in user; none here (L-482).
+vi.mock('@/hooks/use-auth', () => ({ useAuth: () => ({ user: null, loading: false }) }));
+
 const project = (model: string) =>
   ({ objective: 'Status pack for HARBOR', audience: '', constraints: '', output_format: '', context: '', model }) as unknown as Project;
 

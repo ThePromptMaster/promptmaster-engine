@@ -51,7 +51,7 @@ import { ANSWER_OBJECTIVE_REASON, FIX_CHECK_REASON, FIX_OBJECTIVE_REASON } from 
 import { deliverableDocument } from '@/lib/workflow/deliverable';
 import { actionFor, actionLabel, AWAIT_SECTIONS_STEP, INTERPRET_STEP, LEFT_TO_GO_STEP, ROUTINE_DEFAULT_STEP, SETTLED_STEP, USER_ANSWER_STEP, whatApprovalDoes } from '@/lib/agent/actions';
 import { askedIds, decisionsFromAnswer, namedRows, type NamedRow, type RowDecision } from '@/lib/agent/left-to-go';
-import { approvalInAnswer } from '@/lib/agent/answer-approval';
+import { approvalGivenInAnswer, approvalNamedInAnswer } from '@/lib/agent/answer-approval';
 import { KEEP_BLANK, placeholderShare } from '@/lib/workflow/placeholders';
 import { describeSettled, nothingSaid, settleItems, settleKey, settleMarks, userStatements, withMarks } from '@/lib/agent/settle';
 import { answeredKept, queueLines, userQueue } from '@/lib/agent/user-queue';
@@ -2296,7 +2296,7 @@ export function useGoLoop(opts: Options) {
       // not the answer either (L-438; 7 Dec hand pass, a Kestrel Hall rebuild: "I approve the chair count" with
       // v1 open said "Nothing was recorded", yet stood in the run as the user's answer for Go to read).
       if (!openAsked && !opts?.decided && o.approvalRefusal) {
-        const target = approvalInAnswer({
+        const target = approvalGivenInAnswer({
           template: o.template, stageId: stage.id, answer: text,
           question: current.needs?.kind === 'answer_question' ? current.needs.question : current.stop_reason ?? '',
           rows: current.needs?.kind === 'answer_question' ? current.needs.rows ?? [] : [],
@@ -2361,11 +2361,13 @@ export function useGoLoop(opts: Options) {
           // An answer that declines an approval Go asked for is that decline (28 Nov, Sean's Northline:
           // "decline the $62m bid for internal planning" stayed a line in the facts, and the rail kept
           // saying Re-approve; L-347). It is recorded once, as the decline, not again as an answer.
+          // The question's own approval first; else one the answer gives in so many words under a question that
+          // asked for none, as in the list of what is waiting (L-480): never kept as a fact.
           const approvalAsked = !decidesRows
             ? reservedApprovalAsked(o.template, asked, {
                 stageId: stage.id, open: (id) => !o.context.manualChecks?.[id], anyAuthority: true, written: (id) => Boolean(o.bundles[id]?.versions.length),
                 ...(current.needs?.kind === 'answer_question' && current.needs.control ? { control: current.needs.control } : {}),
-              })
+              }) ?? approvalNamedInAnswer(o.template, asked, text, { open: (id) => !o.context.manualChecks?.[id], written: (id) => Boolean(o.bundles[id]?.versions.length) })
             : null;
           let declined = false;
           if (approvalAsked && declinesApproval(text) && o.declineApproval) {

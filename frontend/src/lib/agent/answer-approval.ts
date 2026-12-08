@@ -10,7 +10,7 @@
 import { decisionsFromAnswer, type NamedRow } from './left-to-go';
 import { isDelegatedAnswer } from '@/lib/workflow/answers';
 import { answerNamesOtherRecord, approvesApproval, declinesApproval } from '@/lib/workflow/declines';
-import { namedVersionOf, reservedApprovalAsked } from '@/lib/workflow/left-to-go-approvals';
+import { namedVersionOf, reservedApprovalAsked, stems } from '@/lib/workflow/left-to-go-approvals';
 import type { WorkflowTemplate } from '@/lib/workflow/types';
 
 export interface AnswerApproval {
@@ -65,13 +65,35 @@ export function approvalGivenInAnswer(args: Parameters<typeof approvalInAnswer>[
   const asked = approvalInAnswer(args);
   if (asked) return asked;
   const { template, answer, question } = args;
-  if (!SAYS_APPROVE.test(answer) || !approvesApproval(answer) || declinesApproval(answer)) return null;
-  const target = reservedApprovalAsked(template, `${answer}\n${question}`, {
-    open: args.open, anyAuthority: true, written: (id) => args.versions(id).length > 0,
-  });
-  if (!target || !args.open(target.criterion.id)) return null;
+  const target = approvalNamedInAnswer(template, question, answer, { open: args.open, written: (id) => args.versions(id).length > 0 });
+  if (!target) return null;
   if (answerNamesOtherRecord(answer, target.stage, template.stages, target.criterion.label)) return null;
   const named = namedVersionOf(answer, target.stage, template.stages);
   const versionId = named !== null ? args.versions(target.stage.id).find((v) => v.version_number === named)?.id : undefined;
   return { criterionId: target.criterion.id, stageId: target.stage.id, ...(versionId ? { versionId } : {}), gives: 'approval' };
+}
+
+/**
+ * The reserved approval an answer names in its own words, when the question asked for none (L-480): the answer
+ * and the question are read together, for an open approval on a stage with something written. Null for an answer
+ * that does not say "approve" or "sign off" in so many words, or that declines.
+ */
+export function approvalNamedInAnswer(
+  template: Pick<WorkflowTemplate, 'stages'>,
+  question: string,
+  answer: string,
+  opts: { open: (criterionId: string) => boolean; written: (stageId: string) => boolean }
+): ReturnType<typeof reservedApprovalAsked> {
+  if (!SAYS_APPROVE.test(answer) || !approvesApproval(answer) || declinesApproval(answer)) return null;
+  const target = reservedApprovalAsked(template, `${answer}\n${question}`, { open: opts.open, anyAuthority: true, written: opts.written });
+  if (!target || !opts.open(target.criterion.id)) return null;
+  // The answer itself names what it approves: a version, the stage, or the approval's own words. "Yes, I approve
+  // cutting it", under a question about the draft, approves the cut, not the draft.
+  const own = answer.toLowerCase();
+  const label = stems(target.criterion.label);
+  const namesIt =
+    /\bv(?:ersion)?\s*\d+\b/i.test(answer) ||
+    [target.stage.label, target.stage.short_label].some((l) => typeof l === 'string' && l.trim().length > 2 && own.includes(l.toLowerCase())) ||
+    [...stems(answer)].some((w) => label.has(w));
+  return namesIt ? target : null;
 }

@@ -68,3 +68,14 @@ export function markSuperseded(
 }
 
 export const isSuperseded = (row: StageItem) => Boolean(row.superseded_by?.trim());
+
+/**
+ * The findings a review's rewrite reads again against the text it reviews as it is now (L-374, L-479): every
+ * decided one, and every undecided one carried from the review's previous version, whose passage a change since
+ * may have removed. Never a row this rewrite added, which was written about the text as it is now, nor one
+ * already set aside. At most 40.
+ */
+export function findingsToRecheck(rows: readonly StageItem[], previous: readonly StageItem[] | null | undefined): StageItem[] {
+  const carried = new Set((previous ?? []).map((r) => r.id));
+  return rows.filter((r) => !isSuperseded(r) && ((r.status ?? '').trim() || carried.has(r.id))).slice(0, 40);
+}
