@@ -184,8 +184,11 @@ export function answerNamesOtherRecord(answer: string, asked: { id: string }, st
   const own = ` ${words(approvalLabel)} `;
   const at = stages.findIndex((s) => s.id === asked.id);
   const destination = (text: string, n: string) => new RegExp(`\\b(?:for|to|into|in|before)\\s+(?:the\\s+)?${words(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(words(text));
+  // A later record the answer names only as where the approval leads ("… for the final handoff") is not what it
+  // approves, whatever the label says (8 Dec hand pass, a Willow rebuild whose label was "I explicitly approve the
+  // current draft of the notice"); "I approve the Final handoff" still names it.
   const approves = (i: number, n: string) =>
-    own.includes(` ${words(n)} `) && (i < at || (i > at && destination(approvalLabel, n) && destination(answer, n)));
+    (own.includes(` ${words(n)} `) && i < at) || (i > at && destination(answer, n));
   const named = stages.filter((s, i) => [s.label, s.short_label].some((n) => typeof n === 'string' && words(n).length > 2 && a.includes(` ${words(n)} `) && !approves(i, n)));
   return named.length > 0 && !named.some((s) => s.id === asked.id);
 }

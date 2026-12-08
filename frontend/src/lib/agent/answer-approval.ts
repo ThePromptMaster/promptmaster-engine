@@ -50,3 +50,28 @@ export function approvalInAnswer(args: {
   const versionId = named !== null ? args.versions(target.stage.id).find((v) => v.version_number === named)?.id : undefined;
   return { criterionId: target.criterion.id, stageId: target.stage.id, ...(versionId ? { versionId } : {}), gives };
 }
+
+/** An answer that approves in so many words: "approve" or "sign off", never a bare "yes" or "agreed". */
+const SAYS_APPROVE = /\b(?:approv(?:e|es|ed|ing)|sign(?:s|ed)?\s+(?:it\s+)?off)\b/i;
+
+/**
+ * The reserved approval an answer gives in its own words under a question that did not ask for one: an answer
+ * typed in the list of what is waiting (8 Dec hand pass, a Willow rebuild: "I approve v2 (11:45 a.m.) for the
+ * final handoff", under a question kept from Draft notice about which opening time to carry, was saved as a fact
+ * and approved nothing). The question's own approval comes first; otherwise the answer and the question are read
+ * together for the approval meant, never one with nothing written.
+ */
+export function approvalGivenInAnswer(args: Parameters<typeof approvalInAnswer>[0]): AnswerApproval | null {
+  const asked = approvalInAnswer(args);
+  if (asked) return asked;
+  const { template, answer, question } = args;
+  if (!SAYS_APPROVE.test(answer) || !approvesApproval(answer) || declinesApproval(answer)) return null;
+  const target = reservedApprovalAsked(template, `${answer}\n${question}`, {
+    open: args.open, anyAuthority: true, written: (id) => args.versions(id).length > 0,
+  });
+  if (!target || !args.open(target.criterion.id)) return null;
+  if (answerNamesOtherRecord(answer, target.stage, template.stages, target.criterion.label)) return null;
+  const named = namedVersionOf(answer, target.stage, template.stages);
+  const versionId = named !== null ? args.versions(target.stage.id).find((v) => v.version_number === named)?.id : undefined;
+  return { criterionId: target.criterion.id, stageId: target.stage.id, ...(versionId ? { versionId } : {}), gives: 'approval' };
+}

@@ -179,9 +179,15 @@ export function userQueue(input: {
  */
 export function answeredKept(
   facts: readonly { source_ref?: Record<string, unknown> | null; retired_at?: string | null }[] | null | undefined,
-  steps: readonly { action_key: string; params?: Record<string, unknown> | null }[] = []
+  steps: readonly { action_key: string; params?: Record<string, unknown> | null }[] = [],
+  /** An approval given by an answer from the list names the questions it answered (L-480). */
+  events: readonly { type: string; payload?: Record<string, unknown> | null }[] = []
 ): Set<string> {
   const out = new Set<string>();
+  for (const e of events) {
+    const ids = e.type === 'approval_given' ? e.payload?.kept_step_ids : undefined;
+    if (Array.isArray(ids)) for (const id of ids) if (typeof id === 'string') out.add(id);
+  }
   for (const f of facts ?? []) {
     if (f.retired_at) continue;
     const ids = f.source_ref?.kept_step_ids;
