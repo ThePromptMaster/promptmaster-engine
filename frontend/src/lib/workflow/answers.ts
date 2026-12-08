@@ -209,12 +209,13 @@ export function rowAnswerAsFact(
  * The fact an answer given from the list of what is waiting records (12 Nov).
  * Unlike an answer to a stop, a bare "Yes" or "None" is recorded: the question
  * is beside it. It names the kept questions it answers and the rows it
- * settles, so each is closed by the same fact.
+ * settles, so each is closed by the same fact, and every row it was given to
+ * (`about_row_ids`), settled or not, so the stages it was answered on are known.
  */
 export function queueAnswerAsFact(
   question: string,
   answer: string,
-  ref: { stage_id: string; run_id?: string | null; kept_step_ids?: string[]; row_ids?: string[] }
+  ref: { stage_id: string; run_id?: string | null; kept_step_ids?: string[]; row_ids?: string[]; about_row_ids?: string[] }
 ): NewFact | null {
   const text = answer.replace(/\s+/g, ' ').trim();
   if (!text) return null;

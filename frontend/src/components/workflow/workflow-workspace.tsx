@@ -3112,10 +3112,14 @@ export function WorkflowWorkspace({
       const { closed, open } = closedByAnswer(entry, verdict?.settled, 'f1');
       const rows = closed.filter((i) => i.kind === 'carried');
       const kept = closed.filter((i) => i.kind === 'kept_question');
+      // Every finding the answer was given to, settled or not: a finding that says the text is wrong is not
+      // settled by a decision on how to change it, yet the decision was still made on its stage (L-485).
+      const about = entry.items.filter((i) => (i.kind === 'carried' || i.kind === 'finding') && i.rowId);
       const fact = queueAnswerAsFact(asked, said, {
         stage_id: first.stageId, run_id: goRunId,
         ...(kept.length ? { kept_step_ids: kept.map((k) => k.stepId!) } : {}),
         ...(rows.length ? { row_ids: rows.map((r) => `${r.stageId}::${r.rowId}`) } : {}),
+        ...(about.length ? { about_row_ids: about.map((r) => `${r.stageId}::${r.rowId}`) } : {}),
       });
       if (!fact) return;
       const [saved] = await recordFacts(project, [fact]);

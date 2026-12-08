@@ -356,3 +356,33 @@ describe('an answer that settled findings leaves their stages, and the text befo
     expect([...answeredOnStages('', [plain], order, writers)!]).toEqual(['continuity_check']);
   });
 });
+
+describe('an answer given to a finding it does not settle is still answered on that review (8 Dec, next hand pass)', () => {
+  // A test story on production (994880d5): the fact recorded for an answer to Critique c1 in the list of what is
+  // waiting. The settle check left c1 open (it says the text is wrong; only the revision can close it), so the fact
+  // named no rows, and the change judge reopened My draft and Continuity check.
+  const answer: ProjectFact = {
+    id: 'f-c1', project_id: 'p', user_id: 'u', kind: 'fact', source_kind: 'user_edit', subject: 'Decision',
+    statement: "Decided by the user — asked \"\"It was midnight now, though the clock still said 11:10, and Tomas understood at last that the key was really about how strangers leave their warmth in us without ever knowing it.\" The clause from \"and Tomas understood\" states the theme outright. \"Really about\" and \"us\" turn a character beat into the author's commentary. — This breaks your rule against stating the theme. It also undercuts the ending: the final sentence already carries this meaning through the key against his chest. An editor will mark the clause as telling the reader what to feel one line before the story shows it. — Proposed\", answered: Rewrite it, don't cut it: keep \"It was midnight now, though the clock still said 11:10,\" and replace the rest with something Tomas does with the key, without naming what it means.",
+    source_ref: { question: "\"It was midnight now, though the clock still said 11:10, and Tomas understood at last that the key was really about how strangers leave their warmth in us without ever knowing it.\" The clause from \"and Tomas understood\" states the theme outright. \"Really about\" and \"us\" turn a character beat into the author's commentary. — This breaks your rule against stating the theme. It also undercuts the ending: the final sentence already carries this meaning through the key against his chest. An editor will mark the clause as telling the reader what to feel one line before the story shows it. — Proposed", run_id: '1d815206', stage_id: 'critique', via: 'go answer', about_row_ids: ['critique::c1'] },
+    accepted_by: 'user', agent_run_id: null, supersedes: null, retired_at: null, retired_reason: null, created_at: '2026-12-08T23:12:54Z',
+  };
+  const order = ['my_draft', 'continuity_check', 'critique', 'revision', 'final_review'];
+  const writers = new Set(['my_draft', 'revision', 'final_review']);
+  // What the change judge said on production (seq 8).
+  const judged = [
+    { stage_id: 'my_draft', reason: 'The draft contains the sentence ending "and Tomas understood at last that the key was really about how strangers leave their warmth in us", which the user has now decided must be rewritten as an action with the key.' },
+    { stage_id: 'continuity_check', reason: "It accepted the original midnight/11:10 sentence and checked where the key is, but has not seen the replacement action with the key, which could clash with the key's position elsewhere in the story." },
+  ];
+
+  it('the text before the review is left: Revision writes the decision', () => {
+    const on = answeredOnStages('', [answer], order, writers)!;
+    expect([...on].sort()).toEqual(['continuity_check', 'critique', 'my_draft']);
+    expect(leftToGo(judged, on)).toEqual({ affected: [], left: ['my_draft', 'continuity_check'] });
+  });
+
+  it('without the rows it was given to, the earlier stages are judged as before', () => {
+    const bare = { ...answer, source_ref: { ...answer.source_ref, about_row_ids: undefined } };
+    expect(leftToGo(judged, answeredOnStages('', [bare], order, writers)!).affected.map((a) => a.stage_id)).toEqual(['my_draft', 'continuity_check']);
+  });
+});
