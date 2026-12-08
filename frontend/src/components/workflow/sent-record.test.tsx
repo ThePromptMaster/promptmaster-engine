@@ -46,4 +46,15 @@ describe('who has this, for a review link', () => {
     expect(lines[0]).toMatch(/Maya.*awaiting response/);
     expect(lines[1]).toMatch(/john@example.com.*copied.*drafted/);
   });
+
+  it('with a newer version, the others who have it are still listed under the correction (8 Dec)', () => {
+    const behind = { stageId: 'draft_notice', sent: rec({ recordId: 's', how: 'Gmail (me@example.com)', status: 'sent', to: 'john@example.com', at: '2026-12-08T03:55:06Z' }), current: 3, changes: [] };
+    render(
+      <SentRecord head={{ id: 'dn3', version_number: 3 }} records={[rec({ recordId: 'b' }), behind.sent]} behind={behind as never} canRecord onRecord={async () => {}} onUndo={async () => {}} reviewStateOf={() => 'waiting'} />
+    );
+    expect(document.querySelector('[data-sent-behind]')?.textContent).toMatch(/john@example.com/);
+    const others = [...document.querySelectorAll('[data-sent-others] li')].map((li) => li.textContent);
+    expect(others).toHaveLength(1);
+    expect(others[0]).toMatch(/v2 went to Maya.*awaiting response/);
+  });
 });
