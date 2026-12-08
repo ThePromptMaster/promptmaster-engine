@@ -344,13 +344,6 @@ describe('an answer that settled findings leaves their stages, and the text befo
     expect(leftToGo(judged, on).affected.map((a) => a.stage_id)).toEqual(['my_draft']);
   });
 
-  it('a stage the brief names as one of its records is judged as before (a record must not stay stale)', () => {
-    // As if the brief named My draft and Revision as its records: My draft is judged, Critique is still left.
-    const on = answeredOnStages('', [answer], order, writers, new Set(['my_draft', 'revision']))!;
-    expect([...on].sort()).toEqual(['continuity_check', 'critique']);
-    expect(leftToGo(judged, on).affected.map((a) => a.stage_id)).toEqual(['my_draft']);
-  });
-
   it('an answer that settled no rows is left on its own stage only, as before', () => {
     const plain = { ...answer, source_ref: { ...answer.source_ref, row_ids: undefined } };
     expect([...answeredOnStages('', [plain], order, writers)!]).toEqual(['continuity_check']);
@@ -384,5 +377,27 @@ describe('an answer given to a finding it does not settle is still answered on t
   it('without the rows it was given to, the earlier stages are judged as before', () => {
     const bare = { ...answer, source_ref: { ...answer.source_ref, about_row_ids: undefined } };
     expect(leftToGo(judged, answeredOnStages('', [bare], order, writers)!).affected.map((a) => a.stage_id)).toEqual(['my_draft', 'continuity_check']);
+  });
+});
+
+describe('a brief that names every stage as a section does not make the text before a review judged again (8 Dec)', () => {
+  // The same test story (994880d5), a second answer to c1 after #986: "Sections in the user's order: My draft (kept
+  // exactly as I wrote it), Continuity check, Critique, Revision, Final review" made every stage a record, and #978
+  // judged records as before, so My draft and Continuity check were reopened again (seq 16).
+  const answer: ProjectFact = {
+    id: 'f-c1b', project_id: 'p', user_id: 'u', kind: 'fact', source_kind: 'user_edit', subject: 'Decision',
+    statement: "Decided by the user — asked \"\"It was midnight now, though the clock still said 11:10, and Tomas understood at last that the key was really about how strangers leave their warmth in us without ever knowing it.\" The clause from \"and Tomas understood\" states the theme outright. \"Really about\" and \"us\" turn a character beat into the author's commentary. — This breaks your rule against stating the theme. It also undercuts the ending: the final sentence already carries this meaning through the key against his chest. An editor will mark the clause as telling the reader what to feel one line before the story shows it. — Proposed\", answered: In that sentence keep the key in his hand: he closes his fingers over it under the stopped clock. He only puts it in his coat in the last sentence.",
+    source_ref: {"about_row_ids": ["critique::c1"], "row_ids": ["critique::c1"], "run_id": "1d815206-665a-4a2f-951c-340e91652abe", "stage_id": "critique", "via": "go answer"},
+    accepted_by: 'user', agent_run_id: null, supersedes: null, retired_at: null, retired_reason: null, created_at: '2026-12-08T23:25:33Z',
+  };
+  const order = ['my_draft', 'continuity_check', 'critique', 'revision', 'final_review'];
+  const writers = new Set(['my_draft', 'revision', 'final_review']);
+  const judged = [
+    { stage_id: 'my_draft', reason: "The draft's midnight sentence and ending must now keep the key in Tomas's hand, with his fingers closing over it under the stopped clock, and put it in his coat only in the last sentence." },
+    { stage_id: 'continuity_check', reason: "It tracked where the key is from sentence to sentence, including 'the key closing in his hand', and has not checked the new rule that the key stays in hand until the final sentence." },
+  ];
+
+  it('nothing before Critique is reopened', () => {
+    expect(leftToGo(judged, answeredOnStages('', [answer], order, writers)!)).toEqual({ affected: [], left: ['my_draft', 'continuity_check'] });
   });
 });
