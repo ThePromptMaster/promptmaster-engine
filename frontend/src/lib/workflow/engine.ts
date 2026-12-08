@@ -801,7 +801,12 @@ export function reapprovalByStage(
 export function progressCaptionText(
   progress: Omit<ReturnType<typeof progressSummary>, 'reapprove' | 'reapproveIds' | 'awaiting' | 'awaitingIds'> & { reapprove?: number; reapproveIds?: readonly string[]; awaiting?: number; awaitingIds?: readonly string[] },
   finished: boolean,
-  outstanding: readonly OutstandingItem[] = []
+  outstanding: readonly OutstandingItem[] = [],
+  /**
+   * Go stopped on the objective check, which the outstanding list names as the objective's own item (L-479, the
+   * client's Amber Compass: every stage done, Go waiting on the check, and the caption said nothing of it).
+   */
+  goOnObjective = false
 ): string {
   const waiting = outstanding.some((o) => o.kind === 'go_waiting');
   // A stale stage is already counted "to go"; the rest is open on top of the stages.
@@ -824,7 +829,7 @@ export function progressCaptionText(
     open > 0 ? tr('progress.stillOpen', { count: open }) : null,
     outstanding.some((o) => o.kind === 'objective_not_rechecked') ? tr('progress.objectiveNotRechecked') : null,
     reconfirm > 0 ? tr('progress.reconfirm', { count: reconfirm }) : null,
-    waiting ? tr('progress.goWaiting') : null,
+    waiting ? tr('progress.goWaiting') : goOnObjective ? tr('progress.goWaitingObjective') : null,
   ]
     .filter(Boolean)
     .join(' · ');

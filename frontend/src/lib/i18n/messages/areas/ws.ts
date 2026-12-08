@@ -12,6 +12,7 @@ export const en = {
   'progress.reconfirm_one': '{count} approval to re-confirm',
   'progress.reconfirm_other': '{count} approvals to re-confirm',
   'progress.goWaiting': 'Go is waiting for you',
+  'progress.goWaitingObjective': 'Go is waiting on the objective check',
 
   'ws.workflowForm': '{name} workflow · {form}',
   'ws.closeStages': 'Close stages',
@@ -83,6 +84,7 @@ export const es: Keys = {
   'progress.reconfirm_one': '{count} aprobación por reconfirmar',
   'progress.reconfirm_other': '{count} aprobaciones por reconfirmar',
   'progress.goWaiting': 'Go te está esperando',
+  'progress.goWaitingObjective': 'Go espera la comprobación del objetivo',
 
   'ws.workflowForm': 'Flujo {name} · {form}',
   'ws.closeStages': 'Cerrar etapas',
@@ -152,6 +154,7 @@ export const fr: Keys = {
   'progress.reconfirm_one': '{count} approbation à reconfirmer',
   'progress.reconfirm_other': '{count} approbations à reconfirmer',
   'progress.goWaiting': 'Go vous attend',
+  'progress.goWaitingObjective': 'Go attend la vérification de l’objectif',
 
   'ws.workflowForm': 'Parcours {name} · {form}',
   'ws.closeStages': 'Fermer les étapes',
@@ -221,6 +224,7 @@ export const pt: Keys = {
   'progress.reconfirm_one': '{count} aprovação a reconfirmar',
   'progress.reconfirm_other': '{count} aprovações a reconfirmar',
   'progress.goWaiting': 'O Go está esperando você',
+  'progress.goWaitingObjective': 'O Go aguarda a verificação do objetivo',
 
   'ws.workflowForm': 'Fluxo {name} · {form}',
   'ws.closeStages': 'Fechar etapas',

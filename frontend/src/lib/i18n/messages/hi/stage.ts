@@ -138,6 +138,7 @@ export const hi: Record<keyof typeof en, string> = {
   'stage.showEarlier': 'पहले के निष्कर्ष (प्रतिस्थापित) — {count}, दिखाएँ',
   'stage.supersededBy': 'इससे प्रतिस्थापित: {by}',
   'stage.rowSettled': 'आपके उत्तर से सुलझा: "{quote}"। अब यह समापन को नहीं रोकता।',
+  'stage.rowAddressed': '{where} में सुलझाया गया: जिस शब्दांकन को यह उद्धृत करता है वह अब पाठ में नहीं है।',
   'stage.rowKeepOpen': 'इसे खुला ही रखें',
   'stage.notLookedAt': 'देखा नहीं गया',
   'stage.proposedBy': 'PromptMaster द्वारा प्रस्तावित',

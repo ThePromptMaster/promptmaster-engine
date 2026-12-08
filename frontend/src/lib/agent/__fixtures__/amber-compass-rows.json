@@ -1,0 +1,258 @@
+{
+ "continuity": {
+  "version_number": 3,
+  "items": [
+   {
+    "id": "i8",
+    "finding": "The text sets up departing passengers and then drops them. A man went \"out to the platform\" and a woman with two children \"followed him\". On the platform only a guard is present. Close readers will ask where they went, because the platform is the place they were sent. (Reasoned)",
+    "where": "Scene One para 2; Scene Two para 5: \"a guard walked along it\"",
+    "severity": "minor",
+    "status": "rejected",
+    "reason": "Nothing is dropped: the lit train standing at the platform is where the departed passengers would plausibly be, so the text needs no further account of them.",
+    "status_source": "model"
+   },
+   {
+    "id": "i13",
+    "finding": "Scene Two states the meaning outright: \"the hands of a woman who would walk out of here with nothing and call it leaving. She did not want to be that woman getting onto the train.\" This tells the reader that the compass is what makes this a real leaving. The objective requires the reader to get there \"without being told\". The retrieval and the final carry already make the point. (Reasoned)",
+    "where": "Scene Two para 2: \"She did not want to be that woman getting onto the train.\"",
+    "severity": "major"
+   }
+  ]
+ },
+ "critique": {
+  "version_number": 4,
+  "items": [
+   {
+    "id": "i2",
+    "finding": "The emotional turn is never shown. Scene One sets up a choice: \"she could stand up and walk out with nothing in her hands\". Scene Two resolves it only through \"She stayed like that until the cold reached her ankles. Then she slid off the bench\". No beat shows why she chooses to take the compass.",
+    "why_it_matters": "The objective says the reader must understand that \"the compass is what she takes with her\" through what happens. As written, the cold triggers the retrieval, not a decision, so the turn reads as a physical reflex rather than meaning.",
+    "suggested_change": "Add one concrete action or perception between \"until the cold reached her ankles\" and \"slid off the bench\" that ties the retrieval to the leaving. One option is the whistle sounding again, not yet hers, which prompts her to reach for the compass.",
+    "severity": "major",
+    "status": "deferred",
+    "reason": "Literary revision deferred for this manuscript-access test. Preserve the saved scenes so the next review can be verified against them.",
+    "status_source": "user",
+    "superseded_by": "No longer applies to Drafting v7: “She did not want to be that woman getting onto the train.”"
+   },
+   {
+    "id": "i8",
+    "finding": "Scene Two para 2 states the story's meaning outright: \"the hands of a woman who would walk out of here with nothing and call it leaving. She did not want to be that woman getting onto the train.\" It tells the reader that taking the compass is what makes this a real leaving, before the retrieval happens. (Reasoned)",
+    "why_it_matters": "The objective requires the reader to reach that understanding \"without being told\". Flash-fiction readers in Audience row 1 stop when a piece states its meaning. This line spends the payoff that the retrieval and the bare-hand carry are meant to earn.",
+    "suggested_change": "Cut \"She did not want to be that woman getting onto the train.\" and cut \"and call it leaving\". End the paragraph on \"they looked like a stranger's hands\", and let the retrieval that follows carry the choice.",
+    "severity": "major"
+   }
+  ]
+ },
+ "final_review": {
+  "version_number": 4,
+  "items": [
+   {
+    "id": "i1",
+    "item": "Two-scene structure: the manuscript has exactly two headings, \"1. Scene One: The Bench Under the Station Clock\" and \"2. Scene Two: The Platform at 6:42\". Both stay at the station (waiting room, then platform). There is no flashback, epilogue or third scene. The text ends with Mira walking \"toward the open door of the carriage\" without leaving the station. (Reasoned from the saved text)",
+    "where": "Whole manuscript; meets the objective's \"two-scene manuscript\" and Objective and purpose v1's \"exactly two scenes\".",
+    "status": "accepted",
+    "status_source": "policy",
+    "reason": "The saved text has two scenes and no change of setting, so this requirement is met."
+   },
+   {
+    "id": "i4",
+    "item": "The story states its meaning outright: \"the hands of a woman who would walk out of here with nothing and call it leaving. She did not want to be that woman getting onto the train.\" This works against the objective's requirement that the reader understand the leaving \"without being told\". Continuity i13 and Critique i8 (both major) are still undecided. Next step: decide whether to cut \"and call…",
+    "where": "Scene Two para 2. Open; this is the main unresolved conflict with the objective.",
+    "status": "deferred",
+    "status_source": "policy",
+    "reason": "The line is still in the saved text and no decision on it is recorded."
+   },
+   {
+    "id": "i5",
+    "item": "Motivation for retrieving the compass (Critique i2, deferred). The cut proposed in i4 would remove the only line that explains the choice. The remaining motivation would rest on \"The needle pointed past the door.\" and the whistle. If the i4 cut is made, a next step is to check that the retrieval still reads as a choice rather than a reaction to \"until the cold reached her ankles\".",
+    "where": "Scene Two paras 1–4. Open; depends on the decision in i4.",
+    "status": "deferred",
+    "status_source": "policy",
+    "reason": "Its resolution depends on an undecided cut, so it cannot be settled yet."
+   },
+   {
+    "id": "i8",
+    "item": "Earlier findings now resolved in the text. The closing line about the bench has been cut; the text ends on \"toward the open door of the carriage\", which removes the bottle-cap contradiction (Continuity i10, Critique i9) and the point-of-view break (Critique i4). The repeated phrase \"the whole way here\" now appears once, in Scene One para 3. The line \"It did not tell her anything...\" has been…",
+    "where": "Scene Two final para and para 4; Scene One para 3.",
+    "status": "accepted",
+    "status_source": "policy",
+    "reason": "The passages that caused these findings are gone from the saved text."
+   }
+  ]
+ },
+ "final_review_v12": {
+  "version_number": 12,
+  "items": [
+   {
+    "id": "i1",
+    "item": "Two-scene structure: the manuscript has exactly two headings, \"1. Scene One: The Bench Under the Station Clock\" and \"2. Scene Two: The Platform at 6:42\". Both stay at the station (waiting room, then platform). There is no flashback, epilogue or third scene. The text ends with Mira walking \"toward the open door of the carriage\" without leaving the station. (Reasoned from the saved text)",
+    "where": "Whole manuscript; meets the objective's \"two-scene manuscript\" and Objective and purpose v1's \"exactly two scenes\".",
+    "status": "accepted",
+    "status_source": "policy",
+    "reason": "The saved text has two scenes and no change of setting, so this requirement is met.",
+    "superseded_by": "No longer applies to Drafting v15: “She stepped up into the carriage, the compass in her bare hand, and the door closed behind her.”"
+   },
+   {
+    "id": "i2",
+    "item": "Clock at 6:42 in both scenes. Scene One has 3 readings: para 1 \"The station clock read 6:42.\", para 4 \"It was still 6:42.\", final para \"Above her, the clock read 6:42.\" Scene Two has 1 reading: para 5 \"Above her the clock read 6:42.\" All 4 match the supplied 6:42. No line explains the time. (Supplied value; readings checked against the saved text)",
+    "where": "Scene One paras 1, 4, 9; Scene Two para 5. Meets the supplied fictional fact.",
+    "status": "accepted",
+    "status_source": "policy",
+    "reason": "Every reading in the current text is 6:42 and none comments on why."
+   },
+   {
+    "id": "i3",
+    "item": "Required sentence: \"The amber compass clicked twice under the bench.\" appears word for word as its own paragraph. The earlier line \"She had the amber compass in her hand.\" now introduces the full name before the click, as Critique i1 (accepted) asked.",
+    "where": "Scene One para 7 (sentence); Scene One para 3 (earlier naming).",
+    "status": "accepted",
+    "status_source": "policy",
+    "reason": "The sentence matches the objective's exact wording in the saved text."
+   },
+   {
+    "id": "i4",
+    "item": "The story states its meaning outright: \"the hands of a woman who would walk out of here with nothing and call it leaving. She did not want to be that woman getting onto the train.\" This works against the objective's requirement that the reader understand the leaving \"without being told\". Continuity i13 and Critique i8 (both major) are still undecided. Next step: decide whether to cut \"and call…",
+    "where": "Scene Two para 2. Open; this is the main unresolved conflict with the objective.",
+    "status": "deferred",
+    "status_source": "policy",
+    "reason": "The line is still in the saved text and no decision on it is recorded.",
+    "superseded_by": "No longer applies to Drafting v15: “They looked like a stranger's hands.”"
+   },
+   {
+    "id": "i5",
+    "item": "Motivation for retrieving the compass (Critique i2, deferred). The cut proposed in i4 would remove the only line that explains the choice. The remaining motivation would rest on \"The needle pointed past the door.\" and the whistle. If the i4 cut is made, a next step is to check that the retrieval still reads as a choice rather than a reaction to \"until the cold reached her ankles\".",
+    "where": "Scene Two paras 1–4. Open; depends on the decision in i4.",
+    "status": "deferred",
+    "status_source": "policy",
+    "reason": "Its resolution depends on an undecided cut, so it cannot be settled yet."
+   },
+   {
+    "id": "i6",
+    "item": "The fact-checking review does not quote the current text. Its i3 quotes \"Above her, the clock held at 6:42.\" and its i4 quotes \"as it had when the compass fell.\" Neither phrase appears in the saved manuscript, which now reads \"Above her, the clock read 6:42.\" and \"Above her the clock read 6:42.\" The objective requires the reviews to run \"against the actual latest saved draft\". Next step: re-run…",
+    "where": "Fact-checking and citation review v3, i3 and i4, compared with Scene One final para and Scene Two para 5.",
+    "status": "deferred",
+    "status_source": "policy",
+    "reason": "Two fact-check citations point to wording the latest draft no longer contains, so that requirement is not fully met."
+   },
+   {
+    "id": "i7",
+    "item": "Continuity v3 and Critique v4 also predate the current text. They quote lines that have since been cut, such as \"as if it might have moved without her\", \"It did not tell her anything she did not already know\" and \"The bench was bare, and nothing lay beneath it\". Neither review has been re-run on the manuscript as it stands. Next step: run a confirming continuity pass on the current text. Owner:…",
+    "where": "Continuity v3, Critique v4, compared with the current manuscript.",
+    "status": "deferred",
+    "status_source": "policy",
+    "reason": "Neither review has inspected the final wording, so checks against the latest draft are still open."
+   },
+   {
+    "id": "i8",
+    "item": "Earlier findings now resolved in the text. The closing line about the bench has been cut; the text ends on \"toward the open door of the carriage\", which removes the bottle-cap contradiction (Continuity i10, Critique i9) and the point-of-view break (Critique i4). The repeated phrase \"the whole way here\" now appears once, in Scene One para 3. The line \"It did not tell her anything...\" has been…",
+    "where": "Scene Two final para and para 4; Scene One para 3.",
+    "status": "accepted",
+    "status_source": "policy",
+    "reason": "The passages that caused these findings are gone from the saved text."
+   },
+   {
+    "id": "i9",
+    "item": "Repetition of \"cold\" (Continuity i6, deferred to the Editing pass) is still in the text: \"the cold coming in under the doors\", \"until the cold reached her ankles\", \"the cold leg of the bench\", \"the cold came at her all at once\". That is 4 uses across the two scenes. Next step: decide whether to vary the wording. Owner: to confirm.",
+    "where": "Scene One para 2; Scene Two paras 1, 3, 6.",
+    "status": "deferred",
+    "status_source": "policy",
+    "reason": "All four uses are still in the saved text and no decision on them is recorded."
+   },
+   {
+    "id": "i10",
+    "item": "Self-contained and internal: the text names no real station, place or person. No external source was consulted at any stage. Fact-checking marked the whistle convention (i9) and the warm amber (i11) as fiction, with no outside source. The compass's mechanism and history are never explained. (Reasoned from the saved text)",
+    "where": "Whole manuscript; Fact-checking and citation review v3, i8, i9, i11.",
+    "status": "accepted",
+    "status_source": "policy",
+    "reason": "The saved text and reviews contain no external claims or sources."
+   },
+   {
+    "id": "i11",
+    "item": "Final acceptance of the manuscript: Approval pending. The manuscript delivers the objective's fixed requirements (two scenes, 6:42, the exact sentence). It still has open work: the stated-meaning line (i4) and the re-run of the reviews against the current text (i6, i7).",
+    "where": "Final review decision.",
+    "status": "deferred",
+    "status_source": "policy",
+    "reason": "The acceptance decision has not been given."
+   },
+   {
+    "id": "i12",
+    "item": "Stated-meaning cut is now in the text, per the user's decision of 6 Dec (\"Yes, cut them\"). Scene Two para 2 ends \"They looked like a stranger's hands.\" A search of the saved text finds neither \"and call it leaving\" nor \"She did not want to be that woman getting onto the train.\" The text no longer tells the reader the meaning, which meets the objective's \"without being told\". (Reasoned from the…",
+    "where": "Scene Two para 2. Supersedes the open state recorded in i4; Continuity i13 and Critique i8 are answered by this decision.",
+    "status": "deferred",
+    "status_source": "policy",
+    "reason": "A newer fix from a later review round. Go already merged one round of accepted fixes, so it is left open here instead of going back again. Accept it to have it applied."
+   },
+   {
+    "id": "i13",
+    "item": "With the cut made, the retrieval must carry the choice (the dependency named in i5). The sequence is: \"They looked like a stranger's hands.\" then \"She slid off the bench and knelt on the tiles.\" The choice now rests on the hands line and on the retrieval itself; \"The needle pointed past the door.\" comes after it. No review stage has inspected this new paragraph ending. Next step: a continuity…",
+    "where": "Scene Two paras 1–4; open until a review reads the revised paragraph.",
+    "status": "deferred",
+    "status_source": "policy",
+    "reason": "No review has yet checked whether the retrieval reads as a choice in the revised text."
+   },
+   {
+    "id": "i14",
+    "item": "Accepted Critique i10 (departure not completed) is not applied. The text still ends \"walked down the platform toward the open door of the carriage.\" A search finds no \"stepped up\", \"boarded\" or \"aboard\". The leaving remains an approach, not a completed departure. Next step: add one final boarding action on the platform, clock still 6:42, no third scene. Owner: to confirm.",
+    "where": "Scene Two final para.",
+    "status": "deferred",
+    "status_source": "policy",
+    "reason": "The accepted change is not in the saved text, so it remains open work.",
+    "superseded_by": "No longer applies to Drafting v15: “She stepped up into the carriage”"
+   },
+   {
+    "id": "i15",
+    "item": "Accepted Critique i11 (reach points to the wrong place once she kneels) is not applied. Scene Two still reads \"She put her hand into the dark behind her heels\"; a search finds no \"into the dark under the bench\". Next step: change the phrase to \"into the dark under the bench\". Owner: to confirm.",
+    "where": "Scene Two para 3.",
+    "status": "deferred",
+    "status_source": "policy",
+    "reason": "The accepted wording change is not in the saved text.",
+    "superseded_by": "No longer applies to Drafting v15: “She put her hand into the dark under the bench”"
+   },
+   {
+    "id": "i16",
+    "item": "Accepted Critique i12 (announced non-action) is not applied. The final paragraph still opens \"Mira did not put the compass in her pocket.\" Next step: cut it so the paragraph begins \"She carried it in her bare hand and walked down the platform\". Owner: to confirm.",
+    "where": "Scene Two final para.",
+    "status": "deferred",
+    "status_source": "policy",
+    "reason": "The accepted cut is not in the saved text."
+   },
+   {
+    "id": "i17",
+    "item": "The departure is now completed on the page. The final paragraph reads \"She carried it in her bare hand down the platform to the open door of the carriage. She stepped up, and the door closed behind her.\" This answers accepted Critique i10, and the leaving stays at the station platform with no third scene. It replaces the open state in i14 and the ending clause \"without leaving the station\"…",
+    "where": "Scene Two final para.",
+    "status": "deferred",
+    "status_source": "policy",
+    "reason": "Carried forward: a newer fix from a later review round. Go already merged one round of accepted fixes, so it is left open here instead of going back again. Accept it to have it applied."
+   },
+   {
+    "id": "i18",
+    "item": "The reach now points to the right place. Scene Two para 3 reads \"She put her hand into the dark under the bench\". A search finds no \"behind her heels\" in Scene Two; the phrase appears only in Scene One para 5, where she is seated. This answers accepted Critique i11 and replaces the open state in i15. (Reasoned from the saved text)",
+    "where": "Scene Two para 3.",
+    "status": "deferred",
+    "status_source": "policy",
+    "reason": "Carried forward: a newer fix from a later review round. Go already merged one round of accepted fixes, so it is left open here instead of going back again. Accept it to have it applied."
+   },
+   {
+    "id": "i19",
+    "item": "The closing image is no longer doubled. \"in her bare hand\" appears once, and the second clause now reads \"She stepped up, and the door closed behind her\". \"the door\" follows directly from \"the open door of the carriage\" in the sentence before. The waiting-room door was last named in para 6 (\"The door was heavier than it seemed\"). This answers accepted Continuity i15. (Reasoned from the saved text)",
+    "where": "Scene Two final para.",
+    "status": "deferred",
+    "status_source": "policy",
+    "reason": "Carried forward: a newer fix from a later review round. Go already merged one round of accepted fixes, so it is left open here instead of going back again. Accept it to have it applied."
+   },
+   {
+    "id": "i20",
+    "item": "No review quotes the final paragraph as it now stands. Continuity v6 i15 quotes \"She stepped up into the carriage, the compass in her bare hand\". Critique v7 i7 quotes \"She carried it in her bare hand and walked down the platform\". A search of the saved text finds neither phrase. Fact-checking v5 has no row on the final paragraph. The fact-check citation gap in i6 is closed: v5 i12 quotes both…",
+    "where": "Scene Two final para, compared with Continuity v6 i15, Critique v7 i7 and Fact-checking v5.",
+    "status": "deferred",
+    "status_source": "policy",
+    "reason": "The reviews cite final-paragraph wording that the latest draft no longer contains, so the latest-draft check of the ending is still open.",
+    "superseded_by": "No longer applies to Drafting v15: “She stepped up into the carriage, the compass in her bare hand”"
+   }
+  ]
+ },
+ "question": "Continuity i13 and Critique i8 both flag this line in Scene Two, paragraph 2: \"the hands of a woman who would walk out of here with nothing and call it leaving. She did not want to be that woman getting onto the train.\" Their point is that it states the story's meaning outright before the retrieval shows it. Should it be cut?\n\nIf you cut it, the paragraph ends on \"They looked like a stranger's hands\", and the retrieval carries Mira's choice. Final review row i5 notes this removes the only line that explains why she goes back for the compass.\n\nIf you keep it, the text stays as it is, and both findings are dropped with the reason recorded.",
+ "choices": [
+  "Cut the line as Critique i8 suggests",
+  "Keep the line as written"
+ ],
+ "answer": "Yes, cut them"
+}
