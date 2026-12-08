@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { STARTERS_MAX, starterQuestions } from './chat-starters';
+import { NEXT_MAX, STARTERS_MAX, nextQuestions, starterQuestions } from './chat-starters';
+import { translate } from '@/lib/i18n/translate';
 
 const base = { stageLabel: 'Continuity', hasContent: true, openRows: 0, requiredOpen: [], nextStageLabel: 'Revision' };
 
@@ -51,5 +52,62 @@ describe('in the interface language (24 Oct)', () => {
     expect(ar).toEqual(['ما أضعف جزء في هذه المسودة؟', 'هل لا يزال هذا يخدم الهدف؟', 'هل هذا جاهز لمرحلة المُخرَج؟']);
     const zh = starterQuestions({ ...input, renderer: 'review', openRows: 2 }, (k, v) => translate('zh', k, v));
     expect(zh[0]).toBe('这 2 行待定内容中，哪些最重要？为什么？');
+  });
+});
+
+/** Sean, 8 Dec: "when in outline mode, a suggestion of what the next prompt could be". */
+describe('what to ask next on an outline stage', () => {
+  const outline = { ...base, renderer: 'outline' as const, stageLabel: 'Outline', nextStageLabel: 'Outline approval' };
+
+  it('offers outline questions not yet asked, then whether it is ready to move on', () => {
+    const first = nextQuestions(outline, ['Does this outline cover everything the objective promises?']);
+    expect(first).toEqual([
+      'Which section is weakest or most out of place?',
+      'Which section is missing that the reader will expect?',
+      'Is this ready for Outline approval?',
+    ]);
+    // Asked in other words of punctuation and case, it still counts as asked.
+    const later = nextQuestions(outline, [
+      'Does this outline cover everything the objective promises?',
+      'which section is weakest or most out of place',
+      'Which section is missing that the reader will expect?',
+    ]);
+    expect(later).toEqual([
+      'Is the order of the sections the best one for the reader?',
+      'Do any two sections cover the same ground?',
+      'Is this ready for Outline approval?',
+    ]);
+  });
+
+  it('names what the stage still needs instead, and never offers more than three', () => {
+    const q = nextQuestions({ ...outline, requiredOpen: ['I approve this outline'] }, []);
+    expect(q).toHaveLength(NEXT_MAX);
+    expect(q.at(-1)).toBe('What does this stage still need from me? (Not yet: I approve this outline)');
+  });
+
+  it('asks what an empty outline should hold', () => {
+    expect(nextQuestions({ ...outline, hasContent: false, requiredOpen: [] }, [])[0]).toBe('What should the Outline stage produce for this project?');
+  });
+
+  it('runs out when everything has been asked', () => {
+    const all = [
+      'Does this outline cover everything the objective promises?', 'Which section is weakest or most out of place?',
+      'Which section is missing that the reader will expect?', 'Is the order of the sections the best one for the reader?',
+      'Do any two sections cover the same ground?', 'Is any section trying to do too much, and should it be split?',
+      'Is this ready for Outline approval?',
+    ];
+    expect(nextQuestions(outline, all)).toEqual([]);
+  });
+
+  it('offers nothing on any other stage', () => {
+    for (const renderer of ['prose', 'list', 'review', 'long_form', 'assess'] as const) {
+      expect(nextQuestions({ ...outline, renderer }, [])).toEqual([]);
+    }
+  });
+
+  it('is in the interface language', () => {
+    const q = nextQuestions(outline, [], (key, vars) => translate('es', key, vars));
+    expect(q[0]).toBe('¿Cubre este esquema todo lo que promete el objetivo?');
+    expect(q).toHaveLength(3);
   });
 });

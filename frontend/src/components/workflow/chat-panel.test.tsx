@@ -14,7 +14,7 @@
  */
 
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { ChatPanel } from './chat-panel';
@@ -160,6 +160,56 @@ async function instruct(text: string, scope: RegExp) {
   await user.type(screen.getByLabelText('Give a revision instruction'), text);
   await user.click(screen.getByRole('button', { name: /draft revision/i }));
 }
+
+/** Sean, 8 Dec: "when in outline mode, a suggestion of what the next prompt could be". */
+describe('what to ask next, under the latest reply', () => {
+  const next = vi.fn((asked: string[]) =>
+    ['Which section is weakest or most out of place?', 'Is this ready for Outline approval?'].filter((q) => !asked.includes(q))
+  );
+
+  it('is offered once a reply has come, from what has been asked, and a press fills the box without asking', async () => {
+    panel({ nextQuestions: next });
+    expect(screen.queryByRole('group', { name: 'You could ask next' })).toBeNull();
+    await ask('Does this outline cover everything the objective promises?');
+    const group = await screen.findByRole('group', { name: 'You could ask next' });
+    expect(next).toHaveBeenLastCalledWith(['Does this outline cover everything the objective promises?']);
+    const user = userEvent.setup();
+    await user.click(within(group).getByRole('button', { name: 'Which section is weakest or most out of place?' }));
+    expect(screen.getByLabelText('Ask a question')).toHaveValue('Which section is weakest or most out of place?');
+    expect(chatMessage).toHaveBeenCalledTimes(1);
+
+    // Asked, it is not offered again.
+    await user.click(screen.getByRole('button', { name: 'Ask' }));
+    await waitFor(() => expect(chatMessage).toHaveBeenCalledTimes(2));
+    await waitFor(() =>
+      expect(within(screen.getByRole('group', { name: 'You could ask next' })).getAllByRole('button').map((b) => b.textContent)).toEqual([
+        'Is this ready for Outline approval?',
+      ])
+    );
+    expect(screen.getAllByRole('group', { name: 'You could ask next' })).toHaveLength(1);
+  });
+
+  it('is not offered while the reply is on its way, or with nothing to offer', async () => {
+    let answer: (v: unknown) => void = () => {};
+    chatMessage.mockImplementationOnce(() => new Promise((r) => { answer = r; }));
+    panel({ nextQuestions: next });
+    await ask('Is this ready for Outline approval?');
+    expect(screen.queryByRole('group', { name: 'You could ask next' })).toBeNull();
+    answer({ assistant_message: { content: 'Nearly.' } });
+    await screen.findByText('Nearly.');
+    expect(await screen.findByRole('group', { name: 'You could ask next' })).toBeInTheDocument();
+  });
+
+  it('is not offered on a stage being browsed', async () => {
+    loadStageChat.mockResolvedValueOnce([
+      { id: 'a1', role: 'user', mode: 'discuss', content: 'Q', created_at: '2026-12-08T00:00:00Z' },
+      { id: 'a2', role: 'assistant', mode: 'discuss', content: 'A', created_at: '2026-12-08T00:00:01Z' },
+    ]);
+    panel({ nextQuestions: next, readOnly: true });
+    await screen.findByText('A');
+    expect(screen.queryByRole('group', { name: 'You could ask next' })).toBeNull();
+  });
+});
 
 // --- the mode boundary ------------------------------------------------------
 

@@ -19,6 +19,8 @@ export const sw: Record<keyof typeof en, string> = {
   'chat.openNamed': 'Fungua {label}',
   'chat.loading': 'Inapakia mazungumzo…',
   'chat.suggested': 'Maswali yaliyopendekezwa',
+  'chat.nextQuestions': 'Unaweza kuuliza baadaye',
+  'chat.nextQuestionsNote': 'Bonyeza moja iwekwe kwenye kisanduku, kisha uibadilishe au uitume.',
   'chat.thinking': 'Inafikiri…',
   'chat.drafting': 'Inaandaa marekebisho…',
   'chat.checking': 'Inayakagua dhidi ya lengo lako na maamuzi ya awali…',

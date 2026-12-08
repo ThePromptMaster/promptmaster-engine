@@ -138,7 +138,7 @@ import { MAX_REFERENCES } from '@/lib/workflow/references';
 import { ProjectFacts } from './project-facts';
 import { buildChatContext, chatContentFor, stageStatusLine } from '@/lib/workflow/chat-context';
 import { pageChanges, pageSnapshot, type PageSnapshot } from '@/lib/workflow/chat-changes';
-import { starterQuestions } from '@/lib/workflow/chat-starters';
+import { nextQuestions, starterQuestions, type Say, type StarterInput } from '@/lib/workflow/chat-starters';
 import { keepFinishedVersion, stageContentForSummary, stageEvidence, writtenBefore, writtenFrom } from '@/lib/workflow/evidence';
 import { api } from '@/lib/api/client';
 import { inputsFrom } from './use-stage-generation';
@@ -549,6 +549,8 @@ export function WorkflowWorkspace({
   // Live section counts reported by the outline panel, which owns its own
   // unsaved draft (PM-01). Keyed by stage id.
   const [outlineCounts, setOutlineCounts] = useState<Record<string, number>>({});
+  // The outline on screen while it is unsaved, keyed by stage id: what the side chat reads there (8 Dec).
+  const [outlineDrafts, setOutlineDrafts] = useState<Record<string, OutlineDocument | null>>({});
   const [activeVersionId, setActiveVersionId] = useState<string | null>(null);
   /** The page as each stage's side chat last answered from (31 Oct, `chat-changes.ts`). */
   const chatSeen = useRef<Record<string, PageSnapshot>>({});
@@ -748,6 +750,13 @@ export function WorkflowWorkspace({
     (count: number) => {
       if (!stage) return;
       setOutlineCounts((prev) => (prev[stage.id] === count ? prev : { ...prev, [stage.id]: count }));
+    },
+    [stage]
+  );
+  const reportOutlineDraft = useCallback(
+    (draft: OutlineDocument | null) => {
+      if (!stage) return;
+      setOutlineDrafts((prev) => (prev[stage.id] === draft ? prev : { ...prev, [stage.id]: draft }));
     },
     [stage]
   );
@@ -3216,6 +3225,20 @@ export function WorkflowWorkspace({
   const hasContent = (headVersion?.content ?? '').trim().length > 0;
   const applyable = recommendations.rows.filter((r) => r.kind !== 'stage_transition' && isApplyable(r));
   const nextStage = stage.transitions.default_next ? getStage(template, stage.transitions.default_next) : null;
+  // What the side chat's suggested questions are made from (3 Oct call; 8 Dec: and what to ask next on an outline).
+  const starterInput: StarterInput = {
+    renderer: stage.renderer,
+    stageLabel: stageText(locale, template.key, stage, 'short'),
+    hasContent:
+      hasContent ||
+      // An outline generated but not yet saved has sections: the chat is not asked what it should produce.
+      (outlinePanelHere && (outlineCounts[stage.id] ?? 0) > 0) ||
+      (stage.renderer === 'long_form' && (stageBundles[draftingStageId(template) ?? '']?.artifact?.long_form?.outline ?? []).some((sec) => (sec.content ?? '').trim())),
+    openRows: rendererHoldsItems(stage.renderer) ? headItems.filter((i) => !isTriaged(i, itemSchemaFor(stage))).length : 0,
+    requiredOpen: evaluation.criteria.filter((c) => c.blocking && !c.satisfied).map((c) => templateWord(locale, c.label)),
+    nextStageLabel: nextStage ? stageText(locale, template.key, nextStage, 'short') : null,
+  };
+  const starterSay: Say | undefined = locale === 'en' ? undefined : (key, vars) => translate(locale, key, vars);
   /** A stage's short name as the page shows it (client, 21 Oct): the bar and Go's list of buttons say the same. */
   const shownStageName = (id: string) => {
     const s = getStage(template, id);
@@ -4524,6 +4547,7 @@ export function WorkflowWorkspace({
                   )}
                   onApproved={approveOutlineHere}
                   onItemCountChange={reportOutlineCount}
+                  onDraftChange={reportOutlineDraft}
                   onPanelStep={reportPanelStep}
                   // Editable on a reopened stage as well as the current one:
                   // "Edit stage" left the outline locked, so a chapter could not
@@ -5095,6 +5119,8 @@ export function WorkflowWorkspace({
                 (activeVersionId
                   ? stageVersions.find((v) => v.id === activeVersionId)?.content
                   : undefined) ??
+                  // An outline generated or edited but not yet saved is the one on screen (8 Dec).
+                  (stage.renderer === 'outline' && outlineDrafts[stage.id] ? JSON.stringify(outlineDrafts[stage.id]) : undefined) ??
                   stageVersions.at(-1)?.content ??
                   ''
               )}
@@ -5131,14 +5157,8 @@ export function WorkflowWorkspace({
               }}
               pageChanged={pageChanges(chatSeen.current[stage.id], pageSnapshot(chatPageNow)).length > 0}
               shownVersionNumber={activeVersionId ? stageVersions.find((v) => v.id === activeVersionId)?.version_number ?? null : null}
-              starters={isCurrent ? starterQuestions({
-                renderer: stage.renderer,
-                stageLabel: stageText(locale, template.key, stage, 'short'),
-                hasContent: hasContent || (stage.renderer === 'long_form' && (stageBundles[draftingStageId(template) ?? '']?.artifact?.long_form?.outline ?? []).some((sec) => (sec.content ?? '').trim())),
-                openRows: rendererHoldsItems(stage.renderer) ? headItems.filter((i) => !isTriaged(i, itemSchemaFor(stage))).length : 0,
-                requiredOpen: evaluation.criteria.filter((c) => c.blocking && !c.satisfied).map((c) => templateWord(locale, c.label)),
-                nextStageLabel: nextStage ? stageText(locale, template.key, nextStage, 'short') : null,
-              }, locale === 'en' ? undefined : (key, vars) => translate(locale, key, vars)) : []}
+              starters={isCurrent ? starterQuestions(starterInput, starterSay) : []}
+              nextQuestions={isCurrent && stage.renderer === 'outline' ? (asked) => nextQuestions(starterInput, asked, starterSay) : undefined}
               headVersion={stageVersions.at(-1) ?? null}
               appendStageVersion={appendStageVersion}
               restoreStageVersion={restoreStageVersion}

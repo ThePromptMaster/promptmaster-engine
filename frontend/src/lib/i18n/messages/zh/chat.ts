@@ -19,6 +19,8 @@ export const zh: Record<keyof typeof en, string> = {
   'chat.openNamed': '打开{label}',
   'chat.loading': '正在加载对话…',
   'chat.suggested': '推荐问题',
+  'chat.nextQuestions': '接下来你可以问',
+  'chat.nextQuestionsNote': '点一条，它会放进输入框；改一改或直接发送。',
   'chat.thinking': '思考中…',
   'chat.drafting': '正在起草修改…',
   'chat.checking': '正在对照你的目标和此前的决定进行检查…',
