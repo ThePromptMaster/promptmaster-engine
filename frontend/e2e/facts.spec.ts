@@ -46,7 +46,8 @@ test('facts given in the chat are recorded on confirmation, read by every reques
   const listed = panel.getByRole('list', { name: 'Accepted facts' });
   await expect(listed.getByRole('listitem')).toHaveCount(2, { timeout: 15_000 });
   await expect(listed).toContainText('from the side chat');
-  const rows = await serviceSelect('project_facts', `project_id=eq.${id}&select=statement,source_kind,accepted_by,retired_at&order=created_at`);
+  // Both facts are saved in one insert, so they share a time: the statement breaks the tie.
+  const rows = await serviceSelect('project_facts', `project_id=eq.${id}&select=statement,source_kind,accepted_by,retired_at&order=created_at,statement`);
   expect(rows).toMatchObject([
     { statement: 'Candidate A has managed 100 or more employees for 7 years', source_kind: 'chat', accepted_by: 'user', retired_at: null },
     { statement: 'Candidate B has managed 100 or more employees for 4 years', source_kind: 'chat', accepted_by: 'user', retired_at: null },
@@ -77,13 +78,13 @@ test('facts given in the chat are recorded on confirmation, read by every reques
   expect(body.inputs.facts[0].source).toMatch(/^from the side chat/);
 
   // A change is a new fact; the old one is in the history, not edited.
-  await listed.getByRole('listitem').nth(1).getByRole('button', { name: 'Change' }).click();
+  await listed.getByRole('listitem').filter({ hasText: 'Candidate B' }).getByRole('button', { name: 'Change' }).click();
   await panel.getByLabel('Change this fact').fill('Candidate B has managed 100 or more employees for 5 years');
   await panel.getByRole('button', { name: 'Save the change' }).click();
   await expect(listed).toContainText('for 5 years');
   await panel.getByRole('button', { name: 'History (1)' }).click();
   await expect(panel.getByRole('list', { name: 'Earlier facts' })).toContainText('for 4 years');
-  const after = await serviceSelect('project_facts', `project_id=eq.${id}&select=statement,source_kind,retired_reason,supersedes&order=created_at`);
+  const after = await serviceSelect('project_facts', `project_id=eq.${id}&select=statement,source_kind,retired_reason,supersedes&order=created_at,statement`);
   expect(after).toHaveLength(3);
   expect(after[1]).toMatchObject({ statement: 'Candidate B has managed 100 or more employees for 4 years', retired_reason: 'superseded' });
   expect(after[2]).toMatchObject({ source_kind: 'user_edit', supersedes: expect.any(String) });
