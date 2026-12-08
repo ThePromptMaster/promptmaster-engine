@@ -26,8 +26,12 @@ test('presets are saved once and applied to a project from their preview', async
   };
   await add('constraint', RULE);
   await add('format', TABLE);
-  const rows = await serviceSelect('user_presets', `user_id=eq.${me.id}&label=in.(${encodeURIComponent(`"${RULE}"`)},${encodeURIComponent(`"${TABLE}"`)})&select=type,label,archived_at&order=type`);
-  expect(rows).toMatchObject([{ type: 'constraint', label: RULE, archived_at: null }, { type: 'format', label: TABLE, archived_at: null }]);
+  // Read each by its own label: the table's label has commas in it.
+  const saved = async () => [
+    ...(await serviceSelect('user_presets', `user_id=eq.${me.id}&label=eq.${encodeURIComponent(RULE)}&select=type,label,archived_at`)),
+    ...(await serviceSelect('user_presets', `user_id=eq.${me.id}&label=eq.${encodeURIComponent(TABLE)}&select=type,label,archived_at`)),
+  ];
+  await expect.poll(saved, { timeout: 10_000 }).toMatchObject([{ type: 'constraint', label: RULE, archived_at: null }, { type: 'format', label: TABLE, archived_at: null }]);
   await page.keyboard.press('Escape');
   await page.mouse.click(5, 5);
 
