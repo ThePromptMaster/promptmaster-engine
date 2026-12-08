@@ -19,6 +19,8 @@ export const ar: Record<keyof typeof en, string> = {
   'chat.openNamed': 'فتح {label}',
   'chat.loading': 'جارٍ تحميل المحادثة…',
   'chat.suggested': 'أسئلة مقترحة',
+  'chat.nextQuestions': 'يمكنك أن تسأل بعد ذلك',
+  'chat.nextQuestionsNote': 'اضغط على أحدها ليوضع في المربع، ثم عدّله أو أرسله.',
   'chat.thinking': 'جارٍ التفكير…',
   'chat.drafting': 'جارٍ صياغة المراجعة…',
   'chat.checking': 'جارٍ التحقق منها مقابل هدفك وقراراتك السابقة…',

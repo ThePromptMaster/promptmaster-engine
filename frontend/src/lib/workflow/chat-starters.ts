@@ -66,3 +66,36 @@ export function starterQuestions(input: StarterInput, t: Say = english): string[
 
   return out.slice(0, STARTERS_MAX);
 }
+
+/** The outline questions, in the order they are offered next. */
+const OUTLINE_NEXT = [
+  'starter.outlineCovers',
+  'starter.outlineWeakest',
+  'starter.outlineMissing',
+  'starter.outlineOrder',
+  'starter.outlineOverlap',
+  'starter.outlineSplit',
+] as const;
+
+/** How many questions are offered after a reply. */
+export const NEXT_MAX = 3;
+
+const asWords = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+/**
+ * What the user could ask next on an outline stage, after a reply (Sean, 8 Dec: "when in outline mode, a
+ * suggestion of what the next prompt could be"). Pure; no model call. The outline questions not yet asked,
+ * two at a time, then what the stage still needs or whether it is ready to move on; an empty outline is
+ * asked what it should hold. Nothing on any other stage, and nothing asked already.
+ */
+export function nextQuestions(input: StarterInput, asked: readonly string[], t: Say = english): string[] {
+  if (input.renderer !== 'outline') return [];
+  const done = new Set(asked.map(asWords));
+  const fresh = (q: string) => !done.has(asWords(q));
+  const pool = input.hasContent ? OUTLINE_NEXT.map((key) => t(key)) : [t('starter.produce', { stage: input.stageLabel })];
+  const out = pool.filter(fresh).slice(0, NEXT_MAX - 1);
+  // The stage's own last line, as the starters end: what it still needs, or whether it is ready.
+  const closing = starterQuestions(input, t).at(-1);
+  if (closing && fresh(closing) && !out.includes(closing) && !pool.includes(closing)) out.push(closing);
+  return out.slice(0, NEXT_MAX);
+}

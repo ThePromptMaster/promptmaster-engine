@@ -19,6 +19,8 @@ export const hi: Record<keyof typeof en, string> = {
   'chat.openNamed': '{label} खोलें',
   'chat.loading': 'बातचीत लोड हो रही है…',
   'chat.suggested': 'सुझाए गए प्रश्न',
+  'chat.nextQuestions': 'आगे आप यह पूछ सकते हैं',
+  'chat.nextQuestionsNote': 'किसी एक को दबाएँ, वह बॉक्स में आ जाएगा; फिर उसे बदलें या भेजें।',
   'chat.thinking': 'सोच रहा है…',
   'chat.drafting': 'संशोधन का मसौदा बन रहा है…',
   'chat.checking': 'इसे आपके उद्देश्य और पहले के निर्णयों से मिलाकर जाँचा जा रहा है…',

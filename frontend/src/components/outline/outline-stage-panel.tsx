@@ -97,6 +97,11 @@ interface Props {
    * and stayed at 0 however many sections were visible.
    */
   onItemCountChange?: (count: number) => void;
+  /**
+   * The outline on screen while it differs from the saved one (null once saved or discarded): the side chat
+   * reads it, so "Which section is weakest?" is asked of the outline the user sees (8 Dec).
+   */
+  onDraftChange?: (draft: OutlineDocument | null) => void;
   /** Report the panel's next step to the stage bar (PM-06). */
   onPanelStep?: PanelStepReporter;
   readOnly?: boolean;
@@ -136,6 +141,7 @@ export function OutlineStagePanel({
   defaultForm = 'full',
   onApproved,
   onItemCountChange,
+  onDraftChange,
   onPanelStep,
   readOnly = false,
   refreshToken = 0,
@@ -237,6 +243,14 @@ export function OutlineStagePanel({
   useEffect(() => {
     if (!loading) onItemCountChange?.(namedSections);
   }, [namedSections, loading, onItemCountChange]);
+  useEffect(() => {
+    if (loading || !onDraftChange) return;
+    // After typing pauses: the workspace redraws on each report, and a title is typed a letter at a time.
+    const timer = setTimeout(() => onDraftChange(draft), 400);
+    return () => clearTimeout(timer);
+  }, [draft, loading, onDraftChange]);
+  // Gone from the page, it leaves nothing behind for the chat to read.
+  useEffect(() => () => onDraftChange?.(null), [onDraftChange]);
 
   const approvedVersion = versions.find((v) => v.id === approvedVersionId) ?? null;
   const forkedFrom = draft?.forked_from_version_id

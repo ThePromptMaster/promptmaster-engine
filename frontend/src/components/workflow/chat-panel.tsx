@@ -170,6 +170,11 @@ interface Props {
   nextMessageAttachments?: { current: MessageAttachment[] };
   /** Questions offered before the user types, from the stage's state (3 Oct call). */
   starters?: string[];
+  /**
+   * What to ask next, offered under the latest reply (Sean, 8 Dec: "a suggestion of what the next prompt
+   * could be"), given what the user has asked already. A press puts it in the box; it is never sent for them.
+   */
+  nextQuestions?: (asked: string[]) => string[];
   /** A control beside the composer that attaches a file to the project. */
   attach?: ReactNode;
   /**
@@ -258,6 +263,7 @@ export function ChatPanel({
   stageName,
   nextMessageAttachments,
   starters = [],
+  nextQuestions,
   attach,
   onFactsChanged,
   onPatchSetup,
@@ -314,6 +320,7 @@ export function ChatPanel({
   // composer offers a power the panel will not honour.
   const mode: Mode = canInstruct || changeAsRows ? requestedMode : 'discuss';
   const [draft, setDraft] = useState('');
+  const composerRef = useRef<HTMLTextAreaElement>(null);
   const [scope, setScope] = useState<ScopeKind>('document');
   const [sectionId, setSectionId] = useState<string>('');
   const [selection, setSelection] = useState('');
@@ -481,6 +488,20 @@ export function ChatPanel({
   // The latest assistant reply in Discuss, split into points that can each be applied.
   const latestReply = [...chat.messages].reverse().find((m) => m.role === 'assistant' && m.mode === 'discuss');
   const latestReplyId = latestReply?.id ?? null;
+  // Offered under the thread's last message only, when that is a reply, and never beside a question waiting on the user.
+  const offerNext =
+    nextQuestions && mode === 'discuss' && !readOnly && !chat.busy && !conflicting && chat.messages.at(-1)?.id === latestReplyId && latestReplyId
+      ? nextQuestions(chat.messages.filter((m) => m.role === 'user').map((m) => m.content))
+      : [];
+  const askNext = (q: string) => {
+    setDraft(q);
+    requestAnimationFrame(() => {
+      const el = composerRef.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(el.value.length, el.value.length);
+    });
+  };
 
   // Actions are asked for once per reply, and only for replies given while
   // the panel is open: a thread reopened tomorrow must not spend a call on
@@ -778,6 +799,25 @@ export function ChatPanel({
                     />
                   </div>
                 )}
+                {message.id === latestReplyId && offerNext.length > 0 && (
+                  <div role="group" aria-label={t('chat.nextQuestions')} data-next-questions className="mt-3 flex flex-col gap-1.5">
+                    <p className="flex items-center gap-1 text-label text-[var(--on-surface-variant)]" title={t('chat.nextQuestionsNote')}>
+                      <span aria-hidden className="material-symbols-outlined text-[16px]">{'tips_and_updates'}</span>
+                      {t('chat.nextQuestions')}
+                    </p>
+                    {offerNext.map((q) => (
+                      <button
+                        key={q}
+                        type="button"
+                        onClick={() => askNext(q)}
+                        title={t('chat.nextQuestionsNote')}
+                        className="rounded-lg bg-[var(--surface-container-low)] px-3 py-1.5 text-start text-label text-[var(--on-surface)] hover:bg-[var(--surface-container-high)]"
+                      >
+                        {q}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </li>
             ))}
           </ol>
@@ -957,6 +997,7 @@ export function ChatPanel({
             }`}
           >
             <textarea
+              ref={composerRef}
               dir="auto"
               value={draft}
               onChange={(e) => setDraft(e.target.value.slice(0, INPUT_LIMITS.message))}
