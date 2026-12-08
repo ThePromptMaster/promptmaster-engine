@@ -43,3 +43,33 @@ test('on a phone, a tap opens the project and the card’s actions are one menu'
   await expect(page).toHaveURL(new RegExp(`/projects/${first}$`));
   await page.screenshot({ path: test.info().outputPath('03-phone-project-open.png') });
 });
+
+/**
+ * 8 Dec hand pass, a tablet and a phone. At 820px, with the folders beside the list, each row's tags kept their
+ * whole width: the titles shrank to nothing, the tags ran past the card and the page scrolled sideways. On a
+ * phone, the start screen's Colours panel opened 224px past the left edge of the screen.
+ */
+test('on a tablet the list rows keep their titles, and on a phone the colours open on screen', async ({ page }) => {
+  test.setTimeout(150_000);
+  await createProject(page, { workflow: 'Single output', name: 'E2E tablet list row with a longer title', objective: 'Write a short note on tea' });
+
+  await page.goto('/projects/new');
+  await page.locator('summary', { hasText: 'palette' }).first().tap();
+  const panel = page.locator('details[open] > div').first();
+  await expect(panel).toBeVisible();
+  const box = (await panel.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
+  await page.screenshot({ path: test.info().outputPath('01-phone-colours.png') });
+
+  for (const width of [768, 820]) {
+    await page.setViewportSize({ width, height: 1180 });
+    await page.goto('/projects');
+    const card = page.getByRole('listitem').filter({ hasText: 'E2E tablet list row with a longer title' }).first();
+    await expect(card).toBeVisible();
+    const title = (await card.getByText('E2E tablet list row with a longer title', { exact: true }).boundingBox())!;
+    expect(title.width).toBeGreaterThan(150);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.screenshot({ path: test.info().outputPath(`02-tablet-list-${width}.png`) });
+  }
+});

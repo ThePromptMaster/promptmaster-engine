@@ -15,7 +15,7 @@ import { MODE_DISPLAY } from '@/lib/constants';
 import type { Project } from '@/types/project';
 import type { StageDefinition } from './types';
 
-type ModeProject = Pick<Project, 'mode'> & Partial<Pick<Project, 'stage_modes'>>;
+type ModeProject = Pick<Project, 'mode'> & Partial<Pick<Project, 'stage_modes' | 'custom_name'>>;
 
 export interface Thinking {
   mode: Project['mode'];
@@ -27,10 +27,15 @@ export interface Thinking {
   source: 'step' | 'yours' | 'default' | 'custom';
   /** Why this stage is worked in it, when the stage says. */
   reason?: string;
+  /** The user's own role's name, for `custom` (8 Dec hand pass: the stage said only "your own persona"). */
+  name?: string;
 }
 
 export function thinkingFor(project: ModeProject, stage: Pick<StageDefinition, 'recommended_modes'> | null | undefined): Thinking {
-  if (project.mode === 'custom') return { mode: 'custom', source: 'custom' };
+  if (project.mode === 'custom') {
+    const name = project.custom_name?.trim();
+    return { mode: 'custom', source: 'custom', ...(name ? { name } : {}) };
+  }
   if (project.stage_modes === 'project') return { mode: project.mode, source: 'yours' };
   const own = stage?.recommended_modes?.[0];
   if (own?.mode) return { mode: own.mode as Project['mode'], source: 'step', ...(own.reason ? { reason: own.reason } : {}) };

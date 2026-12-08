@@ -54,6 +54,13 @@ vi.mock('@/lib/supabase/workflow', () => ({
     (appendWorkflowEvent as unknown as (...a: unknown[]) => unknown)(...args),
 }));
 
+// An approving answer kept as a fact is retired by the approval it gave (L-480); the spy sees it.
+const retireFact = vi.fn(async (_id: string, _reason: string) => undefined);
+vi.mock('@/lib/supabase/facts', async (original) => ({
+  ...(await original<typeof import('@/lib/supabase/facts')>()),
+  retireFact: (id: string, reason: string) => retireFact(id, reason),
+}));
+
 vi.mock('@/lib/supabase/versions', () => ({
   getInputsUsed: vi.fn(async () => null),
   folderKeysOf: vi.fn(async () => new Map()),
@@ -417,3 +424,37 @@ describe('another project beside this one (client feedback, 21 Oct, email 4)', (
   });
 });
 
+
+describe('an approving answer kept as a fact is retired by the approval it gave (8 Dec hand pass)', () => {
+  it('reads the facts the store keeps beside the project', async () => {
+    const user = userEvent.setup();
+    const asked = 'Shall I mark the summary done? It needs your approval: I accept this output as finished.';
+    // A Willow rebuild: "I approve v2 (11:45 a.m.) for the final handoff" was kept as a fact before L-480, and the
+    // approval it gave, ticked later, left it live: the facts were read from the stored project, which has none.
+    useProjectStore.setState({
+      facts: [{
+        id: 'f-old', project_id: 'p1', user_id: 'u1', statement: `Decided by the user — asked "${asked}", answered: I approve the summary, I accept this output as finished`,
+        kind: 'decision', source_ref: { via: 'go answer', question: asked, stage_id: 'summary' }, created_at: '2026-12-08T01:01:00Z', retired_at: null,
+      } as never],
+    });
+    render(<Harness />);
+    await user.type(await screen.findByLabelText('Objective'), 'Explain the migration to the board.');
+    await waitFor(() => expect(within(transitionBar()).getByText(/Ready to move on/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/Generated for the input stage/)).toBeInTheDocument());
+    await advance(user);
+    await user.click(await screen.findByRole('checkbox', { name: /I have read the plan and it asks for what I want/ }));
+    await advance(user);
+    expect(await screen.findByRole('heading', { name: /Output and evaluation/ })).toBeInTheDocument();
+    await waitFor(() => expect(within(transitionBar()).getByText(/Ready to move on/)).toBeInTheDocument());
+    await advance(user);
+    await user.click(within(transitionBar()).getByRole('button', { name: /^More/ }));
+    await user.click(screen.getByRole('menuitem', { name: 'Skip this stage' }));
+    await user.click(screen.getByRole('button', { name: 'Alignment and drift are already good' }));
+    await user.click(screen.getByRole('button', { name: /^Skip stage$/ }));
+    expect(await screen.findByRole('heading', { name: /Final review/ })).toBeInTheDocument();
+    expect(retireFact).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('checkbox', { name: /I accept this output as finished/ }));
+    await waitFor(() => expect(events.some((e) => e.type === 'approval_given' && e.stage_id === 'summary')).toBe(true));
+    await waitFor(() => expect(retireFact).toHaveBeenCalledWith('f-old', expect.stringMatching(/^Replaced by your approval of .+ v\d+\.$/)));
+  });
+});

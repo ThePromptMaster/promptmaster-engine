@@ -20,6 +20,7 @@ export const zh: Record<keyof typeof en, string> = {
   "think.yours": "以{mode}方式思考，你为每一步的选择",
   "think.default": "以{mode}方式思考，项目的默认方式",
   "think.custom": "以你自己的角色思考",
+  "think.customNamed": "以 {name}（你自己的角色）思考",
   "think.change": "更改",
   "think.label": "PromptMaster 如何思考",
   "think.done": "完成",

@@ -6,7 +6,7 @@
  * pressed — the backend stays a stateless LLM proxy and the project page does
  * not carry a document library it uses once. The Markdown the app already
  * assembles (`toManuscriptMarkdown`) is the source; the mapping is the plain
- * one — headings, paragraphs, bullets — with code and displayed equations
+ * one — headings, paragraphs, bullets, quotes — with code and displayed equations
  * kept verbatim in a fixed-width font (M2, 8 Oct); a table is a Word table
  * (27 Nov). Fidelity beyond that is a known limitation, not a promise.
  */
@@ -16,6 +16,11 @@ import { cells, TABLE_ROW, TABLE_RULE } from './markdown-tables';
 
 export type DocBlock =
   | { kind: 'title' | 'h1' | 'h2' | 'h3' | 'paragraph' | 'bullet'; text: string }
+  /**
+   * A block quote, its lines kept apart (8 Dec hand pass: a handoff's approved sentence, quoted as
+   * "> The Willow Room opens at 11:45 a.m. on Saturday.", reached Word with the ">" printed in front of it).
+   */
+  | { kind: 'quote'; text: string }
   /**
    * A fenced block of code, every line exactly as written (M2, 8 Oct): it
    * used to be joined into one paragraph with "# comment" lines read as
@@ -120,6 +125,17 @@ export function markdownToBlocks(markdown: string): DocBlock[] {
     if (deeper) {
       flush();
       blocks.push({ kind: 'h3', text: inline(deeper[1], false) });
+      continue;
+    }
+    const quoted = /^\s{0,3}>\s?(.*)$/.exec(line);
+    if (quoted) {
+      flush();
+      const text = inline(quoted[1]);
+      const last = blocks.at(-1);
+      // Quoted lines in a row are one quote, each line on its own line, as a paragraph's are (L-447).
+      if (last?.kind === 'quote' && /^\s{0,3}>/.test(lines[at - 1] ?? '')) {
+        if (text) last.text = last.text ? `${last.text}\n${text}` : text;
+      } else blocks.push({ kind: 'quote', text });
       continue;
     }
     const bullet = /^\s*(?:[-*+]|\d+[.)])\s+(.*)$/.exec(line);
@@ -241,6 +257,15 @@ export async function manuscriptToDocx(
         return new Paragraph({ text: b.text, heading: HeadingLevel.HEADING_3, ...bidi(b.text) });
       case 'bullet':
         return new Paragraph({ children: runs(b.text), bullet: { level: 0 }, ...bidi(b.text) });
+      case 'quote':
+        // Set in from the margin with a rule beside it, as the reader shows a quote.
+        return new Paragraph({
+          children: runs(b.text),
+          indent: { left: 720 },
+          border: { left: { style: docx.BorderStyle.SINGLE, size: 12, color: 'A0A0A0', space: 12 } },
+          spacing: { after: 200 },
+          ...bidi(b.text),
+        });
       case 'code':
       case 'math':
         // One run per line, in a fixed-width font, so indentation and every

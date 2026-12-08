@@ -20,6 +20,7 @@ export const hi: Record<keyof typeof en, string> = {
   "think.yours": "{mode} की तरह सोच रहा है, हर चरण के लिए आपकी पसंद",
   "think.default": "{mode} की तरह सोच रहा है, प्रोजेक्ट का डिफ़ॉल्ट",
   "think.custom": "आपकी अपनी पर्सोना की तरह सोच रहा है",
+  "think.customNamed": "{name} की तरह सोच रहा है, आपकी अपनी भूमिका",
   "think.change": "बदलें",
   "think.label": "PromptMaster कैसे सोचता है",
   "think.done": "हो गया",

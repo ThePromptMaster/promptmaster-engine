@@ -132,3 +132,44 @@ describe('tables are Word tables (27 Nov, production pass)', () => {
     expect(xml).toContain('Tuesday, April 20');
   });
 });
+
+describe('a quote is a quote in Word (8 Dec hand pass)', () => {
+  // Final handoff v4 on a Willow notice copy, downloaded from Share or hand off: Word printed the ">".
+  const HANDOFF = [
+    '## Approved opening sentence',
+    '',
+    '> The Willow Room opens at 11:45 a.m. on Saturday.',
+    '',
+    '## Approved notice text',
+    '',
+    '> **Internal notice: for colleagues only**',
+    '>',
+    '> The Willow Room opens at 11:45 a.m. on Saturday.',
+    '',
+    'Distribution: Not done.',
+  ].join('\n');
+
+  it('reads quoted lines as one quote each, without the marks', () => {
+    expect(markdownToBlocks(HANDOFF)).toEqual([
+      { kind: 'h1', text: 'Approved opening sentence' },
+      { kind: 'quote', text: 'The Willow Room opens at 11:45 a.m. on Saturday.' },
+      { kind: 'h1', text: 'Approved notice text' },
+      { kind: 'quote', text: 'Internal notice: for colleagues only\nThe Willow Room opens at 11:45 a.m. on Saturday.' },
+      { kind: 'paragraph', text: 'Distribution: Not done.' },
+    ]);
+  });
+
+  it('a ">" inside a line is text, not a quote', () => {
+    expect(markdownToBlocks('Sales > 4,000 units.')).toEqual([{ kind: 'paragraph', text: 'Sales > 4,000 units.' }]);
+  });
+
+  it('the Word file sets the quote in, with no ">" before it', async () => {
+    const blob = await manuscriptToDocx(HANDOFF, 'Handoff');
+    const JSZip = (await import('jszip')).default;
+    const xml = await (await JSZip.loadAsync(await blob.arrayBuffer())).file('word/document.xml')!.async('string');
+    expect(xml).not.toContain('&gt; The Willow Room');
+    expect(xml).not.toContain('>&gt;');
+    expect(xml).toContain('w:left="720"');
+    expect(xml).toContain('The Willow Room opens at 11:45 a.m. on Saturday.');
+  });
+});
