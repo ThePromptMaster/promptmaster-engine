@@ -86,7 +86,7 @@ import { describeLengthTarget, wholeLengthTarget } from '@/lib/workflow/measurab
 import { latestObjectiveAssessment, stillMet } from '@/lib/workflow/objective';
 import { auditStop, describeAudit, proposedDefault, touchesObjective } from '@/lib/agent/stop-audit';
 import { recordRoutineDefault } from '@/lib/supabase/facts';
-import { MAX_RETURNS, allowedActions, unplannedMove, answeredReturn, returnsForAnswer, reconsiderNote, returnTargets, runAttemptsFor, stageHasCurrentDraft, draftPredatesInputs, lastBriefChangeAt, toolsFor, polishSinceDirection, polishCapped, POLISH_WHEN_READY, isSetupStage, unsavedDerivation, saveInsteadOfRepeating, moveOnInsteadOfRejudging, withoutEndlessPolish, withoutSettledRuns, withoutOverride, DEFAULT_BUDGET_STEPS, MAX_MODEL_CALLS_PER_CHAIN, fitsBudget, noChange, plannedBeforeLatestChange, preempt, shouldPause, stateFingerprint, stepCost, levelFor } from '@/lib/agent/policy';
+import { MAX_RETURNS, allowedActions, unplannedMove, answeredReturn, returnsForAnswer, reconsiderNote, returnTargets, runAttemptsFor, stageHasCurrentDraft, draftPredatesInputs, lastBriefChangeAt, toolsFor, polishSinceDirection, userWroteHeadAt, polishCapped, POLISH_WHEN_READY, isSetupStage, unsavedDerivation, saveInsteadOfRepeating, moveOnInsteadOfRejudging, withoutEndlessPolish, withoutSettledRuns, withoutOverride, DEFAULT_BUDGET_STEPS, MAX_MODEL_CALLS_PER_CHAIN, fitsBudget, noChange, plannedBeforeLatestChange, preempt, shouldPause, stateFingerprint, stepCost, levelFor } from '@/lib/agent/policy';
 import {
   autoWindowsLeft,
   createAgentRun,
@@ -829,7 +829,7 @@ export function useGoLoop(opts: Options) {
       if (signal.aborted) throw new Stopped();
       if (!screen) return { kind: 'ask' };
       const made = steps.filter((s) => s.action_key === 'return_to_stage' && s.status === 'succeeded').length;
-      const polished = polishSinceDirection(steps, stage.id);
+      const polished = polishSinceDirection(steps, stage.id, userWroteHeadAt(o.bundles[stage.id]?.versions.at(-1)));
       const plan = planFromScreen(screen, {
         question, template: o.template, stage, allowed, returnsLeft: MAX_RETURNS - made,
         editsCapped: polished >= POLISH_WHEN_READY && !allowed.includes('revise_stage') && effectiveRenderer(stage) !== 'review',
@@ -1147,7 +1147,7 @@ export function useGoLoop(opts: Options) {
         const proposedStatusesHere = [...priorStepsRef.current, ...stepsRef.current].filter(
           (s) => s.action_key === 'propose_statuses' && s.stage_id === o.stage!.id
         ).length >= ((o.project.routine_decisions ?? 'ask') === 'handle' ? 2 : 1);
-        const polishedHere = polishSinceDirection([...priorStepsRef.current, ...stepsRef.current], o.stage!.id);
+        const polishedHere = polishSinceDirection([...priorStepsRef.current, ...stepsRef.current], o.stage!.id, userWroteHeadAt(o.bundles[o.stage.id]?.versions.at(-1)));
         // Records approved one by one: one waiting for its approval holds only itself (L-379, 29 Nov, Sean's
         // Alder Dock: Go stopped at the Loading Schedule's sign-off with the roster and safety card not
         // drafted). Go moves on and drafts the next, leaving the approval pending; the last stage's
