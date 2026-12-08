@@ -13,6 +13,11 @@
  * the cited version has a sentence with the same words and other values (a time, a date, an amount). Anything
  * else is left alone: the history line "Draft notice v1, "…9:00 a.m.", was replaced by … v3, "…11:45 a.m.""
  * pairs each quote with its own version.
+ *
+ * A block quote with no citation in its own section is read against the one version the whole text cites, when
+ * it cites only one (8 Dec, production pass: "## Version approved / **Draft notice v2.**" then "## Approved opening
+ * sentence / > The Willow Room opens at 9:00 a.m." passed, a section apart). It is still flagged only when that
+ * version has a sentence with the same words and another value.
  */
 import type { AuditFinding } from '@/types';
 import type { WorkflowTemplate } from './types';
@@ -85,6 +90,7 @@ export function citedQuoteConflicts(template: Pick<WorkflowTemplate, 'stages'>, 
   const cites = lines.map((l) => citations(l, template.stages, stageId));
   const heading = (l: string) => /^\s*#/.test(l);
   const out: CitedQuoteConflict[] = [];
+  const everyCite = cites.flat().filter((c, k, all) => all.findIndex((x) => x.stageId === c.stageId && x.version === c.version) === k);
   const consider = (quote: string, c: { stageId: string; label: string; version: number }, line: number) => {
     const v = bundles[c.stageId]?.versions.find((x) => x.version_number === c.version);
     if (!v?.content) return;
@@ -115,6 +121,7 @@ export function citedQuoteConflicts(template: Pick<WorkflowTemplate, 'stages'>, 
       }
       const distinct = near.filter((c, k) => near.findIndex((x) => x.stageId === c.stageId && x.version === c.version) === k);
       if (distinct.length === 1) consider(block[1], distinct[0], i);
+      else if (!near.length && everyCite.length === 1) consider(block[1], everyCite[0], i);
       return;
     }
     // A quote on a line that cites: the nearest citation before it, else the nearest after it.
