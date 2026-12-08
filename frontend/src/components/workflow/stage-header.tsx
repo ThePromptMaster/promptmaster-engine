@@ -8,7 +8,8 @@ import { MODE_DISPLAY } from '@/lib/constants';
 import { shownModeName } from '@/lib/i18n/stage';
 import type { StageDefinition, StageStatus } from '@/lib/workflow/types';
 import type { Thinking } from '@/lib/workflow/stage-mode';
-import { ThinkingSelect } from './thinking-select';
+import { OWN_ROLE, ThinkingSelect } from './thinking-select';
+import { listMyRoles, type MyRole } from '@/lib/supabase/my-presets';
 
 const STATUS_LABEL: Partial<Record<StageStatus, MessageKey>> = {
   complete: 'stageHead.complete',
@@ -53,13 +54,14 @@ interface Props {
   /** The select's value for the project: 'auto' when PromptMaster chooses. */
   thinkingChoice?: string;
   /** Change how PromptMaster thinks; only on the current stage. */
-  onPickThinking?: (value: string) => void;
+  onPickThinking?: (value: string, own?: { name: string; preamble: string; tone: string }) => void;
 }
 
 export function StageHeader({ stage, status, skippedReason, position, onPickMode, currentMode, leftOpen, isCurrent = true, approvalPending = false, hasDraft = false, awaitingApproval = null, uncheckedVersion = null, thinking, thinkingChoice, onPickThinking }: Props) {
   const t = useT();
   const [showGuidance, setShowGuidance] = useState(true);
   const [changingThinking, setChangingThinking] = useState(false);
+  const [ownRoles, setOwnRoles] = useState<MyRole[]>([]);
   const modeName = thinking ? shownModeName(thinking.mode, MODE_DISPLAY[thinking.mode]?.display_name ?? thinking.mode) : '';
   const thinkingLine = !thinking
     ? null
@@ -194,7 +196,11 @@ export function StageHeader({ stage, status, skippedReason, position, onPickMode
             <button
               type="button"
               data-thinking-change
-              onClick={() => setChangingThinking(true)}
+              onClick={() => {
+                setChangingThinking(true);
+                // The user's own roles, read when the picker opens (L-482).
+                listMyRoles().then(setOwnRoles, () => setOwnRoles([]));
+              }}
               className="rounded-md px-1.5 py-0.5 font-semibold text-[var(--pm-primary)] hover:bg-[var(--surface-container-low)]"
             >
               {t('think.change')}
@@ -205,9 +211,12 @@ export function StageHeader({ stage, status, skippedReason, position, onPickMode
               <ThinkingSelect
                 value={thinkingChoice ?? 'auto'}
                 withCustom={thinking?.source === 'custom'}
+                ownRoles={ownRoles.filter((r) => !r.archived_at)}
                 ariaLabel={t('think.label')}
                 onChange={(v) => {
-                  onPickThinking(v);
+                  const own = v.startsWith(OWN_ROLE) ? ownRoles.find((r) => `${OWN_ROLE}${r.id}` === v) : undefined;
+                  if (v.startsWith(OWN_ROLE) && !own) return;
+                  onPickThinking(v, own ? { name: own.name, preamble: own.preamble, tone: own.tone } : undefined);
                   setChangingThinking(false);
                 }}
                 className="min-w-0 max-w-full flex-1 rounded-lg bg-[var(--surface-container-low)] px-3 py-2 text-body text-[var(--on-surface)] outline-none focus:ring-2 focus:ring-[var(--pm-primary)]/40"

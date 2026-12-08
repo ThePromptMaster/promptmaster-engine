@@ -58,6 +58,12 @@ export interface InputsUsed {
    * user's own role how it thinks. Absent on versions saved before it was recorded.
    */
   role?: { name: string; mode: string; chosen_by: 'stage' | 'project' | 'you'; how?: string; tone?: string };
+  /**
+   * The brief as it stood when the version was written, and the user's presets it held by name (L-482, the
+   * client's 6 Dec email: "the version should record the settings it was made with"). Copied at save time, so a
+   * preset changed or archived later never changes it. Absent on versions saved before it was recorded.
+   */
+  settings?: { objective: string; audience: string; constraints: string; output_format: string; presets?: string[] };
 }
 
 const STATEMENT_MAX = 240;
@@ -65,6 +71,11 @@ const PROJECT_FACTS_MAX = 60;
 const INHERITED_MAX = 100;
 
 const cut = (s: string) => (s.length > STATEMENT_MAX ? `${s.slice(0, STATEMENT_MAX - 1)}…` : s);
+const BRIEF_MAX = 1_200;
+const briefCut = (s: string | null | undefined) => {
+  const t = (s ?? '').trim();
+  return t.length > BRIEF_MAX ? `${t.slice(0, BRIEF_MAX - 1)}…` : t;
+};
 const levelOf = (l: Pick<FolderLevel, 'id' | 'name' | 'kind'>): UsedLevel => ({ id: l.id, name: l.name, kind: l.kind });
 
 function fnv(text: string): string {
@@ -102,6 +113,12 @@ export function buildInputsUsed(input: {
   references?: readonly ReferenceMaterial[];
   /** The earlier stages' current versions, in workflow order. */
   earlier?: readonly { stage: string; version: { id: string; version_number: number; content: string } | undefined }[];
+  /** The brief's fields now (L-482). */
+  brief?: { objective?: string | null; audience?: string | null; constraints?: string | null; output_format?: string | null };
+  /** The user's presets the brief holds, by name (`presetsInUse`). */
+  presets?: readonly string[];
+  /** How the stage is worked, when the version was not made from the side chat (which records its own). */
+  role?: InputsUsed['role'];
 }): InputsUsed {
   const inh = input.inherited;
   const own = currentFacts(input.facts).slice(-PROJECT_FACTS_MAX);
@@ -133,6 +150,16 @@ export function buildInputsUsed(input: {
         ? { linked: live.map((r, i) => ({ n: i + 1, project_id: r.projectId, title: cut(r.title), deliverable: r.deliverable, version: r.version ?? null, approval: r.approval ?? null, taken: r.snapshotAt ?? null })) }
         : {};
     })()),
+    ...(input.brief
+      ? {
+          settings: {
+            objective: briefCut(input.brief.objective), audience: briefCut(input.brief.audience),
+            constraints: briefCut(input.brief.constraints), output_format: briefCut(input.brief.output_format),
+            ...(input.presets?.length ? { presets: [...input.presets] } : {}),
+          },
+        }
+      : {}),
+    ...(input.role ? { role: input.role } : {}),
     ...((() => {
       const read = (input.earlier ?? []).flatMap((e) => (e.version?.content?.trim() ? [{ stage: e.stage, id: e.version.id, number: e.version.version_number, hash: fnv(e.version.content) }] : []));
       return read.length ? { read_versions: read } : {};

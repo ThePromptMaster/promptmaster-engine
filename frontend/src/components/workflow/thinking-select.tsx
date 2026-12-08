@@ -42,11 +42,20 @@ export function thinkingPatch(value: string, current: ModeType, fallback?: ModeT
   return { mode: value as ModeType, stage_modes: 'project' };
 }
 
+/** A value naming one of the user's own roles (L-482). */
+export const OWN_ROLE = 'own:';
+
+/** The patch one of the user's own roles makes: their way of thinking on every step. */
+export function ownRolePatch(role: { name: string; preamble: string; tone: string }): { mode: 'custom'; stage_modes: 'project'; custom_name: string; custom_preamble: string; custom_tone: string } {
+  return { mode: 'custom', stage_modes: 'project', custom_name: role.name, custom_preamble: role.preamble, custom_tone: role.tone };
+}
+
 export function ThinkingSelect({
   id,
   value,
   onChange,
   withCustom = false,
+  ownRoles = [],
   className = '',
   ariaLabel,
 }: {
@@ -55,6 +64,8 @@ export function ThinkingSelect({
   onChange: (value: string) => void;
   /** The user's own persona is theirs already: shown so the select can say so. */
   withCustom?: boolean;
+  /** The user's own roles (My presets, L-482), offered as `own:<id>`. */
+  ownRoles?: readonly { id: string; name: string }[];
   className?: string;
   ariaLabel?: string;
 }) {
@@ -71,6 +82,13 @@ export function ThinkingSelect({
           </option>
         ))}
       </optgroup>
+      {ownRoles.length > 0 && (
+        <optgroup label={t('pre.yourRoles')}>
+          {ownRoles.map((r) => (
+            <option key={r.id} value={`${OWN_ROLE}${r.id}`}>{r.name}</option>
+          ))}
+        </optgroup>
+      )}
     </select>
   );
 }

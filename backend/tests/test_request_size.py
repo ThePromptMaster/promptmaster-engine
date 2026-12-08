@@ -331,3 +331,10 @@ def test_an_explicit_human_approval_and_an_approvals_line_require_approval():
 def test_outline_stages_with_descriptions_are_read_by_name():
     text = "Stages discussed: Clearance facts: record the rule that Gallery B stays closed › Final handoff: write a two-sentence note"
     assert stated_stages(text) == ["Clearance facts", "Final handoff"]
+
+
+def test_stages_named_in_any_alphabet_are_stated_stages():
+    # L-482: "Use this example" in Chinese, Arabic or Spanish puts the stages in the box in that language.
+    assert stated_stages("推出计划。\nUse these stages: 范围, 时间表, 人员配置, 推出计划.") == ["范围", "时间表", "人员配置", "推出计划"]
+    assert stated_stages("Use these stages: Ámbito, Calendario, Plan de despliegue.") == ["Ámbito", "Calendario", "Plan de despliegue"]
+    assert stated_stages("Use these stages: 1, 2, 3.") == []

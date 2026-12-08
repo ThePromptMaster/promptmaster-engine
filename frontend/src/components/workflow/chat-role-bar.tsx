@@ -9,7 +9,8 @@
 import { useState } from 'react';
 
 import { useT } from '@/lib/i18n/i18n-provider';
-import { createCustomMode, listCustomModes } from '@/lib/supabase/custom-modes';
+import { createCustomMode } from '@/lib/supabase/custom-modes';
+import { listMyRoles } from '@/lib/supabase/my-presets';
 import type { ChatRolePick } from '@/lib/workflow/chat-role';
 import type { MessageKey } from '@/lib/i18n/messages/en';
 import type { CustomMode, ModeType } from '@/types';
@@ -40,7 +41,8 @@ export function ChatRoleBar({ current, picked, onPick, userId, readOnly = false 
 
   const show = () => {
     setOpen(true);
-    if (own === null) listCustomModes().then(setOwn, () => setOwn([]));
+    // An archived role is kept for the record, not offered (L-482).
+    if (own === null) listMyRoles().then((all) => setOwn(all.filter((r) => !r.archived_at)), () => setOwn([]));
   };
   const pick = (role: Omit<ChatRolePick, 'scope'>) => {
     onPick({ ...role, scope });

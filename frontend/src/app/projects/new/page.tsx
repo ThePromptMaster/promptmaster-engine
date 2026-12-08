@@ -48,6 +48,7 @@ import { CONTEXT_REQUEST_CHARS } from '@/lib/data/context-for-request';
 import { INPUT_LIMITS } from '@/lib/projects/input-limits';
 import { ExampleCards } from '@/components/examples/example-cards';
 import { PromptyHelp } from '@/components/examples/prompty-help';
+import { MyPresetsButton } from '@/components/presets/my-presets';
 import { goalFromSearch, takeStartGoal } from '@/lib/projects/example-goals';
 import { takeStartFiles } from '@/lib/projects/start-handoff';
 import { looksLikeManuscript, splitChapters } from '@/lib/data/chapters';
@@ -1055,6 +1056,9 @@ export default function NewProjectPage() {
             <h2 className="text-label uppercase tracking-wider text-[var(--on-surface-variant)]">{t('ex.startFrom')}</h2>
             <div className="mt-3">
               <ExampleCards compact />
+            </div>
+            <div className="mt-3">
+              <MyPresetsButton userId={user?.id ?? null} />
             </div>
           </section>
 

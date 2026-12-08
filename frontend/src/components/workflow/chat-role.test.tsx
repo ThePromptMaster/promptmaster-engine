@@ -31,6 +31,7 @@ vi.mock('@/lib/supabase/facts', () => ({ supersedeFact: vi.fn(), listProjectFact
 vi.mock('@/lib/supabase/recommendations', () => ({ listRecommendations: vi.fn(async () => []), insertRecommendation: vi.fn(), recordDecision: vi.fn() }));
 const REFEREE = { id: 'cm1', user_id: 'u1', name: 'Mathematical Referee', preamble: 'Check every step of a proof as a referee would.', tone: 'Exact', created_at: '', updated_at: '' };
 const createCustomMode = vi.fn(async (input: { name: string; preamble: string; tone: string }, _userId: string) => ({ ...REFEREE, id: 'cm2', ...input }));
+vi.mock('@/lib/supabase/my-presets', () => ({ listMyRoles: vi.fn(async () => [REFEREE, { ...REFEREE, id: 'cm9', name: 'Archived role', archived_at: '2026-12-01T00:00:00Z' }]) }));
 vi.mock('@/lib/supabase/custom-modes', () => ({
   listCustomModes: vi.fn(async () => [REFEREE]),
   createCustomMode: (input: { name: string; preamble: string; tone: string }, userId: string) => createCustomMode(input, userId),
@@ -118,5 +119,32 @@ describe('a role for the side chat (L-481)', () => {
     await user.click(screen.getByRole('button', { name: 'Save and use' }));
     await waitFor(() => expect(createCustomMode).toHaveBeenCalledWith({ name: 'Skeptical Editor', preamble: 'Question every claim.', tone: '' }, 'u1'));
     expect(screen.getByText(/Thinking as Skeptical Editor/)).toBeTruthy();
+  });
+  it('an entry added from a reply records the role that reply was thought in (L-481)', async () => {
+    const user = userEvent.setup();
+    const onRunAction = vi.fn(async () => undefined);
+    const action = { label: 'Add 1 entry to Claim ledger', kind: 'add_rows_to' as const, stage: 'Claim ledger', rows: [{ claim: 'L3 equals 7/12' }] };
+    render(
+      <ChatPanel
+        project={PROJECT}
+        stageMode="analyst"
+        stageRole={{ name: 'Analyst', chosenBy: 'stage' }}
+        stageId="objective"
+        stageLabel="Objective"
+        content={HEAD.content}
+        headVersion={HEAD}
+        appendStageVersion={vi.fn(async () => undefined)}
+        suggestActions={vi.fn(async () => [action])}
+        previewRows={() => [{ id: 'n1', added: true, title: '', lines: ['Claim: L3 equals 7/12'] }] as never}
+        onRunAction={onRunAction}
+      />
+    );
+    await user.click(screen.getByRole('button', { name: 'Change' }));
+    await user.click(screen.getByRole('button', { name: 'Critic' }));
+    await ask('Turn Lemma 3 into a ledger entry.');
+    await user.click(await screen.findByRole('button', { name: 'Add 1 entry to Claim ledger' }));
+    await user.click(await screen.findByRole('button', { name: /Add 1 entry to Claim ledger/ }));
+    await waitFor(() => expect(onRunAction).toHaveBeenCalledTimes(1));
+    expect(onRunAction.mock.calls[0][1]).toMatchObject({ name: 'Critic', mode: 'critic', chosen_by: 'you' });
   });
 });

@@ -10,6 +10,7 @@ import type { MessageKey } from '@/lib/i18n/messages/en';
 import { EXAMPLE_CARDS, exampleHref } from '@/lib/projects/examples/cards';
 import { rankExamples } from '@/lib/projects/examples/rank';
 import { loadAnswers } from '@/lib/supabase/preferences';
+import { ExamplesPanel } from './examples-panel';
 
 /** How many examples the bubble names; the rest are one link away. */
 const SHOWN_EXAMPLES = 3;
@@ -56,6 +57,8 @@ export function PromptyHelp({ place, autoOpen = true }: { place: 'landing' | 'li
   const { user } = useAuth();
   const userId = user?.id ?? null;
   const [answers, setAnswers] = useState<{ work?: string; need?: string } | null>(null);
+  // The examples by industry and by task (L-482), a side panel of their own.
+  const [examples, setExamples] = useState(false);
 
   // Only once it is open: a closed bubble has no reason to ask for anything.
   useEffect(() => {
@@ -115,6 +118,18 @@ export function PromptyHelp({ place, autoOpen = true }: { place: 'landing' | 'li
                     </Link>
                   );
                 })}
+            <button
+              type="button"
+              data-open-examples
+              onClick={() => {
+                close();
+                setExamples(true);
+              }}
+              className={`${choice} flex items-center gap-2`}
+            >
+              <span aria-hidden className="material-symbols-outlined text-[18px] text-[var(--pm-primary)]">category</span>
+              {t('sp.examples')}: {t('sp.byIndustry')} · {t('sp.byTask')}
+            </button>
             {place === 'landing' ? (
               <a href="#examples" onClick={close} className={choice}>{t('prompty.allExamples')}</a>
             ) : (
@@ -130,17 +145,22 @@ export function PromptyHelp({ place, autoOpen = true }: { place: 'landing' | 'li
           </div>
         </div>
       )}
+      {/* The robot says what it is (L-482, the client: "nobody knows the robot is help"). */}
       <button
         type="button"
+        data-prompty
         onClick={() => (open ? close() : setChosen(true))}
         aria-expanded={open}
-        aria-label={t('prompty.help')}
         title={t('prompty.help')}
-        className="pointer-events-auto block h-11 w-11 overflow-hidden rounded-full bg-[#0a0a1a] shadow-[0_4px_16px_rgba(25,28,30,0.25)] transition-transform hover:scale-105"
+        className="pointer-events-auto flex items-center gap-2 rounded-full bg-[var(--surface-container-lowest)] py-1 ps-1 pe-3 shadow-[0_4px_16px_rgba(25,28,30,0.25)] transition-transform hover:scale-105"
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/prompty.png" alt="" aria-hidden className="h-full w-full object-cover" />
+        <span className="block h-9 w-9 overflow-hidden rounded-full bg-[#0a0a1a]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/prompty.png" alt="" aria-hidden className="h-full w-full object-cover" />
+        </span>
+        <span className="text-label font-semibold text-[var(--on-surface)]">{t('sp.help')}</span>
       </button>
+      {examples && <ExamplesPanel onClose={() => setExamples(false)} />}
     </div>
   );
 }

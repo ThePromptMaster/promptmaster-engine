@@ -225,7 +225,8 @@ def _clean_label(raw: str) -> str:
 
 
 def _usable(label: str) -> bool:
-    return bool(re.match(r"[A-Za-z]", label)) and len(label) <= 40 and len(label.split(" ")) <= 6
+    # A letter in any alphabet (L-482): an example's stages in Chinese or Arabic are kept too.
+    return label[:1].isalpha() and len(label) <= 40 and len(label.split(" ")) <= 6
 
 
 def stated_stages(text: str) -> list[str]:
