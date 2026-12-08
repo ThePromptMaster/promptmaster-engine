@@ -202,12 +202,22 @@ def requires_approval(text: str) -> bool:
 
 _COUNT = r"(?:one|two|three|four|five|six|seven|eight|nine|ten|\d{1,2})"
 _NUM = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10}
-_ADJ = r"(?:separate(?:ly)?|clickable|saved|project|named|distinct|workflow|new|own)"
+# The same words as `stated-stages.ts` (L-441: "five separately actionable, clickable workflow stages", commas allowed).
+_ADJ = (
+    r"(?:separate(?:ly)?|clickable|saved|project|named|distinct|workflow|new|own|actionable|real|actual|individual"
+    r"|independent|additional|extra|dedicated|standalone|explicit|proper),?"
+)
 _DISCUSSED = re.compile(r"^\s*Stages discussed:\s*(.+)$", re.I | re.M)
 _LISTED = re.compile(
     r"\b(?:use|uses|using|with|has|have|in|into|needs?|keep|create)\s+(?:exactly\s+|only\s+|these\s+)?"
     rf"(?:({_COUNT})\s+)?(?:{_ADJ}\s+){{0,4}}stages\b([^:\n.]{{0,80}}):\s*([^\n]+?)(?:\.(?=\s|$)|\n|$)",
     re.I,
+)
+# "Stages: A, B, C." on a line of its own (8 Dec hand pass; `stated-stages.ts` HEADED).
+_HEADED = re.compile(
+    r"^[ \t]*(?:[-*•][ \t]*)?(?:the[ \t]+)?(?:(?:workflow|project|my|our)[ \t]+)?stages"
+    r"(?:[ \t]+in[ \t]+order|[ \t]*\(in[ \t]+order\))?[ \t]*:[ \t]*([^\n]+?)(?:\.(?=\s|$)|\n|$)",
+    re.I | re.M,
 )
 _SINGLE = re.compile(
     rf"\b(?:exactly\s+one|one|a\s+single|only\s+one)\s+(?:{_ADJ}\s+){{0,4}}stage\s+(?:called|named|titled)\s+"
@@ -229,6 +239,13 @@ def _usable(label: str) -> bool:
     return label[:1].isalpha() and len(label) <= 40 and len(label.split(" ")) <= 6
 
 
+def _split_labels(listed: str, count: int | None) -> list[str]:
+    parts = [p.strip() for p in re.split(r"\s*(?:›|→|->|>|,|;|\bthen\b)\s*", listed, flags=re.I) if p.strip()]
+    if parts and re.search(r"\s+and\s+", parts[-1], re.I) and (len(parts) >= 2 or count == 2):
+        parts = parts[:-1] + re.split(r"\s+and\s+", parts[-1], flags=re.I)
+    return [x for x in (_clean_label(p) for p in parts) if x]
+
+
 def stated_stages(text: str) -> list[str]:
     """The stages the request sets out itself, in order, as it names them (L-400, 3 Dec, the client's
     Cedar Span: "Use four stages in order: Objective, Step dates, Check dates, Schedule" opened a
@@ -247,11 +264,13 @@ def stated_stages(text: str) -> list[str]:
         if listed.group(1):
             word = listed.group(1).lower()
             count = _NUM.get(word) or int(word)
-        parts = [p.strip() for p in re.split(r"\s*(?:›|→|->|>|,|;|\bthen\b)\s*", listed.group(3), flags=re.I) if p.strip()]
-        if parts and re.search(r"\s+and\s+", parts[-1], re.I) and (len(parts) >= 2 or count == 2):
-            parts = parts[:-1] + re.split(r"\s+and\s+", parts[-1], flags=re.I)
-        labels = [x for x in (_clean_label(p) for p in parts) if x]
+        labels = _split_labels(listed.group(3), count)
         if labels and len(labels) <= 10 and all(_usable(x) for x in labels) and (count is None or count == len(labels)):
+            return labels
+    headed = _HEADED.search(source)
+    if headed:
+        labels = _split_labels(headed.group(1), None)
+        if 2 <= len(labels) <= 10 and all(_usable(x) for x in labels):
             return labels
     single = _SINGLE.search(source)
     if single:
