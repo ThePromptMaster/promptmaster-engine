@@ -89,6 +89,11 @@ export interface OutreachContext {
  */
 export interface StageRendererProps {
   stage: StageDefinition;
+  /**
+   * The chapters as they are now and the saved version that holds them (L-479): an accepted finding whose quoted
+   * wording is no longer in them reads "Addressed in Editing v3" on a review that reads the manuscript.
+   */
+  manuscriptNow?: { label: string; text: string } | null;
   /** The workflow's key, so a system stage's name shows in the interface's language. */
   templateKey?: string;
   /**

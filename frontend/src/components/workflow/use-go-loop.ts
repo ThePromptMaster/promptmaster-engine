@@ -459,7 +459,7 @@ export function useGoLoop(opts: Options) {
   const stepsRef = useRef<AgentStep[]>([]);
   const abortRef = useRef<AbortController | null>(null);
   /** Findings the last answer decides, or leaves to Go: decided on their own stage before the next plan (18 Nov). */
-  const namedRef = useRef<{ rows: NamedRow[]; decisions: RowDecision[] | null; answer: string } | null>(null);
+  const namedRef = useRef<{ rows: NamedRow[]; decisions: RowDecision[] | null; answer: string; question?: string } | null>(null);
   /** False once this page has gone: a loop it started, or was about to start, does not drive (18 Nov). */
   const mountedRef = useRef(true);
   /** This page instance, as the holder of the runs its loops drive. */
@@ -917,7 +917,7 @@ export function useGoLoop(opts: Options) {
           const step = await startAgentStep({
             runId: current.id, userId: o.project.user_id, projectId: o.project.id, idx: stepsRef.current.length,
             stageId: o.stage.id, mode: modeForStage(o.project, o.stage), actionKey: LEFT_TO_GO_STEP,
-            params: { rows: named.rows, ...(named.decisions ? { decisions: named.decisions, answer: named.answer.slice(0, 500) } : {}) },
+            params: { rows: named.rows, ...(named.decisions ? { decisions: named.decisions, answer: named.answer.slice(0, 500), question: (named.question ?? '').slice(0, 2000) } : {}) },
             rationale: named.decisions
               ? 'Your answer decides the findings the question named: recording it on their own stage.'
               : 'You left these findings to me: deciding each on its own stage, within the objective and the accepted facts.',
@@ -2352,12 +2352,12 @@ export function useGoLoop(opts: Options) {
           const rows = current.needs?.kind === 'answer_question' ? current.needs.rows ?? [] : [];
           const offered = current.needs?.kind === 'answer_question' ? current.needs.choices ?? [] : [];
           const delegated = isDelegatedAnswer(text);
-          const chosen = rows.length && !delegated ? decisionsFromAnswer(text, rows, offered) : null;
+          const chosen = rows.length && !delegated ? decisionsFromAnswer(text, rows, offered, asked) : null;
           // An option chosen for the finding ("Hold the package until …") says more than
           // accept: it stays on the record as a fact too, so the work follows it (20 Nov).
           const byOption = Boolean(chosen?.some((d) => d.reason));
           const decidesRows = rows.length > 0 && (delegated || chosen !== null);
-          if (decidesRows) namedRef.current = { rows, decisions: chosen, answer: text.trim() };
+          if (decidesRows) namedRef.current = { rows, decisions: chosen, answer: text.trim(), question: asked };
           // An answer that declines an approval Go asked for is that decline (28 Nov, Sean's Northline:
           // "decline the $62m bid for internal planning" stayed a line in the facts, and the rail kept
           // saying Re-approve; L-347). It is recorded once, as the decline, not again as an answer.

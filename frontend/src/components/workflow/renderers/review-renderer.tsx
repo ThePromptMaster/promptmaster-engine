@@ -22,6 +22,7 @@
 
 import { isSuperseded } from '@/lib/workflow/superseded-rows';
 import { isSettled, unsettle } from '@/lib/workflow/settled-rows';
+import { addressedInText } from '@/lib/workflow/quoted-wording';
 import { decidedWords, findingRisk, isTriageTable, quotedFact } from '@/lib/workflow/triage';
 import { useProjectStore } from '@/stores/project-store';
 import { useEffect, useMemo, useState, useRef } from 'react';
@@ -59,6 +60,7 @@ const TONE_CLASS: Record<string, string> = {
 
 export function ReviewRenderer({
   stage,
+  manuscriptNow = null,
   templateKey,
   hideStageActions = false,
   onDirtyChange,
@@ -476,6 +478,7 @@ export function ReviewRenderer({
                     readOnly={readOnly}
                     onPatch={patch}
                     onKeepOpen={keepOpen}
+                    manuscriptNow={manuscriptNow}
                     sameMissing={missingReasonFor(row.status, row.id)}
                     onApplyReasonToSame={() => applyReasonToSame(row.id)}
                   />
@@ -510,6 +513,7 @@ export function ReviewRenderer({
                       readOnly={readOnly}
                       onPatch={patch}
                       onKeepOpen={keepOpen}
+                      manuscriptNow={manuscriptNow}
                       sameMissing={missingReasonFor(row.status, row.id)}
                       onApplyReasonToSame={() => applyReasonToSame(row.id)}
                     />
@@ -544,6 +548,7 @@ export function ReviewRenderer({
                       readOnly={readOnly}
                       onPatch={patch}
                       onKeepOpen={keepOpen}
+                      manuscriptNow={manuscriptNow}
                       sameMissing={missingReasonFor(row.status, row.id)}
                       onApplyReasonToSame={() => applyReasonToSame(row.id)}
                     />
@@ -594,9 +599,11 @@ interface ReviewRowProps {
   /** Other rows with this row's status and no reason yet. */
   sameMissing?: number;
   onApplyReasonToSame?: () => void;
+  /** The chapters now, by their saved name: an accepted fix they no longer quote is said to be addressed (L-479). */
+  manuscriptNow?: { label: string; text: string } | null;
 }
 
-function ReviewRow({ row, columns, statuses, schema, readOnly, onPatch, onKeepOpen, sameMissing = 0, onApplyReasonToSame }: ReviewRowProps) {
+function ReviewRow({ row, columns, statuses, schema, readOnly, onPatch, onKeepOpen, sameMissing = 0, onApplyReasonToSame, manuscriptNow = null }: ReviewRowProps) {
   const option = statusOption(schema, row.status);
   const needsReason = Boolean(option?.requiresReason);
   const reasonMissing = needsReason && !(row.reason ?? '').trim();
@@ -619,6 +626,11 @@ function ReviewRow({ row, columns, statuses, schema, readOnly, onPatch, onKeepOp
             {row[c.key] || <span className="text-[var(--on-surface-variant)]">—</span>}
             {c === columns[0] && isSuperseded(row) && (
               <span className="mt-1 block text-label text-[var(--on-surface-variant)]">{t('stage.supersededBy', { by: row.superseded_by ?? '' })}</span>
+            )}
+            {c === columns[0] && manuscriptNow && addressedInText(row, schema, manuscriptNow.text) && (
+              <span data-row-addressed className="mt-1 block text-label text-[var(--pm-secondary)]">
+                {t('stage.rowAddressed', { where: manuscriptNow.label })}
+              </span>
             )}
             {c === columns[0] && isSettled(row) && (
               <span data-row-settled className="mt-1 block text-label text-[var(--pm-secondary)]">

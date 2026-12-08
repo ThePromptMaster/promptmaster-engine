@@ -14,6 +14,7 @@ export const hi: Record<keyof typeof en, string> = {
   'progress.reconfirm_one': '{count} स्वीकृति की फिर से पुष्टि करनी है',
   'progress.reconfirm_other': '{count} स्वीकृतियों की फिर से पुष्टि करनी है',
   'progress.goWaiting': 'Go आपकी प्रतीक्षा कर रहा है',
+  'progress.goWaitingObjective': 'Go उद्देश्य की जाँच पर प्रतीक्षा कर रहा है',
 
   'ws.workflowForm': '{name} वर्कफ़्लो · {form}',
   'ws.closeStages': 'चरण बंद करें',

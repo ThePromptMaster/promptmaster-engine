@@ -60,7 +60,8 @@ export function ProjectFinished({ bundle, completion, evaluation, limitation, op
   // the user to decide, never rewritten (28 Oct).
   const mentions = useMemo(() => internalMentions(body, asksForChangeLog(project)), [project, body]);
   // The carried-forward list closes the document; it is not a chapter.
-  const chapters = inSections ? (body.match(/^## /gm) ?? []).length - (carried.length ? 1 : 0) : 0;
+  // The book alone no longer carries it (L-477): counted off only where the text holds it.
+  const chapters = inSections ? (body.match(/^## /gm) ?? []).length - (new RegExp(`^## ${CARRIED_HEADING}`, 'm').test(body) ? 1 : 0) : 0;
   const words = body.split(/\s+/).filter(Boolean).length;
   const [reading, setReading] = useState(false);
   // A note belongs to the text it was about: once a new version is shown,

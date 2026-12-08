@@ -14,6 +14,7 @@ export const sw: Record<keyof typeof en, string> = {
   'progress.reconfirm_one': 'idhini {count} ya kuthibitisha tena',
   'progress.reconfirm_other': 'idhini {count} za kuthibitisha tena',
   'progress.goWaiting': 'Go inakusubiri',
+  'progress.goWaitingObjective': 'Go inasubiri ukaguzi wa lengo',
   'ws.workflowForm': 'Mtiririko wa kazi wa {name} · {form}',
   'ws.closeStages': 'Funga hatua',
   'ws.leftOpenCount': ' · {count} zimeachwa wazi',

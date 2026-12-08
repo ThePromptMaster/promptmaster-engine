@@ -32,6 +32,7 @@ export const CARRIED_FROM_QUICK = 'carried_from_quick';
 import type { StageDefinition, WorkflowState, WorkflowTemplate } from './types';
 import { itemSchemaFor, parseItems, primaryArtifactKind, rendererHoldsItems } from './stage-artifact';
 import type { StageItem } from './stage-artifact';
+import { addressedInText } from './quoted-wording';
 import { carriesForward, isDone } from './types';
 import { supersededFactValues } from './facts';
 import { leftoverValues, type SupersededValue } from './fact-values';
@@ -272,7 +273,7 @@ export function assessmentText(all: readonly StageItem[]): string {
  * a table as one line per row with every field and its status. '' for the
  * manuscript, which travels on its own (`manuscript`).
  */
-export function documentText(stage: StageDefinition, content: string | null | undefined): string {
+export function documentText(stage: StageDefinition, content: string | null | undefined, opts: { liveText?: string } = {}): string {
   if (!content?.trim() || stage.renderer === 'long_form') return '';
   // An Outreach stage's data, read as text (26 Nov): never the raw rows.
   if (stage.renderer === 'outreach') return outreachText(stage.outreach?.part, content);
@@ -286,13 +287,18 @@ export function documentText(stage: StageDefinition, content: string | null | un
   if (stage.renderer === 'assess') return assessmentText(items);
   // A findings row keeps its id, so the chat can say "i11" as the table does (1 Nov).
   const review = stage.renderer === 'review';
+  const schema = itemSchemaFor(stage);
   return items
     .map((item, i) => {
       const fields = Object.entries(item)
         .filter(([key, value]) => !['id', 'status', 'reason', 'status_source', 'status_history', 'settled_by', 'settled_source', 'settled_ref'].includes(key) && typeof value === 'string' && value.trim())
         .map(([key, value]) => `${labels.get(key) ?? key}: ${String(value).trim()}`);
+      // Settled by the user's own words, or a fix whose quoted wording the text no longer holds (L-479): read as
+      // closed, so a later review does not list it as open again.
+      const settled = item.settled_by?.trim() ? `; settled by the user: ${item.settled_by.trim().slice(0, 240)}` : '';
+      const addressed = opts.liveText && addressedInText(item, schema, opts.liveText) ? '; addressed: the wording it quotes is no longer in the manuscript' : '';
       const status = item.status
-        ? ` [status: ${item.status_source === 'proposed' ? 'proposed, not yet decided: ' : ''}${item.status}${item.reason ? ` — ${String(item.reason).trim()}` : ''}]`
+        ? ` [status: ${item.status_source === 'proposed' ? 'proposed, not yet decided: ' : ''}${item.status}${item.reason ? ` — ${String(item.reason).trim()}` : ''}${settled}${addressed}]`
         : ' [status: undecided]';
       return `${i + 1}. ${review && item.id ? `(${item.id}) ` : ''}${fields.join(' | ')}${status}`;
     })
@@ -367,6 +373,9 @@ export function buildStageDigest(
   // the question round one ended on (4 Oct).
   const loops = template.stages.some((s) => s.transitions.loop_to);
   const texts: string[] = [];
+  // The chapters as they are now, so a review's accepted fix already made reads as addressed (L-479).
+  const liveOutline = template.stages.filter((s) => s.renderer === 'long_form').map((s) => bundles[s.id]?.artifact?.long_form?.outline).find((o) => o?.length);
+  const liveText = liveOutline ? formatManuscript(liveOutline, Number.POSITIVE_INFINITY) : undefined;
   // A stage added while the project runs is placed before the deliverable, and
   // its work is usually a change to it. It is shown what the later stages
   // already hold: on production (11 Nov) a stage added to adjust a memo's
@@ -414,7 +423,7 @@ export function buildStageDigest(
     const stored = bundle?.artifact?.summary?.trim();
     const head = headVersion?.content;
     const summary = stored ? truncate(stored) : summariseStageContent(stage, head);
-    const text = documentText(stage, head);
+    const text = documentText(stage, head, { liveText });
     if (!summary && !text) return;
 
     const label = lastRound

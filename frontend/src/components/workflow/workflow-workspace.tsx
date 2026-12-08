@@ -1759,6 +1759,14 @@ export function WorkflowWorkspace({
   // What is still to do, one reading for every view of it: the panel, the finished screen, the status (L-315).
   const taskView = useMemo(() => currentTasks(recommendations.tasks, state), [recommendations.tasks, state]);
   // Written, checked, approved and still open in the world, when they differ (L-321).
+  // The chapters now and the saved version that holds them, for a review's "Addressed in …" (L-479).
+  const manuscriptNow = useMemo(() => {
+    if (!stage || stage.renderer !== 'review') return null;
+    const doc = deliverableDocument(template, stageBundles);
+    if (!doc || doc.stage.renderer !== 'long_form') return null;
+    const named = doc.version ? { stage: doc.stage, version: doc.version } : doc.named ?? null;
+    return { stageId: named?.stage.id ?? doc.stage.id, n: named?.version.version_number ?? null, text: doc.text };
+  }, [stage, template, stageBundles]);
   // Which draft a review of the chapters checked, and whether the chapters are still that text (L-478).
   const reviewChecked = useMemo(() => {
     if (!stage || stage.renderer !== 'review') return null;
@@ -3274,7 +3282,8 @@ export function WorkflowWorkspace({
     ...(deliverable ? { deliverable } : {}),
   };
   // The sidebar counts what Go stops on, not only stage statuses (12 Oct).
-  const progressCaption = progressCaptionText(progress, state.project_status === 'finalized', completion.outstanding);
+  // Go stopped on the objective check: the list says it as the objective's item, the caption says Go waits (L-479).
+  const progressCaption = progressCaptionText(progress, state.project_status === 'finalized', completion.outstanding, Boolean(goStopped) && goWaiting === null);
   const assessedEvent = [...(events ?? [])].reverse().find((e) => e.type === 'objective_assessed');
   const assessedLatest = latestObjectiveAssessment(events ?? []);
   const readinessCheck = assessedLatest
@@ -4375,6 +4384,7 @@ export function WorkflowWorkspace({
               >
               <StageRenderer
                 templateKey={template.key}
+                manuscriptNow={manuscriptNow ? { label: `${stageNameShown(manuscriptNow.stageId, 'short')}${manuscriptNow.n ? ` v${manuscriptNow.n}` : ''}`, text: manuscriptNow.text } : null}
                 // The decision on record where the record says it is pending (L-364), shown only.
                 shownText={(v) => withVersionLinks(withRecordedDecision(v.content, { stage, versions: stageVersions, shown: v, project, declines: context.declined }), { projectId: project.id, template, current: currentVersions, ownStageId: stage.id, origin: typeof window === 'undefined' ? undefined : window.location.origin })}
                 hideStageActions={isCurrent}
