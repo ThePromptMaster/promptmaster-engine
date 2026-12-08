@@ -146,6 +146,9 @@ def test_the_prompt_asks_for_next_prompts_in_the_users_voice_with_placeholders()
     assert "next_prompts" in user and '"next_prompts": []}' in user
     assert "Never state a fact, figure, name or date the user has not given" in user
     assert "[date]" in user
+    # 8 Dec, prod: a choice came back inside brackets, and an answer to the reply's question added a claim.
+    assert "Never put a choice inside brackets" in user
+    assert "choosing one of the options you gave and adding nothing else" in user
     # While "Ask me questions" asks, the next question comes as a card: no suggestions are asked for.
     _, asking = build_front_door_prompt(TURNS, DraftBrief(), questions=True)
     assert "next_prompts" not in asking

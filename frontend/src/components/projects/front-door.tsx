@@ -50,8 +50,11 @@ export type Turn = {
   next?: string[];
 };
 
-/** A part of a suggested message only the user can fill in, as "[date]". */
-const PLACEHOLDER = /\[[^\]\n]{1,40}\]/g;
+/**
+ * A part of a suggested message only the user can fill in, as "[date]". Up to 80 characters: on prod (8 Dec) a
+ * 43-character "[mantenemos las fechas / las cambiamos a ...]" was neither selected nor held back from Send.
+ */
+const PLACEHOLDER = /\[[^\]\n]{1,80}\]/g;
 
 /** The placeholders of a suggestion still standing in what is about to be sent. */
 export function unfilledPlaceholders(suggestion: string | null, text: string): string[] {
