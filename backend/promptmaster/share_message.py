@@ -16,7 +16,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from promptmaster.llm_client import OpenRouterClient
-from promptmaster.source_access import without_foreign_links
+from promptmaster.source_access import addresses_in, without_foreign_links
 
 Purpose = Literal["deliver", "decide", "update", "correct"]
 
@@ -113,5 +113,6 @@ def build_share_prompt(
 async def draft_share(client: OpenRouterClient, model: str | None, prompt: str, link: str) -> tuple[ShareDraft, dict[str, int]]:
     data, usage = await client.generate_json(prompt=prompt, system=SYSTEM, temperature=0.4, model=model, max_tokens=1200)
     raw = ShareDraft.model_validate({"subject": str(data.get("subject") or "")[:200], "body": str(data.get("body") or "")[:6_000]})
-    allowed = {link} if link else set()
+    # Compared as `without_foreign_links` compares: a review token has capitals, and the raw link never matched (8 Dec, L-484).
+    allowed = addresses_in([link]) if link else set()
     return ShareDraft(subject=without_foreign_links(raw.subject, allowed).strip(), body=without_foreign_links(raw.body, allowed).strip()), usage
