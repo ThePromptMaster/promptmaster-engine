@@ -26,6 +26,17 @@ test('a conversation builds a draft brief; only confirmed facts become the proje
   // The first message is sent as the conversation opens, as a chat would.
   await expect(convo).toContainText('Choose one research project for next quarter');
   await expect(convo).toContainText('Mock: who is this for?', { timeout: 30_000 });
+  // 8 Dec (Sean): what the user might say next, under the reply. One with a figure nobody gave is not offered,
+  // and a press puts the words in the box, with the part only the user knows selected, and sends nothing.
+  const next = convo.getByRole('group', { name: 'You could say next' });
+  await expect(next.getByRole('button')).toHaveText(['The memo is approved by [name].', 'Draft the memo for me now.']);
+  await next.getByRole('button', { name: 'The memo is approved by [name].' }).click();
+  await expect(convo.getByLabel('Your message')).toHaveValue('The memo is approved by [name].');
+  await expect(convo.getByLabel('Your message')).toBeFocused();
+  await convo.getByRole('button', { name: 'Send' }).click();
+  await expect(convo.getByRole('alert')).toContainText('Replace [name] with your own words');
+  await expect(convo).not.toContainText('Mock: I have enough to set this up.');
+  await page.screenshot({ path: test.info().outputPath('00-next-prompts.png'), fullPage: true });
   await convo.getByLabel('Your message').fill('It is for the board. We have 160 staff hours. B needs 120 hours and returns $45,000. One researcher must stay available for client work.');
   await convo.getByRole('button', { name: 'Send' }).click();
   await expect(brief.getByRole('textbox')).not.toHaveCount(0);

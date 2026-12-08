@@ -869,6 +869,8 @@ export const api = {
     account_query?: string;
     account_items?: ThirdPartyItem[];
     account_note?: string;
+    /** Up to three messages the user might send next, with [placeholders] for what only they know (8 Dec). */
+    next_prompts?: string[];
   }> {
     return apiFetch('/api/front-door', { method: 'POST', body: JSON.stringify(req) });
   },

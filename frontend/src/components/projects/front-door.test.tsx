@@ -3,10 +3,10 @@
  * to project-level work when ready.
  */
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import { FrontDoor, itemsRead, sourcesFound } from './front-door';
+import { FrontDoor, itemsRead, sourcesFound, unfilledPlaceholders } from './front-door';
 
 const frontDoor = vi.fn();
 vi.mock('@/lib/api/client', () => ({ api: { frontDoor: (...a: unknown[]) => frontDoor(...a) } }));
@@ -108,5 +108,74 @@ describe('the start conversation reads connected accounts (17 Nov, Sean: Drive a
 
   it('what was read is listed for the project', () => {
     expect(itemsRead([{ role: 'user', content: 'x' }, { role: 'assistant', content: 'y', accounts: { query: 'q', items: [item] } }])).toEqual([item]);
+  });
+});
+
+/** Sean, 8 Dec: "when in outline mode, a suggestion of what the next prompt could be that the user may want to use". */
+describe('what the user might say next', () => {
+  const NEXT = ['The offsite is on [date].', 'Draft the agenda for me now.'];
+
+  it('is offered under the latest reply only, and a press puts it in the box without sending', async () => {
+    const user = userEvent.setup();
+    frontDoor
+      .mockResolvedValueOnce({ ...reply('Plan the offsite'), next_prompts: ['Older suggestion.'] })
+      .mockResolvedValueOnce({ ...reply('Plan the offsite'), reply: 'Noted.', next_prompts: NEXT });
+    render(<FrontDoor opening="Plan the offsite" onReady={vi.fn()} onBack={vi.fn()} />);
+    expect(await screen.findByRole('button', { name: 'Older suggestion.' })).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Your message'), 'For the leadership team');
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    await screen.findByText('Noted.');
+    const group = screen.getByRole('group', { name: 'You could say next' });
+    expect(screen.getAllByRole('group', { name: 'You could say next' })).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Older suggestion.' })).toBeNull();
+
+    await user.click(within(group).getByRole('button', { name: 'Draft the agenda for me now.' }));
+    expect(screen.getByLabelText('Your message')).toHaveValue('Draft the agenda for me now.');
+    expect(frontDoor).toHaveBeenCalledTimes(2);
+  });
+
+  it('selects a placeholder to type over, and will not send it unfilled', async () => {
+    const user = userEvent.setup();
+    frontDoor.mockResolvedValue({ ...reply('Plan the offsite'), next_prompts: NEXT });
+    render(<FrontDoor opening="Plan the offsite" onReady={vi.fn()} onBack={vi.fn()} />);
+    await user.click(await screen.findByRole('button', { name: 'The offsite is on [date].' }));
+    const box = screen.getByLabelText<HTMLTextAreaElement>('Your message');
+    expect(box).toHaveValue('The offsite is on [date].');
+    await waitFor(() => expect([box.selectionStart, box.selectionEnd]).toEqual([18, 24]));
+
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Replace [date] with your own words, or delete it, before sending.');
+    expect(frontDoor).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect([box.selectionStart, box.selectionEnd]).toEqual([18, 24]));
+
+    // Typed over (the test's typist loses a selection set by code, so the line is retyped), it sends as the user's own words.
+    await user.clear(box);
+    await user.type(box, 'The offsite is on 12 March.');
+    expect(box).toHaveValue('The offsite is on 12 March.');
+    expect(screen.queryByRole('alert')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(frontDoor).toHaveBeenCalledTimes(2));
+    expect(frontDoor.mock.calls[1][0].turns.at(-1)).toEqual({ role: 'user', content: 'The offsite is on 12 March.' });
+  });
+
+  it('is not shown while the next reply is on its way', async () => {
+    let finish: (v: unknown) => void = () => {};
+    frontDoor
+      .mockResolvedValueOnce({ ...reply('Plan the offsite'), next_prompts: NEXT })
+      .mockImplementationOnce(() => new Promise((r) => { finish = r; }));
+    const user = userEvent.setup();
+    render(<FrontDoor opening="Plan the offsite" onReady={vi.fn()} onBack={vi.fn()} />);
+    await user.click(await screen.findByRole('button', { name: 'Draft the agenda for me now.' }));
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    expect(screen.queryByRole('group', { name: 'You could say next' })).toBeNull();
+    finish({ ...reply('Plan the offsite'), reply: 'Here it is.' });
+    await screen.findByText('Here it is.');
+    expect(screen.queryByRole('group', { name: 'You could say next' })).toBeNull();
+  });
+
+  it('only a placeholder from the chosen suggestion holds the message', () => {
+    expect(unfilledPlaceholders('The offsite is on [date] in [city].', 'The offsite is on [date] in Lisbon.')).toEqual(['[date]']);
+    expect(unfilledPlaceholders(null, 'See [1] for details')).toEqual([]);
+    expect(unfilledPlaceholders('Draft it now.', 'Draft it now [please]')).toEqual([]);
   });
 });

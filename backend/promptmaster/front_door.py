@@ -112,6 +112,10 @@ class FrontDoorTurn(BaseModel):
     account_query: str = ""
     account_items: list[ThirdPartyItem] = Field(default_factory=list)
     account_note: str = ""
+    #: Up to three messages the user might send next, in their own voice (8 Dec, Sean: "a
+    #: suggestion of what the next prompt could be"). Offered, never sent for them: a press
+    #: puts one in the message box, and what the user knows only appears as a [placeholder].
+    next_prompts: list[str] = Field(default_factory=list)
 
 
 #: The brief's parts a user can edit in the outline beside the chat.
@@ -132,6 +136,24 @@ QUESTIONS_ON = (
     "the user said or required. "
     "Update the brief as usual."
 )
+
+
+#: Sean, 8 Dec: "when in outline mode, a suggestion of what the next prompt could be that the user
+#: may want to use." Written in the user's voice, so a press can put it in their message box; what
+#: only the user knows stays a placeholder, since whatever they send becomes their words (L-266).
+NEXT_PROMPTS_RULE = (
+    "Also suggest, in \"next_prompts\", up to three short messages the user might send you next, written as "
+    "they would type them: first person, in the language they write in, under 20 words each. Each should move "
+    "the project on: give what the brief most lacks, ask you for a first draft, say who approves the result, or "
+    "say what the work must avoid. Never state a fact, figure, name or date the user has not given: where the "
+    "message needs something only they know, write a short placeholder in square brackets, as in "
+    "\"The deadline is [date].\" Never repeat what they have already said or asked. Leave the list empty when "
+    "nothing useful is left to say."
+)
+
+#: How many next prompts are offered, and the longest kept.
+MAX_NEXT_PROMPTS = 3
+MAX_NEXT_PROMPT_CHARS = 160
 
 
 def build_front_door_prompt(
@@ -157,10 +179,10 @@ def build_front_door_prompt(
         + (f"THE USER EDITED THESE PARTS OF THE BRIEF THEMSELVES — keep them as written: {', '.join(owned)}\n\n" if owned else "")
         + (f"{web}\n\n" if web else "")
         + (f"{found}\n\n" if found else "")
-        + (f"{QUESTIONS_ON}\n\n" if questions else "")
-        + 
-        'Return JSON only: {"reply": "your next message", "brief": {"objective": "", "audience": "", '
-        '"requirements": [], "evidence": [], "deliverables": [], "stages": [], "approvals": []}, "draft": "", "enough": false}'
+        + (f"{QUESTIONS_ON}\n\n" if questions else f"{NEXT_PROMPTS_RULE}\n\n")
+        + 'Return JSON only: {"reply": "your next message", "brief": {"objective": "", "audience": "", '
+        '"requirements": [], "evidence": [], "deliverables": [], "stages": [], "approvals": []}, "draft": "", "enough": false'
+        + ('}' if questions else ', "next_prompts": []}')
     )
     return front_door_system(web_access), user
 
@@ -181,6 +203,29 @@ def _said(item: str, user_text: str) -> bool:
     """Every figure in a fact or requirement must appear in what the user wrote."""
     numbers = [n.replace(",", "") for n in _NUMBER.findall(item)]
     return all(n in user_text for n in numbers)
+
+
+_PLACEHOLDER = re.compile(r"\[[^\]\n]{1,40}\]")
+_LEAD = re.compile(r"^(?:[-*\u2022]+|\d+[.)])\s*")
+
+
+def _next_prompts(items: object, turns: list[Turn], user_text: str) -> list[str]:
+    """The suggested next messages, kept only when they put nothing in the user's mouth: a figure
+    outside a [placeholder] must be one the user gave, and nothing they already said is offered."""
+    simple = lambda t: re.sub(r"[^\w$%]+", " ", t.lower()).strip()  # noqa: E731
+    said = {simple(t.content) for t in turns if t.role == "user"}
+    out: list[str] = []
+    for item in items if isinstance(items, list) else []:
+        text = _LEAD.sub("", " ".join(str(item or "").split())).strip().strip("\"'\u201c\u201d").strip()
+        if not text or len(text) > MAX_NEXT_PROMPT_CHARS:
+            continue
+        if not _said(_PLACEHOLDER.sub(" ", text), user_text):
+            continue
+        key = simple(text)
+        if not key or key in said or key in {simple(o) for o in out}:
+            continue
+        out.append(text)
+    return out[:MAX_NEXT_PROMPTS]
 
 
 def parse_front_door(
@@ -225,6 +270,7 @@ def parse_front_door(
         draft=str(result.get("draft") or "").strip()[:20_000],
         brief=brief,
         ready=ready,
+        next_prompts=_next_prompts(result.get("next_prompts"), turns, user_text),
     )
 
 
@@ -385,6 +431,10 @@ async def front_door_turn(
     if prose and not str((result or {}).get("reply") or "").strip():
         # The model answered in prose: the answer stands, the outline as it was.
         turn.reply, turn.brief, turn.ready = _plain(prose.strip())[:8_000], brief, False
+        turn.next_prompts = []
+    if questions:
+        # The next question comes as a card (31 Oct); a suggestion beside it would answer for the user.
+        turn.next_prompts = []
     if web_query:
         turn.reply = strip_unknown_citations(turn.reply, highest_source_number(saved) + len(new_sources))
     turn.web_query, turn.web_sources, turn.web_note = web_query, new_sources, web_note
