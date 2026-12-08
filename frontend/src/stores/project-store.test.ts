@@ -19,11 +19,13 @@ const appendWorkflowEvent = vi.hoisted(() => vi.fn());
 const listRecommendations = vi.hoisted(() => vi.fn());
 const supersedePending = vi.hoisted(() => vi.fn());
 const listTasks = vi.hoisted(() => vi.fn());
+const listMyPresets = vi.hoisted(() => vi.fn(async () => []));
 
 vi.mock('@/lib/supabase/projects', () => ({ getProject, updateProject }));
 vi.mock('@/lib/supabase/workflow', () => ({ listWorkflowEvents, appendWorkflowEvent }));
 vi.mock('@/lib/supabase/recommendations', () => ({ listRecommendations, supersedePending }));
 vi.mock('@/lib/supabase/tasks', () => ({ listTasks }));
+vi.mock('@/lib/supabase/my-presets', () => ({ listMyPresets }));
 vi.mock('@/lib/supabase/versions', () => ({
   getInputsUsed: vi.fn(async () => null),
   folderKeysOf: vi.fn(async () => new Map()),
@@ -166,6 +168,15 @@ describe('loadProject', () => {
     expect(useProjectStore.getState().evaluations.v11).toMatchObject({ id: 'e11' });
     // An approval since taken back is not read.
     expect(getEvaluation.mock.calls.filter(([id]) => id === 'v1')).toHaveLength(1);
+  });
+
+  it('reads the person\'s presets when a project opens, so a version names the ones in use without a list opened first (L-482)', async () => {
+    listMyPresets.mockClear();
+    await loadFixture();
+    expect(listMyPresets).toHaveBeenCalledTimes(1);
+    // A background reload does not read them again.
+    await useProjectStore.getState().loadProject('p1', { background: true });
+    expect(listMyPresets).toHaveBeenCalledTimes(1);
   });
 
   it('reports a missing project instead of hanging in loading', async () => {

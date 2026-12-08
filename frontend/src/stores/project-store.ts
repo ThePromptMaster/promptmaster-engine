@@ -10,6 +10,7 @@ import { readInherited, type InheritedSource } from '@/lib/supabase/folder-rules
 import { resolveInherited } from '@/lib/folders/inheritance';
 import { buildInputsUsed, type InputsUsed } from '@/lib/folders/inputs-used';
 import { knownPresets, presetsInUse } from '@/lib/presets/presets';
+import { listMyPresets } from '@/lib/supabase/my-presets';
 import { stageRoleRecord } from '@/lib/workflow/stage-mode';
 import { listProjectSources } from '@/lib/supabase/sources';
 import { listCleanRunIds } from '@/lib/supabase/agent';
@@ -446,6 +447,10 @@ export const useProjectStore = create<ProjectState>()((set, get) => ({
       const switching = get().projectId !== id;
       set({ loading: true, error: null, projectId: id, saveState: 'idle', conflict: null, ...(switching ? { project: null } : {}) });
     }
+
+    // The person's presets, by name, for what each version records it was made with (L-482): known before a
+    // version is saved, not only once a preset list has been opened. Never waited on; a failed read names none.
+    if (!background) void listMyPresets().catch(() => undefined);
 
     try {
       const project = await getProject(id);
