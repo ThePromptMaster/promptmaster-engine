@@ -735,6 +735,33 @@ export const api = {
     return apiFetch('/api/connections');
   },
 
+  /**
+   * The message that goes with one saved version (L-484): one model call from the purpose, the version, what
+   * changed and the approvals on record, which it may not add to. Saves nothing.
+   */
+  shareDraft(req: {
+    purpose: 'deliver' | 'decide' | 'update' | 'correct';
+    project_title: string;
+    version_label: string;
+    version_text: string;
+    recipient_name: string;
+    sender_note: string;
+    question: string;
+    changes: string[];
+    approvals: { record: string; approval: string; by: string }[];
+    pending: string[];
+    link: string;
+    received_label: string;
+    model?: string;
+  }): Promise<{ subject: string; body: string; model_used: string }> {
+    return apiFetch('/api/share/draft', { method: 'POST', body: JSON.stringify(req) });
+  },
+
+  /** One email through the person's own connected Gmail, on their confirmed press (L-484). Go never calls it. */
+  shareSend(req: { to: string; subject: string; body: string; confirmed: true }): Promise<{ message_id: string; thread_url: string; sent_as: string }> {
+    return apiFetch('/api/share/send', { method: 'POST', body: JSON.stringify(req) });
+  },
+
   /** The connected Gmail and Outlook accounts that can send, each with the address it sends as (26 Nov). */
   outreachMailbox(): Promise<{ mailboxes: OutreachMailbox[] }> {
     return apiFetch('/api/outreach/mailbox');

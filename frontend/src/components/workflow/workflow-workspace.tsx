@@ -3,7 +3,8 @@
 import { declineRipple, rippleKey } from '@/lib/workflow/decline-ripple';
 import { ReviewRequests } from './review-requests';
 import { createReviewRequest, listReviewRequests, revokeReviewRequest, type ReviewRequest } from '@/lib/supabase/reviews';
-import { reviewerLabel, reviewsForStage, waitingReview } from '@/lib/workflow/reviews';
+import { reviewerLabel, reviewLink, reviewsForStage, waitingReview } from '@/lib/workflow/reviews';
+import { ShareDialog } from './share-dialog';
 import { heldStages, mismatchOutstanding } from '@/lib/folders/holds';
 import { HeldStageNotice } from '@/components/folders/held-stage-notice';
 import { MismatchChoice } from '@/components/folders/mismatch-choice';
@@ -1020,6 +1021,8 @@ export function WorkflowWorkspace({
   );
   // After an export: "Sent this? Record it", on the stage the document comes from.
   const [askSentOn, setAskSentOn] = useState<string | null>(null);
+  // Share or hand off (L-484): the stage and purpose the dialog is open for.
+  const [shareOn, setShareOn] = useState<{ stageId: string; purpose: 'deliver' | 'correct' } | null>(null);
   // 25 Oct (Sean: "It would help if the screen automatically brought the user
   // to newly generated content"): a new version on the stage on screen is
   // brought into view — not while the user is typing, and not on opening.
@@ -4111,7 +4114,47 @@ export function WorkflowWorkspace({
             onUndo={async (record) => {
               await appendEvent({ type: 'version_shared', stage_id: stage.id, actor: 'user', payload: undoPayload(record) });
             }}
+            onShare={(purpose) => setShareOn({ stageId: stage.id, purpose })}
           />
+          {shareOn?.stageId === stage.id && (() => {
+            // The version on screen is the one shared: an earlier one read in the timeline goes as itself.
+            const shared = stageVersionList.find((v) => v.id === activeVersionId) ?? headVersion;
+            if (!shared) return null;
+            return (
+              <ShareDialog
+                project={project}
+                stage={stage}
+                stages={template.stages}
+                version={shared}
+                versions={stageVersionList}
+                records={sharedByStage[stage.id] ?? []}
+                events={events ?? []}
+                stageLabel={(id) => stageNameShown(id, 'short')}
+                versionNumber={(sid, vid) => stageBundles[sid]?.versions.find((v) => v.id === vid)?.version_number ?? null}
+                initialPurpose={shareOn.purpose}
+                onCreateLink={async ({ name, email, openTo }) => {
+                  const made = await createReviewRequest(project, {
+                    stageId: stage.id, versionId: shared.id, criterionId: null, ask: 'view', kind: 'share', openTo,
+                    reviewerName: name, reviewerEmail: email, message: '',
+                    snapshot: { project_title: project.title || '', stage_label: stage.label, approval: '' },
+                  });
+                  await reloadReviews();
+                  return reviewLink(window.location.origin, made.token);
+                }}
+                onRecord={async (input) => {
+                  await appendEvent({
+                    type: 'version_shared', stage_id: stage.id, actor: 'user',
+                    payload: sharedPayload({
+                      recordId: newRecordId(), versionId: shared.id, versionNumber: shared.version_number,
+                      to: input.to, on: new Date().toISOString().slice(0, 10), how: input.how,
+                      status: input.status, link: input.link, messageId: input.messageId,
+                    }),
+                  });
+                }}
+                onClose={() => setShareOn(null)}
+              />
+            );
+          })()}
           <ReviewRequests
             head={headVersion ? { id: headVersion.id, version_number: headVersion.version_number } : null}
             approvals={stage.exit_criteria.filter((c) => c.check === 'manual' && c.authority !== 'delegable').map((c) => ({ id: c.id, label: c.label }))}
@@ -4131,7 +4174,7 @@ export function WorkflowWorkspace({
               }
               const made = await createReviewRequest(project, {
                 stageId: stage.id, versionId: headVersion.id, criterionId: input.criterionId, ask: input.ask,
-                reviewerName: input.reviewerName, reviewerEmail: input.reviewerEmail, message: input.message,
+                reviewerName: input.reviewerName, reviewerEmail: input.reviewerEmail, message: input.message, openTo: input.openTo,
                 snapshot: { project_title: project.title || '', stage_label: stage.label, approval: stage.exit_criteria.find((c) => c.id === input.criterionId)?.label ?? '' },
               });
               // Who has which version (L-289): a review link is the version sent.

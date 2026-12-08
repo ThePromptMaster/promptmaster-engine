@@ -39,6 +39,7 @@ export function SentRecord({
   onUndo,
   askOpen = false,
   onAsked,
+  onShare,
 }: {
   /** The stage's current version. */
   head: { id: string; version_number: number } | null;
@@ -52,6 +53,8 @@ export function SentRecord({
   /** Open the form at once (after an export: "Sent this? Record it"). */
   askOpen?: boolean;
   onAsked?: () => void;
+  /** Share or hand off (L-484): open the dialog, for a correction when the readers have an older version. */
+  onShare?: (purpose: 'deliver' | 'correct') => void;
 }) {
   const t = useT();
   const locale = useLocale();
@@ -90,7 +93,19 @@ export function SentRecord({
     }
   };
   const who = (r: SharedRecord) =>
-    r.how ? t('sent.wentHow', { n: r.versionNumber, to: r.to, on: day(r.on), how: r.how }) : t('sent.went', { n: r.versionNumber, to: r.to, on: day(r.on) });
+    `${r.how ? t('sent.wentHow', { n: r.versionNumber, to: r.to, on: day(r.on), how: r.how }) : t('sent.went', { n: r.versionNumber, to: r.to, on: day(r.on) })} · ${t(`sent.status.${r.status}` as const)}`;
+  const shareButton = (purpose: 'deliver' | 'correct') =>
+    onShare && canRecord ? (
+      <button
+        type="button"
+        data-share-open={purpose}
+        onClick={() => onShare(purpose)}
+        className={purpose === 'correct' ? 'rounded-lg bg-[var(--surface-container-high)] px-3 py-1.5 font-semibold text-[var(--on-surface)] hover:bg-[var(--surface-container-highest)]' : 'flex items-center gap-1.5 font-semibold text-[var(--pm-primary)] hover:underline'}
+      >
+        {purpose === 'deliver' && <span aria-hidden className="material-symbols-outlined text-[18px]">{'forward_to_inbox'}</span>}
+        {purpose === 'correct' ? t('sh.correctButton', { n: behind?.current ?? head.version_number }) : t('sh.button')}
+      </button>
+    ) : null;
 
   const field =
     'w-full rounded-lg bg-[var(--surface-container-lowest)] px-3 py-2 text-body text-[var(--on-surface)] outline-none focus:ring-2 focus:ring-[var(--pm-primary)]/40';
@@ -143,6 +158,7 @@ export function SentRecord({
               >
                 {t('sent.keepOld', { n: behind.sent.versionNumber })}
               </button>
+              {shareButton('correct')}
             </div>
           )}
         </div>
@@ -156,19 +172,23 @@ export function SentRecord({
               {t('sent.undo')}
             </button>
           )}
+          {shareButton('deliver')}
         </p>
       ) : (
         canRecord &&
         !form && (
-          <button
-            type="button"
-            data-sent-open
-            onClick={() => setForm({ to: '', on: today(), how: '', note: '' })}
-            className="flex items-center gap-1.5 font-semibold text-[var(--pm-primary)] hover:underline"
-          >
-            <span aria-hidden className="material-symbols-outlined text-[18px]">{'outgoing_mail'}</span>
-            {t('sent.record')}
-          </button>
+          <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            {shareButton('deliver')}
+            <button
+              type="button"
+              data-sent-open
+              onClick={() => setForm({ to: '', on: today(), how: '', note: '' })}
+              className="flex items-center gap-1.5 font-semibold text-[var(--pm-primary)] hover:underline"
+            >
+              <span aria-hidden className="material-symbols-outlined text-[18px]">{'outgoing_mail'}</span>
+              {t('sent.record')}
+            </button>
+          </span>
         )
       )}
 

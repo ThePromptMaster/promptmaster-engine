@@ -23,7 +23,8 @@ export function reviewLink(origin: string, token: string): string {
 
 /** The requests for one stage, newest first. */
 export function reviewsForStage(rows: readonly ReviewRequest[], stageId: string): ReviewRequest[] {
-  return rows.filter((r) => r.stage_id === stageId).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  // A share link asks nothing: it is listed with who has which version, not with the reviews (L-484).
+  return rows.filter((r) => r.stage_id === stageId && (r.kind ?? 'review') === 'review').sort((a, b) => b.created_at.localeCompare(a.created_at));
 }
 
 /**

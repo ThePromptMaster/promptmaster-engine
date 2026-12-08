@@ -58,7 +58,7 @@ describe('what the change affects, before anything applies', () => {
   it('the three drafts that state 9:00, each with its sentence and how it would read; the checklist stays usable; the notice approval would reopen', () => {
     const entries = offered();
     expect(entries.map((e) => e.stage_id)).toEqual(['setup_plan', 'staff_briefing', 'draft_notice']);
-    const shared = { draft_notice: [{ recordId: 'r', stageId: 'draft_notice', versionId: 'dn3', versionNumber: 3, to: 'Front desk', on: '2026-12-08', at: '2026-12-08T04:00:00Z' }] };
+    const shared = { draft_notice: [{ recordId: 'r', stageId: 'draft_notice', versionId: 'dn3', versionNumber: 3, to: 'Front desk', on: '2026-12-08', at: '2026-12-08T04:00:00Z', status: 'recorded' as const }] };
     const impact = changeImpact({ template, state, bundles, project, shared, entries, was: [OLD], now: [NEW] });
     const notice = impact.affected.find((a) => a.stage_id === 'draft_notice')!;
     expect(notice.quote).toBe('Notice: the Willow Room opens at 9:00 a.m. this Saturday.');

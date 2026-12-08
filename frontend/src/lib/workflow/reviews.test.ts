@@ -11,7 +11,7 @@ import { reviewerLabel, reviewLink, reviewsForStage, reviewState, waitingReview 
 
 const row = (over: Partial<ReviewRequest> = {}): ReviewRequest => ({
   id: 'r1', project_id: 'p', user_id: 'u', stage_id: 'committee', version_id: 'v3', version_number: 3,
-  criterion_id: 'committee.approved', ask: 'decide', reviewer_name: 'Dana Lee', reviewer_email: 'dana@example.com',
+  criterion_id: 'committee.approved', ask: 'decide', kind: 'review', open_to: 'link', reviewer_name: 'Dana Lee', reviewer_email: 'dana@example.com',
   message: '', token: 'x'.repeat(43), created_at: '2026-11-28T15:00:00Z', revoked_at: null, response: null,
   response_note: null, responder_name: null, responder_email: null, responded_at: null, ...over,
 });
@@ -35,6 +35,11 @@ describe('review requests as the project reads them', () => {
     expect(reviewerLabel(row({ reviewer_name: '' }))).toBe('dana@example.com');
     const older = row({ id: 'r0', created_at: '2026-11-27T15:00:00Z' });
     expect(reviewsForStage([older, row(), row({ id: 'x', stage_id: 'memo' })], 'committee').map((r) => r.id)).toEqual(['r1', 'r0']);
+  });
+  it('a share link (L-484) is a version sent to read, never a review request on the stage', () => {
+    const share = row({ id: 's1', kind: 'share', ask: 'view', criterion_id: null });
+    expect(reviewsForStage([share, row()], 'committee').map((r) => r.id)).toEqual(['r1']);
+    expect(waitingReview([share], 'committee.approved')).toBeNull();
   });
   it('a link token is long and random', () => {
     const a = newReviewToken();
