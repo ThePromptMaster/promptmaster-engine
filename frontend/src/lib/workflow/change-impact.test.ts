@@ -9,6 +9,7 @@ import { stagesUsingFacts } from './fact-dependencies';
 import { changeImpact, leftAsTheyAre, quotedSentence, withLeftAsIs, wouldRead, type ImpactEntry } from './change-impact';
 import { latestUpdate } from './latest-update';
 import type { WorkflowEvent, WorkflowState, WorkflowTemplate } from './types';
+import type { StageArtifactBundle } from './digest';
 import type { Project } from '@/types/project';
 
 const OLD = 'The Willow Room opens to the public at 9:00 a.m. on Saturday.';
@@ -29,13 +30,15 @@ const template = {
 } as unknown as WorkflowTemplate;
 
 const v = (id: string, n: number, content: string) => ({ id, version_number: n, content, created_at: `2026-12-08T0${n}:00:00Z` });
-const bundles = {
+const raw = {
   setup_plan: { versions: [v('sp1', 1, 'Tables go up at 7:30 a.m. The Willow Room opens to the public at 9:00 a.m. on Saturday.')] },
   staff_briefing: { versions: [v('sb1', 1, 'Briefing.'), v('sb2', 2, 'Everyone is on the floor by 8:45 a.m.; the public arrives at 9:00 a.m.')] },
   draft_notice: { versions: [v('dn3', 3, 'Notice: the Willow Room opens at 9:00 a.m. this Saturday.')] },
   stock_checklist: { versions: [v('sc1', 1, 'Forty chairs, six tables, two urns.')] },
-  final_handoff: { versions: [] },
+  final_handoff: { versions: [] as ReturnType<typeof v>[] },
 };
+const bundles = raw as unknown as Record<string, StageArtifactBundle>;
+const asBundles = (b: unknown) => b as Record<string, StageArtifactBundle>;
 const done = { status: 'complete' as const };
 const state = { stages: { setup_plan: done, staff_briefing: done, draft_notice: done, stock_checklist: done, final_handoff: { status: 'in_progress' } } } as unknown as WorkflowState;
 const project = { manual_checks: { 'draft_notice.approved': true }, manual_check_versions: { 'draft_notice.approved': 'dn3' } } as unknown as Project;
@@ -43,10 +46,10 @@ const project = { manual_checks: { 'draft_notice.approved': true }, manual_check
 /** What the page records when the fact changes with "Show what this affects first". */
 function offered(): ImpactEntry[] {
   const found = stagesUsingFacts([OLD], ['setup_plan', 'staff_briefing', 'draft_notice', 'stock_checklist'].map((id) => ({
-    stage_id: id, label: id, text: bundles[id as keyof typeof bundles].versions.at(-1)!.content,
+    stage_id: id, label: id, text: raw[id as keyof typeof raw].versions.at(-1)!.content,
   })));
   return found.map((a) => {
-    const head = bundles[a.stage_id as keyof typeof bundles].versions.at(-1)!;
+    const head = raw[a.stage_id as keyof typeof raw].versions.at(-1)!;
     return { ...a, how: 'quotes' as const, version_id: head.id, version_number: head.version_number };
   });
 }
@@ -72,7 +75,7 @@ describe('what the change affects, before anything applies', () => {
 
   it('a stage that changed after the panel was built says so', () => {
     const entries = offered();
-    const moved = { ...bundles, staff_briefing: { versions: [...bundles.staff_briefing.versions, v('sb3', 3, 'Rewritten by hand.')] } };
+    const moved = asBundles({ ...raw, staff_briefing: { versions: [...raw.staff_briefing.versions, v('sb3', 3, 'Rewritten by hand.')] } });
     const impact = changeImpact({ template, state, bundles: moved, project, shared: {}, entries, was: [OLD], now: [NEW] });
     expect(impact.affected.find((a) => a.stage_id === 'staff_briefing')!.movedTo).toBe(3);
     expect(impact.affected.find((a) => a.stage_id === 'setup_plan')!.movedTo).toBeNull();
@@ -108,7 +111,7 @@ describe('what the user left as it is', () => {
   });
 
   it('ends with a newer version of it, or a later change that names it', () => {
-    const newer = { ...bundles, staff_briefing: { versions: [...bundles.staff_briefing.versions, v('sb3', 3, 'Updated.')] } };
+    const newer = asBundles({ ...raw, staff_briefing: { versions: [...raw.staff_briefing.versions, v('sb3', 3, 'Updated.')] } });
     expect(leftAsTheyAre(events(), newer)).toEqual([]);
     const later = events([{ type: 'brief_changed', stage_id: 'final_handoff', created_at: '2026-12-08T06:00:00Z', payload: { affected: [{ stage_id: 'staff_briefing', reason: 'again' }] } } as never]);
     expect(leftAsTheyAre(later, bundles)).toEqual([]);
