@@ -183,6 +183,7 @@ export const ar: Record<keyof typeof en, string> = {
   'rc.same': 'راجعت {review} {checked}، وهو النص نفسه للمخطوطة الآن{live}.',
   'rc.changed': 'راجعت {review} {checked}؛ وقد تغيّرت المخطوطة منذ ذلك: هي الآن {live}.',
   'rc.liveUnsaved': 'الفصول كما هي الآن',
+  'rc.covered': 'راجعت {review} النسخة {checked}؛ وتغيّرت المخطوطة منذ ذلك الحين: هي الآن {live}، وقد راجعتها {by}.',
   'sst.checked': 'فُحص v{n}',
   'sst.notChecked': 'لم يُفحص',
   'sst.approved': 'اعتُمد v{n}',

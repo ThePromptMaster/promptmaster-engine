@@ -4313,8 +4313,9 @@ async function judgeObjective(
   const measured = [...stageCounts, ...eachPart].filter((m) => m.satisfied).map((m) => `${m.label} — ${m.value ?? 'met'}`);
   // Which text this is, by its saved name, and what each review checked, compared in code (L-478).
   if (naming?.note) measured.unshift(`Which text this is — ${naming.note}`);
-  for (const r of naming?.reviews ?? []) if (r.same) measured.push(`What ${r.stage.label} checked — ${r.line}`);
-  const reviewsBehind = (naming?.reviews ?? []).filter((r) => !r.same).map((r) => `${r.line} A review of the manuscript now is of ${r.live ? `${r.live.stage.label} v${r.live.version.version_number}` : 'the chapters as they are now'}, never of an earlier copy.`);
+  for (const r of naming?.reviews ?? []) if (r.same || r.coveredBy) measured.push(`What ${r.stage.label} checked — ${r.line}`);
+  // A review of an earlier text is a check still owed only when no review has read the text now (8 Dec).
+  const reviewsBehind = (naming?.reviews ?? []).filter((r) => !r.same && !r.coveredBy).map((r) => `${r.line} A review of the manuscript now is of ${r.live ? `${r.live.stage.label} v${r.live.version.version_number}` : 'the chapters as they are now'}, never of an earlier copy.`);
   // The hedged length of the whole text, counted, so "not verified" isn't left to an estimate (8 Nov).
   const lengthLine = holder ? describeLengthTarget(wholeLengthTarget(ctx.project, content)) : '';
   if (lengthLine) measured.push(`Length of the whole text — ${lengthLine}`);

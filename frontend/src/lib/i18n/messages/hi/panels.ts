@@ -183,6 +183,7 @@ export const hi: Record<keyof typeof en, string> = {
   'rc.same': '{review} ने {checked} जाँचा, जो अब की पांडुलिपि का ही पाठ है{live}।',
   'rc.changed': '{review} ने {checked} जाँचा; तब से पांडुलिपि बदल गई है: अब यह {live} है।',
   'rc.liveUnsaved': 'अभी के अध्याय',
+  'rc.covered': '{review} ने {checked} की जाँच की; तब से पांडुलिपि बदल गई है: अब यह {live} है, जिसकी जाँच {by} ने की।',
   'sst.checked': 'जाँचा गया v{n}',
   'sst.notChecked': 'जाँचा नहीं गया',
   'sst.approved': 'स्वीकृत v{n}',

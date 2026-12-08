@@ -183,6 +183,7 @@ export const zh: Record<keyof typeof en, string> = {
   'rc.same': '{review} 检查的是 {checked}，与现在的稿件文本相同{live}。',
   'rc.changed': '{review} 检查的是 {checked}；此后稿件已更改：现在是 {live}。',
   'rc.liveUnsaved': '当前的各章节',
+  'rc.covered': '{review} 检查的是 {checked}；此后稿件已更改：现在是 {live}，已由 {by} 检查。',
   'sst.checked': '已检查 v{n}',
   'sst.notChecked': '未检查',
   'sst.approved': '已批准 v{n}',
