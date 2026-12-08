@@ -353,7 +353,8 @@ export default function ProjectsPage() {
           <h1 className="text-display text-[var(--on-surface)]">{selectedLabel ?? t('list.title')}</h1>
           <p className="mt-3 text-body text-[var(--on-surface-variant)]">{t('list.subtitle')}</p>
         </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
+        {/* Shrinks to its line on a phone so My presets and New project wrap rather than overflow (8 Dec CI, sw at 390px). */}
+        <div className="flex max-w-full flex-wrap items-center gap-2">
         {selectedFolder && (projects?.length ?? 0) > 0 && (
           <MoveHereMenu folder={selectedFolder} onMove={(p) => handleMove(p.id, selectedFolder.id, p)} />
         )}

@@ -163,6 +163,24 @@ async function instruct(text: string, scope: RegExp) {
 
 // --- the mode boundary ------------------------------------------------------
 
+describe('a question asked while the thread loads (8 Dec CI)', () => {
+  it('waits, keeps the question, and is sent once the thread has loaded', async () => {
+    let loaded: (rows: unknown[]) => void = () => {};
+    loadStageChat.mockImplementationOnce(() => new Promise((resolve) => { loaded = resolve; }));
+    panel();
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText('Ask a question'), 'Does this suit the audience?');
+    const askButton = screen.getByRole('button', { name: /^ask$/i });
+    expect(askButton).toBeDisabled();
+    expect(screen.getByLabelText('Ask a question')).toHaveValue('Does this suit the audience?');
+    expect(chatMessage).not.toHaveBeenCalled();
+    loaded([]);
+    await waitFor(() => expect(askButton).toBeEnabled());
+    await user.click(askButton);
+    await waitFor(() => expect(chatMessage).toHaveBeenCalledTimes(1));
+  });
+});
+
 describe('Discuss mode cannot touch the artifact', () => {
   it('reaches the chat endpoint and no apply endpoint', async () => {
     panel();
