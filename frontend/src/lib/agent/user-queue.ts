@@ -254,15 +254,37 @@ export function showsQueue(at: { entries: number; active: boolean; pendingStep: 
   return at.entries > 0 && !at.active && !at.pendingStep && (at.need || at.canResume);
 }
 
+/** Words shared in a row that make two wordings one question (8 Dec, book pass: 12 were). */
+const SAME_QUESTION_RUN = 10;
+const wordsOf = (text: string): string[] => text.toLowerCase().replace(/[^\p{L}\p{N}\s]+/gu, ' ').split(/\s+/).filter(Boolean);
+
+/**
+ * Whether a question Go asks now is one it set aside earlier in other words. 8 Dec, production pass
+ * on a two-scene book: Go set aside "…Should the novel go back to Editing to make that cut, or finish
+ * without it?", then its objective step asked "…Should the novel go back to Editing to make that cut,
+ * or finish as it stands?", and the stop listed both. The answer to either settles the other.
+ */
+export function sameQuestion(asked: string, kept: string): boolean {
+  const a = wordsOf(asked);
+  const k = wordsOf(kept);
+  if (!a.length || !k.length) return false;
+  if (a.join(' ').includes(k.join(' ').slice(0, 80))) return true;
+  if (a.length < SAME_QUESTION_RUN || k.length < SAME_QUESTION_RUN) return false;
+  const runs = new Set<string>();
+  for (let i = 0; i + SAME_QUESTION_RUN <= a.length; i++) runs.add(a.slice(i, i + SAME_QUESTION_RUN).join(' '));
+  for (let i = 0; i + SAME_QUESTION_RUN <= k.length; i++) if (runs.has(k.slice(i, i + SAME_QUESTION_RUN).join(' '))) return true;
+  return false;
+}
+
 /** The queue without the item a stop is already asking about. */
 export function restOfQueue(queue: readonly QueueItem[], asking: { criterionId?: string; rowIds?: readonly string[]; question?: string } | null): QueueItem[] {
   if (!asking) return [...queue];
   const rows = new Set(asking.rowIds ?? []);
-  const asked = (asking.question ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const asked = asking.question ?? '';
   return queue.filter((q) => {
     if (asking.criterionId && q.criterionId === asking.criterionId) return false;
     if (q.rowId && rows.has(q.rowId)) return false;
-    if (asked && q.kind === 'kept_question' && asked.includes(q.text.toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 80))) return false;
+    if (asked.trim() && q.kind === 'kept_question' && sameQuestion(asked, q.text)) return false;
     return true;
   });
 }
