@@ -42,6 +42,16 @@ describe('a requirement that names stages reopens each (Maple Room)', () => {
     expect(stagesNamedIn(['Use exactly four separately saved project stages in this order, with these exact titles: Room facts, Setup plan, Readiness check, Final handoff.'], stages)).toEqual([]);
     expect(stagesNamedIn(['Insert Readiness check after Setup plan and before Final handoff.'], stages)).toEqual([]);
   });
+  it('an answer names what it names, not what the question it quotes named (8 Dec, a two-scene book)', () => {
+    const book = [
+      { stage_id: 'editing', label: 'Editing', text: 'x' },
+      { stage_id: 'critique', label: 'Critique', text: 'x' },
+      { stage_id: 'final_review', label: 'Final review', text: 'x' },
+    ];
+    const fact =
+      "Decision: Decided by the user — asked \"The continuity check and the critique were done on earlier copies of the story. Since then, Editing cut the middle mention of the merged warmth and replaced 'Callow Street' with 'Wrenhaven Row'. Should the current text be critiqued again before the story is closed? If yes, the work goes back to Critique, the reviewer reads the current text, and any new findings come back to you. If no, Final review states that those two reviews covered earlier copies, lists the Editing changes they did not see, and closes the record on the text as it stands.\", answered: No. Final review has already checked the current text (Editing v4). Close the record on the text as it stands.";
+    expect(stagesNamedIn([fact], book).map((s) => s.stage_id)).toEqual(['final_review']);
+  });
   it('a one-word name counts only as a name, not a sentence’s first word', () => {
     const one = [{ stage_id: 'schedule', label: 'Schedule', text: 'x' }];
     expect(stagesNamedIn(['Schedule the delivery for Thursday.'], one)).toEqual([]);
