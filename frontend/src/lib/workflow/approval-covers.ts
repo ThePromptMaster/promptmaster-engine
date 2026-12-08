@@ -20,6 +20,17 @@ export interface ApprovalCover {
 
 const words = (s: string) => ` ${s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim()} `;
 
+const FILLER = new Set(['the', 'and', 'for', 'of', 'a', 'an', 'to', 'in', 'on']);
+
+/**
+ * Every word of a stage's name is in the label, in any order, other words between (8 Dec hand pass, a Willow
+ * rebuild: "I approve the current draft of the notice" names Draft notice without the two words side by side).
+ */
+function everyWordIn(name: string, label: string): boolean {
+  const own = words(name).trim().split(' ').filter((w) => w.length > 2 && !FILLER.has(w));
+  return own.length > 0 && own.every((w) => label.includes(` ${w} `));
+}
+
 /** The earlier stages an approval's label names, at the versions the approved version read. */
 export function approvalCovers(
   template: Pick<WorkflowTemplate, 'stages'>,
@@ -32,7 +43,7 @@ export function approvalCovers(
   const label = words(criterionLabel);
   const out: ApprovalCover[] = [];
   for (const stage of template.stages.slice(0, at)) {
-    const named = [stage.label, stage.short_label].some((n) => typeof n === 'string' && n.trim().length > 2 && label.includes(words(n)));
+    const named = [stage.label, stage.short_label].some((n) => typeof n === 'string' && n.trim().length > 2 && (label.includes(words(n)) || everyWordIn(n, label)));
     if (!named) continue;
     const used = [...read].reverse().find((r) => r.stage === stage.id);
     if (used) out.push({ stage_id: stage.id, version_id: used.id, version_number: used.number });

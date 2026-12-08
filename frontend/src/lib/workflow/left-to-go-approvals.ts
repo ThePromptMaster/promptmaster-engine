@@ -203,7 +203,8 @@ export function approvalsToRead(template: WorkflowTemplate, events: readonly Eve
 
 const STOP = new Set(['which', 'should', 'would', 'their', 'there', 'about', 'this', 'that', 'these', 'those', 'with', 'from', 'into', 'your', 'have', 'name', 'choose', 'decide', 'approve', 'accept']);
 
-function stems(text: string): Set<string> {
+/** The words a text and an approval's label are compared on: four letters or more, stemmed, no filler. */
+export function stems(text: string): Set<string> {
   return new Set(
     text.toLowerCase().match(/[a-z]{4,}/g)?.filter((w) => !STOP.has(w)).map((w) => w.replace(/(?:ations?|ing|ed|es|s)$/, '').slice(0, 7)) ?? []
   );
