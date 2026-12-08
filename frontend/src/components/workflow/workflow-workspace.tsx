@@ -4076,7 +4076,9 @@ export function WorkflowWorkspace({
                 const live = reviewChecked.live ? `${stageNameShown(reviewChecked.live.stage.id, 'short')} v${reviewChecked.live.version.version_number}` : null;
                 return reviewChecked.same
                   ? t('rc.same', { review: stageNameShown(stage.id, 'short'), checked, live: live && live !== checked ? ` (${live})` : '' })
-                  : t('rc.changed', { review: stageNameShown(stage.id, 'short'), checked, live: live ?? t('rc.liveUnsaved') });
+                  : reviewChecked.coveredBy
+                    ? t('rc.covered', { review: stageNameShown(stage.id, 'short'), checked, live: live ?? t('rc.liveUnsaved'), by: stageNameShown(reviewChecked.coveredBy.id, 'short') })
+                    : t('rc.changed', { review: stageNameShown(stage.id, 'short'), checked, live: live ?? t('rc.liveUnsaved') });
               })()}
             </p>
           )}

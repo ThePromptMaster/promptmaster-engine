@@ -113,6 +113,11 @@ export interface ReviewCurrency {
   same: boolean;
   /** The saved version the chapters now are, when one is. */
   live: { stage: StageDefinition; version: Head } | null;
+  /**
+   * The latest review that read the chapters as they are now, when this one did not: the text now has been
+   * reviewed, so this review is history rather than a check still owed (8 Dec, book pass).
+   */
+  coveredBy?: StageDefinition;
   line: string;
 }
 
@@ -148,7 +153,15 @@ export function reviewCurrency(template: WorkflowTemplate, bundles: Record<strin
       : `${stage.label} checked ${checkedLabel}; the manuscript has changed since: it is now ${liveLabel}.`;
     out.push({ stage, checked: earliest, same, live, line });
   }
-  return out;
+  // 8 Dec, production pass on a two-scene book: Continuity, before Revision and Editing, checked Drafting v3, and
+  // the objective check failed the finished book on it although Final review had checked Editing v4, the text now.
+  // The stages after a review change the text by design; what counts is that the text now was reviewed.
+  const covering = out.filter((r) => r.same).at(-1)?.stage;
+  return out.map((r) =>
+    r.same || !covering
+      ? r
+      : { ...r, coveredBy: covering, line: `${r.line.replace(/\.$/, '')}, which ${covering.label} checked.` }
+  );
 }
 
 const wordsIn = (text: string) => text.split(/\s+/).filter(Boolean).length;

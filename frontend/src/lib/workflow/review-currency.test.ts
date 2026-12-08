@@ -75,6 +75,27 @@ describe('each review says which draft it checked, by its text (L-478)', () => {
   });
 });
 
+describe('a review of an earlier text is history once a later review has read the text now (8 Dec)', () => {
+  // 8 Dec, production pass on a two-scene book: Continuity, before Revision and Editing, checked an earlier draft;
+  // Final review checked the text now; the objective check still failed the book on Continuity.
+  const withFinal = () => ({ ...amber(), final_review: { artifact: null, versions: [review('final_review', 2, '21:31:00')] } });
+
+  it('names the review that read the text now, and is not owed again', () => {
+    const rows = reviewCurrency(BOOK_V1, withFinal(), EDITED);
+    expect(rows.map((r) => [r.stage.id, r.same, r.coveredBy?.id ?? null])).toEqual([
+      ['continuity', false, 'final_review'],
+      ['critique', false, 'final_review'],
+      ['fact_check', false, 'final_review'],
+      ['final_review', true, null],
+    ]);
+    expect(rows[0].line).toBe('Continuity review or controlled expansion checked Drafting v13; the manuscript has changed since: it is now Editing v3, which Final review checked.');
+  });
+
+  it('is still owed when no review has read the text now', () => {
+    expect(reviewCurrency(BOOK_V1, amber(), EDITED).every((r) => !r.same && !r.coveredBy)).toBe(true);
+  });
+});
+
 describe('a copy of the manuscript identical to the current version is not saved (L-478)', () => {
   it('manuscript_snapshot of the same text is the version that stands', () => {
     expect(unchangedRevision({ id: 'd13', content: PRE_EDIT }, PRE_EDIT, 'manuscript_snapshot')).toBe(true);

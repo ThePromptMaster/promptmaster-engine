@@ -183,6 +183,7 @@ export const sw: Record<keyof typeof en, string> = {
   'rc.same': '{review} ilikagua {checked}, maandishi yale yale ya mswada sasa{live}.',
   'rc.changed': '{review} ilikagua {checked}; mswada umebadilika tangu hapo: sasa ni {live}.',
   'rc.liveUnsaved': 'sura kama zilivyo sasa',
+  'rc.covered': '{review} ilikagua {checked}; mswada umebadilika tangu hapo: sasa ni {live}, ambao {by} ilikagua.',
   'sst.checked': 'imekaguliwa v{n}',
   'sst.notChecked': 'haijakaguliwa',
   'sst.approved': 'imeidhinishwa v{n}',
