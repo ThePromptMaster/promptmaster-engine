@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { approvalInAnswer } from '@/lib/agent/answer-approval';
+import { approvalGivenInAnswer, approvalInAnswer } from '@/lib/agent/answer-approval';
 import { checkHoldsApproval } from './approval-check';
 import { approvalAnswersReplaced, approvalCovers, approvedThrough } from './approval-covers';
 import { citedQuoteConflicts, citedQuoteFindings, fixCitedQuotes } from './cited-quotes';
@@ -184,5 +184,34 @@ describe('version references read the words, not the quotes (J)', () => {
   });
   it('a line calling an older version current is still found', () => {
     expect(versionConflicts(juniper, bundles, {}, 'final_handoff', 'The current wording is Draft notice v3.')).toHaveLength(1);
+  });
+});
+
+describe('an approval typed under a question kept from another stage (8 Dec hand pass, a Willow rebuild)', () => {
+  // The rebuild's own labels and the question Go kept from Draft notice, word for word.
+  const rebuilt = { stages: [stage('draft_notice', 'Draft notice'), stage('human_approval', 'Human approval', 'I explicitly approve the current draft of the notice'), stage('final_handoff', 'Final handoff', 'I approve this final handoff as it stands')] } as unknown as WorkflowTemplate;
+  const KEPT_Q = 'Which opening time should the draft notice carry into approval and the final handoff? If you choose 9:00 a.m., I\'ll put the draft back to "The Willow Room opens at 9:00 a.m." as a new version. If you choose 11:45 a.m., the draft stays as you edited it, and the 9:00 a.m. fact should be updated so the handoff doesn\'t contradict it.';
+  const versions: Record<string, { id: string; version_number: number }[]> = { draft_notice: [v('d1', 1, ''), v('d2', 2, '')], human_approval: [v('h1', 1, '')], final_handoff: [] };
+
+  it('approves Human approval on its current version, though the label never names the final handoff', () => {
+    const args = { template: rebuilt, stageId: 'draft_notice', question: KEPT_Q, open: () => true, versions: (id: string) => versions[id] ?? [] };
+    const got = approvalGivenInAnswer({ ...args, answer: 'I approve v2 (11:45 a.m.) for the final handoff' });
+    expect(got).toMatchObject({ criterionId: 'human_approval.approved', stageId: 'human_approval', gives: 'approval' });
+    expect(got?.versionId).toBeUndefined();
+    // The question asked for no approval, so a plain answer to it gives none.
+    expect(approvalGivenInAnswer({ ...args, answer: 'Yes, 11:45 a.m.' })).toBeNull();
+    expect(approvalGivenInAnswer({ ...args, answer: 'Use 11:45 a.m.; the time has changed' })).toBeNull();
+  });
+
+  it('"I approve the Final handoff" still names another record', () => {
+    expect(answerNamesOtherRecord('I approve the Final handoff', { id: 'human_approval' }, rebuilt.stages, 'I explicitly approve the current draft of the notice')).toBe(true);
+    expect(answerNamesOtherRecord('I approve v2 (11:45 a.m.) for the final handoff', { id: 'human_approval' }, rebuilt.stages, 'I explicitly approve the current draft of the notice')).toBe(false);
+  });
+
+  it('the kept question the approval answered leaves the list, and the earlier answer fact is replaced by it', async () => {
+    const { answeredKept } = await import('@/lib/agent/user-queue');
+    expect([...answeredKept([], [], [{ type: 'approval_given', payload: { criterion_id: 'human_approval.approved', kept_step_ids: ['s9'] } }])]).toEqual(['s9']);
+    const fact = { id: 'f6', retired_at: null, statement: `Decided by the user — asked "${KEPT_Q}", answered: I approve v2 (11:45 a.m.) for the final handoff`, source_ref: { via: 'go answer', question: KEPT_Q, stage_id: 'draft_notice' } };
+    expect(approvalAnswersReplaced([fact], rebuilt, 'human_approval.approved', (id) => (versions[id] ?? []).length > 0)).toEqual(['f6']);
   });
 });

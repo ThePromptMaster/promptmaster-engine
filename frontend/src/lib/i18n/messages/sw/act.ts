@@ -134,6 +134,7 @@ export const sw: Record<keyof typeof en, string> = {
   "ap.awaitingRecheckWhy": "v{n} inasubiri ukaguzi upya: {reason}. Idhini itafunguka itakaposasishwa na kukaguliwa.",
   "ap.recheckFirst": "Kagua upya v{n} kabla ya kuidhinisha",
   "ap.notOnScreen": "Hakuna kilichorekodiwa. {what}.",
+  "ap.answerNotRecorded": "Jibu lako linatoa idhini hii, lakini haikurekodiwa: tazama idhini kwenye hatua yake.",
   "ap.checkingNow": "Inakagua v{n}… idhini itafunguka ukaguzi ukimalizika",
   "ap.checkFirst": "v{n} haijakaguliwa. Iidhinishe kwenye hatua yake, ambapo ukaguzi huanza kwanza",
   "ap.heldSeeStage": "Hakuna kilichorekodiwa: ukaguzi wa v{n} ulipata kitu kwanza. Kirekebishe kwenye hatua, au uidhinishe hapo hata hivyo",

@@ -134,6 +134,7 @@ export const ar: Record<keyof typeof en, string> = {
   "ap.awaitingRecheckWhy": "v{n} تنتظر إعادة فحص: {reason}. يُتاح الاعتماد بعد تحديثها وفحصها.",
   "ap.recheckFirst": "أعد فحص v{n} قبل الموافقة",
   "ap.notOnScreen": "لم يُسجَّل شيء. {what}.",
+  "ap.answerNotRecorded": "إجابتك تمنح هذه الموافقة، لكنها لم تُسجَّل: انظر الموافقة في مرحلتها.",
   "ap.checkingNow": "جارٍ فحص v{n}… تُتاح الموافقة عند انتهاء الفحص",
   "ap.checkFirst": "لم يُفحص v{n}. وافق عليه في مرحلته، حيث يجري الفحص أولًا",
   "ap.heldSeeStage": "لم يُسجَّل شيء: وجد فحص v{n} شيئًا أولًا. أصلحه في المرحلة، أو وافق عليه هناك على أي حال",
