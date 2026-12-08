@@ -376,6 +376,77 @@ describe('Carry forward goes out with the work (3 Oct, Research run)', () => {
   });
 });
 
+describe('the handoff lists only what is still open (8 Dec, a two-scene book on production)', () => {
+  // Final review v11's rows, as saved.
+  const rows = [
+    {
+      "id": "r5",
+      "item": "Word limit 'under 900 words' is NOT VERIFIED. No code count of the novel's text is recorded. Code counts exist only for the Objective and purpose (297 words) and Positioning (618 words), so whether the text meets the limit is not shown.",
+      "where": "Whole manuscript. Next step: run a word count of the novel's text against 'under 900 words'. Owner: to confirm.",
+      "status": "deferred",
+      "status_source": "policy",
+      "reason": "The limit has no recorded count, so it cannot be marked met."
+    },
+    {
+      "id": "r7",
+      "item": "Accepted finding i13 is not applied. It said to cut the middle of three statements of the warmth merging. Scene Two still has all three:\n- 'He could not tell, any more, where the stranger's warmth stopped and his began.'\n- 'It was gone into him, or he into it'\n- 'the brass took his warmth instead… the way it had taken theirs.'\nCritique c5 kept the first, which points to cutting the second.",
+      "where": "Scene Two paras 3, 6 and final. Next step: cut 'It was gone into him, or he into it,' and keep the rest of the sentence. Owner: to confirm.",
+      "status": "deferred",
+      "status_source": "policy",
+      "reason": "An accepted fix is not reflected in the saved text."
+    },
+    {
+      "id": "r10",
+      "item": "The final acceptance of the novel's text is recorded as: Approval pending.",
+      "where": "Final review decision.",
+      "status": "deferred",
+      "status_source": "policy",
+      "reason": "The user has not yet accepted the manuscript as finished."
+    },
+    {
+      "id": "r11",
+      "item": "Recheck after Editing: the i13 cut, decided by the user as 'Go back to Editing and make the cut', is now in the text. I searched Scene Two for \"It was gone into him\" and \"or he into it\" and found neither. Two warmth-merging statements remain: 'He could not tell any more where the stranger's warmth stopped and his began.' and 'the brass took his warmth instead, slowly, the way it had taken…",
+      "where": "Scene Two para 3 and final para; closes the work r7 records as open.",
+      "status": "accepted",
+      "status_source": "policy",
+      "reason": "The middle statement is absent from the current saved text, so the decided cut is carried out."
+    },
+    {
+      "id": "r12",
+      "item": "No real places: 'Callow Street' in Scene One ('the guesthouse on Callow Street') was flagged in fact-check f3 as possibly matching a real street. The gazetteer or map search proposed there is recorded as 'Not checked'. Nothing in the record shows the name was compared against a real street list, so the objective's 'no real places' requirement has not been checked for this name.",
+      "where": "Scene One para 2. Next step: search a gazetteer or map for 'Callow Street' and rename it if a real street matches. Owner: to confirm.",
+      "status": "deferred",
+      "status_source": "policy",
+      "reason": "The only possible real-place match in the text was never checked against a source."
+    },
+    {
+      "id": "r13",
+      "item": "No real places: met. Recheck after Editing. Scene One now reads 'the bus stop and the guesthouse on Wrenhaven Row'. I searched both scenes for \"Callow Street\" and \"Callow\" and found neither. The user decided on 8 Dec to replace the real London street [S2] with 'Wrenhaven Row' and change nothing else. The saved searches [S6]–[S10] show Wrenhaven Way, Ct, Ln, Rd and Dr, and none named Row.",
+      "where": "Scene One para 2. Replaces r12's open check. That check concerned 'Callow Street', which is no longer in the text. The map search for 'Wrenhaven Row' proposed in f5 is recorded as 'Not checked'.",
+      "status": "deferred",
+      "status_source": "policy",
+      "reason": "A newer fix from a later review round. Go already merged one round of accepted fixes, so it is left open here instead of going back again. Accept it to have it applied."
+    },
+    {
+      "id": "r14",
+      "item": "Scope of the earlier reviews. Continuity review (v5) and Critique (v8) read earlier copies of the novel's text. Two Editing changes came after them: the cut of the middle merged-warmth line ('It was gone into him, or he into it') and the swap of 'Callow Street' for 'Wrenhaven Row'. The user decided on 8 Dec not to re-critique, because Final review checks the current text, Editing v4. This review…",
+      "where": "Whole manuscript (Editing v4). User decision of 8 Dec: 'No. Final review has already checked the current text (Editing v4). Close the record on the text as it stands.'",
+      "status": "deferred",
+      "status_source": "policy",
+      "reason": "Carried forward: a newer fix from a later review round. Go already merged one round of accepted fixes, so it is left open here instead of going back again. Accept it to have it applied."
+    }
+  ] as Record<string, string>[];
+  it('leaves out a row a later row replaced or closed, and a requirement reported met', () => {
+    const b = bookWithChapters();
+    b.stages.final_review = { artifact: null, versions: [version('fr11', JSON.stringify({ kind: 'stage_items', items: rows }), 11)] };
+    expect(carriedForward(b).map((o) => o.item.slice(0, 40))).toEqual([
+      rows.find((r) => r.id === 'r5')!.item.slice(0, 40),
+      rows.find((r) => r.id === 'r10')!.item.slice(0, 40),
+      rows.find((r) => r.id === 'r14')!.item.slice(0, 40),
+    ]);
+  });
+});
+
 describe('JSON export carries the manuscript (A2)', () => {
   const parsed = JSON.parse(toJson(bookWithChapters()));
 

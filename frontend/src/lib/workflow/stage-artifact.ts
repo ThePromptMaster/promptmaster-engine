@@ -859,6 +859,24 @@ export function positiveVerdict(i: StageItem): boolean {
 }
 
 /**
+ * The ids of rows a later row of the same table says it replaces or closes ("Replaces r12's open check",
+ * "closes the work r7 records as open"). 8 Dec, production, a two-scene book: Final review's handoff listed
+ * "Accepted finding i13 is not applied" and "'Callow Street' … was never checked" as open, below the rows
+ * that recorded the cut made and the street renamed, each naming the row it closed.
+ */
+export function replacedByLaterRows(items: readonly StageItem[]): Set<string> {
+  const out = new Set<string>();
+  items.forEach((row, i) => {
+    const said = [row.item, row.where, row.finding, row.text].filter((x): x is string => typeof x === 'string').join(' ');
+    for (const m of said.matchAll(/\b(?:replaces|supersedes|closes)\b[^.;\n]{0,60}?\b([a-z]{1,3}\d{1,4})\b/gi)) {
+      const earlier = items.slice(0, i).find((r) => (r.id ?? '').toLowerCase() === m[1].toLowerCase());
+      if (earlier?.id) out.add(earlier.id);
+    }
+  });
+  return out;
+}
+
+/**
  * A row whose opening sentence reports a fix that is now in the text: "is now in the text", "now completed",
  * "no longer doubled", "now points to the right place". Never one that says something is still missing, not
  * applied, open or still to check.
@@ -867,6 +885,8 @@ export function reportsFixed(text: string): boolean {
   const first = text.split(/(?<=[.!?])\s+(?=[A-Z"“])/)[0] ?? '';
   if (!first || first.length > 240) return false;
   if (/\b(?:not|still|must|should|needs?|remains?|open|missing|yet|unless|but|however|except|no review|nobody|none)\b/i.test(first)) return false;
+  // A requirement reported met: "No real places: met." (8 Dec, production, a two-scene book).
+  if (/^[^:]{2,120}:\s*(?:met|satisfied)\.?$/i.test(first.trim())) return true;
   return /\b(?:is|are|now)\s+(?:now\s+)?(?:resolved|completed?|fixed|applied|made|in the text|in place|correct(?:ed)?|consistent)\b|\bno longer\s+(?:doubled|repeated|duplicated|present|in the text|there|says?|states?|appears?)\b|\bnow points to the right\b|\bnow (?:reads|matches)\b/i.test(first);
 }
 
