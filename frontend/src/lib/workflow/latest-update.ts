@@ -110,15 +110,22 @@ export function latestUpdate(input: {
   const touched = new Set(group.touched);
   // Newest first: the change just made leads, and an earlier one in the same update follows (28 Nov, a
   // peer's Morrow rerun: D2, added three minutes after another fact, fell past the three lines shown).
+  // A fact the same update went on to replace is not what was recorded, and a change taken up from the impact panel
+  // says what changed through the offer it takes up (Phase 7 hand pass, L-483: "Recorded: The facts changed · …
+  // 11:45 a.m. · … 9:00 a.m.", the 9:00 fact added a minute before it was changed).
+  const replaced = new Set(group.events.flatMap((e) => changeDetail(e)?.pairs.map((p) => p.from) ?? []));
+  const offers = new Set(group.events.filter((e) => e.payload?.offered === true).map((e) => e.created_at));
   for (const change of [...group.events].reverse()) {
     const d = changeDetail(change)!;
+    for (const r of d.reopened) touched.add(r.stageId);
+    const takesUp = change.payload?.takes_up;
+    if (typeof takesUp === 'string' && [...offers].some((at) => Date.parse(at) === Date.parse(takesUp))) continue;
     const ref = change.payload?.reference as { name?: unknown } | undefined;
     const field = typeof change.payload?.field === 'string' ? change.payload.field : '';
-    const lines = [...d.pairs.map((p) => p.to), ...d.added, ...d.removed.map((r) => `No longer: ${r}`)];
+    const lines = [...d.pairs.map((p) => p.to), ...d.added.filter((a) => !replaced.has(a)), ...d.removed.map((r) => `No longer: ${r}`)];
     // A change with no fact lines of its own (an edited constraint, a refreshed linked project) still says what changed.
-    if (!lines.length) lines.push(typeof ref?.name === 'string' && ref.name ? `${ref.name} changed` : (fieldWords[field] ?? 'The brief changed'));
+    if (!lines.length && !d.added.length) lines.push(typeof ref?.name === 'string' && ref.name ? `${ref.name} changed` : (fieldWords[field] ?? 'The brief changed'));
     for (const l of lines) if (!said.includes(l)) said.push(l);
-    for (const r of d.reopened) touched.add(r.stageId);
   }
 
   const records: LatestUpdate['records'] = [];
