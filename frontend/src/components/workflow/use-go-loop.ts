@@ -86,7 +86,7 @@ import { describeLengthTarget, wholeLengthTarget } from '@/lib/workflow/measurab
 import { latestObjectiveAssessment, stillMet } from '@/lib/workflow/objective';
 import { auditStop, describeAudit, proposedDefault, touchesObjective } from '@/lib/agent/stop-audit';
 import { recordRoutineDefault } from '@/lib/supabase/facts';
-import { MAX_RETURNS, allowedActions, unplannedMove, answeredReturn, returnsForAnswer, reconsiderNote, returnTargets, runAttemptsFor, stageHasCurrentDraft, draftPredatesInputs, lastBriefChangeAt, toolsFor, polishSinceDirection, userWroteHeadAt, polishCapped, POLISH_WHEN_READY, isSetupStage, unsavedDerivation, saveInsteadOfRepeating, moveOnInsteadOfRejudging, withoutEndlessPolish, withoutSettledRuns, withoutOverride, DEFAULT_BUDGET_STEPS, MAX_MODEL_CALLS_PER_CHAIN, fitsBudget, noChange, plannedBeforeLatestChange, preempt, shouldPause, stateFingerprint, stepCost, levelFor } from '@/lib/agent/policy';
+import { MAX_RETURNS, allowedActions, unplannedMove, answeredReturn, returnsForAnswer, reconsiderNote, returnTargets, runAttemptsFor, stageHasCurrentDraft, draftPredatesInputs, lastBriefChangeAt, toolsFor, polishSinceDirection, userWroteHeadAt, untilChangeJudged, polishCapped, POLISH_WHEN_READY, isSetupStage, unsavedDerivation, saveInsteadOfRepeating, moveOnInsteadOfRejudging, withoutEndlessPolish, withoutSettledRuns, withoutOverride, DEFAULT_BUDGET_STEPS, MAX_MODEL_CALLS_PER_CHAIN, fitsBudget, noChange, plannedBeforeLatestChange, preempt, shouldPause, stateFingerprint, stepCost, levelFor } from '@/lib/agent/policy';
 import {
   autoWindowsLeft,
   createAgentRun,
@@ -216,6 +216,8 @@ interface Options {
   deliverableDone: boolean;
   enabled: boolean;
   appendStageVersion?: (stageId: string, name: string, version: NewVersion) => Promise<unknown>;
+  /** A change the user just made is still being judged (`useBriefChange`): Go plans once it is (8 Dec). */
+  changeJudging?: boolean;
   recordStageEvaluation?: (stageId: string, versionId: string, evaluation: NewEvaluation) => Promise<Evaluation>;
   setStageSummary?: (stageId: string, summary: string) => Promise<void>;
   setStageFigures?: (stageId: string, figures: StageFigures) => Promise<void>;
@@ -890,6 +892,14 @@ export function useGoLoop(opts: Options) {
         // the page to catch up rather than call the stage missing (25 Oct).
         for (let i = 0; !o.stage && i < 30 && !signal.aborted; i += 1) {
           await new Promise((r) => setTimeout(r, 100));
+          o = latest.current;
+        }
+        // An answer just recorded as a fact is judged before the next move is planned, so the move sees
+        // what it reopened (8 Dec): Go asked "Shall I go back to Editing?" a second before that answer
+        // reopened Editing.
+        if (o.changeJudging) {
+          await untilChangeJudged(() => Boolean(latest.current.changeJudging), signal);
+          if (signal.aborted || !mountedRef.current) throw new Stopped();
           o = latest.current;
         }
         const current = runRef.current!;

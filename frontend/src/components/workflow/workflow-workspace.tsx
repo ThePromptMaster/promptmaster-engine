@@ -2276,6 +2276,7 @@ export function WorkflowWorkspace({
     project,
     template,
     state,
+    changeJudging: judgingChange,
     declineApproval: (criterionId, onStageId, by, note) => declineRef.current?.(criterionId, onStageId, by, note) ?? Promise.resolve(),
     approveApproval: (criterionId, onStageId, note, versionId) => approveRef.current?.(criterionId, onStageId, note, versionId) ?? Promise.resolve(),
     approvalRefusal: (criterionId, onStageId, versionId) => refusalRef.current?.(criterionId, onStageId, versionId) ?? null,

@@ -1,5 +1,5 @@
 import { checkVerdict, reservedApprovalsToReopen } from './perform';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { EXPLORATION_V1, RESEARCH_V1, SINGLE_OUTPUT_V1, getStage, projectState } from '@/lib/workflow';
 import { BOOK_V1 } from '@/lib/workflow/templates/book.v1';
@@ -8,7 +8,7 @@ import type { StageEvaluation } from '@/lib/workflow/types';
 import type { AgentStep } from '@/types/agent';
 import { deriveExecutionLabel } from './labels';
 import { ITEM_SCHEMAS, itemSchemaFor } from '@/lib/workflow/stage-artifact';
-import { POLISH_MAX, allowedActions, asksForMoreWork, MAX_RETURNS, reconsiderNote, returnTargets, runAttemptsFor, alternating, unsavedDerivation, saveInsteadOfRepeating, moveOnInsteadOfRejudging, LIVE_TOOLS, NO_TOOLS, polishSinceDirection, userWroteHeadAt, withoutOverride, withoutEndlessPolish, withoutSettledRuns, fitsBudget, noChange, noProgress, plannedBeforeLatestChange, preempt, shouldPause, levelFor, stageMoveActor, stateFingerprint, repairedTooOften, REPAIRS_PER_STAGE_PER_RUN, unplannedMove } from './policy';
+import { POLISH_MAX, allowedActions, asksForMoreWork, MAX_RETURNS, reconsiderNote, returnTargets, runAttemptsFor, alternating, unsavedDerivation, saveInsteadOfRepeating, moveOnInsteadOfRejudging, LIVE_TOOLS, NO_TOOLS, polishSinceDirection, userWroteHeadAt, untilChangeJudged, withoutOverride, withoutEndlessPolish, withoutSettledRuns, fitsBudget, noChange, noProgress, plannedBeforeLatestChange, preempt, shouldPause, levelFor, stageMoveActor, stateFingerprint, repairedTooOften, REPAIRS_PER_STAGE_PER_RUN, unplannedMove } from './policy';
 
 function step(over: Partial<AgentStep>): AgentStep {
   return {
@@ -1087,5 +1087,35 @@ describe('going back never changes a record the user approved as it stands (L-32
     const base = { template, stage: check, policy: 'autonomous' as const, routine: 'handle' as const, stageText: '', steps: [], refusedApproval: true };
     expect(returnTargets({ ...base, approvedStageIds: new Set(['schedule']) }).map((t) => t.id)).toEqual(['roster']);
     expect(returnTargets({ ...base, approvedStageIds: new Set(['schedule', 'roster']) })).toEqual([]);
+  });
+});
+
+describe('a change the user just made is judged before Go plans the next move', () => {
+  it('waits while the change is judged, and goes on once it is', async () => {
+    vi.useFakeTimers();
+    let judging = true;
+    const done = untilChangeJudged(() => judging, new AbortController().signal);
+    await vi.advanceTimersByTimeAsync(1_500);
+    judging = false;
+    await vi.advanceTimersByTimeAsync(500);
+    await expect(done).resolves.toBe(true);
+    vi.useRealTimers();
+  });
+
+  it('does not wait at all when nothing is being judged', async () => {
+    await expect(untilChangeJudged(() => false, new AbortController().signal)).resolves.toBe(true);
+  });
+
+  it('gives up after the limit, and on Stop', async () => {
+    vi.useFakeTimers();
+    const late = untilChangeJudged(() => true, new AbortController().signal, { maxMs: 2_000 });
+    await vi.advanceTimersByTimeAsync(2_500);
+    await expect(late).resolves.toBe(false);
+    const stop = new AbortController();
+    const stopped = untilChangeJudged(() => true, stop.signal);
+    stop.abort();
+    await vi.advanceTimersByTimeAsync(500);
+    await expect(stopped).resolves.toBe(false);
+    vi.useRealTimers();
   });
 });

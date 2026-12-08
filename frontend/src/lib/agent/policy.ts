@@ -1023,3 +1023,26 @@ export function unplannedMove(hasDraft: boolean, allowed: readonly string[]) {
     needs_user_decision: false, decision_question: null,
   };
 }
+
+/** How long Go waits for a change the user just made to be judged before planning without it. */
+export const CHANGE_JUDGE_WAIT_MS = 30_000;
+
+/**
+ * Waits while a change the user just made is still being judged (`useBriefChange`), so the next move
+ * is planned against the stages it reopens. 8 Dec, production pass on a two-scene book: the answer
+ * "replace Callow Street with Wrenhaven Row" reopened Editing one second after the planner, which had not
+ * seen it, asked "Shall I go back to Editing and replace it?". Returns whether the judge finished.
+ */
+export async function untilChangeJudged(
+  judging: () => boolean,
+  signal: AbortSignal,
+  opts: { tickMs?: number; maxMs?: number } = {}
+): Promise<boolean> {
+  const tick = opts.tickMs ?? 500;
+  const max = opts.maxMs ?? CHANGE_JUDGE_WAIT_MS;
+  for (let waited = 0; judging(); waited += tick) {
+    if (signal.aborted || waited >= max) return false;
+    await new Promise((r) => setTimeout(r, tick));
+  }
+  return true;
+}
