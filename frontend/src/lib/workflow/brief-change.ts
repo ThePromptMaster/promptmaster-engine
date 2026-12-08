@@ -11,6 +11,7 @@
 
 import { isDone, type StageDefinition, type WorkflowEvent, type WorkflowState, type WorkflowTemplate } from './types';
 import { summariseStageContent, type StageArtifactBundle } from './digest';
+import { manuscriptArtifactFor } from './context';
 import { currentFacts, factLine } from './facts';
 import type { ProjectFact } from '@/types/project';
 import type { ImpactEntry } from './change-impact';
@@ -340,4 +341,50 @@ export function withGoFacts(was: string, is: string, facts: readonly ProjectFact
   if (out.length === before.filter((l) => out.includes(l)).length) return was;
   for (const line of before) if (!out.includes(line)) out.push(line);
   return out.join('\n');
+}
+
+/**
+ * A change to the chapters is made once, in the latest long-form stage that holds them (8 Dec,
+ * production pass on a two-scene book). Drafting, Revision and Editing write one manuscript
+ * (`manuscriptArtifactFor`). The user's answer "Go back to Editing and make the cut" reopened Revision
+ * too, judged on its own older version: Editing made the cut, Revision made it again, and Revision's
+ * repair sent Critique, Fact-check and Editing back once more. An affected long-form stage that shares
+ * its manuscript with a later finished one is folded into the latest, with its reason, so the live
+ * chapters are repaired once and nothing between them is redone for it.
+ */
+export function oneManuscriptRepair(
+  affected: readonly { stage_id: string; reason: string }[],
+  template: WorkflowTemplate,
+  bundles: Record<string, StageArtifactBundle>,
+  state: WorkflowState
+): { stage_id: string; reason: string }[] {
+  const order = template.stages.map((s) => s.id);
+  const keyOf = (stage: StageDefinition): string | null =>
+    stage.renderer === 'long_form' ? manuscriptArtifactFor(template, stage, bundles)?.id ?? 'manuscript' : null;
+  const affectedIds = new Set(affected.map((a) => a.stage_id));
+  const target = new Map<string, string>();
+  for (const stage of template.stages) {
+    const key = keyOf(stage);
+    if (!key) continue;
+    if (!affectedIds.has(stage.id) && !(isDone(state.stages[stage.id]?.status) && bundles[stage.id]?.versions.length)) continue;
+    target.set(key, stage.id); // stages are in order: the last one kept is the latest
+  }
+  const folded = new Map<string, string[]>();
+  const out: { stage_id: string; reason: string }[] = [];
+  for (const a of affected) {
+    const stage = template.stages.find((s) => s.id === a.stage_id);
+    const key = stage ? keyOf(stage) : null;
+    const to = key ? target.get(key) : undefined;
+    if (!key || !to || !affectedIds.has(a.stage_id)) {
+      out.push({ stage_id: a.stage_id, reason: a.reason });
+      continue;
+    }
+    folded.set(to, [...(folded.get(to) ?? []), a.reason]);
+  }
+  for (const [to, reasons] of folded) {
+    const own = affected.find((a) => a.stage_id === to)?.reason;
+    const all = [own, ...reasons].filter((r, i, list): r is string => !!r && list.indexOf(r) === i);
+    out.push({ stage_id: to, reason: all.join(' ').slice(0, 1600) });
+  }
+  return out.sort((x, y) => order.indexOf(x.stage_id) - order.indexOf(y.stage_id));
 }
