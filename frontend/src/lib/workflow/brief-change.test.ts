@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { answeredOnStages, leftToGo, meaningOf, openBriefChange, presentationOnly, settledChange, onlyFromTheChat, proposedChange } from './brief-change';
+import { answeredOnStages, leftToGo, meaningOf, oneManuscriptRepair, openBriefChange, presentationOnly, settledChange, onlyFromTheChat, proposedChange } from './brief-change';
 import { factsText } from './facts';
-import type { ProjectFact } from '@/types/project';
 import { laterDoneStages, projectState } from './engine';
 import { BOOK_V1 } from './templates/book.v1';
 import { SINGLE_OUTPUT_V1 } from './templates/single-output.v1';
-import type { WorkflowEvent, WorkflowTemplate } from './types';
+import type { WorkflowEvent, WorkflowState, WorkflowTemplate } from './types';
+import type { Artifact, ArtifactVersion, ProjectFact } from '@/types/project';
 
 const ev = (type: WorkflowEvent['type'], stage_id: string, created_at: string, extra: Partial<WorkflowEvent> = {}): WorkflowEvent => ({
   type, stage_id, actor: 'user', created_at, ...extra,
@@ -279,5 +279,35 @@ describe('a stage waiting for its recheck takes the latest change\'s reason', ()
     const d3 = ev('brief_changed', 'positioning', '2026-11-28T07:28:43Z', { payload: { affected: [{ stage_id: 'audience', reason: 'remote now' }] } });
     const later = ev('brief_changed', 'positioning', '2026-11-28T07:31:00Z', { payload: { affected: [{ stage_id: 'audience' }] } });
     expect(projectState(BOOK_V1, [...done, d3, later]).stages.audience.stale?.reason).toBe('remote now');
+  });
+});
+
+describe('a change to the chapters is made once, in the latest stage that holds them', () => {
+  const holder = { artifact: { id: 'a-drafting', stage_id: 'drafting', long_form: { outline: [] } } as unknown as Artifact, versions: [{ id: 'v-d', content: 'old' } as ArtifactVersion] };
+  const own = (id: string) => ({ artifact: { id: `a-${id}`, stage_id: id, long_form: null } as unknown as Artifact, versions: [{ id: `v-${id}`, content: 'text' } as ArtifactVersion] });
+  const bundles = { drafting: holder, revision: own('revision'), critique: own('critique'), editing: own('editing') };
+  const done = (ids: string[], open: Record<string, string> = {}) =>
+    ({ stages: Object.fromEntries(BOOK_V1.stages.map((s) => [s.id, { status: open[s.id] ?? (ids.includes(s.id) ? 'complete' : 'pending') }])) }) as unknown as WorkflowState;
+  const finished = done(['drafting', 'continuity', 'revision', 'critique', 'fact_check', 'editing']);
+  // 8 Dec, production pass on a two-scene book: the answer at Go's question reopened Revision and Editing.
+  const revision = { stage_id: 'revision', reason: "Its Scene Two text still has all three moments where Tomas notices his warmth merging with the stranger's, and the user now requires the middle one to be cut." };
+  const editing = { stage_id: 'editing', reason: 'Your requirement names Editing: "…Should the novel go back to Editing to make that cut, or finish as it stands?"' };
+
+  it('reopens only the latest, with every reason', () => {
+    expect(oneManuscriptRepair([revision, editing], BOOK_V1, bundles, finished)).toEqual([{ stage_id: 'editing', reason: `${editing.reason} ${revision.reason}` }]);
+  });
+
+  it('moves an earlier stage judged on its own older version to the latest finished one', () => {
+    expect(oneManuscriptRepair([revision], BOOK_V1, bundles, finished)).toEqual([{ stage_id: 'editing', reason: revision.reason }]);
+  });
+
+  it('leaves a review stage, and an earlier stage whose later one is not finished, as they are', () => {
+    const critique = { stage_id: 'critique', reason: 'It quotes the cut line.' };
+    expect(oneManuscriptRepair([revision, critique], BOOK_V1, bundles, done(['drafting', 'continuity', 'revision', 'critique'], { editing: 'in_progress' }))).toEqual([revision, critique]);
+  });
+
+  it('keeps a stage with a manuscript of its own on its own', () => {
+    const separate = { ...bundles, editing: { ...own('editing'), artifact: { id: 'a-editing', stage_id: 'editing', long_form: { outline: [] } } as unknown as Artifact } };
+    expect(oneManuscriptRepair([revision], BOOK_V1, separate, finished)).toEqual([revision]);
   });
 });

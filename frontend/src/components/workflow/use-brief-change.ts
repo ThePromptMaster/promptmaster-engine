@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 
 import { api } from '@/lib/api/client';
 import { recordsWorkElsewhere } from '@/lib/agent/linked-project';
-import { BRIEF_FIELDS, answeredOnStages, finishedConclusions, leftToGo, onlyFromTheChat, presentationOnly, previewFirst, withGoFacts, type WatchedField } from '@/lib/workflow/brief-change';
+import { BRIEF_FIELDS, answeredOnStages, finishedConclusions, leftToGo, oneManuscriptRepair, onlyFromTheChat, presentationOnly, previewFirst, withGoFacts, type WatchedField } from '@/lib/workflow/brief-change';
 import type { ImpactEntry } from '@/lib/workflow/change-impact';
 import { decisionsSetAside, setAsideLater, setAsideReason, type SetAsideDecision } from '@/lib/workflow/approvals';
 import { factLine, factsText } from '@/lib/workflow/facts';
@@ -249,7 +249,8 @@ export function useBriefChange({
               await append({
                 type: 'brief_changed', stage_id: at,
                 payload: {
-                  field, kind: 'fact', presentation_only: false, affected, method: 'fact_match', changed_facts: removed,
+                  // One manuscript is repaired once, in its latest stage (8 Dec).
+                  field, kind: 'fact', presentation_only: false, affected: oneManuscriptRepair(affected, t, b, s), method: 'fact_match', changed_facts: removed,
                   ...(aside.length ? { decisions_set_aside: aside } : {}),
                   ...texts,
                 },
@@ -295,7 +296,8 @@ export function useBriefChange({
             // the stage it was given on is then left to Go, which acts on it
             // there (4 Nov).
             const judged = leftToGo(impact.affected, field === 'facts' ? answeredOnStages(before, step.facts, t.stages.map((st) => st.id)) : null);
-            const affected = withSeries(judged.affected);
+            // One manuscript is repaired once, in its latest stage (8 Dec).
+            const affected = oneManuscriptRepair(withSeries(judged.affected), t, b, s);
             const left = judged.left;
             // Recorded from a side-chat reply: offered, and nothing reopens until the user says so (5 Nov).
             const onlyOffered = field === 'facts' && (onlyFromTheChat(before, step.facts) || previewFirst(before, step.facts));
@@ -317,7 +319,7 @@ export function useBriefChange({
             // Not being able to judge it is no reason to reopen everything:
             // the change stands, and only what code finds is marked.
             if (series.length && !onlyFromTheChat(before, step.facts)) {
-              await append({ type: 'brief_changed', stage_id: at, payload: { field, kind: 'fact', presentation_only: false, affected: series, method: 'decision_series', ...texts } }).catch(() => undefined);
+              await append({ type: 'brief_changed', stage_id: at, payload: { field, kind: 'fact', presentation_only: false, affected: oneManuscriptRepair(series, t, b, s), method: 'decision_series', ...texts } }).catch(() => undefined);
             }
           }
         }
