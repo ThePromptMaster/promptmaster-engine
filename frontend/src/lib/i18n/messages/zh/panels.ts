@@ -166,6 +166,7 @@ export const zh: Record<keyof typeof en, string> = {
   'lu.othersBlocked_one': '另有 {count} 项检查受阻，与本次更新无关',
   'lu.othersBlocked_other': '另有 {count} 项检查受阻，与本次更新无关',
   'sst.written': '已写 v{n}',
+  'sst.approvedThrough': 'v{n} 经 {through} 批准',
   'rc.same': '{review} 检查的是 {checked}，与现在的稿件文本相同{live}。',
   'rc.changed': '{review} 检查的是 {checked}；此后稿件已更改：现在是 {live}。',
   'rc.liveUnsaved': '当前的各章节',

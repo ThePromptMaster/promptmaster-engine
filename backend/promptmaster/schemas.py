@@ -133,6 +133,13 @@ class UserApproval(BaseModel):
     #: Given on an earlier version: the sections changed since, and those word for word as approved (L-342).
     changed_sections: list[str] = Field(default_factory=list, max_length=20)
     unchanged_sections: list[str] = Field(default_factory=list, max_length=20)
+    #: When it was given, ISO 8601 (L-480): later than an answer or fact about the record it approves, it outranks it.
+    given_at: str = Field(default="", max_length=40)
+    #: The earlier records it approves, as "Draft notice v3" (L-480, a client's Willow Room: the approval on
+    #: Human approval v3 approves Draft notice v3).
+    covers: list[str] = Field(default_factory=list, max_length=10)
+    #: Their text at that version, in the same order (at most 600 characters each).
+    covers_text: list[str] = Field(default_factory=list, max_length=10)
 
 
 class PendingDecision(BaseModel):

@@ -77,7 +77,7 @@ import { ApprovedWhileWorking } from '@/lib/agent/approved-meanwhile';
 import { needsExpert, packageMarkdown, recordDocuments } from '@/lib/agent/expert';
 import { creditStop, isOutOfCredits } from '@/lib/agent/credit-stop';
 import { findingAsQuestion, MAX_FINDINGS_SCREENED, planFromScreen, shouldScreen, type ScreenPlan } from '@/lib/agent/question-screen';
-import { approvalTheQuestionIsAbout, LEFT_TO_GO, namedVersion, reservedApprovalAsked, reservedApprovalLabels } from '@/lib/workflow/left-to-go-approvals';
+import { approvalTheQuestionIsAbout, LEFT_TO_GO, namedVersion, namedVersionOf, reservedApprovalAsked, reservedApprovalLabels } from '@/lib/workflow/left-to-go-approvals';
 import { answerNamesOtherRecord, approvesApproval, declinesApproval } from '@/lib/workflow/declines';
 import { approverFor } from '@/lib/workflow/pending-decisions';
 import { createTask, listTasks } from '@/lib/supabase/tasks';
@@ -1173,7 +1173,8 @@ export function useGoLoop(opts: Options) {
           stageEvaluation.canAdvance && !checkFailed,
           Boolean(unsavedDerivation([...priorStepsRef.current, ...stepsRef.current], o.stage.id)),
           isSetupStage(o.stage),
-          Boolean(facts.draft && !facts.draft.checked)
+          Boolean(facts.draft && !facts.draft.checked),
+          Boolean(facts.evaluationFindings?.quoteDiffers)
         ), facts.review);
 
         // Runs the data could carry out are tried before the table is handed
@@ -2300,6 +2301,7 @@ export function useGoLoop(opts: Options) {
           question: current.needs?.kind === 'answer_question' ? current.needs.question : current.stop_reason ?? '',
           rows: current.needs?.kind === 'answer_question' ? current.needs.rows ?? [] : [],
           choices: current.needs?.kind === 'answer_question' ? current.needs.choices ?? [] : [],
+          ...(current.needs?.kind === 'answer_question' && current.needs.control ? { control: current.needs.control } : {}),
           open: (id) => !o.context.manualChecks?.[id],
           versions: (id) => o.bundles[id]?.versions ?? [],
         });
@@ -2360,7 +2362,10 @@ export function useGoLoop(opts: Options) {
           // "decline the $62m bid for internal planning" stayed a line in the facts, and the rail kept
           // saying Re-approve; L-347). It is recorded once, as the decline, not again as an answer.
           const approvalAsked = !decidesRows
-            ? reservedApprovalAsked(o.template, asked, { stageId: stage.id, open: (id) => !o.context.manualChecks?.[id], anyAuthority: true })
+            ? reservedApprovalAsked(o.template, asked, {
+                stageId: stage.id, open: (id) => !o.context.manualChecks?.[id], anyAuthority: true, written: (id) => Boolean(o.bundles[id]?.versions.length),
+                ...(current.needs?.kind === 'answer_question' && current.needs.control ? { control: current.needs.control } : {}),
+              })
             : null;
           let declined = false;
           if (approvalAsked && declinesApproval(text) && o.declineApproval) {
@@ -2377,19 +2382,24 @@ export function useGoLoop(opts: Options) {
           const askedHead = askedVersions.at(-1);
           // The version asked about (L-363): the one the question or the answer names, else the one
           // checked when Go stopped, else the head. Never another version than the one approved.
-          const named = namedVersion(text) ?? namedVersion(asked);
+          // A number counts for the approving stage only when it is that stage's (L-480): "Draft notice v3" is not Human approval v3.
+          const named = approvalAsked ? namedVersionOf(text, approvalAsked.stage, o.template.stages) ?? namedVersionOf(asked, approvalAsked.stage, o.template.stages) : null;
           const checkedId = current.needs?.kind === 'tick_criterion' ? current.needs.checkedVersionId : undefined;
           const askedVersion = (named !== null ? askedVersions.find((v) => v.version_number === named) : undefined)
             ?? (checkedId ? askedVersions.find((v) => v.id === checkedId) : undefined)
             ?? askedHead;
           const givenOnHead = approvalAsked ? Boolean(o.context.manualChecks?.[approvalAsked.criterion.id]) && o.project.manual_check_versions?.[approvalAsked.criterion.id] === askedHead?.id : false;
-          if (approvalAsked && !declined && !opts?.decided && !givenOnHead && approvesApproval(text, approvalAsked.criterion.label) && !answerNamesOtherRecord(text, approvalAsked.stage, o.template.stages) && o.approveApproval) {
+          if (approvalAsked && !declined && !opts?.decided && !givenOnHead && approvesApproval(text, approvalAsked.criterion.label) && !answerNamesOtherRecord(text, approvalAsked.stage, o.template.stages, approvalAsked.criterion.label) && o.approveApproval) {
             await o.approveApproval(approvalAsked.criterion.id, approvalAsked.stage.id, text.trim(), askedVersion?.id);
             approved = true;
           }
           // An answer that made a waiting decision is on record as that decision already
           // (`decideApproval`): a second fact saying the same would outlive a change of mind.
-          const fact = opts?.decided || declined || approved || (chosen && !byOption) ? null : answerAsFact(asked, text, {
+          // An answer giving the approval asked for is that approval or nothing: never a fact that would outrank a
+          // later approval (L-480, the client's Juniper Room: "I approve Draft notice v3 as shown" became a timeless
+          // fact, reopened Draft notice, and outranked the approval of v4 in the objective check).
+          const approvalShaped = Boolean(approvalAsked && !declined && approvesApproval(text, approvalAsked.criterion.label));
+          const fact = opts?.decided || declined || approved || approvalShaped || (chosen && !byOption) ? null : answerAsFact(asked, text, {
             run_id: current.id, step_id: step.id, stage_id: stage.id,
             // Recorded knowing the record says otherwise: kept with the fact.
             ...(contradicted ? { contradicted: { document: contradicted.document, quote: contradicted.quote } } : {}),

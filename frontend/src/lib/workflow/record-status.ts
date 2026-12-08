@@ -82,11 +82,19 @@ export function recordStatus(
    * The user's standing approvals given without a passing check of their version, by criterion
    * (`approvalCheckNotes`, L-461; a client's Maple fixture, 6 Dec: "Written v6 · checked v5 · approved v6").
    */
-  checkNotes: Readonly<Record<string, 'over_check' | 'unchecked'>> = {}
+  checkNotes: Readonly<Record<string, 'over_check' | 'unchecked'>> = {},
+  /**
+   * A later stage's standing approval that approves a version of this record (`approvedThrough`, L-480, the client's
+   * Willow Room: Draft notice v3 was approved on Human approval v3 and every export said nothing of it).
+   */
+  through: { version: number; through: string } | null = null
 ): RecordStatus {
   const base = recordStatusOnly(stage, versions, project, declines, byUser);
+  const throughWords = through ? (through.version === base.current ? `approved through ${through.through}` : `v${through.version} approved through ${through.through}`) : '';
+  // A record that asks no approval of its own is approved through the later one ("no approval asked" would deny it).
+  const withThrough = (a: string) => (throughWords ? [a === 'no approval asked' ? '' : a, throughWords].filter(Boolean).join(' · ') : a);
   if (latest && base.current && latest > base.current) {
-    const approval = base.kind === 'approved' ? 'approved' : base.kind === 'none' ? '' : 'not approved';
+    const approval = withThrough(base.kind === 'approved' ? 'approved' : base.kind === 'none' ? '' : 'not approved');
     return { ...base, approval, line: [`v${base.current} (an earlier version; v${latest} is current)`, approval].filter(Boolean).join(' · ') };
   }
   // A permission to send only where the approval lets something out and the brief does not say nothing is sent;
@@ -108,6 +116,7 @@ export function recordStatus(
   const noted = mine.map((c) => checkNotes[c.id]).filter(Boolean);
   if (approval && noted.includes('unchecked')) approval = `${approval} · given without a check`;
   else if (approval && noted.includes('over_check')) approval = `${approval} · given over its check`;
+  approval = withThrough(approval);
   if (stale) approval = `${approval ? `${approval} · ` : ''}Outdated: ${typeof stale === 'string' && stale.trim() ? stale.trim().replace(/\.$/, '') : 'something it used has changed'}`;
   const here = base.current ? `v${base.current} current` : 'not written yet';
   return { ...base, approval, line: [here, approval].filter(Boolean).join(' · '), ...(stale ? { stale: true } : {}) };

@@ -62,7 +62,8 @@ FACTS_HEADER = (
     "their figures exactly, and never call one unsupported or suggest removing it. Where "
     "other text contradicts one, the fact stands and the other text is what is wrong — "
     "including a value written in the objective, the brief or an earlier stage: a fact "
-    "the user recorded later is their later word. "
+    "the user recorded later is their later word — except against an approval listed under APPROVED BY THE "
+    "USER that was given after it and says what it approves: that approval is the user's later word on that record. "
     # 28 Nov (a client's Northline test): the brief said a task was open and "Leave it open";
     # the user later recorded that counsel had verified it, and the record kept it Open
     # "because the checklist requires it to be left open".
@@ -345,7 +346,10 @@ APPROVALS_HEADER = (
     "unresolved, pending or awaiting the user. One given on an earlier version than the stage's current one "
     "covers what that version said and nothing written since: where the current version changed it, say what "
     "changed rather than calling it approved, and the decision on the new text is pending (see NOT YET DECIDED). Where one says what the user decided, that is the option they chose: carry it through, and "
-    "never ask for it again or present the other options as still open:"
+    "never ask for it again or present the other options as still open. Where one says what it approves "
+    "(\"this approves Draft notice v3\"), that record's text at that version is approved, word for word: quote it "
+    "exactly, and never replace a value it states with one from a fact or answer given before the approval. An "
+    "approval given later than a fact or answer about the same record outranks it:"
 )
 
 
@@ -373,6 +377,17 @@ def _approval_line(a) -> str:
     elif a.version:
         when = f" (on v{a.version}, the current version)"
     decided = f" — decided: {' '.join(a.choice.split())}" if a.choice.strip() else ""
+    # L-480: what it approves beyond its own stage, and when, so a later approval outranks an earlier answer.
+    covered = []
+    for i, c in enumerate(a.covers):
+        if not c.strip():
+            continue
+        words = " ".join((a.covers_text[i] if i < len(a.covers_text) else "").split())[:600]
+        covered.append(f'{" ".join(c.split())} (its text: "{words}")' if words else " ".join(c.split()))
+    if covered:
+        decided += f" — this approves {_listed(covered)}"
+    if a.given_at.strip():
+        decided += f" — given {a.given_at.strip()[:16].replace('T', ' ')} UTC"
     # 28 Nov (Sean, Quartz; L-342): only the notice changed, and the other three items keep their approval.
     parts = ""
     if when and a.changed_sections and a.unchanged_sections:

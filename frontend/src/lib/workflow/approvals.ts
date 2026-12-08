@@ -8,6 +8,7 @@
  * prompt was told: the final review and the objective check judged the work
  * as if nothing had been approved. Pure.
  */
+import { coversOf } from './approval-covers';
 import type { ArtifactVersion, Project, ProjectFact } from '@/types/project';
 import type { StageArtifactBundle } from './digest';
 import { decisionsPending } from './pending-decisions';
@@ -33,6 +34,12 @@ export interface GivenApproval {
    * by the user, so the invitation promised drinks and snacks).
    */
   by_policy?: boolean;
+  /** When it was given (L-480): a later approval outranks an earlier answer or fact about the record it approves. */
+  given_at?: string;
+  /** The earlier records it approves, as "Draft notice v3" (L-480). */
+  covers?: string[];
+  /** Their text at that version, in the same order, cut to 600 characters. */
+  covers_text?: string[];
   /** Given on an earlier version: the sections changed since, and those still word for word as approved (L-342). */
   changed_sections?: string[];
   unchanged_sections?: string[];
@@ -153,12 +160,15 @@ export function approvalsGiven(
   project: Pick<Project, 'manual_checks' | 'manual_check_versions' | 'facts'>,
   template: Pick<WorkflowTemplate, 'stages'>,
   bundles: Record<string, StageArtifactBundle> | null | undefined,
-  events?: readonly Pick<WorkflowEvent, 'type' | 'payload'>[] | null
+  events?: readonly (Pick<WorkflowEvent, 'type' | 'payload'> & { created_at?: string })[] | null
 ): GivenApproval[] {
   const ticked = project.manual_checks ?? {};
   const given = project.manual_check_versions ?? {};
   const chosen = chosenFor(project.facts);
   const byGo = goCommitted(events);
+  // When each approval was given, and the earlier records it approves (L-480).
+  const recorded = (criterionId: string, versionId: string | undefined) =>
+    [...(events ?? [])].reverse().find((e) => e.type === 'approval_given' && e.payload?.criterion_id === criterionId && (!versionId || e.payload?.version_id === versionId));
   const out: GivenApproval[] = [];
   for (const stage of template.stages) {
     const versions = bundles?.[stage.id]?.versions ?? [];
@@ -169,8 +179,14 @@ export function approvalsGiven(
       const choice = chosen.get(c.id);
       const goGave = Boolean(given[c.id] && byGo.get(c.id)?.has(given[c.id]!));
       const sections = on && on !== current && given[c.id] ? sectionsSinceApproval(versions, [given[c.id]!]) : undefined;
+      const event = recorded(c.id, given[c.id]);
+      const covered = event ? coversOf(event.payload) : [];
+      const covers = covered.map((x) => `${template.stages.find((s) => s.id === x.stage_id)?.label ?? x.stage_id} v${x.version_number}`);
+      const coversText = covered.map((x) => (bundles?.[x.stage_id]?.versions.find((v) => v.id === x.version_id)?.content ?? '').replace(/\s+/g, ' ').trim().slice(0, 600));
       out.push({
         stage: stage.label, approval: c.label, version: on, current,
+        ...(event?.created_at ? { given_at: event.created_at } : {}),
+        ...(covers.length ? { covers, covers_text: coversText } : {}),
         ...(choice ? { choice: choice.slice(0, 400) } : {}), ...(goGave ? { by_policy: true } : {}),
         ...(sections ? { changed_sections: sections.changed.slice(0, 20), unchanged_sections: sections.unchanged.slice(0, 20) } : {}),
       });

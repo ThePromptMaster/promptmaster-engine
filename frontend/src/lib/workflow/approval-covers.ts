@@ -1,0 +1,99 @@
+/**
+ * What an approval approves beyond its own stage's text, and the answers it replaces (L-480). Pure.
+ *
+ * The client's Willow Room and Juniper Room (6 Dec): a "Human approval" stage asks "I approve the current draft
+ * notice for the final handoff". Ticked on Human approval v3, it approves the Draft notice that version read
+ * (Draft notice v3), and Draft notice v3 said "not approved" because nothing on that version recorded it. The
+ * approval names it: `approval_given.payload.covers`, the earlier stages its label names, at the version the
+ * approved version read (`inputs_used.read_versions`).
+ */
+import type { ProjectFact } from '@/types/project';
+import { approvesApproval } from './declines';
+import { reservedApprovalAsked } from './left-to-go-approvals';
+import type { StageDefinition, WorkflowTemplate } from './types';
+
+export interface ApprovalCover {
+  stage_id: string;
+  version_id: string;
+  version_number: number;
+}
+
+const words = (s: string) => ` ${s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim()} `;
+
+/** The earlier stages an approval's label names, at the versions the approved version read. */
+export function approvalCovers(
+  template: Pick<WorkflowTemplate, 'stages'>,
+  stageId: string,
+  criterionLabel: string,
+  read: readonly { stage: string; id: string; number: number }[] | null | undefined
+): ApprovalCover[] {
+  const at = template.stages.findIndex((s) => s.id === stageId);
+  if (at <= 0 || !read?.length) return [];
+  const label = words(criterionLabel);
+  const out: ApprovalCover[] = [];
+  for (const stage of template.stages.slice(0, at)) {
+    const named = [stage.label, stage.short_label].some((n) => typeof n === 'string' && n.trim().length > 2 && label.includes(words(n)));
+    if (!named) continue;
+    const used = [...read].reverse().find((r) => r.stage === stage.id);
+    if (used) out.push({ stage_id: stage.id, version_id: used.id, version_number: used.number });
+  }
+  return out;
+}
+
+/** The covers an approval event carries, read safely. */
+export function coversOf(payload: unknown): ApprovalCover[] {
+  const raw = (payload as { covers?: unknown } | null)?.covers;
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((c): c is ApprovalCover => Boolean(c) && typeof (c as ApprovalCover).stage_id === 'string' && typeof (c as ApprovalCover).version_id === 'string' && typeof (c as ApprovalCover).version_number === 'number');
+}
+
+/**
+ * Answers to Go's approval questions kept as facts before this, that gave the approval now recorded (L-480, the
+ * client's Juniper Room: "I approve Draft notice v3 as shown" stayed a fact with no date that outranked the later
+ * approval of v4 in the objective check). The approval replaces them; the history keeps them.
+ */
+export function approvalAnswersReplaced(
+  /** The current facts (`currentFacts`). */
+  facts: readonly Pick<ProjectFact, 'id' | 'statement' | 'source_ref' | 'retired_at'>[],
+  template: Pick<WorkflowTemplate, 'stages'>,
+  criterionId: string
+): string[] {
+  const out: string[] = [];
+  for (const f of facts) {
+    if (f.retired_at) continue;
+    const ref = (f.source_ref ?? {}) as { via?: unknown; question?: unknown; stage_id?: unknown };
+    if (ref.via !== 'go answer' || typeof ref.question !== 'string') continue;
+    const answer = f.statement.split(/, answered: /).slice(1).join(', answered: ').trim();
+    if (!answer) continue;
+    const asked = reservedApprovalAsked(template, ref.question, { stageId: typeof ref.stage_id === 'string' ? ref.stage_id : undefined, anyAuthority: true });
+    if (asked?.criterion.id === criterionId && approvesApproval(answer, asked.criterion.label)) out.push(f.id);
+  }
+  return out;
+}
+
+/** "Human approval v3": the approving version, said on the version it covers. */
+export function throughLabel(stages: readonly Pick<StageDefinition, 'id' | 'label' | 'short_label'>[], stageId: string, n: unknown): string {
+  const s = stages.find((x) => x.id === stageId);
+  return `${s?.short_label ?? s?.label ?? stageId}${typeof n === 'number' ? ` v${n}` : ''}`;
+}
+
+/**
+ * The standing approval elsewhere that approves a version of this stage (L-480): the newest `approval_given` that
+ * covers it and whose tick still stands. "Draft notice v3 approved through Human approval v3".
+ */
+export function approvedThrough(
+  events: readonly { type: string; stage_id?: string | null; payload?: Record<string, unknown> | null }[],
+  stages: readonly Pick<StageDefinition, 'id' | 'label' | 'short_label'>[],
+  stageId: string,
+  manualChecks?: Readonly<Record<string, boolean>> | null
+): { version: number; versionId: string; through: string } | null {
+  for (const e of [...events].reverse()) {
+    if (e.type !== 'approval_given') continue;
+    const cover = coversOf(e.payload).find((c) => c.stage_id === stageId);
+    if (!cover) continue;
+    const criterion = e.payload?.criterion_id;
+    if (manualChecks && typeof criterion === 'string' && !manualChecks[criterion]) continue;
+    return { version: cover.version_number, versionId: cover.version_id, through: throughLabel(stages, e.stage_id ?? '', e.payload?.version_number) };
+  }
+  return null;
+}

@@ -8,10 +8,11 @@
  * here is new state. Pure.
  */
 
+import { coversOf, throughLabel } from './approval-covers';
 import { statementsOf } from './fact-dependencies';
 import { operationLabel } from './labels';
 import { plainReason } from './plain-reason';
-import type { WorkflowEvent, WorkflowTemplate } from './types';
+import type { StageDefinition, WorkflowEvent, WorkflowTemplate } from './types';
 
 /**
  * What one change did, read from its event (26 Nov, L-290): the facts it replaced,
@@ -145,13 +146,22 @@ export interface RunStop {
  * Who approved each version, and when, by version id (L-377, 29 Nov, Sean's Copper Fern: "Show who
  * approved each version and when, and display the approval for the version being viewed").
  */
-export function approvalsByVersion(events: readonly Pick<WorkflowEvent, 'type' | 'payload' | 'created_at'>[]): Map<string, string[]> {
+export function approvalsByVersion(
+  events: readonly (Pick<WorkflowEvent, 'type' | 'payload' | 'created_at'> & { stage_id?: string | null })[],
+  /** The workflow's stages, to name the approving version on a version it covers (L-480). */
+  stages: readonly Pick<StageDefinition, 'id' | 'label' | 'short_label'>[] = []
+): Map<string, string[]> {
   const approvedBy = new Map<string, string[]>();
   for (const e of events) {
-    const p = (e.payload ?? {}) as { version_id?: unknown; evidence_version_id?: unknown; by?: unknown; policy?: unknown };
+    const p = (e.payload ?? {}) as { version_id?: unknown; version_number?: unknown; evidence_version_id?: unknown; by?: unknown; policy?: unknown };
     const when = new Date(e.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
     if (e.type === 'approval_given' && typeof p.version_id === 'string') {
-      approvedBy.set(p.version_id, [...(approvedBy.get(p.version_id) ?? []), `approved by ${typeof p.by === 'string' && p.by.trim() ? p.by.trim() : 'you'}, ${when}`]);
+      const who = typeof p.by === 'string' && p.by.trim() ? p.by.trim() : 'you';
+      approvedBy.set(p.version_id, [...(approvedBy.get(p.version_id) ?? []), `approved by ${who}, ${when}`]);
+      // The earlier record it approves: "approved through Human approval v3 · by you, 6 Dec" on Draft notice v3.
+      for (const c of coversOf(e.payload)) {
+        approvedBy.set(c.version_id, [...(approvedBy.get(c.version_id) ?? []), `approved through ${throughLabel(stages, e.stage_id ?? '', p.version_number)} · by ${who}, ${when}`]);
+      }
     }
     if (e.type === 'criterion_committed' && p.policy === 'routine_decisions' && typeof p.evidence_version_id === 'string') {
       approvedBy.set(p.evidence_version_id, [...(approvedBy.get(p.evidence_version_id) ?? []), `approved by Go under your routine policy, ${when}`]);
@@ -173,8 +183,9 @@ export function viewedVersionLine(input: {
   tickedOn?: readonly string[];
   /** The current version waits for an approval of its own. */
   currentAwaits?: boolean;
+  stages?: readonly Pick<StageDefinition, 'id' | 'label' | 'short_label'>[];
 }): string {
-  const said = approvalsByVersion(input.events).get(input.viewed.id) ?? [];
+  const said = approvalsByVersion(input.events, input.stages).get(input.viewed.id) ?? [];
   const approval = said.length ? said.join('; ') : input.tickedOn?.includes(input.viewed.id) ? 'approved' : 'not approved';
   return `Reading v${input.viewed.version_number} · ${approval} · v${input.current.version_number} is current${input.currentAwaits ? ', awaiting approval' : ''}`;
 }
@@ -188,7 +199,7 @@ export function projectTimeline(
 ): TimelineEntry[] {
   const label = (id: string) => template.stages.find((s) => s.id === id)?.label ?? id;
   const out: TimelineEntry[] = [];
-  const approvedBy = approvalsByVersion(events);
+  const approvedBy = approvalsByVersion(events, template.stages);
   for (const s of template.stages) {
     const versions = stages[s.id]?.versions ?? [];
     const head = versions.at(-1)?.id;

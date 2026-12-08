@@ -24,6 +24,7 @@
  * source of truth, and nothing that can fail halfway and leave a partial file.
  */
 
+import { approvedThrough } from '@/lib/workflow/approval-covers';
 import { declinedNow } from '@/lib/workflow/declines';
 import { parseAssessment, sortByVerdict } from '@/lib/workflow/assess';
 import { isCutSection } from '@/lib/jobs/continuation';
@@ -236,6 +237,12 @@ function byUserIn(bundle: { events?: ExportBundle['events']; project?: ExportBun
 }
 
 /** The user's approvals that stand without a passing check of their version (L-461), read from the bundle. */
+
+/** A later stage's standing approval that approves a version of this record (L-480). */
+function throughIn(bundle: Pick<ExportBundle, 'project' | 'template'> & { events?: ExportBundle['events'] }, stageId: string) {
+  return approvedThrough(bundle.events ?? [], bundle.template.stages, stageId, bundle.project.manual_checks);
+}
+
 function checkNotesIn(bundle: Pick<ExportBundle, 'template' | 'stages'> & Partial<Pick<ExportBundle, 'events' | 'evaluations' | 'project'>>) {
   const versions = Object.fromEntries(Object.entries(bundle.stages ?? {}).map(([id, s]) => [id, (s?.versions ?? []) as { id: string; source_operation?: string | null }[]]));
   return approvalCheckNotes(bundle.template.stages, bundle.events ?? [], bundle.evaluations ?? {}, bundle.project?.manual_check_versions, bundle.project?.manual_checks, versions);
@@ -302,7 +309,7 @@ function isStaleIn(bundle: Partial<Pick<ExportBundle, 'state'>>, stageId: string
 export function recordStatuses(bundle: Pick<ExportBundle, 'project' | 'template' | 'stages'> & Partial<Pick<ExportBundle, 'events' | 'state'>>): Record<string, RecordStatus> {
   const out: Record<string, RecordStatus> = {};
   const declines = declinesIn(bundle);
-  for (const stage of bundle.template.stages) out[stage.id] = recordStatus(stage, bundle.stages[stage.id]?.versions ?? [], bundle.project, declines, isStaleIn(bundle, stage.id), bundle.stages[stage.id]?.latest_version, byUserIn(bundle), checkNotesIn(bundle));
+  for (const stage of bundle.template.stages) out[stage.id] = recordStatus(stage, bundle.stages[stage.id]?.versions ?? [], bundle.project, declines, isStaleIn(bundle, stage.id), bundle.stages[stage.id]?.latest_version, byUserIn(bundle), checkNotesIn(bundle), throughIn(bundle, stage.id));
   return out;
 }
 
@@ -366,7 +373,7 @@ export function chosenStageDocument(bundle: ExportBundle, stageId: string): stri
   const versions = stages[stageId]?.versions ?? [];
   const shown = head(versions);
   if (!shown?.content.trim()) return null;
-  const status = recordStatus(stage, versions, project, declinesIn(bundle), isStaleIn(bundle, stageId), stages[stageId]?.latest_version, byUserIn(bundle), checkNotesIn(bundle));
+  const status = recordStatus(stage, versions, project, declinesIn(bundle), isStaleIn(bundle, stageId), stages[stageId]?.latest_version, byUserIn(bundle), checkNotesIn(bundle), throughIn(bundle, stageId));
   const body = rowsAsMarkdown(stage, shown.content) ?? assessmentAsMarkdown(stage, shown.content) ?? readerBody(project, decidedText(bundle, stage, shown, shown.content));
   return `# ${project.title || 'Untitled project'}\n\n## ${stage.label}\n\n${status.kind !== 'none' || status.stale ? `_${status.line}_\n\n` : ''}${body.trim()}\n`;
 }
@@ -390,7 +397,7 @@ export function toManuscriptMarkdown(bundle: ExportBundle): string {
   const cited = /^\s*[{[]/.test(raw) ? '' : sourcesSection(body, project.sources);
   // The approval the deliverable asks for, as saved, when it asks for one (L-355).
   // Every renderer: a table or a manuscript that is out of date says so too (L-429).
-  const status = recordStatus(doc.stage, stages[doc.stage.id]?.versions ?? [], project, declinesIn(bundle), isStaleIn(bundle, doc.stage.id), stages[doc.stage.id]?.latest_version, byUserIn(bundle), checkNotesIn(bundle));
+  const status = recordStatus(doc.stage, stages[doc.stage.id]?.versions ?? [], project, declinesIn(bundle), isStaleIn(bundle, doc.stage.id), stages[doc.stage.id]?.latest_version, byUserIn(bundle), checkNotesIn(bundle), throughIn(bundle, doc.stage.id));
   const line = status && (status.kind !== 'none' || status.stale) ? `_${status.line}_\n\n` : '';
   const pending = pendingIn(bundle);
   const flags = /^\s*[{[]/.test(raw) ? [] : flagLines(body, pending, project);
@@ -577,7 +584,7 @@ export function toMarkdown(bundle: ExportBundle): string {
     ].filter(Boolean);
     lines.push(`_${provenance.join(' · ')}_`, '', `_${stampFor(stage.id, current)}_`, '');
     // The approval as saved, the line every export prints (L-355).
-    const approval = recordStatus(stage, versions, project, declinesIn(bundle), isStaleIn(bundle, stage.id), stages[stage.id]?.latest_version, byUserIn(bundle), checkNotesIn(bundle));
+    const approval = recordStatus(stage, versions, project, declinesIn(bundle), isStaleIn(bundle, stage.id), stages[stage.id]?.latest_version, byUserIn(bundle), checkNotesIn(bundle), throughIn(bundle, stage.id));
     if (approval.kind !== 'none' || approval.stale) lines.push(`_Approval: ${approval.approval}_`, '');
     // A record's own words, not a review's table quoting them.
     if (stage.renderer === 'prose' || stage.renderer === 'list') lines.push(...flagLines(current.content, pending, project));
@@ -657,7 +664,7 @@ export function toJson(bundle: ExportBundle): string {
         renderer: s.renderer,
         status: stageStatus(state, s),
         skipped_reason: state.stages[s.id]?.skipped_reason ?? null,
-        approval_status: (({ kind, current, approvedOn, line }) => ({ kind, current, approved_on: approvedOn, line }))(recordStatus(s, stages[s.id]?.versions ?? [], project, declinesIn(bundle), isStaleIn(bundle, s.id), stages[s.id]?.latest_version, byUserIn(bundle), checkNotesIn(bundle))),
+        approval_status: (({ kind, current, approvedOn, line }) => ({ kind, current, approved_on: approvedOn, line }))(recordStatus(s, stages[s.id]?.versions ?? [], project, declinesIn(bundle), isStaleIn(bundle, s.id), stages[s.id]?.latest_version, byUserIn(bundle), checkNotesIn(bundle), throughIn(bundle, s.id))),
         // Out of date: something it used changed after it was written (L-429).
         outdated: isStaleIn(bundle, s.id) !== false,
         stale_reason: isStaleIn(bundle, s.id) || null,

@@ -173,9 +173,20 @@ const words = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').r
  * gives nothing (Cobalt hand pass, 29 Nov: "I approve the Launch Sign-off" typed at a question about the
  * Launch Plan). Names are the stages' labels.
  */
-export function answerNamesOtherRecord(answer: string, asked: { id: string }, stages: readonly { id: string; label: string; short_label?: string }[]): boolean {
+export function answerNamesOtherRecord(answer: string, asked: { id: string }, stages: readonly { id: string; label: string; short_label?: string }[], approvalLabel = ''): boolean {
   const a = ` ${words(answer)} `;
-  const named = stages.filter((s) => [s.label, s.short_label].some((n) => typeof n === 'string' && words(n).length > 2 && a.includes(` ${words(n)} `)));
+  // A record the approval's own words name is what it approves (L-480, the client's Juniper Room: "I approve Draft
+  // notice v3 as shown" answered "I approve the exact current Draft notice version shown here" and was kept as a
+  // fact, as if it named another record; that fact reopened Draft notice).
+  // An earlier record the label names is what it approves; a later one it names after "for" or "to" is where the
+  // approval leads ("I approve the current draft notice for the final handoff"), and an answer that names it the
+  // same way ("I approve v3 (11:45 a.m.) for the final handoff", the client's Willow Room) names no other record.
+  const own = ` ${words(approvalLabel)} `;
+  const at = stages.findIndex((s) => s.id === asked.id);
+  const destination = (text: string, n: string) => new RegExp(`\\b(?:for|to|into|in|before)\\s+(?:the\\s+)?${words(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(words(text));
+  const approves = (i: number, n: string) =>
+    own.includes(` ${words(n)} `) && (i < at || (i > at && destination(approvalLabel, n) && destination(answer, n)));
+  const named = stages.filter((s, i) => [s.label, s.short_label].some((n) => typeof n === 'string' && words(n).length > 2 && a.includes(` ${words(n)} `) && !approves(i, n)));
   return named.length > 0 && !named.some((s) => s.id === asked.id);
 }
 

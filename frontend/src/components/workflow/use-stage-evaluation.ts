@@ -39,6 +39,7 @@ import { approverFindings, approverSources } from '@/lib/workflow/approver-suppo
 import { figureFindings, figureSources } from '@/lib/workflow/figure-support';
 import { writtenClaimFindings } from '@/lib/workflow/claim-support';
 import { versionConflicts, versionRefFindings } from '@/lib/workflow/version-refs';
+import { citedQuoteConflicts, citedQuoteFindings } from '@/lib/workflow/cited-quotes';
 import { decisionClaimFindings, pendingOn } from '@/lib/workflow/decision-claims';
 import { rendererHoldsItems } from '@/lib/workflow/stage-artifact';
 import { freshOrPage } from '@/lib/workflow/fresh-manuscript';
@@ -162,6 +163,8 @@ export function useStageEvaluation({
           ...approverFindings(version.content, approverSources(p)),
           // Versions it names that the saved stages contradict (L-341).
           ...(rendererHoldsItems(stage.renderer) ? [] : versionRefFindings(versionConflicts(t, b, p, stage.id, version.content).map((c) => (c.kind === 'self' ? { ...c, current: version.version_number } : c)))),
+          // A quote that contradicts the version it cites (L-480).
+          ...(rendererHoldsItems(stage.renderer) ? [] : citedQuoteFindings(citedQuoteConflicts(t, b, stage.id, version.content))),
           // A decision this record still waits on, stated as made (L-346).
           ...(rendererHoldsItems(stage.renderer) ? [] : decisionClaimFindings(version.content, pendingOn(p, stage.label), [p.objective, p.constraints].filter(Boolean).join('\n'))),
           ...(rendererHoldsItems(stage.renderer) ? [] : await writtenClaimFindings(p, stage.label, version.content)),

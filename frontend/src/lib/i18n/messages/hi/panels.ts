@@ -166,6 +166,7 @@ export const hi: Record<keyof typeof en, string> = {
   'lu.othersBlocked_one': '{count} अन्य जाँच रुकी है, इस अपडेट से नहीं',
   'lu.othersBlocked_other': '{count} अन्य जाँचें रुकी हैं, इस अपडेट से नहीं',
   'sst.written': 'लिखा गया v{n}',
+  'sst.approvedThrough': 'v{n} {through} के माध्यम से स्वीकृत',
   'rc.same': '{review} ने {checked} जाँचा, जो अब की पांडुलिपि का ही पाठ है{live}।',
   'rc.changed': '{review} ने {checked} जाँचा; तब से पांडुलिपि बदल गई है: अब यह {live} है।',
   'rc.liveUnsaved': 'अभी के अध्याय',
