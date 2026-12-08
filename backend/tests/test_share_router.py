@@ -71,6 +71,19 @@ class TestDraftRoute:
         assert mock_client.generate_json.await_count == 1
 
 
+    def test_the_link_given_stays_when_its_token_has_capitals(self, mock_client):
+        """Production, 8 Dec: a real review token has capitals, and the message said "[link removed]" where its own link was."""
+        link = "https://www.promptmasterv1.com/review/Qm7xK2_bVt9-LpZ4"
+        mock_client.generate_json.return_value = ({"subject": "Draft notice v2", "body": f"Hi John,\nThis link opens Draft notice v2 exactly:\n{link}"}, {})
+        app.dependency_overrides[get_client] = lambda: mock_client
+        try:
+            r = client.post("/api/share/draft", json={"purpose": "deliver", "version_label": "Draft notice v2", "version_text": NOTICE, "link": link})
+        finally:
+            app.dependency_overrides.pop(get_client, None)
+        assert r.status_code == 200
+        body = r.json()["body"]
+        assert link in body and "[link removed]" not in body
+
 @pytest.fixture
 def fake():
     stub = FakeComposio()
