@@ -55,6 +55,23 @@ describe('which version people already received (25 Nov, Sean; L-289)', () => {
   });
 });
 
+describe('drafted, sent or recorded (L-484)', () => {
+  it('a record says how it went: drafted from Copy or the email program, sent from PromptMaster with its message, recorded by hand', () => {
+    const shared = sharedVersions([
+      sent('draft_notice', 'r1', 'dn3', 3, 'Front desk', { how: 'by hand' }, 1),
+      sent('draft_notice', 'r2', 'dn3', 3, 'maya@example.com', { status: 'drafted', how: 'copied', link: 'https://www.promptmasterv1.com/review/t1' }, 2),
+      sent('draft_notice', 'r3', 'dn3', 3, 'maya@example.com', { status: 'sent', how: 'Gmail (me@example.com)', messageId: 'm-1', link: 'http://evil.example/x' }, 3),
+    ]);
+    expect(shared.draft_notice.map((r) => [r.recordId, r.status, r.link ?? null, r.messageId ?? null])).toEqual([
+      ['r1', 'recorded', null, null],
+      ['r2', 'drafted', 'https://www.promptmasterv1.com/review/t1', null],
+      ['r3', 'sent', null, 'm-1'],
+    ]);
+    // A record by hand writes no status: the records before this change read the same.
+    expect(sharedPayload({ recordId: 'r', versionId: 'v', versionNumber: 1, to: 'x', on: '2026-12-08', status: 'recorded' })).not.toHaveProperty('status');
+  });
+});
+
 describe('a change line beside who has which version is the change itself (26 Nov production pass)', () => {
   it('drops the notes kept out of the document, and clips a long line', async () => {
     const { changeLine, CHANGE_LINE_MAX } = await import('./shared-versions');

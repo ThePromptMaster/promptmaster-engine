@@ -76,7 +76,10 @@ export function ReviewPage({ token }: { token: string }) {
   }
 
   const heading = t('rvp.from', { project: review.project_title || '', stage: review.stage_label || '', version: review.version_number });
-  const asked = review.ask === 'decide' ? t('rvp.askDecide', { approval: review.approval || '' }) : review.ask === 'comment' ? t('rvp.askComment') : t('rvp.askView');
+  const asked =
+    review.kind === 'share'
+      ? t('rvp.shared')
+      : review.ask === 'decide' ? t('rvp.askDecide', { approval: review.approval || '' }) : review.ask === 'comment' ? t('rvp.askComment') : t('rvp.askView');
   const responseWord = review.response ? t(`rv.state.${review.response}` as const) : '';
   const signInHref = `/auth/login?next=${encodeURIComponent(`/review/${encodeURIComponent(token)}`)}`;
 
@@ -85,10 +88,23 @@ export function ReviewPage({ token }: { token: string }) {
       <p className="text-label uppercase tracking-wide text-[var(--on-surface-variant)]">{heading}</p>
       {review.revoked ? (
         <p data-review-withdrawn className="mt-4 text-title text-[var(--on-surface)]">{t('rvp.withdrawn')}</p>
+      ) : review.restricted ? (
+        // Open only to the invited account (L-484): nothing of the document until that account signs in.
+        <section data-review-restricted className="mt-4">
+          <p className="text-title text-[var(--on-surface)]">{t('rvp.restricted', { email: review.invited_email || '' })}</p>
+          {authLoading ? null : user && !user.is_anonymous ? (
+            <p className="mt-2 text-body text-[var(--on-surface-variant)]">{t('rvp.restrictedOther', { email: review.invited_email || '' })}</p>
+          ) : (
+            <a href={signInHref} data-review-sign-in className="mt-3 inline-block rounded-lg bg-[var(--pm-primary)] px-4 py-2 text-title text-[var(--on-primary)]">
+              {t('rvp.signIn')}
+            </a>
+          )}
+        </section>
       ) : (
         <>
           <h1 className="mt-2 text-headline text-[var(--on-surface)]">{asked}</h1>
           {review.saved_at && <p className="mt-1 text-label text-[var(--on-surface-variant)]">{t('rvp.saved', { date: day(review.saved_at) })}</p>}
+          <p data-review-always className="mt-1 text-label text-[var(--on-surface-variant)]">{t('rvp.alwaysThis', { n: review.version_number })}</p>
           {review.message && (
             <section className="mt-4 rounded-xl bg-[var(--surface-container-low)] px-4 py-3">
               <p className="text-label font-semibold text-[var(--on-surface)]">{t('rvp.note')}</p>

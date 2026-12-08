@@ -187,8 +187,8 @@ describe('one date several stages rely on, and who already has which version (26
 
   it('a stage whose readers have an older version: said with its re-approval, or on its own', () => {
     const sentBehind = [
-      { stageId: 'commitment', sent: { recordId: 'r1', stageId: 'commitment', versionId: 'c1', versionNumber: 1, to: 'Bayview Grocers', on: '2026-11-26', at: later(0) }, current: 2, changes: [] },
-      { stageId: 'staffing', sent: { recordId: 'r2', stageId: 'staffing', versionId: 's1', versionNumber: 1, to: 'Harbor Crew Hire', on: '2026-11-26', at: later(0) }, current: 2, changes: [] },
+      { stageId: 'commitment', sent: { recordId: 'r1', stageId: 'commitment', versionId: 'c1', versionNumber: 1, to: 'Bayview Grocers', on: '2026-11-26', at: later(0), status: 'recorded' as const }, current: 2, changes: [] },
+      { stageId: 'staffing', sent: { recordId: 'r2', stageId: 'staffing', versionId: 's1', versionNumber: 1, to: 'Harbor Crew Hire', on: '2026-11-26', at: later(0), status: 'recorded' as const }, current: 2, changes: [] },
     ];
     const s = changeSummary(input({
       template: ops,

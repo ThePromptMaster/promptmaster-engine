@@ -20,6 +20,8 @@ export interface NewReview {
   reviewerName: string;
   reviewerEmail: string | null;
   message: string;
+  /** Who may open the link (L-484): anyone with it, or only the invited email, signed in. */
+  openTo?: 'link' | 'invited';
 }
 
 export function ReviewRequests({
@@ -171,9 +173,22 @@ export function ReviewRequests({
           </label>
           <label className="block text-label text-[var(--on-surface-variant)]">
             {t('rv.email')}
-            <input type="email" value={form.reviewerEmail ?? ''} onChange={(e) => setForm({ ...form, reviewerEmail: e.target.value || null })} maxLength={254} disabled={busy}
+            <input type="email" value={form.reviewerEmail ?? ''} onChange={(e) => setForm({ ...form, reviewerEmail: e.target.value || null, ...(e.target.value.trim() ? {} : { openTo: 'link' }) })} maxLength={254} disabled={busy}
               className="mt-1 w-full rounded-lg bg-[var(--surface-container-lowest)] px-3 py-1.5 text-body text-[var(--on-surface)]" />
           </label>
+          {/* Who can open and who can respond are two answers, each said (L-484). */}
+          <fieldset data-review-open-to className="text-label text-[var(--on-surface-variant)]">
+            <legend>{t('rv.openTo')}</legend>
+            <label className="mt-1 flex items-center gap-2 text-[var(--on-surface)]">
+              <input type="radio" name="review-open" checked={(form.openTo ?? 'link') === 'link'} onChange={() => setForm({ ...form, openTo: 'link' })} disabled={busy} />
+              {t('rv.openLink')}
+            </label>
+            <label className="mt-1 flex items-center gap-2 text-[var(--on-surface)]">
+              <input type="radio" name="review-open" data-review-open-invited checked={form.openTo === 'invited'} onChange={() => setForm({ ...form, openTo: 'invited' })} disabled={busy || !form.reviewerEmail?.trim()} />
+              {form.reviewerEmail?.trim() ? t('rv.openInvited', { email: form.reviewerEmail.trim() }) : t('rv.openNeedsEmail')}
+            </label>
+            <p className="mt-1">{t('rv.respondWho', { who: form.reviewerEmail?.trim() ? t('rv.respondInvited', { email: form.reviewerEmail.trim() }) : t('rv.respondAnyone') })}</p>
+          </fieldset>
           <fieldset className="text-label text-[var(--on-surface-variant)]">
             <legend>{t('rv.ask')}</legend>
             {approvals.map((a) => (

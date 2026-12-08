@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { stagesUsingFacts } from './fact-dependencies';
-import { changeImpact, leftAsTheyAre, quotedSentence, withLeftAsIs, wouldRead, type ImpactEntry } from './change-impact';
+import { shownQuote, changeImpact, leftAsTheyAre, quotedSentence, withLeftAsIs, wouldRead, type ImpactEntry } from './change-impact';
 import { latestUpdate } from './latest-update';
 import type { WorkflowEvent, WorkflowState, WorkflowTemplate } from './types';
 import type { StageArtifactBundle } from './digest';
@@ -58,7 +58,7 @@ describe('what the change affects, before anything applies', () => {
   it('the three drafts that state 9:00, each with its sentence and how it would read; the checklist stays usable; the notice approval would reopen', () => {
     const entries = offered();
     expect(entries.map((e) => e.stage_id)).toEqual(['setup_plan', 'staff_briefing', 'draft_notice']);
-    const shared = { draft_notice: [{ recordId: 'r', stageId: 'draft_notice', versionId: 'dn3', versionNumber: 3, to: 'Front desk', on: '2026-12-08', at: '2026-12-08T04:00:00Z' }] };
+    const shared = { draft_notice: [{ recordId: 'r', stageId: 'draft_notice', versionId: 'dn3', versionNumber: 3, to: 'Front desk', on: '2026-12-08', at: '2026-12-08T04:00:00Z', status: 'recorded' as const }] };
     const impact = changeImpact({ template, state, bundles, project, shared, entries, was: [OLD], now: [NEW] });
     const notice = impact.affected.find((a) => a.stage_id === 'draft_notice')!;
     expect(notice.quote).toBe('Notice: the Willow Room opens at 9:00 a.m. this Saturday.');
@@ -70,6 +70,12 @@ describe('what the change affects, before anything applies', () => {
     const briefing = impact.affected.find((a) => a.stage_id === 'staff_briefing')!;
     expect(briefing.approvals).toEqual([]);
     expect(briefing.wouldRead).toContain('the public arrives at 11:45 a.m.');
+    expect(impact.usable).toEqual([{ stage_id: 'stock_checklist', label: 'Stock checklist', version_number: 1 }]);
+  });
+
+  it('a drafted record still awaiting its approval, which does not state it, is listed as usable too (Phase 7 hand pass)', () => {
+    const awaiting = { stages: { ...state.stages, stock_checklist: { status: 'in_progress' } } } as unknown as WorkflowState;
+    const impact = changeImpact({ template, state: awaiting, bundles, project, shared: {}, entries: offered(), was: [OLD], now: [NEW] });
     expect(impact.usable).toEqual([{ stage_id: 'stock_checklist', label: 'Stock checklist', version_number: 1 }]);
   });
 
@@ -128,5 +134,12 @@ describe('what the user left as it is', () => {
   it('Latest update names it as left by the user, not as redone', () => {
     const update = latestUpdate({ events: events(), state, summary: null, steps: [], tasks: [], onHold: 0 });
     expect(update?.records).toContainEqual({ stageId: 'staff_briefing', state: 'left_as_is', version: 2 });
+  });
+});
+
+describe('a quote reads as the document does (L-483 hand pass)', () => {
+  it('drops the markdown marks and keeps the sentence\'s own full stop', () => {
+    expect(shownQuote('The Willow Room reopens this Saturday and opens at **9:00 a.m.** Nothing is sent.')).toBe('The Willow Room reopens this Saturday and opens at 9:00 a.m. Nothing is sent.');
+    expect(shownQuote('## Opening\n  at 9:00 a.m.')).toBe('Opening at 9:00 a.m.');
   });
 });

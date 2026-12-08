@@ -104,7 +104,7 @@ export const ar: Record<keyof typeof en, string> = {
   'imp.update': 'تحديث المحدد ({count})',
   'imp.leftNote': 'تُركت كما هي، بواسطتك: {list}. تحتفظ بصياغتها وتُعلَّم بذلك.',
   'imp.previewFirst': 'اعرض ما يؤثر فيه هذا قبل إعادة فتح أي شيء',
-  'imp.leftAsIs': 'تركته كما كان في {date}: لا يزال يقول «{quote}».',
+  'imp.leftAsIs': 'تركته كما كان في {date}: لا يزال يقول «{quote}»',
   'imp.leftAsIsNoQuote': 'تركته كما كان في {date}، عندما تغيّرت الحقائق.',
   'lu.state.left_as_is': 'تُرك كما كان، بواسطتك',
   'imp.decisionSetAside': 'كان قرارك «{choice}» مبنيًا على القيمة القديمة: تحديث هذا يضعه جانبًا ويسألك مرة أخرى.',

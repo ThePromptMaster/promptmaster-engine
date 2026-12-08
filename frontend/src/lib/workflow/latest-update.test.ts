@@ -181,3 +181,21 @@ describe('the latest update names every record Go wrote after the change, by par
     expect(u?.records[0]).toMatchObject({ state: 'waiting', latest: { statement: 'D7: The director withdraws D6.', factId: 'f7' } });
   });
 });
+
+// L-483, Phase 7 hand pass on production: the 9:00 fact was added, then changed to 11:45 through the impact panel
+// (an offer, then the take-up naming two of three stages). The card read "Recorded: The facts changed · … 11:45 a.m.
+// on Saturday. · … 9:00 a.m. on Saturday.".
+describe('a change taken up from the impact panel', () => {
+  const ev = (created_at: string, payload: Record<string, unknown>): WorkflowEvent =>
+    ({ type: 'brief_changed', actor: 'user', stage_id: null, created_at, payload }) as unknown as WorkflowEvent;
+  const events = [
+    ev('2026-12-08T02:58:40Z', { kind: 'fact', field: 'facts', before: '', after: '- The Willow Room opens at 9:00 a.m. on Saturday.', affected: [] }),
+    ev('2026-12-08T02:59:49.049575Z', { kind: 'fact', field: 'facts', before: '- The Willow Room opens at 9:00 a.m. on Saturday.', after: '- The Willow Room opens at 11:45 a.m. on Saturday.', offered: true, affected: [], proposed: [] }),
+    ev('2026-12-08T03:00:10Z', { kind: 'fact', field: 'facts', affected: [{ stage_id: 'staff_briefing', reason: 'r' }, { stage_id: 'draft_notice', reason: 'r' }], takes_up: '2026-12-08T02:59:49.049575+00:00', now_facts: ['The Willow Room opens at 11:45 a.m. on Saturday.'], not_updated: [{ stage_id: 'setup_plan', quote: 'q' }] }),
+  ];
+
+  it('says what it changed to, once, and not the fact it replaced', () => {
+    const u = latestUpdate({ events, state: { stages: {} }, summary: null, steps: [], tasks: [], onHold: 0 });
+    expect(u?.what).toEqual(['The Willow Room opens at 11:45 a.m. on Saturday.']);
+  });
+});

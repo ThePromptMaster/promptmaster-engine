@@ -50,3 +50,25 @@ describe('a record waiting for its recheck', () => {
     expect(out?.carriedBy).toBeNull();
   });
 });
+
+// L-483, Phase 7 hand pass: the Parking note waited for its recheck only because the Staff briefing was saved again.
+// The opening time moved from 9:00 to 11:45 a.m., and the note, which never gave a time, read "Outdated".
+describe('a waiting record and a change to something it never said', () => {
+  const t = { stages: [{ id: 'staff_briefing' }, { id: 'parking_note' }] } as never;
+  const bundles = {
+    staff_briefing: { versions: [{ version_number: 4, created_at: '2026-12-08T03:01:45Z', content: 'The Willow Room opens at 11:45 a.m. this Saturday, December 12, 2026.' }] },
+    parking_note: { versions: [{ version_number: 1, created_at: '2026-12-08T02:57:53Z', content: 'This note is for Willow Room staff working this Saturday, December 12, 2026. Staff parking location: to confirm.' }] },
+  };
+  const old = { ...fact('f1', 'The Willow Room opens at 9:00 a.m. on Saturday.', '2026-12-08T02:58:40Z'), retired_at: '2026-12-08T02:59:49Z' } as ProjectFact;
+  const now = { ...fact('f2', 'The Willow Room opens at 11:45 a.m. on Saturday.', '2026-12-08T02:59:49Z'), supersedes: 'f1' } as ProjectFact;
+  const state = { stages: { staff_briefing: { status: 'complete' }, parking_note: { status: 'stale' } } } as never;
+
+  it('is not outdated by it', () => {
+    expect(outdatedRecord({ template: t, state, bundles, facts: [old, now], stageId: 'parking_note' })).toBeNull();
+  });
+
+  it('a record that stated the replaced value still is', () => {
+    const stated = { ...bundles, parking_note: { versions: [{ version_number: 1, created_at: '2026-12-08T02:57:53Z', content: 'Park by 8:30; the room opens at 9:00 a.m. on Saturday.' }] } };
+    expect(outdatedRecord({ template: t, state, bundles: stated, facts: [old, now], stageId: 'parking_note' })?.later[0].factId).toBe('f2');
+  });
+});

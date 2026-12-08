@@ -10,6 +10,10 @@ import { dbError } from './errors';
  */
 
 export type ReviewAsk = 'decide' | 'comment' | 'view';
+/** A review asks something of the reader; a share link only shows one exact version (L-484). */
+export type ReviewKind = 'review' | 'share';
+/** Who may open the link: anyone with it, or only the signed-in account the invite names (L-484). */
+export type ReviewOpenTo = 'link' | 'invited';
 export type ReviewResponse = 'approved' | 'declined' | 'commented';
 
 export interface ReviewRequest {
@@ -21,6 +25,8 @@ export interface ReviewRequest {
   version_number: number;
   criterion_id: string | null;
   ask: ReviewAsk;
+  kind: ReviewKind;
+  open_to: ReviewOpenTo;
   reviewer_name: string;
   reviewer_email: string | null;
   message: string;
@@ -35,7 +41,7 @@ export interface ReviewRequest {
 }
 
 const COLUMNS =
-  'id, project_id, user_id, stage_id, version_id, version_number, criterion_id, ask, reviewer_name, reviewer_email, message, token, created_at, revoked_at, response, response_note, responder_name, responder_email, responded_at';
+  'id, project_id, user_id, stage_id, version_id, version_number, criterion_id, ask, kind, open_to, reviewer_name, reviewer_email, message, token, created_at, revoked_at, response, response_note, responder_name, responder_email, responded_at';
 
 export async function listReviewRequests(projectId: string): Promise<ReviewRequest[]> {
   const supabase = createClient();
@@ -63,6 +69,10 @@ export async function createReviewRequest(
     reviewerName: string;
     reviewerEmail: string | null;
     message: string;
+    /** 'share' only ever shows the version; it is asked nothing (L-484). */
+    kind?: ReviewKind;
+    /** 'invited' needs an email: only that signed-in account opens it. */
+    openTo?: ReviewOpenTo;
     /** What the reviewer is shown beside the version: the database adds the version's text itself. */
     snapshot: { project_title: string; stage_label: string; approval: string };
   }
@@ -76,7 +86,9 @@ export async function createReviewRequest(
       stage_id: input.stageId,
       version_id: input.versionId,
       criterion_id: input.ask === 'decide' ? input.criterionId : null,
-      ask: input.ask,
+      ask: input.kind === 'share' ? 'view' : input.ask,
+      kind: input.kind ?? 'review',
+      open_to: input.openTo === 'invited' && input.reviewerEmail?.trim() ? 'invited' : 'link',
       reviewer_name: input.reviewerName.trim().slice(0, 120),
       reviewer_email: input.reviewerEmail?.trim().toLowerCase() || null,
       message: input.message.trim().slice(0, 2000),
@@ -104,6 +116,10 @@ export interface OpenedReview {
   saved_at: string | null;
   content: string | null;
   ask: ReviewAsk;
+  kind?: ReviewKind;
+  open_to?: ReviewOpenTo;
+  /** Open only to the invited account, and this is not it: no text is shown. */
+  restricted?: boolean;
   message: string;
   reviewer_name: string;
   invited_email: string | null;

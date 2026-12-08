@@ -11,7 +11,7 @@
  */
 import type { SharedRecord } from './shared-versions';
 import type { StageArtifactBundle } from './digest';
-import { isDone, type StageDefinition, type WorkflowEvent, type WorkflowState, type WorkflowTemplate } from './types';
+import type { StageDefinition, WorkflowEvent, WorkflowState, WorkflowTemplate } from './types';
 import type { Project } from '@/types/project';
 
 /** One stage a change may affect, as recorded when the change was offered. */
@@ -133,7 +133,9 @@ export function changeImpact(input: {
   const named = new Set(affected.map((a) => a.stage_id));
   const usable = template.stages.flatMap((s) => {
     const head = bundles[s.id]?.versions.at(-1);
-    return !named.has(s.id) && isDone(input.state.stages[s.id]?.status) && head ? [{ stage_id: s.id, label: labelOf(s), version_number: head.version_number }] : [];
+    // Every record with a saved version the change leaves alone, finished or still awaiting its approval: a
+    // drafted record the change does not touch is as usable after it as before (Phase 7 hand pass, L-483).
+    return !named.has(s.id) && head && input.state.stages[s.id]?.status !== 'skipped' ? [{ stage_id: s.id, label: labelOf(s), version_number: head.version_number }] : [];
   });
   return { affected, usable };
 }
@@ -197,4 +199,16 @@ export function withLeftAsIs<P extends Project>(
   if (!events?.length || !bundles) return project;
   const left = leftAsIsForRequest(leftAsTheyAre(events, bundles), template);
   return left.length ? { ...project, left_as_is: left } : project;
+}
+
+/**
+ * A sentence from a record as the page quotes it (Phase 7 hand pass, L-483): the record's markdown marks
+ * ("**9:00 a.m.**", a heading's "#") are taken off, so the quote reads as the document does.
+ */
+export function shownQuote(text: string): string {
+  return text
+    .replace(/\*\*|__/g, '')
+    .replace(/^\s*(?:#{1,6}\s+|>\s*|[-*]\s+)/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }

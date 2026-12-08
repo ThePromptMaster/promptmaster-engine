@@ -195,7 +195,7 @@ test('Go generates the outline, asks for its approval with the button, drafts ev
   await expect(page.getByRole('heading', { name: /Positioning/ })).toBeVisible();
   await pressTransition(page);
   await skipStage(page, 'Not needed');
-  await expect(page.getByRole('heading', { name: 'Outline', exact: true })).toBeVisible();
+  await expect(page.locator('header').getByRole('heading', { name: 'Outline', exact: true })).toBeVisible();
 
   // Outline: Go generates it (the same call as "Generate the outline").
   const panel = goPanel(page);

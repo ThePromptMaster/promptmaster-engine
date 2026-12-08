@@ -104,7 +104,7 @@ export const sw: Record<keyof typeof en, string> = {
   'imp.update': 'Sasisha vilivyochaguliwa ({count})',
   'imp.leftNote': 'Vimeachwa kama vilivyo, na wewe: {list}. Vinabaki na maneno yake na vimewekwa alama hivyo.',
   'imp.previewFirst': 'Onyesha kinachoathiriwa kabla ya kufungua chochote upya',
-  'imp.leftAsIs': 'Kimeachwa kama kilivyokuwa na wewe tarehe {date}: bado kinasema “{quote}”.',
+  'imp.leftAsIs': 'Kimeachwa kama kilivyokuwa na wewe tarehe {date}: bado kinasema “{quote}”',
   'imp.leftAsIsNoQuote': 'Kimeachwa kama kilivyokuwa na wewe tarehe {date}, ukweli ulipobadilika.',
   'lu.state.left_as_is': 'kimeachwa kama kilivyokuwa, na wewe',
   'imp.decisionSetAside': 'Uamuzi wako “{choice}” ulitegemea thamani ya zamani: kusasisha hiki kunauweka kando na kukuuliza tena.',
