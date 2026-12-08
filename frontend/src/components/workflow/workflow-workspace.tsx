@@ -208,7 +208,7 @@ import { setRequestLanguage } from '@/lib/api/language';
 import type { NewEvaluation, NewVersion } from '@/lib/supabase/versions';
 import { getInputsUsed } from '@/lib/supabase/versions';
 import { currentFacts } from '@/lib/workflow/facts';
-import { approvalAnswersReplaced, approvalCovers } from '@/lib/workflow/approval-covers';
+import { approvalAnswersReplaced, REPLACED_BY_APPROVAL, approvalCovers } from '@/lib/workflow/approval-covers';
 import { EventRecordedError, useProjectStore, type StageBundle } from '@/stores/project-store';
 import { withRecordedDecision } from '@/lib/workflow/decision-status';
 import { withVersionLinks } from '@/lib/workflow/version-refs';
@@ -1682,7 +1682,7 @@ export function WorkflowWorkspace({
         const facts = useProjectStore.getState().facts.length ? useProjectStore.getState().facts : (project.facts ?? []);
         const replaced = approvalAnswersReplaced(currentFacts(facts), template, id, (sid) => (stageBundles[sid]?.versions.length ?? 0) > 0);
         if (replaced.length) {
-          void Promise.all(replaced.map((f) => retireFact(f, `Replaced by your approval of ${targetStage?.label ?? at} v${target.version_number}.`).catch(() => undefined))).then(() => onReload?.());
+          void Promise.all(replaced.map((f) => retireFact(f, `${REPLACED_BY_APPROVAL}${targetStage?.label ?? at} v${target.version_number}.`).catch(() => undefined))).then(() => onReload?.());
         }
       }
       onPatchProject({ manual_checks, manual_check_versions: checked && head ? { ...others, [id]: head } : others });

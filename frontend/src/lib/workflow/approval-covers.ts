@@ -58,6 +58,19 @@ export function coversOf(payload: unknown): ApprovalCover[] {
   return raw.filter((c): c is ApprovalCover => Boolean(c) && typeof (c as ApprovalCover).stage_id === 'string' && typeof (c as ApprovalCover).version_id === 'string' && typeof (c as ApprovalCover).version_number === 'number');
 }
 
+/** How an approving answer retired by the approval it gave says so (L-480). */
+export const REPLACED_BY_APPROVAL = 'Replaced by your approval of ';
+
+/**
+ * Whether a fact was retired because the approval its answer gave was given (L-480). Nothing about the work
+ * changed: the approval is the record, so a watcher of the facts reads it as still there (8 Dec hand pass,
+ * Maple Room: retiring "I ticked 'I approve this one-page setup handoff…'", whose question mentioned doors at
+ * 9:15, was read as a change to the facts and reopened all four stages).
+ */
+export function replacedByApproval(f: Pick<ProjectFact, 'retired_at' | 'retired_reason'>): boolean {
+  return Boolean(f.retired_at) && (f.retired_reason ?? '').startsWith(REPLACED_BY_APPROVAL);
+}
+
 /**
  * Answers to Go's approval questions kept as facts before this, that gave the approval now recorded (L-480, the
  * client's Juniper Room: "I approve Draft notice v3 as shown" stayed a fact with no date that outranked the later

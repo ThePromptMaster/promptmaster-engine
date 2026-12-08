@@ -259,3 +259,20 @@ describe('a block quote a section apart from its citation (8 Dec, production pas
     expect(citedQuoteConflicts(template, bundles, 'final_handoff', handoff.replace('opens at 9:00 a.m.', 'opens at 11:45 a.m.'))).toEqual([]);
   });
 });
+
+describe('an answer naming the stage and version it approves, under a question that asked for none (8 Dec, forced)', () => {
+  // The client's Juniper wording, "I approve Draft notice v3 as shown", typed at a question that asks for no approval.
+  const notice = { stages: [stage('draft_notice', 'Draft notice', 'I approve the exact current Draft notice version shown here'), stage('final_handoff', 'Final handoff', 'I approve this final handoff as it stands')] } as unknown as WorkflowTemplate;
+  const versions: Record<string, { id: string; version_number: number }[]> = { draft_notice: [v('d1', 1, ''), v('d2', 2, ''), v('d3', 3, '')], final_handoff: [] };
+  const args = { template: notice, stageId: 'draft_notice', question: 'Which way should this go?', open: () => true, versions: (id: string) => versions[id] ?? [] };
+
+  it('is that approval, on the version it names', () => {
+    expect(approvalGivenInAnswer({ ...args, answer: 'I approve Draft notice v3 as shown' })).toMatchObject({ criterionId: 'draft_notice.approved', stageId: 'draft_notice', versionId: 'd3', gives: 'approval' });
+  });
+
+  it('an answer that names nothing, or only approves a change, is still not an approval', () => {
+    expect(approvalGivenInAnswer({ ...args, answer: 'Yes, I approve cutting it' })).toBeNull();
+    expect(approvalGivenInAnswer({ ...args, answer: 'Yes, I approve it' })).toBeNull();
+    expect(approvalGivenInAnswer({ ...args, answer: 'Use the draft as shown' })).toBeNull();
+  });
+});
