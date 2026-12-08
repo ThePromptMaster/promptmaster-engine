@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { approvalGivenInAnswer, approvalInAnswer } from '@/lib/agent/answer-approval';
+import { approvalGivenInAnswer, approvalInAnswer, approvalNamedInAnswer } from '@/lib/agent/answer-approval';
 import { checkHoldsApproval } from './approval-check';
 import { approvalAnswersReplaced, approvalCovers, approvedThrough } from './approval-covers';
 import { citedQuoteConflicts, citedQuoteFindings, fixCitedQuotes } from './cited-quotes';
@@ -100,6 +100,12 @@ describe('an approval names what it covers (W4)', () => {
   it('Human approval v3 approves Draft notice v3, the version it read', () => {
     expect(approvalCovers(willow, 'human_approval', 'I approve the current draft notice for the final handoff', read)).toEqual([{ stage_id: 'draft_notice', version_id: 'a6ac0a12', version_number: 3 }]);
     expect(approvalCovers(willow, 'final_handoff', 'I approve this final handoff', read)).toEqual([]);
+  });
+
+  it('names Draft notice when its words are apart: "the current draft of the notice" (8 Dec hand pass, a Willow rebuild)', () => {
+    expect(approvalCovers(willow, 'human_approval', 'I approve the current draft of the notice', read)).toEqual([{ stage_id: 'draft_notice', version_id: 'a6ac0a12', version_number: 3 }]);
+    // One word of the name is not the name: "the notice board" does not name Draft notice.
+    expect(approvalCovers(willow, 'human_approval', 'I approve the notice board', read)).toEqual([]);
   });
 
   const events = [
@@ -201,6 +207,18 @@ describe('an approval typed under a question kept from another stage (8 Dec hand
     // The question asked for no approval, so a plain answer to it gives none.
     expect(approvalGivenInAnswer({ ...args, answer: 'Yes, 11:45 a.m.' })).toBeNull();
     expect(approvalGivenInAnswer({ ...args, answer: 'Use 11:45 a.m.; the time has changed' })).toBeNull();
+  });
+
+  it('an answer must name what it approves: "I approve cutting it" approves the cut, not the draft', () => {
+    const args = { template: rebuilt, stageId: 'draft_notice', question: KEPT_Q, open: () => true, versions: (id: string) => versions[id] ?? [] };
+    expect(approvalGivenInAnswer({ ...args, answer: 'Yes, I approve cutting it' })).toBeNull();
+    expect(approvalNamedInAnswer(rebuilt, KEPT_Q, 'Yes, I approve cutting it', { open: () => true, written: (id) => (versions[id] ?? []).length > 0 })).toBeNull();
+    // Named by a version, or in the approval's own words, it is that approval; a looser "I approve it" is not.
+    const written = (id: string) => (versions[id] ?? []).length > 0;
+    expect(approvalNamedInAnswer(rebuilt, KEPT_Q, 'I explicitly approve the current draft of the notice', { open: () => true, written })?.criterion.id).toBe('human_approval.approved');
+    expect(approvalNamedInAnswer(rebuilt, KEPT_Q, 'Yes, I approve it', { open: () => true, written })).toBeNull();
+    // Nothing written on Human approval yet (Go stopped on Draft notice first): nothing to approve.
+    expect(approvalNamedInAnswer(rebuilt, KEPT_Q, 'I approve v2 (11:45 a.m.) for the final handoff', { open: () => true, written: (id) => id === 'draft_notice' })).toBeNull();
   });
 
   it('"I approve the Final handoff" still names another record', () => {

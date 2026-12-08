@@ -100,7 +100,7 @@ import { dutiesNobodyGave, writtenClaimFindings } from '@/lib/workflow/claim-sup
 import { doneStillOpen, usersOwnFacts } from '@/lib/workflow/done-still-open';
 import { refreshVersionRefs, versionConflicts, versionRefFindings } from '@/lib/workflow/version-refs';
 import { citedQuoteConflicts, citedQuoteFindings, fixCitedQuotes } from '@/lib/workflow/cited-quotes';
-import { isSuperseded, markSuperseded, replacedValues } from '@/lib/workflow/superseded-rows';
+import { isSuperseded, markSuperseded, replacedValues, findingsToRecheck } from '@/lib/workflow/superseded-rows';
 import { refreshStatusWords } from '@/lib/workflow/status-words';
 import { approvedCopiesFor, approvedSources } from '@/lib/workflow/approved-copy';
 import { figureFindings, figureSources } from '@/lib/workflow/figure-support';
@@ -2065,7 +2065,9 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
         const readLabel = chapters && liveNamed ? liveNamed.stage.label : reviewed?.label;
         if (reviewed && reviewedHead?.content?.trim() && ownHead && reviewedHead.created_at > ownHead.created_at) {
           const rows = parseItems(content) ?? [];
-          const decided = rows.filter((r) => r.status && !isSuperseded(r)).slice(0, 40);
+          // Undecided findings carried from the review's last version are read too (L-479): a major one about a
+          // passage the user's answer had cut stayed open, and Go asked whether it "counts as resolved".
+          const decided = findingsToRecheck(rows, parseItems(ownHead.content));
           if (decided.length) {
             const res2 = await api
               .findingsStillApply({ stage_label: readLabel ?? reviewed.label, text: reviewedHead.content.slice(0, 400_000), findings: decided.map((r) => ({ id: r.id, text: carriedText(r).slice(0, 4_000) })), model: ctx.project.model || undefined }, ctx.signal)
