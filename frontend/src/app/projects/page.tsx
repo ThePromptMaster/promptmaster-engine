@@ -642,8 +642,10 @@ export default function ProjectsPage() {
                         </div>
                       ) : (
                         <>
-                          {/* A computer with a mouse: the three icons, shown on hover. */}
-                          <div className="hidden items-center [@media(hover:hover)_and_(min-width:640px)]:flex">
+                          {/* A computer with a mouse: the three icons, shown on hover, on a row wide enough for them. On a
+                              narrow one (8 Dec hand pass: a 768px window beside the folders) they kept 160px while
+                              hidden, and the title had 140px; the one button below serves there too. */}
+                          <div className="hidden items-center [@media(hover:hover)_and_(min-width:640px)]:@2xl:flex">
                             {user && <UseInProjectMenu source={p} userId={user.id} projects={projects ?? []} folders={folders} />}
                             <MoveToMenu projectTitle={p.title} folderId={p.folder_id} folders={folders} onMove={(folderId) => void handleMove(p.id, folderId)} />
                             <button
@@ -664,7 +666,7 @@ export default function ProjectsPage() {
                             </button>
                           </div>
                           {/* A phone or a tablet: one button, so the card itself is what a tap opens (Sean, 24 Oct). */}
-                          <div className="[@media(hover:hover)_and_(min-width:640px)]:hidden">
+                          <div className="[@media(hover:hover)_and_(min-width:640px)]:@2xl:hidden">
                             <ProjectCardMenu
                               project={p}
                               userId={user?.id}

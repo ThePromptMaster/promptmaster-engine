@@ -85,7 +85,7 @@ export function approvalNamedInAnswer(
   opts: { open: (criterionId: string) => boolean; written: (stageId: string) => boolean }
 ): ReturnType<typeof reservedApprovalAsked> {
   if (!SAYS_APPROVE.test(answer) || !approvesApproval(answer) || declinesApproval(answer)) return null;
-  const target = reservedApprovalAsked(template, `${answer}\n${question}`, { open: opts.open, anyAuthority: true, written: opts.written });
+  const target = reservedApprovalAsked(template, `${answer}\n${question}`, { open: opts.open, anyAuthority: true, written: opts.written, answerApproves: true });
   if (!target || !opts.open(target.criterion.id)) return null;
   // The answer itself names what it approves: a version, the stage, or the approval's own words. "Yes, I approve
   // cutting it", under a question about the draft, approves the cut, not the draft.

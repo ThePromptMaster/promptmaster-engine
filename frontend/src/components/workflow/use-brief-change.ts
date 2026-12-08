@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 
 import { api } from '@/lib/api/client';
 import { recordsWorkElsewhere } from '@/lib/agent/linked-project';
+import { replacedByApproval } from '@/lib/workflow/approval-covers';
 import { BRIEF_FIELDS, answeredOnStages, finishedConclusions, leftToGo, oneManuscriptRepair, onlyFromTheChat, presentationOnly, previewFirst, withGoFacts, type WatchedField } from '@/lib/workflow/brief-change';
 import type { ImpactEntry } from '@/lib/workflow/change-impact';
 import { decisionsSetAside, setAsideLater, setAsideReason, type SetAsideDecision } from '@/lib/workflow/approvals';
@@ -14,7 +15,7 @@ import type { StageArtifactBundle } from '@/lib/workflow/digest';
 import type { NewWorkflowEvent } from '@/lib/supabase/workflow';
 import { onlyWithdrawsUnaddedStages, stageRequestTexts, withAskedWords } from '@/lib/workflow/added-stages';
 import type { WorkflowEvent, WorkflowState, WorkflowTemplate } from '@/lib/workflow/types';
-import type { Project } from '@/types/project';
+import type { Project, ProjectFact } from '@/types/project';
 
 /** How long a field must stay unchanged before its change is judged: typing is not a change. */
 const SETTLE_MS = 2_500;
@@ -25,11 +26,21 @@ const BRIEF_TEXT_KEPT = 20_000;
 
 const WATCHED: readonly WatchedField[] = [...BRIEF_FIELDS, 'facts'];
 
+/**
+ * The facts as the watcher compares them. A record of work Go saved as its own project changes nothing here
+ * (L-369), and an approving answer retired by the approval it gave reads as still there (L-480): neither is a
+ * change to judge. `retiring` is a fact being retired now, read as gone before the reload brings it.
+ */
+function watchedFacts(facts: readonly ProjectFact[] | undefined, retiring?: string): string {
+  return factsText((facts ?? []).filter((f) => !recordsWorkElsewhere(f)).map((f) =>
+    f.id === retiring ? { ...f, retired_at: f.retired_at ?? new Date().toISOString() }
+      : replacedByApproval(f) ? { ...f, retired_at: null } : f));
+}
+
 function watched(project: Project): Record<WatchedField, string> {
   return {
     ...(Object.fromEntries(BRIEF_FIELDS.map((f) => [f, project[f] ?? ''])) as Record<(typeof BRIEF_FIELDS)[number], string>),
-    // A record of work Go saved as its own project changes nothing here (L-369): not a change to judge.
-    facts: factsText((project.facts ?? []).filter((f) => !recordsWorkElsewhere(f))),
+    facts: watchedFacts(project.facts),
   };
 }
 
@@ -94,7 +105,7 @@ export function useBriefChange({
       if (baseline.current) {
         baseline.current = {
           ...baseline.current,
-          facts: factsText((p.facts ?? []).filter((f) => !recordsWorkElsewhere(f)).map((f) => (f.id === d.factId ? { ...f, retired_at: f.retired_at ?? new Date().toISOString() } : f))),
+          facts: watchedFacts(p.facts, d.factId),
         };
       }
     };
@@ -229,7 +240,7 @@ export function useBriefChange({
                   // change (22 Nov, production pass: it reopened every stage a second time).
                   baseline.current = {
                     ...baseline.current!,
-                    facts: factsText((p.facts ?? []).map((f) => (f.id === d.factId ? { ...f, retired_at: f.retired_at ?? new Date().toISOString() } : f))),
+                    facts: watchedFacts(p.facts, d.factId),
                   };
                 } catch {
                   // The approval stays; the stage still reopens below and says why.

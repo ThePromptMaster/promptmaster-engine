@@ -290,6 +290,13 @@ export function reservedApprovalAsked(
     written?: (stageId: string) => boolean;
     /** The approval control Go named beside its question (`params.control`): that approval, when it is one. */
     control?: string;
+    /**
+     * Reading an answer that approves in so many words (`approvalNamedInAnswer`): those words are the ask. 8 Dec,
+     * forced on the client's Juniper wording: "I approve Literature context v1 as shown", under a question that asked
+     * for no approval, matched nothing here ("approve v1" did, "approve Literature context v1" did not), and was kept
+     * as a fact that reopened the stage it approved.
+     */
+    answerApproves?: boolean;
   }
 ): { stage: StageDefinition; criterion: ExitCriterion } | null {
   // A question that quotes a reserved approval's own words asks for it, however it is put (1 Dec second
@@ -301,7 +308,7 @@ export function reservedApprovalAsked(
   // The control Go named is the approval it asks for (L-480).
   const control = here?.control ? quotedApproval(template, here.control, here.anyAuthority) ?? labelled(template, here.control, here.anyAuthority) : null;
   if (control) return control;
-  if (!ASKS_APPROVAL.test(question)) return null;
+  if (!here?.answerApproves && !ASKS_APPROVAL.test(question)) return null;
   const asked = stems(question);
   const lower = question.toLowerCase();
   let best: { stage: StageDefinition; criterion: ExitCriterion; score: number } | null = null;

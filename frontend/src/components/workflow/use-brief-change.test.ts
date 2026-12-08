@@ -244,3 +244,35 @@ describe('a changed fact shown with what it affects first (L-483; the client, 6 
     expect(appendEvent).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('an approving answer retired by the approval it gave is not a change (L-480; 8 Dec hand pass, Maple Room)', () => {
+  // Production's own fact: its question mentions doors at 9:15, which all four stages state. Read as a removed
+  // fact, its retirement reopened every stage of a finished project.
+  const answer = fact('e6f6dabe', 'Decided by the user — asked "Do you approve this revised handoff, which adds the chair count line before doors open at 9:15 a.m.? If you approve, it is final and goes to whoever sets up the room. If you decline, say what to change and the setup person will get a corrected version.", answered: I ticked “I approve this one-page setup handoff for the Maple Room”.', {
+    via: 'go answer', stage_id: 'summary', question: 'Do you approve this revised handoff, which adds the chair count line before doors open at 9:15 a.m.?',
+  }, { subject: 'Decision' });
+  const doors = fact('f271dcf7', 'Doors open at 9:15 a.m.');
+  const base = { id: 'p', user_id: 'u', status: 'active', objective: 'Handoff', constraints: '', output_format: '', audience: '', manual_checks: {} } as unknown as Project;
+
+  async function afterRetiring(reason: string) {
+    vi.useFakeTimers();
+    const appendEvent = vi.fn(async (e: unknown) => e);
+    const props = { template: SINGLE_OUTPUT_V1, state: projectState(SINGLE_OUTPUT_V1, []), bundles: {}, stageId: 'summary', appendEvent, enabled: true };
+    const { rerender } = renderHook((p: { project: Project }) => useBriefChange({ ...props, project: p.project }), {
+      initialProps: { project: { ...base, facts: [doors, answer] } as Project },
+    });
+    rerender({ project: { ...base, facts: [doors, { ...answer, retired_at: '2026-12-08T20:30:20Z', retired_reason: reason }] } as Project });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3_000);
+    });
+    return appendEvent;
+  }
+
+  it('records nothing and reopens nothing', async () => {
+    expect(await afterRetiring('Replaced by your approval of Final handoff v13.')).not.toHaveBeenCalled();
+  });
+
+  it('a fact the user takes out is still a change', async () => {
+    expect(await afterRetiring('Taken out by the user')).toHaveBeenCalled();
+  });
+});

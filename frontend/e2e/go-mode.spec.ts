@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { createProject, pressTransition, serviceSelect, stageArtifact } from './helpers';
+import { checkStage, createProject, pressTransition, serviceSelect, stageArtifact } from './helpers';
 
 /**
  * B4 — Go mode (PM-12, PM-15, PM-17 … PM-20), end to end in the browser.
@@ -358,6 +358,48 @@ test('a question that asks for an approval offers the tick itself, and Go carrie
     .poll(async () => (await serviceSelect('projects', `id=eq.${id}&select=manual_checks`))[0].manual_checks?.['lit.gap'], { timeout: 10_000 })
     .toBe(true);
   await page.screenshot({ path: test.info().outputPath('02-ticked-and-carried-on.png'), fullPage: true });
+});
+
+/**
+ * 6 Dec (Juniper Room) and 8 Dec hand pass: "I approve Draft notice v3 as shown", typed at Go's question, was kept as
+ * a fact, approved nothing and later outranked the approval of v4. An answer that approves in so many words is
+ * recorded as that approval, on the version it names, and never as a fact (L-480). Forced: the scripted model asks
+ * a question that does not name the approval, as the run on production did.
+ */
+test('an approval typed at Go\'s question is recorded as the approval, never as a fact', async ({ page }) => {
+  test.setTimeout(120_000);
+  const id = await createProject(page, { workflow: 'Research', name: 'E2E go typed approval', objective: 'Pendulum [[mock:plan=request_user_decision,prove]]' });
+  await expect(stageArtifact(page)).toContainText('Mock', { timeout: 30_000 });
+  await pressTransition(page);
+  await expect(page.getByRole('heading', { name: 'Literature context' })).toBeVisible();
+  await expect(stageArtifact(page)).toContainText('Mock', { timeout: 30_000 });
+  await goPanel(page).getByRole('button', { name: 'Set up Go' }).click();
+  await choose(page, 'Autonomous');
+
+  const ask = page.getByRole('region', { name: 'Go mode asks you' });
+  await expect(ask).toContainText('Mock: which way should this go?', { timeout: 30_000 });
+  // An approval rests on a check of its version (L-460): typed before v1 was checked, it records nothing, not
+  // even as an answer.
+  await ask.getByLabel('Your answer').fill('I approve Literature context v1 as shown');
+  await ask.getByRole('button', { name: 'Answer and continue' }).click();
+  await expect(page.getByText('Nothing was recorded. v1 has not been checked.')).toBeVisible({ timeout: 15_000 });
+  expect((await serviceSelect('project_facts', `project_id=eq.${id}&select=statement`)).filter((f: { statement: string }) => /I approve Literature context/.test(f.statement))).toEqual([]);
+
+  await checkStage(page);
+  await expect.poll(async () => (await serviceSelect('evaluations', `project_id=eq.${id}&select=id`)).length, { timeout: 30_000 }).toBeGreaterThan(0);
+  await ask.getByLabel('Your answer').fill('I approve Literature context v1 as shown');
+  await page.screenshot({ path: test.info().outputPath('01-typed-approval.png'), fullPage: true });
+  await ask.getByRole('button', { name: 'Answer and continue' }).click();
+
+  await expect
+    .poll(async () => (await serviceSelect('workflow_events', `project_id=eq.${id}&type=eq.approval_given&select=stage_id,payload`)).map((e: { stage_id: string; payload: { criterion_id?: string } }) => `${e.stage_id}:${e.payload.criterion_id}`), { timeout: 30_000 })
+    .toContain('literature:lit.gap');
+  await expect
+    .poll(async () => (await serviceSelect('projects', `id=eq.${id}&select=manual_checks`))[0].manual_checks?.['lit.gap'], { timeout: 10_000 })
+    .toBe(true);
+  const facts = await serviceSelect('project_facts', `project_id=eq.${id}&select=statement`);
+  expect(facts.filter((f: { statement: string }) => /I approve Literature context/.test(f.statement))).toEqual([]);
+  await page.screenshot({ path: test.info().outputPath('02-recorded-as-the-approval.png'), fullPage: true });
 });
 
 test('a draft longer than the planner excerpt still gets a next move', async ({ page }) => {
