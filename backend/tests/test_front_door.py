@@ -138,3 +138,53 @@ def test_a_question_left_to_promptmaster_is_answered_as_a_suggestion_not_a_requi
     assert "never write it into the brief as something the user said or required" in user
     _, plain = build_front_door_prompt(TURNS, DraftBrief())
     assert "Do whatever is best" not in plain
+
+
+def test_the_prompt_asks_for_next_prompts_in_the_users_voice_with_placeholders():
+    """Sean, 8 Dec: "a suggestion of what the next prompt could be that the user may want to use"."""
+    _, user = build_front_door_prompt(TURNS, DraftBrief())
+    assert "next_prompts" in user and '"next_prompts": []}' in user
+    assert "Never state a fact, figure, name or date the user has not given" in user
+    assert "[date]" in user
+    # While "Ask me questions" asks, the next question comes as a card: no suggestions are asked for.
+    _, asking = build_front_door_prompt(TURNS, DraftBrief(), questions=True)
+    assert "next_prompts" not in asking
+
+
+def test_next_prompts_keep_only_what_puts_nothing_in_the_users_mouth():
+    out = parse_front_door({"reply": "ok", "brief": {"objective": "o"}, "next_prompts": [
+        "1. The board meets on [date].",
+        "B needs 120 hours, so plan around that.",          # a figure the user gave
+        "A returns $60,000, so compare it with B.",          # a figure nobody gave
+        "The board.",                                        # not the user's own turn again
+        "The board. One researcher must stay free.",         # repeats a user turn
+        "Draft the recommendation for me now.",
+        "Draft the recommendation for me now!",              # the same suggestion twice
+        "x" * 200,                                           # too long to be a message
+    ]}, TURNS)
+    assert out.next_prompts == ["The board meets on [date].", "B needs 120 hours, so plan around that.", "The board."]
+
+
+def test_next_prompts_are_capped_and_never_break_the_turn():
+    out = parse_front_door({"reply": "ok", "brief": {"objective": "o"},
+                            "next_prompts": ["One.", "Two.", "Three.", "Four."]}, TURNS)
+    assert out.next_prompts == ["One.", "Two.", "Three."]
+    assert parse_front_door({"reply": "ok", "brief": {}, "next_prompts": "not a list"}, TURNS).next_prompts == []
+    assert parse_front_door({"reply": "ok", "brief": {}}, TURNS).next_prompts == []
+
+
+def test_the_endpoint_returns_next_prompts_but_none_while_questions_are_asked():
+    stub = AsyncMock()
+    stub.generate_json = AsyncMock(return_value=({"reply": "Who approves it?", "brief": {"objective": "o"},
+                                                  "next_prompts": ["The approver is [name]."]}, {}))
+    app.dependency_overrides[get_client] = lambda: stub
+    try:
+        body = {"turns": [t.model_dump() for t in TURNS]}
+        r = TestClient(app).post("/api/front-door", json=body)
+        assert r.status_code == 200, r.text
+        assert r.json()["next_prompts"] == ["The approver is [name]."]
+        r = TestClient(app).post("/api/front-door", json={**body, "questions": True})
+        assert r.status_code == 200, r.text
+        assert r.json()["next_prompts"] == []
+    finally:
+        app.dependency_overrides.pop(get_client, None)

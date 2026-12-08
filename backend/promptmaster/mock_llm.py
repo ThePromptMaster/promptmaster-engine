@@ -385,6 +385,8 @@ def _json_reply(system: str, prompt: str) -> dict:
                       "evidence": [s for s in evidence if "must" not in s.lower()] + ["Revenue grew 999% last year"],
                       "deliverables": ["Mock memo"], "stages": ["Brief", "Options", "Recommendation"], "approvals": ["I approve the recommendation"]},
             "enough": len(users) >= 2,
+            # 8 Dec: what the user might say next. The figure in the third was never given, so it is dropped.
+            "next_prompts": ["The memo is approved by [name].", "Draft the memo for me now.", "Revenue grew 999% last year, so lead with that."],
             # "[[mock:draft]]" asks for a piece of writing: it comes back apart from the reply.
             **({"draft": "Hi team — lunch is on Wednesday at 1:00 p.m. Bring your own; coming is optional."} if "[[mock:draft]]" in said else {}),
         }

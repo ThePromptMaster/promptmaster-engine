@@ -46,7 +46,18 @@ export type Turn = {
   question?: GuideQuestion;
   /** The question was skipped: no answer follows it. */
   skipped?: boolean;
+  /** What the user might say next (8 Dec, Sean: "a suggestion of what the next prompt could be"): offered, never sent for them. */
+  next?: string[];
 };
+
+/** A part of a suggested message only the user can fill in, as "[date]". */
+const PLACEHOLDER = /\[[^\]\n]{1,40}\]/g;
+
+/** The placeholders of a suggestion still standing in what is about to be sent. */
+export function unfilledPlaceholders(suggestion: string | null, text: string): string[] {
+  if (!suggestion) return [];
+  return [...new Set(suggestion.match(PLACEHOLDER) ?? [])].filter((p) => text.includes(p));
+}
 
 /** The "Ask me questions" questions so far, each with its answer ('' when skipped or not yet answered). */
 export function questionsAsked(turns: readonly Turn[]): { question: string; answer: string }[] {
@@ -167,6 +178,10 @@ export function FrontDoor({
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The suggestion last put in the box, so a placeholder left in it is caught before it is sent (8 Dec).
+  const [picked, setPicked] = useState<string | null>(null);
+  const [fillNote, setFillNote] = useState<string | null>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
 
   // On while "Ask me questions" is asking: each answer is followed by the next question.
   const [asking, setAsking] = useState(false);
@@ -179,6 +194,8 @@ export function FrontDoor({
     const next: Turn[] = [...from, { role: 'user', content: text }];
     setTurns(next);
     if (given === undefined) setDraft('');
+    setPicked(null);
+    setFillNote(null);
     setBusy(true);
     setError(null);
     try {
@@ -206,7 +223,14 @@ export function FrontDoor({
         : null;
       const after: Turn[] = [
         ...next,
-        { role: 'assistant', content: res.reply, ...(res.draft?.trim() ? { draft: res.draft.trim() } : {}), ...(web ? { web } : {}), ...(accounts ? { accounts } : {}) },
+        {
+          role: 'assistant',
+          content: res.reply,
+          ...(res.draft?.trim() ? { draft: res.draft.trim() } : {}),
+          ...(web ? { web } : {}),
+          ...(accounts ? { accounts } : {}),
+          ...(res.next_prompts?.length ? { next: res.next_prompts } : {}),
+        },
       ];
       setTurns(after);
       setBrief(res.brief);
@@ -309,10 +333,37 @@ export function FrontDoor({
   const making = Boolean(busyLabel);
   // The turns below are named `t`; the translator, for inside them.
   const lbl = t;
+  /** Selects a span of the message box once it holds the text: a placeholder to type over, or the end. */
+  const selectInBox = (part?: string) => {
+    requestAnimationFrame(() => {
+      const el = box.current;
+      if (!el) return;
+      el.focus();
+      // What the box holds by now, not the text it was given: a keystroke may already have landed.
+      const now = el.value;
+      const at = part ? now.indexOf(part) : -1;
+      if (at >= 0) el.setSelectionRange(at, at + part!.length);
+      else el.setSelectionRange(now.length, now.length);
+    });
+  };
+  /** A suggested message goes into the box to be changed or sent; nothing is sent for the user (8 Dec). */
+  const takeSuggestion = (text: string) => {
+    setDraft(text);
+    setPicked(text);
+    setFillNote(null);
+    selectInBox(text.match(PLACEHOLDER)?.[0]);
+  };
   // While a question is waiting, what is typed and sent is its answer, and the next question follows.
   const submitDraft = () => {
     const last = turns[turns.length - 1];
     const text = draft.trim();
+    // "[date]" sent as it stands would go into the outline as the user's own words (L-266).
+    const unfilled = unfilledPlaceholders(picked, draft)[0];
+    if (unfilled) {
+      setFillNote(t('door.fillPlaceholder', { placeholder: unfilled }));
+      selectInBox(unfilled);
+      return;
+    }
     if (asking && last?.question && !last.skipped && text) {
       setDraft('');
       void answer([text]);
@@ -362,6 +413,10 @@ export function FrontDoor({
                 {t.draft && <DraftBlock text={t.draft} />}
                 {t.web && <SearchNote search={t.web} first={sourcesFound(turns.slice(0, i)).length + 1} />}
                 {t.accounts && <AccountsNote read={t.accounts} first={carried.length + itemsRead(turns.slice(0, i)).length + 1} />}
+                {/* 8 Dec (Sean): "a suggestion of what the next prompt could be", under the latest reply only. */}
+                {i === turns.length - 1 && t.next?.length && !t.question && !busy && !asking && !questioning && !making ? (
+                  <NextPrompts prompts={t.next} label={lbl('door.nextPrompts')} note={lbl('door.nextPromptsNote')} onPick={takeSuggestion} />
+                ) : null}
               </div>
             )
           )}
@@ -370,8 +425,12 @@ export function FrontDoor({
         </div>
         <div className="mt-4 flex items-end gap-2">
           <AutoGrowTextarea
+            ref={box}
             value={draft}
-            onChange={(e) => setDraft(e.target.value.slice(0, INPUT_LIMITS.message))}
+            onChange={(e) => {
+              setDraft(e.target.value.slice(0, INPUT_LIMITS.message));
+              setFillNote(null);
+            }}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
                 e.preventDefault();
@@ -415,6 +474,7 @@ export function FrontDoor({
           <span aria-hidden className="material-symbols-outlined text-[16px]">travel_explore</span>
           <span>{t('door.web')}</span>
         </p>
+        {fillNote && <p role="alert" className="mt-2 text-label text-[var(--pm-error)]">{fillNote}</p>}
         {attach && <div className="mt-2">{attach}</div>}
         {error && <p role="alert" className="mt-2 text-label text-[var(--pm-error)]">{error}</p>}
         <button onClick={onBack} className="mt-4 text-label text-[var(--on-surface-variant)] hover:underline">{t('start.back')}</button>
@@ -472,6 +532,31 @@ export function FrontDoor({
           </>
         )}
       </aside>
+    </div>
+  );
+}
+
+/** What the user might say next: a press puts one in the message box (8 Dec). */
+function NextPrompts({ prompts, label, note, onPick }: { prompts: string[]; label: string; note: string; onPick: (text: string) => void }) {
+  return (
+    <div role="group" aria-label={label} data-next-prompts className="space-y-1.5">
+      <p className="flex items-center gap-1 text-label text-[var(--on-surface-variant)]" title={note}>
+        <span aria-hidden className="material-symbols-outlined text-[16px]">{'tips_and_updates'}</span>
+        {label}
+      </p>
+      <div className="flex flex-wrap gap-1.5">
+        {prompts.map((p) => (
+          <button
+            key={p}
+            type="button"
+            onClick={() => onPick(p)}
+            title={note}
+            className="rounded-lg bg-[var(--surface-container-low)] px-3 py-1.5 text-start text-label text-[var(--on-surface)] hover:bg-[var(--surface-container-high)]"
+          >
+            {p}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

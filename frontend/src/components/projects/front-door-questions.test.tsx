@@ -143,3 +143,27 @@ describe('questionsAsked', () => {
     expect(sourcesFound(turns)).toEqual([FOUND]);
   });
 });
+
+describe('what the user might say next, while questions are asked', () => {
+  it('is not offered beside a question card, and comes back with the next ordinary reply', async () => {
+    const user = userEvent.setup();
+    frontDoor.mockImplementation(async (req: { turns: { content: string }[]; questions?: boolean }) => ({
+      reply: `Noted: ${req.turns[req.turns.length - 1].content}`,
+      brief: brief('A cookbook'),
+      ready: false,
+      next_prompts: req.questions ? [] : ['Draft the first chapter for me.'],
+    }));
+    guideNextQuestion.mockResolvedValueOnce(question(1));
+    render(<FrontDoor opening="A cookbook" onReady={vi.fn()} onBack={vi.fn()} />);
+    await opened();
+    expect(screen.getByRole('group', { name: 'You could say next' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Ask me questions' }));
+    expect(await screen.findByText('Question 1?')).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'You could say next' })).toBeNull();
+    await user.click(screen.getAllByRole('button', { name: "That's enough questions" }).at(-1)!);
+    expect(screen.queryByRole('group', { name: 'You could say next' })).toBeNull();
+    await user.type(screen.getByLabelText('Your message'), 'Family recipes only');
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByRole('group', { name: 'You could say next' })).toBeInTheDocument();
+  });
+});
