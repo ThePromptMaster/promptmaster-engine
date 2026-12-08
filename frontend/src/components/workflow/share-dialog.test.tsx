@@ -30,7 +30,7 @@ function open(over: Partial<Parameters<typeof ShareDialog>[0]> = {}) {
       stage={draft as never}
       stages={[draft, human] as never}
       version={{ id: 'dn3', version_number: 3, content: 'The Willow Room opens at 11:45 a.m. on Saturday.' }}
-      versions={[{ id: 'dn3', version_number: 3, change_summary: '' }]}
+      versions={[{ id: 'dn3', version_number: 3, change_summary: '', content: 'The Willow Room opens at 11:45 a.m. on Saturday.' }]}
       records={[]}
       events={[{ type: 'approval_given', stage_id: 'human_approval', payload: { criterion_id: 'human_approval.ok', version_id: 'ha3', covers: [{ stage_id: 'draft_notice', version_id: 'dn3', version_number: 3 }], check_id: 'c' } }] as never}
       stageLabel={(id) => (id === 'human_approval' ? 'Human approval' : 'Draft notice')}

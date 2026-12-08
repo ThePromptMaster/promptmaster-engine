@@ -11,6 +11,7 @@
  */
 import type { ArtifactVersion, Project } from '@/types/project';
 import { changeLine, lastSent, type SharedRecord } from './shared-versions';
+import { versionChange } from './version-change';
 import type { StageDefinition, WorkflowEvent } from './types';
 
 export type SharePurpose = 'deliver' | 'decide' | 'update' | 'correct';
@@ -25,7 +26,7 @@ export interface ShareApproval {
   through?: string;
 }
 
-type Version = Pick<ArtifactVersion, 'id' | 'version_number' | 'change_summary'>;
+type Version = Pick<ArtifactVersion, 'id' | 'version_number' | 'change_summary'> & { content?: string };
 
 /**
  * The approvals that stand for this exact version: a tick on this stage given on it, and a later approval whose
@@ -82,9 +83,13 @@ export function pendingOn(input: {
     .map((c) => `${input.stageLabel(input.stage.id)}: "${c.label}" — ${input.notYet}`);
 }
 
-/** What changed after `from`, up to and including `to`: each version's own change note. */
+/**
+ * What changed after `from`, up to and including `to`: each version's own change note, then the lines that differ
+ * between the version they have and this one, worked out in code (8 Dec, production pass: a hand edit's note is only
+ * "Edited by hand", and the correction said "the record does not list the individual edits").
+ */
 export function changesBetween(versions: readonly Version[], from: number, to: number): string[] {
-  return versions
+  const notes = versions
     .filter((v) => v.version_number > from && v.version_number <= to)
     .sort((a, b) => a.version_number - b.version_number)
     .map((v) => {
@@ -92,6 +97,16 @@ export function changesBetween(versions: readonly Version[], from: number, to: n
       return line ? `v${v.version_number}: ${line}` : '';
     })
     .filter(Boolean);
+  const had = versions.find((v) => v.version_number === from)?.content;
+  const now = versions.find((v) => v.version_number === to)?.content;
+  if (typeof had !== 'string' || typeof now !== 'string' || had === now) return notes;
+  const d = versionChange(had, now, 6);
+  return [
+    ...notes,
+    ...d.removed.map((l) => `Since v${from}, taken out: "${l}"`),
+    ...d.added.map((l) => `Since v${from}, added: "${l}"`),
+    ...(d.more > 0 ? [`Since v${from}, ${d.more} more line${d.more === 1 ? '' : 's'} changed.`] : []),
+  ];
 }
 
 /** The version a recipient already has, for a correction or an update: the last one recorded as sent before this one. */

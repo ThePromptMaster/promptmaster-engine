@@ -33,9 +33,12 @@ export interface SharedRecord {
   /**
    * How it left (L-484): `drafted` when PromptMaster copied it or opened it in the person's email program (whether
    * they then sent it is theirs to say), `sent` when it went through their connected mailbox on their press, and
-   * `recorded` when they wrote it down themselves (every record before 8 Dec).
+   * `recorded` when they wrote it down themselves (every record before 8 Dec), and `review` when it is a review link
+   * PromptMaster made, whose own state (awaiting response, answered) is the review's.
    */
   status: SharedStatus;
+  /** The review request a `review` record is, when it was recorded with its id. */
+  reviewId?: string;
   /** The link to this exact version that went with it. */
   link?: string;
   /** The sent email's id in the person's mailbox. */
@@ -44,9 +47,12 @@ export interface SharedRecord {
   at: string;
 }
 
-export type SharedStatus = 'drafted' | 'sent' | 'recorded';
+export type SharedStatus = 'drafted' | 'sent' | 'recorded' | 'review';
 
-const STATUSES: readonly SharedStatus[] = ['drafted', 'sent', 'recorded'];
+const STATUSES: readonly SharedStatus[] = ['drafted', 'sent', 'recorded', 'review'];
+
+/** How a review link was always recorded (L-348), before it carried a status of its own. */
+const REVIEW_LINK = 'review link';
 
 export const SHARED_LIMITS = { to: 200, how: 80, note: 500 } as const;
 
@@ -79,7 +85,9 @@ export function sharedVersions(events: readonly WorkflowEvent[]): Record<string,
       ...(text(p.how, SHARED_LIMITS.how) ? { how: text(p.how, SHARED_LIMITS.how) } : {}),
       ...(text(p.note, SHARED_LIMITS.note) ? { note: text(p.note, SHARED_LIMITS.note) } : {}),
       ...(p.not_sending === true ? { notSending: true } : {}),
-      status: STATUSES.includes(p.status as SharedStatus) ? (p.status as SharedStatus) : 'recorded',
+      // A review link PromptMaster made is not something the person recorded by hand (8 Dec, production pass).
+      status: STATUSES.includes(p.status as SharedStatus) ? (p.status as SharedStatus) : text(p.how, SHARED_LIMITS.how) === REVIEW_LINK ? 'review' : 'recorded',
+      ...(text(p.review_id, 64) ? { reviewId: text(p.review_id, 64) } : {}),
       ...(text(p.link, 500).startsWith('https://') ? { link: text(p.link, 500) } : {}),
       ...(text(p.message_id, 200) ? { messageId: text(p.message_id, 200) } : {}),
     };
@@ -161,6 +169,7 @@ export function sharedPayload(input: {
   status?: SharedStatus;
   link?: string;
   messageId?: string;
+  reviewId?: string;
 }): Record<string, unknown> {
   return {
     record_id: input.recordId,
@@ -174,6 +183,7 @@ export function sharedPayload(input: {
     ...(input.status && input.status !== 'recorded' ? { status: input.status } : {}),
     ...(input.link && input.link.startsWith('https://') ? { link: input.link.slice(0, 500) } : {}),
     ...(input.messageId ? { message_id: input.messageId.slice(0, 200) } : {}),
+    ...(input.reviewId ? { review_id: input.reviewId.slice(0, 64) } : {}),
   };
 }
 

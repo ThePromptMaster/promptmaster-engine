@@ -72,6 +72,21 @@ describe('drafted, sent or recorded (L-484)', () => {
   });
 });
 
+describe('a review link is the review, not a record by hand (8 Dec, production pass)', () => {
+  it('reads "review" with its id; a link recorded before ids, by its "review link" way, reads the same', () => {
+    const shared = sharedVersions([
+      sent('draft_notice', 'r1', 'dn2', 2, 'Maya (test) (maya@example.com)', { how: 'review link' }, 1),
+      sent('draft_notice', 'r2', 'dn2', 2, 'Sam (sam@example.com)', { how: 'review link', status: 'review', reviewId: 'rq-2' }, 2),
+      sent('draft_notice', 'r3', 'dn2', 2, 'Front desk', { how: 'printed' }, 3),
+    ]);
+    expect(shared.draft_notice.map((r) => [r.recordId, r.status, r.reviewId ?? null])).toEqual([
+      ['r1', 'review', null],
+      ['r2', 'review', 'rq-2'],
+      ['r3', 'recorded', null],
+    ]);
+  });
+});
+
 describe('a change line beside who has which version is the change itself (26 Nov production pass)', () => {
   it('drops the notes kept out of the document, and clips a long line', async () => {
     const { changeLine, CHANGE_LINE_MAX } = await import('./shared-versions');
