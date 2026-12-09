@@ -591,12 +591,15 @@ export function ExitCriteriaChecklist({
                     data-approve-over-check
                     onClick={(e) => {
                       e.preventDefault();
+                      // Dismissed first: the press may hold it again at once, for an earlier record still awaiting
+                      // approval (9 Dec hand pass: dismissed after, that second hold was cleared as it was set, and
+                      // Approve anyway over a check recorded nothing and said nothing).
+                      onDismissHeld?.();
                       if (held.upstream?.length) {
                         // Given anyway while an earlier record waits: recorded with what was open (L-490).
                         const open = held.upstream.map((u) => `${u.label} v${u.version_number}`).join(', ');
                         onToggleManual(c.id, true, `Approved v${held.version} while ${open} still awaited approval`.slice(0, 300), { upstreamAnyway: true, versionId: headVersionId, ...(held.overCheck ? { overCheck: true } : {}) });
                       } else onToggleManual(c.id, true, `Approved v${held.version} over its check, which said ${held.says ?? ''}`.slice(0, 300), { overCheck: true, versionId: headVersionId });
-                      onDismissHeld?.();
                     }}
                     className="rounded-lg bg-[var(--surface-container-high)] px-3 py-1.5 text-label font-semibold text-[var(--on-surface)]"
                   >

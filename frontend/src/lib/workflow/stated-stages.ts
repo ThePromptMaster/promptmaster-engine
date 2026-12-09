@@ -32,9 +32,18 @@ const LISTED = new RegExp(
 /**
  * "Stages: A, B, C." on a line of its own (8 Dec hand pass: a request set out "Stages: My draft, Continuity check,
  * Critique, Revision, Final review." and was sized a one-stage Quick answer, as the client's Cedar Span was, L-400).
- * The plainest way to name them; "Workflow stages (in order): …" and a bulleted "- Stages: …" too.
+ * The plainest way to name them; "Workflow stages (in order): …" and a bulleted "- Stages: …" too, and a sentence of its
+ * own inside a paragraph ("… Keep release blocked. Stages: Draft release packet, Final release packet.", 9 Dec hand pass).
  */
-const HEADED = /^[ \t]*(?:[-*•][ \t]*)?(?:the[ \t]+)?(?:(?:workflow|project|my|our)[ \t]+)?stages(?:[ \t]+in[ \t]+order|[ \t]*\(in[ \t]+order\))?[ \t]*:[ \t]*([^\n]+?)(?:\.(?=\s|$)|\n|$)/im;
+const HEADED = /(?:^|(?<=[.!?][ \t]))[ \t]*(?:[-*•][ \t]*)?(?:the[ \t]+)?(?:(?:workflow|project|my|our)[ \t]+)?stages(?:[ \t]+in[ \t]+order|[ \t]*\(in[ \t]+order\))?[ \t]*:[ \t]*([^\n]+?)(?:\.(?=\s|$)|\n|$)/im;
+/**
+ * "Four stages in this order: Object list, Draft labels, Lender clearance, Final handoff." (a client's Oak Hall,
+ * 6 Dec: the brief as "Change it" rewrote it, with no verb before the count, so no stage was read and none added).
+ */
+const ORDERED = new RegExp(
+  String.raw`(?:^|[.!?:]\s+|\n)[ \t]*(?:(?:the|use|uses|with)\s+)?(?:exactly\s+|only\s+)?(${COUNT})\s+(?:${ADJ}\s+){0,4}stages\s+in\s+(?:this|the\s+following|that|the\s+same)\s+order\s*:\s*([^\n]+?)(?:\.(?=\s|$)|\n|$)`,
+  'i'
+);
 /** "Use exactly one clickable stage called Final handoff." */
 const SINGLE = new RegExp(
   String.raw`\b(?:exactly\s+one|one|a\s+single|only\s+one)\s+(?:${ADJ}\s+){0,4}stage\s+(?:called|named|titled)\s+["“']?([A-Za-z][^"”'.,;:\n]{1,40}?)["”']?(?=[.,;:\n]|\s+(?:with|and|that|which|for)\b|$)`,
@@ -98,6 +107,12 @@ export function statedStages(text: string): string[] {
     const count = listed[1] ? NUM[listed[1].toLowerCase()] ?? Number(listed[1]) : null;
     const labels = split(listed[3], count);
     if (labels.length && labels.length <= 10 && labels.every(usable) && (count === null || count === labels.length)) return labels;
+  }
+  const ordered = ORDERED.exec(source);
+  if (ordered) {
+    const count = NUM[ordered[1].toLowerCase()] ?? Number(ordered[1]);
+    const labels = split(ordered[2], count);
+    if (labels.length >= 2 && labels.length <= 10 && labels.every(usable) && count === labels.length) return labels;
   }
   const headed = HEADED.exec(source);
   if (headed) {

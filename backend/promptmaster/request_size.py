@@ -215,9 +215,17 @@ _LISTED = re.compile(
 )
 # "Stages: A, B, C." on a line of its own (8 Dec hand pass; `stated-stages.ts` HEADED).
 _HEADED = re.compile(
-    r"^[ \t]*(?:[-*•][ \t]*)?(?:the[ \t]+)?(?:(?:workflow|project|my|our)[ \t]+)?stages"
+    r"(?:^|(?<=[.!?][ \t]))[ \t]*(?:[-*•][ \t]*)?(?:the[ \t]+)?(?:(?:workflow|project|my|our)[ \t]+)?stages"
     r"(?:[ \t]+in[ \t]+order|[ \t]*\(in[ \t]+order\))?[ \t]*:[ \t]*([^\n]+?)(?:\.(?=\s|$)|\n|$)",
     re.I | re.M,
+)
+# "Four stages in this order: Object list, Draft labels, Lender clearance, Final handoff." (`stated-stages.ts` ORDERED,
+# L-494: the client's Oak Hall brief as "Change it" rewrote it, with no verb before the count).
+_ORDERED = re.compile(
+    r"(?:^|[.!?:]\s+|\n)[ \t]*(?:(?:the|use|uses|with)\s+)?(?:exactly\s+|only\s+)?"
+    rf"({_COUNT})\s+(?:{_ADJ}\s+){{0,4}}stages\s+in\s+(?:this|the\s+following|that|the\s+same)\s+order\s*:\s*"
+    r"([^\n]+?)(?:\.(?=\s|$)|\n|$)",
+    re.I,
 )
 _SINGLE = re.compile(
     rf"\b(?:exactly\s+one|one|a\s+single|only\s+one)\s+(?:{_ADJ}\s+){{0,4}}stage\s+(?:called|named|titled)\s+"
@@ -266,6 +274,13 @@ def stated_stages(text: str) -> list[str]:
             count = _NUM.get(word) or int(word)
         labels = _split_labels(listed.group(3), count)
         if labels and len(labels) <= 10 and all(_usable(x) for x in labels) and (count is None or count == len(labels)):
+            return labels
+    ordered = _ORDERED.search(source)
+    if ordered:
+        word = ordered.group(1).lower()
+        count = _NUM.get(word) or int(word)
+        labels = _split_labels(ordered.group(2), count)
+        if 2 <= len(labels) <= 10 and all(_usable(x) for x in labels) and count == len(labels):
             return labels
     headed = _HEADED.search(source)
     if headed:

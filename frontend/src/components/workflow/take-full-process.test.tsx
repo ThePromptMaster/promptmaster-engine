@@ -5,11 +5,12 @@ import { SINGLE_OUTPUT_V1 } from '@/lib/workflow';
 import type { Project, ProjectFact } from '@/types/project';
 
 const generateSetup = vi.fn();
+const generateWorkflow = vi.fn((..._a: unknown[]) => Promise.reject(new Error('no design')));
 vi.mock('@/lib/api/client', () => ({
   api: {
     sizeRequest: vi.fn(() => Promise.reject(new Error('not sized'))),
     generateSetup: (...a: unknown[]) => generateSetup(...a),
-    generateWorkflow: vi.fn(() => Promise.reject(new Error('no design'))),
+    generateWorkflow: (...a: unknown[]) => generateWorkflow(...a),
   },
 }));
 vi.mock('@/lib/supabase/workflow', () => ({
@@ -55,5 +56,35 @@ describe('the full process is prepared from the brief as it stands (L-430)', () 
     await act(async () => undefined);
     expect(generateSetup).toHaveBeenCalledTimes(2);
     expect(String((generateSetup.mock.calls[1][0] as { material: string }).material)).toContain('Delivery has moved to Friday, December 11, 2026');
+  });
+});
+
+/**
+ * 9 Dec hand pass: "Stages: Draft release packet, Final release packet." taken into the full process was designed as
+ * Objective → Draft packet → Check draft → Final packet. The stages a request names are the workflow (L-400).
+ */
+describe('the stages the request names are kept when it is taken into the full process (L-400)', () => {
+  const alder = {
+    ...project([]),
+    title: 'Alder Park',
+    objective: 'Alder Park pilot QA (fictional). Draft a two-part release packet. Keep actual release blocked. Stages: Draft release packet, Final release packet. I approve each stage myself.',
+  } as unknown as Project;
+  const designed = (labels: string[]) => ({
+    workflow: {
+      label: 'Alder Park', description: 'x', deliverable: 'packet',
+      stages: labels.map((label) => ({ label, purpose: `Write ${label}.`, instruction: `Write ${label}.`, kind: 'write', recommended_modes: ['architect'] })),
+    },
+  });
+
+  it('asks the designer for them, and builds them itself when the design renames them', async () => {
+    generateSetup.mockResolvedValue(suggestion);
+    generateWorkflow.mockResolvedValueOnce(designed(['Objective', 'Draft packet', 'Check draft', 'Final packet']) as never);
+    render(<TakeFullProcess project={alder} stageId="answer" answer="A draft." onSwitched={() => undefined} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Take this into the full PromptMaster process' }));
+    await act(async () => undefined);
+    await act(async () => undefined);
+    expect(generateWorkflow.mock.calls.at(-1)?.[0]).toMatchObject({ stages: ['Draft release packet', 'Final release packet'] });
+    expect((await screen.findAllByText(/Draft release packet → Final release packet/)).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Draft packet → Check draft/)).toBeNull();
   });
 });

@@ -91,7 +91,9 @@ describe("a bare 'Approval pending.' about another record is left alone (L-491, 
  */
 describe('the delivered version names the records it was made from (L-493)', () => {
   const prose = (id: string, label: string, renderer = 'prose') => ({ ...stage(id, label), renderer, exit_criteria: [] });
-  const ticket = { key: 'custom_ticket', stages: [prose('brief', 'Brief'), prose('draft_manuscript', 'Draft manuscript'), prose('fact_check', 'Fact-check')] } as unknown as WorkflowTemplate;
+  // The fact-check is the deliverable and asks for its approval, as a designed workflow's last stage does.
+  const approved = { id: 'fact_check.approved', label: 'I approve the fact-check', check: 'manual', authority: 'reserved', blocking: true };
+  const ticket = { key: 'custom_ticket', stages: [prose('brief', 'Brief'), prose('draft_manuscript', 'Draft manuscript'), { ...prose('fact_check', 'Fact-check'), exit_criteria: [approved] }] } as unknown as WorkflowTemplate;
   const stages = {
     brief: { artifact: null, versions: [v('b1', 1)] },
     draft_manuscript: { artifact: null, versions: [v('d1', 1), v('d2', 2), v('d3', 3), v('d4', 4)] },
@@ -100,13 +102,23 @@ describe('the delivered version names the records it was made from (L-493)', () 
   const reads = { f5: [{ stage: 'brief', number: 1 }, { stage: 'draft_manuscript', number: 4 }] };
   it('Source: Draft manuscript v4, and the toManuscriptMarkdown handoff carries it', () => {
     expect(sourceLine({ template: ticket, stages, reads } as never, 'fact_check', 'f5')).toBe('Source: Draft manuscript v4');
-    const md = toManuscriptMarkdown({ project: { id: 'p', title: 'Ticket Stamp', facts: [], sources: [] }, template: ticket, state: { stages: {} }, events: [], stages, evaluations: {}, reads } as never);
+    const md = toManuscriptMarkdown({ project: { id: 'p', title: 'Ticket Stamp', facts: [], sources: [], manual_checks: {}, manual_check_versions: {} }, template: ticket, state: { stages: {} }, events: [], stages, evaluations: {}, reads } as never);
     expect(md).toContain('_Source: Draft manuscript v4_');
   });
   it('says when the record has moved on since', () => {
     const later = { ...stages, draft_manuscript: { artifact: null, versions: [...stages.draft_manuscript.versions, v('d5', 5)] } };
     expect(sourceLine({ template: ticket, stages: later, reads } as never, 'fact_check', 'f5')).toBe('Source: Draft manuscript v4 (now v5)');
   });
+  it('a deliverable with no status line carries no source line: Birch Hall\'s Output read the plan, and stays one line', () => {
+    const prose = (id: string, label: string) => ({ ...stage(id, label), renderer: 'prose', exit_criteria: [] });
+    // Single output as it is: every stage prose but the last, and the Output asks for no approval.
+    const birch = { key: 'single_output', stages: [prose('input', 'Objective and setup'), prose('review', 'Review the plan'), prose('output', 'Output and evaluation'), { ...prose('realign', 'Realignment'), required: false }, { ...prose('summary', 'Final review'), renderer: 'review' }] } as unknown as WorkflowTemplate;
+    const stages = { input: { artifact: null, versions: [v('i1', 1)] }, review: { artifact: null, versions: [v('r1', 1)] }, output: { artifact: null, versions: [v('o1', 1, 'Birch Hall has 8 spare badges.')] } };
+    const reads = { o1: [{ stage: 'input', number: 1 }, { stage: 'review', number: 1 }] };
+    const md = toManuscriptMarkdown({ project: { id: 'p', title: 'Birch Hall', facts: [], sources: [], manual_checks: {}, manual_check_versions: {} }, template: birch, state: { stages: {} }, events: [], stages, evaluations: {}, reads } as never);
+    expect(md).toBe('# Birch Hall\n\nBirch Hall has 8 spare badges.\n');
+  });
+
   it('the setup and a review are not sources; unknown reads say nothing', () => {
     const birch = { key: 'single_output', stages: [prose('input', 'Objective and setup'), prose('review', 'Review the plan', 'review'), prose('output', 'Output')] } as unknown as WorkflowTemplate;
     expect(sourceLine({ template: birch, stages: {}, reads: { o1: [{ stage: 'input', number: 1 }, { stage: 'review', number: 1 }] } } as never, 'output', 'o1')).toBe('');

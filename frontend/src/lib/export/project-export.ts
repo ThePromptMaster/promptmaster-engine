@@ -484,8 +484,10 @@ export function toManuscriptMarkdown(bundle: ExportBundle): string {
   // Every renderer: a table or a manuscript that is out of date says so too (L-429).
   const status = recordStatus(doc.stage, stages[doc.stage.id]?.versions ?? [], project, declinesIn(bundle), isStaleIn(bundle, doc.stage.id), stages[doc.stage.id]?.latest_version, byUserIn(bundle), checkNotesIn(bundle), throughIn(bundle, doc.stage.id), upstreamIn(bundle, doc.stage.id));
   const line = status && (status.kind !== 'none' || status.stale) ? `_${status.line}_\n\n` : '';
-  // The records it was made from, by the version it read (L-493).
-  const source = sourceLine(bundle, doc.stage.id, doc.version?.id);
+  // The records it was made from, by the version it read (L-493), beside its status line and only with it: a deliverable
+  // that asks for no approval carries no record lines (9 Dec hand pass, Birch Hall: "Source: Review the plan v1" sat
+  // above the one line the note was to be).
+  const source = line ? sourceLine(bundle, doc.stage.id, doc.version?.id) : '';
   const pending = pendingIn(bundle);
   const flags = /^\s*[{[]/.test(raw) ? [] : flagLines(body, pending, project);
   // What still waits on other stages is said beside the document, never in it (L-492): `awaitingElsewhere`.

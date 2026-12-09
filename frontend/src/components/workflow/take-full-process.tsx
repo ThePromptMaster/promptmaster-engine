@@ -22,6 +22,7 @@ import { useT } from '@/lib/i18n/i18n-provider';
 import { useWorkflowWords } from '@/components/projects/workflow-picker';
 import { templateFromDesign } from '@/lib/workflow/custom';
 import { validateTemplate } from '@/lib/workflow/validate';
+import { approvalsFromText, designFromStages, keepsStatedStages, statedStages } from '@/lib/workflow/stated-stages';
 import { CARRIED_FROM_QUICK } from '@/lib/workflow/digest';
 import { carriedCopies, carriedShares, carryTarget, preparedKey, switchBrief, withoutReplaced } from '@/lib/workflow/quick';
 import { factsText, currentFacts } from '@/lib/workflow/facts';
@@ -121,18 +122,33 @@ export function TakeFullProcess({ project, stageId, answer, versions, onSwitched
     setError(null);
     setPreparedFor(key);
     const brief = switchBrief(project.objective, answer, undefined, facts);
+    // The stages the request names are the workflow, word for word, as on the start screen (L-400; 9 Dec hand pass:
+    // "Stages: Draft release packet, Final release packet." was designed as Draft packet → Check draft → Final packet).
+    const asked = [project.objective, project.constraints, project.output_format].filter(Boolean).join('\n');
+    const stages = statedStages(asked);
+    const approvals = stages.length ? approvalsFromText(asked, stages) : [];
+    const suffix = () => crypto.randomUUID().replace(/-/g, '').slice(0, 10);
+    const fromStages = () => {
+      const made = templateFromDesign(designFromStages(stages, approvals, project.objective.trim()), suffix());
+      return validateTemplate(made).length ? null : made;
+    };
     try {
       // The same pair the start screen offers (23 Oct): a workflow designed for
       // the work by default, the standard one the setup picks beside it.
       const [setup, designed] = await Promise.all([
         api.generateSetup({ objective: project.objective.trim(), material: brief, web_access: web }),
         api
-          .generateWorkflow({ description: brief, objective: project.objective.trim().slice(0, 8_000), web_access: web, ...(designDepth(size) ? { depth: designDepth(size) } : {}) })
-          .then(({ workflow }) => {
-            const made = templateFromDesign(workflow, crypto.randomUUID().replace(/-/g, '').slice(0, 10));
-            return validateTemplate(made).length ? null : made;
+          .generateWorkflow({
+            description: brief, objective: project.objective.trim().slice(0, 8_000), web_access: web,
+            ...(designDepth(size) ? { depth: designDepth(size) } : {}),
+            ...(stages.length ? { stages, approvals } : {}),
           })
-          .catch(() => null),
+          .then(({ workflow }) => {
+            const made = templateFromDesign(workflow, suffix());
+            if (validateTemplate(made).length) return stages.length ? fromStages() : null;
+            return stages.length && !keepsStatedStages(made, stages, approvals) ? fromStages() : made;
+          })
+          .catch(() => (stages.length ? fromStages() : null)),
       ]);
       const standard = (await getLatestTemplate(setup.suggestion.workflow)) ?? (await getLatestTemplate('single_output'));
       const found: Choice[] = [

@@ -29,8 +29,9 @@ export function replacedValues(facts: readonly ProjectFact[] | undefined): Super
     // A decision made again changes no value (`replacesADecision`).
     if (replacesADecision(f, byId)) continue;
     const old = f.supersedes ? byId.get(f.supersedes) : undefined;
-    if (old) out.push(...supersededValues(old.statement, f.statement));
     const clause = replacedClause(f.statement);
+    // What the earlier fact stated as current against what this one does (L-495, `supersededFactValues`).
+    if (old) out.push(...supersededValues(replacedClause(old.statement)?.now ?? old.statement, clause?.now ?? f.statement).map((v) => ({ ...v, was: old.statement, now: f.statement })));
     if (clause) out.push(...supersededValues(clause.was, clause.now).map((v) => ({ ...v, now: f.statement, stated: clause.now })));
   }
   // Still true where another current fact states it.

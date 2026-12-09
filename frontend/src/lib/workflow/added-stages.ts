@@ -217,6 +217,14 @@ const STAGE_ART = String.raw`(?:(?:[Ee]xactly\s+)?[Oo]ne\s+|[Aa]\s+single\s+|[Aa
 const ASKS_FOR_STAGE = new RegExp(
   String.raw`\b(?:[Ii]nsert|[Aa]dd|[Cc]reate|[Pp]ut in)\s+${STAGE_ART}${STAGE_ADJ}(?:stage\s+(?:for|called|named|titled|with\s+the\s+(?:exact\s+)?(?:title|name))\s+(?:exactly\s+)?["“'‘]?([^"”'’.\n]{3,60})|["“'‘]?([A-Z][\w'’ -]{2,60}?)["”'’]?\s+stage)\b`
 );
+/**
+ * "The workflow includes a separate stage named Lender clearance between Draft labels and Final handoff." (a client's
+ * Oak Hall, 6 Dec: "Change it" recorded the request in these words, which no verb above reads). Only with a stage
+ * named, called or titled, so a sentence about what a stage holds is never read as asking for one.
+ */
+const INCLUDES_STAGE = new RegExp(
+  String.raw`\b(?:[Ii]ncludes?|[Hh]as|[Hh]ave|[Cc]ontains?|[Gg]ains?)\s+${STAGE_ART}${STAGE_ADJ}stage\s+(?:called|named|titled|with\s+the\s+(?:exact\s+)?(?:title|name))\s+(?:exactly\s+)?["“'‘]?([^"”'’.\n]{3,60})`
+);
 /** "Insert Readiness check after Setup plan", "add Lender clearance between Draft labels and Final handoff". */
 const ASKS_FOR_NAMED = /\b(?:[Ii]nsert|[Aa]dd|[Pp]ut in)\s+(?:a\s+|an\s+)?(?:separate\s+|new\s+)?["“']?([A-Z][\w'’ -]{2,40}?)["”']?\s+(?:(?:immediately|directly|right|just)\s+)?(?:after|before|between)\s+/;
 
@@ -281,7 +289,7 @@ export function stagePlacementAskedFor(
     // three (L-401, the client's Maple Room: the check was never created, and Go asked for the final approval).
     const listed = missingStatedStage(text, template);
     if (listed && !have.has(listed.title.toLowerCase())) return { title: listed.title, after: listed.after, text };
-    const m = ASKS_FOR_STAGE.exec(text);
+    const m = ASKS_FOR_STAGE.exec(text) ?? INCLUDES_STAGE.exec(text);
     const n = m ? null : ASKS_FOR_NAMED.exec(text);
     const title = cleanStageTitle(m?.[1] ?? m?.[2] ?? n?.[1] ?? '');
     if (!title || have.has(title.toLowerCase()) || /^(?:the|a|an|this|that|new|separate)$/i.test(title)) continue;
@@ -332,10 +340,20 @@ export function stageRequestTexts(
     if (brief && (brief[field] ?? '').trim() !== edit.text.trim()) continue;
     dated.push(edit);
   }
+  // The instruction a revision's facts were recorded from is the user's own words, typed in "Change it" (a client's
+  // Oak Hall, 6 Dec: "Insert a real separate stage named Lender clearance between Draft labels and Final handoff"
+  // was kept only as the facts a model wrote from it, and no stage was added until a decline said it again).
+  const instructions = new Set<string>();
   for (const f of currentFacts(facts as ProjectFact[] | undefined)) {
     if (f.origin === 'model_assumed') continue;
-    if ((f.source_ref as { via?: unknown } | null)?.via === 'front door') continue;
+    const ref = f.source_ref as { via?: unknown; instruction?: unknown } | null;
+    if (ref?.via === 'front door') continue;
     dated.push({ at: f.created_at, text: f.statement });
+    const said = ref?.via === 'revision' && typeof ref.instruction === 'string' ? ref.instruction.trim() : '';
+    if (said && !instructions.has(said)) {
+      instructions.add(said);
+      dated.push({ at: f.created_at, text: said });
+    }
   }
   return dated.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)).map((d) => d.text);
 }
@@ -359,7 +377,7 @@ export function askedStageWork(title: string, asked: string): string {
 }
 
 /** Words that may ask for a stage the code does not read: a stage, step or phase, and a verb that adds one. */
-const MAY_ASK = /\b(?:insert|add|create|slot|put|introduce)\w*\s+(?:(?:a|an|one|another|the|new|separate|extra)\s+)?[^.\n]{0,80}\b(?:stage|step|phase)\b/i;
+const MAY_ASK = /\b(?:insert|add|create|slot|put|introduce|include)\w*\s+(?:(?:a|an|one|another|the|new|separate|extra)\s+)?[^.\n]{0,80}\b(?:stage|step|phase)\b/i;
 
 /** The newest of the texts that may ask for a stage the code did not find, for the model's reading; null when none. */
 export function mayAskForStage(texts: readonly string[]): string | null {
