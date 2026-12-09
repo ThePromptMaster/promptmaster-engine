@@ -81,6 +81,8 @@ export const hi: Record<keyof typeof en, string> = {
   'conn.nextMeetings': 'आपकी अगली मीटिंग',
   'conn.noneFound': 'आपके खातों में अभी काम करने लायक कुछ नहीं है।',
   'conn.noneNew': 'इस प्रोजेक्ट के लिए आपके खातों में कुछ नया नहीं है।',
+  'conn.noneNewReadable': 'जिन खातों को पढ़ा जा सका, उनमें इस परियोजना के लिए कुछ नया नहीं है।',
+  'conn.noneFoundReadable': 'जिन खातों को पढ़ा जा सका, उनमें काम करने लायक कुछ नहीं है।',
   'conn.noMeetings': 'आपके कैलेंडर में कोई आने वाली मीटिंग नहीं है।',
   'conn.tryAgain': 'फिर से कोशिश करें',
   'conn.readTitle': 'PromptMaster ने क्या पढ़ा',

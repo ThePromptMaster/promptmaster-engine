@@ -389,7 +389,7 @@ describe('an earlier record still awaiting approval holds this one (L-490, a cli
     const onToggleManual = vi.fn();
     const user = userEvent.setup();
     render(<ExitCriteriaChecklist criteria={[finalApproval]} onToggleManual={onToggleManual} headVersion={4} headVersionId="f4" held={held} />);
-    expect(screen.getByText('Not approved yet: v4 rests on Draft release packet v3, which still awaits approval. Fix it first, or approve it anyway on purpose.')).toBeInTheDocument();
+    expect(screen.getByText('Not approved yet: v4 rests on work still awaiting approval: Draft release packet v3. Fix it first, or approve it anyway on purpose.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Approve anyway' }));
     expect(onToggleManual).toHaveBeenCalledWith(finalApproval.id, true, 'Approved v4 while Draft release packet v3 still awaited approval', { upstreamAnyway: true, versionId: 'f4' });
   });

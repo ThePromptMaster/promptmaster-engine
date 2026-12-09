@@ -81,6 +81,8 @@ export const ar: Record<keyof typeof en, string> = {
   'conn.nextMeetings': 'اجتماعاتك القادمة',
   'conn.noneFound': 'لا يوجد في حساباتك بعد ما يمكن العمل عليه.',
   'conn.noneNew': 'لا جديد في حساباتك لهذا المشروع.',
+  'conn.noneNewReadable': 'لا جديد لهذا المشروع في الحسابات التي أمكن قراءتها.',
+  'conn.noneFoundReadable': 'لا شيء للعمل عليه في الحسابات التي أمكن قراءتها.',
   'conn.noMeetings': 'لا توجد اجتماعات قادمة في تقويمك.',
   'conn.tryAgain': 'حاول مرة أخرى',
   'conn.readTitle': 'ما قرأه PromptMaster',

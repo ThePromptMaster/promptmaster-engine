@@ -81,6 +81,8 @@ export const sw: Record<keyof typeof en, string> = {
   'conn.nextMeetings': 'Mikutano yako ijayo',
   'conn.noneFound': 'Bado hakuna cha kufanyia kazi kwenye akaunti zako.',
   'conn.noneNew': 'Hakuna kipya kwenye akaunti zako kwa mradi huu.',
+  'conn.noneNewReadable': 'Hakuna jipya kwa mradi huu katika akaunti zilizoweza kusomwa.',
+  'conn.noneFoundReadable': 'Hakuna cha kufanyia kazi katika akaunti zilizoweza kusomwa.',
   'conn.noMeetings': 'Hakuna mikutano ijayo kwenye kalenda yako.',
   'conn.tryAgain': 'Jaribu tena',
   'conn.readTitle': 'PromptMaster ilichosoma',

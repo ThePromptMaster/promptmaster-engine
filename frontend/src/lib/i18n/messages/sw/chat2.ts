@@ -30,6 +30,7 @@ export const sw: Record<keyof typeof en, string> = {
   "sent.label": "Nani anayo",
   "sent.went": "v{n} ilienda kwa {to} tarehe {on}.",
   "sent.wentHow": "v{n} ilienda kwa {to} tarehe {on} ({how}).",
+  "sent.linkFor": "v{n}: kiungo cha mapitio kimenakiliwa kwa {to} tarehe {on}.",
   "sent.currentIs": "Ya sasa ni v{n}, imebadilika tangu hapo:",
   "sent.changedIn": "v{n}: {what}",
   "sent.recordCurrent": "Rekodi v{n} kama imetumwa",

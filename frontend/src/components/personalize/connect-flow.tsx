@@ -318,7 +318,9 @@ export function ConnectFlow({ briefing = false, into }: { briefing?: boolean; in
       ))}
       {searched && !chosen.length && !busy && !error && (
         <>
-          <p role="status" className="mt-4 text-body text-[var(--on-surface)]">{t(into ? 'conn.noneNew' : 'conn.noneFound')}</p>
+          {/* With an account that could not be read, "nothing new" is said of the ones that could (L-497, a client's
+              Salesforce: the picker said "Nothing new" under the account that failed). */}
+          <p role="status" className="mt-4 text-body text-[var(--on-surface)]">{t(problems.length ? (into ? 'conn.noneNewReadable' : 'conn.noneFoundReadable') : into ? 'conn.noneNew' : 'conn.noneFound')}</p>
           {/* Found but not read is not "nothing": a file that could not be opened is named, with why (13 Nov). */}
           {skipped.length > 0 && (
             <section className="mt-5">

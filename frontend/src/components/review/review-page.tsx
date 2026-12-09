@@ -106,6 +106,12 @@ export function ReviewPage({ token }: { token: string }) {
           <h1 className="mt-2 text-headline text-[var(--on-surface)]">{asked}</h1>
           {review.saved_at && <p className="mt-1 text-label text-[var(--on-surface-variant)]">{t('rvp.saved', { date: day(review.saved_at) })}</p>}
           <p data-review-always className="mt-1 text-label text-[var(--on-surface-variant)]">{t('rvp.alwaysThis', { n: review.version_number })}</p>
+          {/* A newer version was saved after the link was sent (L-496, a client's Lakeside: nothing said so). */}
+          {(review.current_version_number ?? review.version_number) > review.version_number && (
+            <p data-review-newer role="note" className="mt-2 rounded-lg bg-[var(--surface-container)] px-3 py-2 text-label text-[var(--on-surface)]">
+              {t('rvp.newer', { n: review.version_number, current: review.current_version_number ?? review.version_number })}
+            </p>
+          )}
           {review.message && (
             <section className="mt-4 rounded-xl bg-[var(--surface-container-low)] px-4 py-3">
               <p className="text-label font-semibold text-[var(--on-surface)]">{t('rvp.note')}</p>

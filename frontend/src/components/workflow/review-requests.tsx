@@ -33,6 +33,8 @@ export function ReviewRequests({
   onRevoke,
   viewingOlder = null,
   decideNeedsCheck = null,
+  onCopied,
+  answeredWhile = {},
 }: {
   /** The stage's current version: what a new request sends. */
   head: { id: string; version_number: number } | null;
@@ -50,6 +52,10 @@ export function ReviewRequests({
    * asking for one waits for the check. A comment or a read is asked for as before.
    */
   decideNeedsCheck?: { checking: boolean; run: () => void } | null;
+  /** The link was copied, so it may go out: the page records it as given to them then, never at creation (L-496). */
+  onCopied?: (r: ReviewRequest) => void;
+  /** The stage's current version when each review was answered, by review id, from its `review_answered` event. */
+  answeredWhile?: Readonly<Record<string, number>>;
 }) {
   const t = useT();
   const locale = useLocale();
@@ -72,6 +78,7 @@ export function ReviewRequests({
     try {
       await navigator.clipboard.writeText(reviewLink(origin, r.token));
       setCopied(r.id);
+      onCopied?.(r);
       setTimeout(() => setCopied((c) => (c === r.id ? null : c)), 2000);
     } catch {
       /* the link is shown beside the button to copy by hand */
@@ -138,9 +145,11 @@ export function ReviewRequests({
                 {r.response && r.responder_name && r.responder_name !== r.reviewer_name ? ` · ${r.responder_name}` : ''}
                 {r.ask === 'decide' && label(r.criterion_id) ? <span className="block text-[var(--on-surface-variant)]">{`“${label(r.criterion_id)}”`}</span> : null}
                 {r.response_note && <span className="block text-[var(--on-surface-variant)]">{`“${r.response_note}”`}</span>}
-                {r.response && r.version_number !== head.version_number && (
+                {r.response && (answeredWhile[r.id] ?? 0) > r.version_number ? (
+                  <span data-review-answered-older className="block text-[var(--on-surface-variant)]">{t('rv.answeredOlder', { current: answeredWhile[r.id], version: r.version_number })}</span>
+                ) : r.response && r.version_number !== head.version_number ? (
                   <span className="block text-[var(--on-surface-variant)]">{t('rv.newer', { current: head.version_number, version: r.version_number })}</span>
-                )}
+                ) : null}
                 {!r.revoked_at && !r.response && (
                   <span className="mt-1 flex flex-wrap items-center gap-3">
                     <button type="button" onClick={() => void copy(r)} className="underline underline-offset-2">

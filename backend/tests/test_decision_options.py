@@ -240,3 +240,46 @@ def test_the_route_returns_the_failure(client_for_app):
     options = res.json()["options"]
     assert options[0]["fails"]["requirement"] == CAP
     assert options[1]["fails"] is None
+
+
+# 9 Dec, a client's Riverside (e90cfd27): the card listed B, A, C, the order of the stage's "choice is yours" table,
+# which puts its recommendation first. The options go in the stage's own order.
+RIVERSIDE = """| Option | All-in year-one cost |
+|---|---|
+| Option A (Curtain Call Ticketing) | $21,450 |
+| Option B (Marquee Box Office) | $20,625 |
+| Option C (Footlights POS) | $16,400 |
+
+## The choice is yours
+
+| Choice | What it would mean |
+|---|---|
+| Option B | Follows the selection rule. Lowest cost of the options that meet both requirements. |
+| Option A | Meets both requirements. Costs $825 more than Option B and leaves a 14-day date margin. |
+| Option C | Does not meet the March 2, 2027 on-sale requirement on its quoted date. |
+"""
+
+
+def test_riverside_options_are_listed_a_b_c_whatever_order_the_model_gave():
+    out = parse_options({"approval_asks": "choice", "question": "Which system?", "options": [
+        {"label": "Option B (Marquee Box Office)", "quote": "Follows the selection rule. Lowest cost of the options that meet both requirements."},
+        {"label": "Option A (Curtain Call Ticketing)", "quote": "Meets both requirements. Costs $825 more than Option B"},
+        {"label": "Option C (Footlights POS)", "quote": "Does not meet the March 2, 2027 on-sale requirement"},
+    ]}, RIVERSIDE)
+    assert [o.label for o in out.options] == [
+        "Option A (Curtain Call Ticketing)", "Option B (Marquee Box Office)", "Option C (Footlights POS)",
+    ]
+
+
+def test_numbered_options_sort_by_number_and_unlettered_ones_by_where_the_stage_names_them():
+    text = "1. Keep the cap at $24,000.\n2. Raise the cap to $26,000.\n\nWe could renovate the hall, or rent the school gym instead."
+    numbered = parse_options({"approval_asks": "choice", "options": [
+        {"label": "2. Raise the cap", "quote": "Raise the cap to $26,000"},
+        {"label": "1. Keep the cap", "quote": "Keep the cap at $24,000"},
+    ]}, text)
+    assert [o.label for o in numbered.options] == ["1. Keep the cap", "2. Raise the cap"]
+    plain = parse_options({"approval_asks": "choice", "options": [
+        {"label": "Rent the school gym", "quote": "rent the school gym instead"},
+        {"label": "Renovate the hall", "quote": "We could renovate the hall"},
+    ]}, text)
+    assert [o.label for o in plain.options] == ["Renovate the hall", "Rent the school gym"]

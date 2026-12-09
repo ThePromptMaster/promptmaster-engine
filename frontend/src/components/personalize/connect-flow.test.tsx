@@ -242,6 +242,16 @@ describe('using connected accounts', () => {
     expect(goSignedIn).not.toHaveBeenCalled();
   });
 
+  it('with an account that could not be read, "nothing new" is said of the ones that could (L-497, Salesforce)', async () => {
+    const heldBoard = { kind: 'email', source: 'gmail · src', title: 'Board pack for Thursday', text: 'Q3 summary please.' };
+    projects.getProject.mockResolvedValue({ id: 'p1', title: 'Board prep', objective: '', revision: 2, third_party: [heldBoard] });
+    api.searchConnections.mockResolvedValue({ ...FOUND(BOARD), problems: [{ toolkit: 'salesforce', message: 'Salesforce refused the read: reconnect it.' }] });
+    render(<ConnectFlow into="p1" />);
+    expect(await screen.findByText('Nothing new for this project in the accounts that could be read.')).toBeInTheDocument();
+    expect(screen.getByText(/Salesforce refused the read/)).toBeInTheDocument();
+    expect(screen.queryByText('Nothing new in your accounts for this project.')).not.toBeInTheDocument();
+  });
+
   it('from a project, a failed save says so and offers the exact count again', async () => {
     const ui = userEvent.setup();
     projects.getProject.mockResolvedValue({ id: 'p1', title: 'Board prep', objective: 'Q3', revision: 1, third_party: [] });

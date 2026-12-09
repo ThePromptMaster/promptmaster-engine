@@ -192,7 +192,38 @@ def parse_options(result: object, content: str, requirements: list[str] | None =
     if len(kept) < 2:
         return DecisionOptionsResponse()
     question = " ".join(str(result.get("question") or "").split())[:300]
-    return DecisionOptionsResponse(question=question, options=kept)
+    return DecisionOptionsResponse(question=question, options=in_stage_order(kept, content))
+
+
+# "Option B (Marquee Box Office)", "B. Marquee", "2) Footlights": the stage's own letter or number.
+_OPTION_KEY = re.compile(r"^\W*(?:(?:option|choice|alternative|scenario)\s+([A-Za-z]|\d{1,2})\b|([A-Z]|\d{1,2})\s*[.):\-–—]\s)", re.I)
+
+
+def _option_key(label: str) -> tuple[int, int] | None:
+    m = _OPTION_KEY.match(label)
+    if not m:
+        return None
+    key = m.group(1) or m.group(2)
+    return (0, int(key)) if key.isdigit() else (1, ord(key.upper()))
+
+
+def in_stage_order(options: list[DecisionOption], content: str) -> list[DecisionOption]:
+    """The options as the stage lists them, never the model's order (9 Dec, a
+    client's Riverside: B, A, C, read from the stage's recommendation table). By
+    the stage's own letter or number when every option carries one; otherwise by
+    where each option first appears in the stage's text. Sorting is stable, so
+    an option found nowhere keeps its place after those that were."""
+    keys = [_option_key(o.label) for o in options]
+    if all(k is not None for k in keys) and len(set(keys)) == len(keys):
+        return [o for _, o in sorted(zip(keys, options), key=lambda pair: pair[0])]
+    text = _norm(content)
+
+    def first_seen(o: DecisionOption) -> int:
+        spots = [text.find(n) for n in (_norm(o.label), _norm(o.quote)) if len(n) >= 3]
+        found = [i for i in spots if i >= 0]
+        return min(found) if found else len(text) + 1
+
+    return sorted(options, key=first_seen)
 
 
 _SIGNS_OFF = re.compile(r"^\W*I\s+(?:approve|accept|agree|confirm|have\s+(?:read|reviewed|checked))\b", re.I)

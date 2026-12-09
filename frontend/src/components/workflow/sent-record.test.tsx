@@ -20,8 +20,15 @@ function show(records: SharedRecord[], state: ReturnType<NonNullable<Parameters<
 describe('who has this, for a review link', () => {
   it('says the review is awaiting a response', () => {
     show([rec({})], 'waiting');
-    expect(screen.getByText(/v2 went to Maya \(test\).*· awaiting response/)).toBeInTheDocument();
+    // L-496 (9 Dec, a client's Lakeside): an unanswered link was copied for them, not sent: never "went to".
+    expect(screen.getByText(/v2: review link copied for Maya \(test\).*· awaiting response/)).toBeInTheDocument();
+    expect(screen.queryByText(/went to/)).toBeNull();
     expect(screen.queryByText(/recorded by you/)).toBeNull();
+  });
+
+  it('once the reviewer has answered, the version reads as theirs', () => {
+    show([rec({})], 'commented');
+    expect(screen.getByText(/v2 went to Maya \(test\).*· responded$/)).toBeInTheDocument();
   });
 
   it('says the reviewer approved, once they have', () => {
@@ -55,6 +62,6 @@ describe('who has this, for a review link', () => {
     expect(document.querySelector('[data-sent-behind]')?.textContent).toMatch(/john@example.com/);
     const others = [...document.querySelectorAll('[data-sent-others] li')].map((li) => li.textContent);
     expect(others).toHaveLength(1);
-    expect(others[0]).toMatch(/v2 went to Maya.*awaiting response/);
+    expect(others[0]).toMatch(/v2: review link copied for Maya.*awaiting response/);
   });
 });
