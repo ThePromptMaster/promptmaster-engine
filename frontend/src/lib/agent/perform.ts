@@ -4357,7 +4357,7 @@ async function judgeObjective(
   // Go wrote v6 to say "Approved by the user" and asked for the approval again.
   const shownVersion = saved ? saved.version : holder ? ctx.bundles[holder.id]?.versions.at(-1) : undefined;
   if (holder && shownVersion) {
-    content = withRecordedDecision(content, { stage: holder, versions: ctx.bundles[holder.id]?.versions ?? [], shown: { id: shownVersion.id, content }, project: ctx.project, declines: ctx.context.declined });
+    content = withRecordedDecision(content, { stage: holder, versions: ctx.bundles[holder.id]?.versions ?? [], shown: { id: shownVersion.id, content }, project: ctx.project, declines: ctx.context.declined, template: ctx.template });
   }
   const label = labelOverride ?? holder?.label ?? 'the deliverable';
   // What code counted and found met, with the count: the check may not count

@@ -43,6 +43,8 @@ export interface StageStatusSummary {
    * notice v3 said "not approved" after Human approval v3 approved it): its version and the approving version.
    */
   approvedThrough?: { version: number; through: string };
+  /** Earlier records it rests on still awaiting approval, said beside this one's approval (L-490). */
+  upstream?: string[];
 }
 
 export function stageStatusSummary(input: {
@@ -63,6 +65,8 @@ export function stageStatusSummary(input: {
   checkNotes?: Readonly<Record<string, 'unchecked' | 'over_check'>>;
   /** The workflow's stages, to name an approval given through a later stage (L-480). */
   stages?: readonly Pick<StageDefinition, 'id' | 'label' | 'short_label'>[];
+  /** Earlier records still awaiting approval on their current version (`upstreamAwaiting`, L-490). */
+  upstream?: readonly string[];
 }): StageStatusSummary | null {
   const head = input.versions.at(-1);
   if (!head) return null;
@@ -99,6 +103,8 @@ export function stageStatusSummary(input: {
   // The newest standing approval elsewhere that names a version of this stage (L-480).
   const through = approvedThrough(input.events, input.stages ?? [], input.stage.id, input.manualChecks);
   if (through) line.approvedThrough = { version: through.version, through: through.through };
-  const differs = (checked !== null && checked !== line.written) || (approved !== null && approved !== line.written) || open.length > 0 || Boolean(no) || (goApproved !== null && goApproved !== checked) || Boolean(line.approvedNote) || Boolean(line.approvedThrough);
+  // Approved while an earlier record it rests on still waits (L-490, a client's Alder Park): said beside the approval.
+  if (input.upstream?.length && approved !== null) line.upstream = [...input.upstream];
+  const differs = Boolean(line.upstream) || (checked !== null && checked !== line.written) || (approved !== null && approved !== line.written) || open.length > 0 || Boolean(no) || (goApproved !== null && goApproved !== checked) || Boolean(line.approvedNote) || Boolean(line.approvedThrough);
   return differs ? line : null;
 }

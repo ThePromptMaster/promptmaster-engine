@@ -27,12 +27,12 @@ interface Props {
    * and its label "Approve version 7"; Oak Hall: Go asked about v9 and the tick saved v10). The write refuses a
    * version that is no longer the stage's current one.
    */
-  onToggleManual: (id: string, checked: boolean, reason?: string, opts?: { overCheck?: boolean; versionId?: string }) => void;
+  onToggleManual: (id: string, checked: boolean, reason?: string, opts?: { overCheck?: boolean; versionId?: string; upstreamAnyway?: boolean }) => void;
   /**
    * An approval the check of its version holds (L-428): being checked first, or what the check found.
    * Given anyway, it is given with what the check said as its reason.
    */
-  held?: { criterionId: string; version: number; checking?: boolean; says?: string } | null;
+  held?: { criterionId: string; version: number; checking?: boolean; says?: string; upstream?: readonly { label: string; version_number: number }[]; overCheck?: boolean } | null;
   onDismissHeld?: () => void;
   /**
    * The options an approval that is a decision offers, by criterion id (12
@@ -579,7 +579,11 @@ export function ExitCriteriaChecklist({
               <p className="text-label text-[var(--on-surface-variant)]">{t('cl.checkingFirst', { n: held.version })}</p>
             ) : (
               <>
-                <p className="text-label text-[var(--on-surface)]">{t('cl.heldByCheck', { n: held.version, says: held.says ?? '' })}</p>
+                <p className="text-label text-[var(--on-surface)]">
+                  {held.upstream?.length
+                    ? t('cl.heldUpstream', { n: held.version, records: held.upstream.map((u) => `${u.label} v${u.version_number}`).join(', ') })
+                    : t('cl.heldByCheck', { n: held.version, says: held.says ?? '' })}
+                </p>
                 <div className="mt-2 flex items-center gap-3">
                   {!locked && (
                   <button
@@ -587,7 +591,11 @@ export function ExitCriteriaChecklist({
                     data-approve-over-check
                     onClick={(e) => {
                       e.preventDefault();
-                      onToggleManual(c.id, true, `Approved v${held.version} over its check, which said ${held.says ?? ''}`.slice(0, 300), { overCheck: true, versionId: headVersionId });
+                      if (held.upstream?.length) {
+                        // Given anyway while an earlier record waits: recorded with what was open (L-490).
+                        const open = held.upstream.map((u) => `${u.label} v${u.version_number}`).join(', ');
+                        onToggleManual(c.id, true, `Approved v${held.version} while ${open} still awaited approval`.slice(0, 300), { upstreamAnyway: true, versionId: headVersionId, ...(held.overCheck ? { overCheck: true } : {}) });
+                      } else onToggleManual(c.id, true, `Approved v${held.version} over its check, which said ${held.says ?? ''}`.slice(0, 300), { overCheck: true, versionId: headVersionId });
                       onDismissHeld?.();
                     }}
                     className="rounded-lg bg-[var(--surface-container-high)] px-3 py-1.5 text-label font-semibold text-[var(--on-surface)]"

@@ -8,7 +8,7 @@ import { nounText, stageText, unitsText } from '@/lib/i18n/templates';
 import { MarkdownOutput } from '@/components/shared/markdown-output';
 import { downloadBlob, downloadFile } from '@/lib/utils';
 import { deliverableDocument } from '@/lib/workflow/deliverable';
-import { carriedForward, CARRIED_HEADING, exportFilename, toManuscriptMarkdown, type ExportBundle } from '@/lib/export/project-export';
+import { awaitingElsewhere, carriedForward, CARRIED_HEADING, exportFilename, objectiveCheckNote, toManuscriptMarkdown, type ExportBundle } from '@/lib/export/project-export';
 import { workbookFrom } from '@/lib/export/xlsx-export';
 import { type CompletionSummary } from '@/lib/workflow/engine';
 import { deliverableNouns } from '@/lib/workflow/labels';
@@ -53,6 +53,9 @@ export function ProjectFinished({ bundle, completion, evaluation, limitation, op
   const markdown = useMemo(() => toManuscriptMarkdown(bundle), [bundle]);
   const body = markdown.replace(/^# .*\n+/, '');
   const carried = useMemo(() => carriedForward(bundle), [bundle]);
+  // Said beside the work, never in it (L-492): what still waits elsewhere, and an objective check older than the work.
+  const awaiting = useMemo(() => awaitingElsewhere(bundle), [bundle]);
+  const checkedOn = useMemo(() => objectiveCheckNote(bundle), [bundle]);
   // A part the user asked for that the finished text lacks (28 Oct, HarborDesk:
   // a requested change log was missing). Said, never a reason it can't finish.
   const missing = useMemo(() => missingParts(project, body), [project, body]);
@@ -146,6 +149,12 @@ export function ProjectFinished({ bundle, completion, evaluation, limitation, op
             {openActions.map((action) => <li key={action}>{action}</li>)}
           </ul>
         </div>
+      )}
+      {awaiting && (
+        <p role="note" data-awaiting-elsewhere className="mt-2 text-body text-[var(--on-surface)]">{awaiting}</p>
+      )}
+      {checkedOn && (
+        <p role="note" data-objective-checked-on className="mt-2 text-body text-[var(--on-surface-variant)]">{checkedOn}</p>
       )}
       {doc?.partial && (
         <p role="note" data-deliverable-partial className="mt-2 text-body text-[var(--on-surface-variant)]">

@@ -180,6 +180,7 @@ export const sw: Record<keyof typeof en, string> = {
   'lu.othersBlocked_other': 'ukaguzi {count} mwingine umezuiwa, si kwa sasisho hili',
   'sst.written': 'Imeandikwa v{n}',
   'sst.approvedThrough': 'v{n} imeidhinishwa kupitia {through}',
+  'sst.upstream': '{records} bado inasubiri idhini',
   'rc.same': '{review} ilikagua {checked}, maandishi yale yale ya mswada sasa{live}.',
   'rc.changed': '{review} ilikagua {checked}; mswada umebadilika tangu hapo: sasa ni {live}.',
   'rc.liveUnsaved': 'sura kama zilivyo sasa',

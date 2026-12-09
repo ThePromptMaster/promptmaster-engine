@@ -175,6 +175,7 @@ import { outdatedRecord } from '@/lib/workflow/outdated';
 import { sectionsSinceApproval } from '@/lib/agent/approved-sections';
 import { latestChangeGroup, latestUpdate } from '@/lib/workflow/latest-update';
 import { stageStatusSummary } from '@/lib/workflow/stage-status';
+import { upstreamAwaiting, upstreamWords, type UpstreamOpen } from '@/lib/workflow/record-status';
 import { currentTasks, openSystemTasks } from '@/lib/workflow/task-reconcile';
 import { openBriefChange, proposedChange, settledChange, SETTLED_SHOWN_MS, type ProposedChange } from '@/lib/workflow/brief-change';
 import { replaceDocumentInContext, contextFromDocuments, documentInContext } from '@/lib/data/extract-text';
@@ -206,7 +207,7 @@ import { recordErrorEvent, setUsageProject } from '@/lib/supabase/model-usage';
 import { setRequestThinking } from '@/lib/api/thinking';
 import { setRequestLanguage } from '@/lib/api/language';
 import type { NewEvaluation, NewVersion } from '@/lib/supabase/versions';
-import { getInputsUsed } from '@/lib/supabase/versions';
+import { getInputsUsed, readVersionsOf } from '@/lib/supabase/versions';
 import { currentFacts } from '@/lib/workflow/facts';
 import { approvalAnswersReplaced, REPLACED_BY_APPROVAL, approvalCovers } from '@/lib/workflow/approval-covers';
 import { EventRecordedError, useProjectStore, type StageBundle } from '@/stores/project-store';
@@ -987,9 +988,17 @@ export function WorkflowWorkspace({
   }, [stage, stageVersionList, activeVersionId, headVersion]);
   // The whole project, every version of every stage: the full record exports this whatever is open (L-415).
   // Version links are full addresses, so a copy, a Word file or a Markdown file opens them from outside (L-449).
+  // What each version read of the earlier stages, so the handoff and print name the version it was made from (L-493).
+  const [reads, setReads] = useState<Record<string, { stage: string; id: string; number: number }[]>>({});
+  // The last ten of each stage: the current one and any recent one chosen in the reader, in one bounded query.
+  const readIds = useMemo(() => Object.values(bundles ?? {}).flatMap((b) => (b?.versions ?? []).slice(-10).map((v) => v.id)).sort().join(','), [bundles]);
+  useEffect(() => {
+    if (!readIds) return;
+    Promise.resolve().then(() => readVersionsOf(readIds.split(','))).then(setReads).catch(() => setReads({}));
+  }, [readIds]);
   const exportBase = useMemo(
-    () => ({ project, template, state, events: events ?? [], stages: bundles ?? {}, evaluations: evaluations ?? {}, origin: typeof window === 'undefined' ? undefined : window.location.origin }),
-    [project, template, state, events, bundles, evaluations]
+    () => ({ project, template, state, events: events ?? [], stages: bundles ?? {}, evaluations: evaluations ?? {}, origin: typeof window === 'undefined' ? undefined : window.location.origin, reads }),
+    [project, template, state, events, bundles, evaluations, reads]
   );
   const readerBundle = useMemo(() => {
     const base = exportBase;
@@ -1332,7 +1341,7 @@ export function WorkflowWorkspace({
   // Ticket Stamp: Manuscript was finished on v4 and went on saying "Checked v1 · v4 not yet checked"):
   // by Mark complete, and by the tick that closes a stage left open (3 Dec second pass).
   // An approval the check of its version held (L-428): checking, or what the check said.
-  const [heldApproval, setHeldApproval] = useState<{ criterionId: string; version: number; checking?: boolean; says?: string } | null>(null);
+  const [heldApproval, setHeldApproval] = useState<{ criterionId: string; version: number; checking?: boolean; says?: string; upstream?: UpstreamOpen[]; overCheck?: boolean } | null>(null);
   useEffect(() => setHeldApproval(null), [stageId]);
 
   const checkHeadFirst = useCallback(async () => {
@@ -1618,8 +1627,10 @@ export function WorkflowWorkspace({
     elsewhere: outstandingOther,
   });
 
+  // Stages the user skipped: no record of theirs holds a later one up (L-490).
+  const skippedStageIds = useMemo(() => new Set(Object.entries(state.stages).filter(([, st]) => st?.status === 'skipped').map(([id]) => id)), [state.stages]);
   const handleToggleManual = useCallback(
-    async (id: string, checked: boolean, reason?: string, onStageId?: string, versionId?: string, opts?: { overCheck?: boolean; decision?: boolean; keptStepIds?: string[] }): Promise<boolean> => {
+    async (id: string, checked: boolean, reason?: string, onStageId?: string, versionId?: string, opts?: { overCheck?: boolean; decision?: boolean; keptStepIds?: string[]; upstreamAnyway?: boolean }): Promise<boolean> => {
       // The stage the approval belongs to. Go's card can ask for one while
       // another stage is on the page, and the tick used to be stamped with the
       // viewed stage's version (12 Nov).
@@ -1669,6 +1680,18 @@ export function WorkflowWorkspace({
           return false;
         }
       }
+      // An earlier record it rests on still awaits approval (L-490, a client's Alder Park: Final release packet v4 was
+      // approved while Draft release packet v3 waited, and nothing said so). Held, as a check's findings hold it: Fix
+      // it first, or Approve anyway, recorded with what was still open. A chosen option is the decision, not the text's.
+      const upstreamOpen = checked && target && !opts?.decision
+        ? upstreamAwaiting(template, at, stageBundles, useProjectStore.getState().project ?? project, skippedStageIds)
+        : [];
+      if (upstreamOpen.length && !opts?.upstreamAnyway) {
+        setHeldApproval({ criterionId: id, version: target!.version_number, upstream: upstreamOpen, ...(opts?.overCheck ? { overCheck: true } : {}) });
+        if (at === stageId) showApproval(at);
+        else setTransitionError(t('cl.heldUpstream', { n: target!.version_number, records: upstreamWords(upstreamOpen).join(', ') }));
+        return false;
+      }
       // From the store's latest copy, as commitCriterion does: a tick built on
       // this render's \`project\` wiped an approval Go had committed since (2 Nov,
       // prod: "This list matches the requirements I gave" vanished after three
@@ -1697,7 +1720,7 @@ export function WorkflowWorkspace({
         try {
           await appendEvent({
             type: 'approval_given', stage_id: at, actor: 'user',
-            payload: { criterion_id: id, version_id: head, version_number: target.version_number, label: (criterion?.label ?? '').slice(0, 300), ...record, ...(reason ? { note: reason.slice(0, 300) } : {}), ...(covers.length ? { covers } : {}), ...(opts?.keptStepIds?.length ? { kept_step_ids: opts.keptStepIds } : {}) },
+            payload: { criterion_id: id, version_id: head, version_number: target.version_number, label: (criterion?.label ?? '').slice(0, 300), ...record, ...(reason ? { note: reason.slice(0, 300) } : {}), ...(covers.length ? { covers } : {}), ...(opts?.keptStepIds?.length ? { kept_step_ids: opts.keptStepIds } : {}), ...(upstreamOpen.length ? { upstream_open: upstreamOpen.map(({ stage_id, version_number }) => ({ stage_id, version_number })) } : {}) },
           });
         } catch (e) {
           setTransitionError(t('ap.notOnScreen', { what: asError(e, t('wsa.failed')).message.replace(/\.$/, '') }));
@@ -1743,7 +1766,7 @@ export function WorkflowWorkspace({
       }
       return true;
     },
-    [project, onPatchProject, template, state, stageId, stage, context, flushProject, stageBundles, appendEvent, appendStageVersion, t, outstanding, checkHeadFirst, closingPayload, stageEvaluation, evaluations, approvalBlockFor, approvalBlockText, onReload]
+    [project, onPatchProject, template, state, stageId, stage, context, flushProject, stageBundles, appendEvent, appendStageVersion, t, outstanding, checkHeadFirst, closingPayload, stageEvaluation, evaluations, approvalBlockFor, approvalBlockText, onReload, skippedStageIds]
   );
 
   // "Routine decisions" (5 Oct). Written through before the event, because the
@@ -1880,9 +1903,11 @@ export function WorkflowWorkspace({
             // An approval of the user's that rests on no passing check of its version is said as that (L-461).
             checkNotes: approvalCheckNotes([stage], events ?? [], evaluations ?? {}, project.manual_check_versions, project.manual_checks, { [stage.id]: stageVersionList }),
             stages: template.stages,
+            // Earlier records still awaiting approval (L-490).
+            upstream: upstreamWords(upstreamAwaiting(template, stage.id, stageBundles, project, skippedStageIds)),
           })
         : null,
-    [stage, stageVersionList, evaluations, events, project.manual_checks, project.manual_check_versions, taskView.actionable, context.declined]
+    [stage, stageVersionList, evaluations, events, project, taskView.actionable, context.declined, template, stageBundles, skippedStageIds]
   );
   // Out of date, and what governs now (L-340): on the record itself, waiting or finished.
   const outdatedHere = useMemo(
@@ -4320,7 +4345,7 @@ export function WorkflowWorkspace({
           <div ref={finishedRef} className="scroll-mt-20" />
           {isCurrent && project.status === 'finalized' && (
             <ProjectFinished
-              bundle={{ project, template, state, events: events ?? [], stages: bundles ?? {}, evaluations: evaluations ?? {} }}
+              bundle={{ project, template, state, events: events ?? [], stages: bundles ?? {}, evaluations: evaluations ?? {}, reads }}
               completion={completion}
               evaluation={deliverableEvaluation}
               limitation={statedLimitation(lastFinish?.reason)}
@@ -4602,7 +4627,7 @@ export function WorkflowWorkspace({
                 templateKey={template.key}
                 manuscriptNow={manuscriptNow ? { label: `${stageNameShown(manuscriptNow.stageId, 'short')}${manuscriptNow.n ? ` v${manuscriptNow.n}` : ''}`, text: manuscriptNow.text } : null}
                 // The decision on record where the record says it is pending (L-364), shown only.
-                shownText={(v) => withVersionLinks(withRecordedDecision(v.content, { stage, versions: stageVersions, shown: v, project, declines: context.declined }), { projectId: project.id, template, current: currentVersions, ownStageId: stage.id, origin: typeof window === 'undefined' ? undefined : window.location.origin })}
+                shownText={(v) => withVersionLinks(withRecordedDecision(v.content, { stage, versions: stageVersions, shown: v, project, declines: context.declined, template }), { projectId: project.id, template, current: currentVersions, ownStageId: stage.id, origin: typeof window === 'undefined' ? undefined : window.location.origin })}
                 hideStageActions={isCurrent}
                 onDirtyChange={setDirtyState}
                 stage={stage}

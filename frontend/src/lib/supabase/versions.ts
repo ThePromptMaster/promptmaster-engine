@@ -405,6 +405,26 @@ export async function getInputsUsed(versionId: string): Promise<InputsUsed | nul
   return ((data as { inputs_used?: InputsUsed | null } | null)?.inputs_used ?? null) as InputsUsed | null;
 }
 
+/**
+ * What each of these versions read of the earlier stages (`inputs_used.read_versions`), by version id (L-493): only that
+ * path is selected, never the whole `inputs_used`. Versions saved without it are left out.
+ */
+export async function readVersionsOf(versionIds: readonly string[]): Promise<Record<string, { stage: string; id: string; number: number }[]>> {
+  const out: Record<string, { stage: string; id: string; number: number }[]> = {};
+  if (!versionIds.length) return out;
+  const { data, error } = await createClient()
+    .from('artifact_versions')
+    .select('id, read_versions:inputs_used->read_versions')
+    .in('id', [...versionIds]);
+  if (error) throw error;
+  for (const row of (data ?? []) as unknown as { id: string; read_versions: unknown }[]) {
+    if (!Array.isArray(row.read_versions)) continue;
+    out[row.id] = row.read_versions.filter((r): r is { stage: string; id: string; number: number } => Boolean(r) && typeof r.stage === 'string' && typeof r.id === 'string' && typeof r.number === 'number')
+      .map(({ stage, id, number }) => ({ stage, id, number }));
+  }
+  return out;
+}
+
 /** The folder key each of these versions was made under, by version id; versions without one are left out. */
 export async function folderKeysOf(versionIds: readonly string[]): Promise<Map<string, string>> {
   const out = new Map<string, string>();

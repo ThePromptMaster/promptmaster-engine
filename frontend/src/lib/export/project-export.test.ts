@@ -338,7 +338,8 @@ describe('Markdown export carries the manuscript (A2)', () => {
   it('the manuscript alone is title plus chapters', () => {
     const doc = toManuscriptMarkdown(bookWithChapters());
     // The planning approvals this fixture never gave are said on one line above the chapters (L-467), and nothing else is.
-    expect(doc).toMatch(/^# Governing AI-assisted work\n\n\*\*Still awaiting on other stages:\*\*[^\n]*Outline v1, your approval[^\n]*\n\n## 1\. Habitat/);
+    // What still waits elsewhere is said beside the document, never in it (L-492).
+    expect(doc).toMatch(/^# Governing AI-assisted work\n\n## 1\. Habitat/);
     expect(doc).toContain('Acacia leaves, mostly.');
     expect(doc).not.toContain('**Objective:**');
     expect(toManuscriptMarkdown(bundle())).toBe('');

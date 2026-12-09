@@ -18,7 +18,7 @@ import type { ArtifactVersion, Project } from '@/types/project';
 import { chosenFor } from './approvals';
 import { briefSendsNothing, isOutgoing, outsideParty } from './left-to-go-approvals';
 import type { Decline } from './declines';
-import type { StageDefinition } from './types';
+import type { StageDefinition, WorkflowTemplate } from './types';
 
 export type RecordStatusKind = 'approved' | 'reapprove' | 'pending' | 'none' | 'declined';
 
@@ -36,6 +36,8 @@ export interface RecordStatus {
   line: string;
   /** Awaiting a recheck (L-378). */
   stale?: boolean;
+  /** Earlier records it rests on still awaiting approval, as "Receiving procedure v6" (L-490). */
+  upstream?: string[];
 }
 
 /** A status-only version, saved before L-364 stopped writing them. */
@@ -88,7 +90,12 @@ export function recordStatus(
    * A later stage's standing approval that approves a version of this record (`approvedThrough`, L-480, the client's
    * Willow Room: Draft notice v3 was approved on Human approval v3 and every export said nothing of it).
    */
-  through: { version: number; through: string } | null = null
+  through: { version: number; through: string } | null = null,
+  /**
+   * The earlier records this one rests on that still await approval on their current version (`upstreamAwaiting`,
+   * L-490, a client's Maple and Alder Park: Final handoff read "Ready" while Receiving procedure v6 awaited approval).
+   */
+  upstream: readonly string[] = []
 ): RecordStatus {
   const base = recordStatusOnly(stage, versions, project, declines, byUser);
   const throughWords = through ? (through.version === base.current ? `approved through ${through.through}` : `v${through.version} approved through ${through.through}`) : '';
@@ -119,8 +126,55 @@ export function recordStatus(
   else if (approval && noted.includes('over_check')) approval = `${approval} · given over its check`;
   approval = withThrough(approval);
   if (stale) approval = `${approval ? `${approval} · ` : ''}Outdated: ${typeof stale === 'string' && stale.trim() ? stale.trim().replace(/\.$/, '') : 'something it used has changed'}`;
+  if (upstream.length && base.current) approval = `${approval ? `${approval} · ` : ''}${listed(upstream)} still awaiting approval`;
   const here = base.current ? `v${base.current} current` : 'not written yet';
-  return { ...base, approval, line: [here, approval].filter(Boolean).join(' · '), ...(stale ? { stale: true } : {}) };
+  return { ...base, approval, line: [here, approval].filter(Boolean).join(' · '), ...(stale ? { stale: true } : {}), ...(upstream.length && base.current ? { upstream: [...upstream] } : {}) };
+}
+
+/** "A", "A and B", "A, B and C". */
+function listed(items: readonly string[]): string {
+  return items.length < 2 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
+}
+
+/**
+ * The earlier stages a record rests on whose required approval is not on their current version, as "Draft release
+ * packet v3" (L-490, a client's Maple and Alder Park, 6 Dec: the record set's table said Final handoff "Ready" while
+ * Receiving procedure v6 waited for approval, and Final release packet was approved over a Draft release packet v3
+ * nobody had approved). Every earlier stage with a version counts, since a writer reads every earlier stage; a stage
+ * skipped, and an approval the workflow leaves optional (`blocking` not true), do not.
+ */
+export function upstreamAwaiting(
+  template: Pick<WorkflowTemplate, 'stages'>,
+  stageId: string,
+  bundles: Readonly<Record<string, { versions: readonly Pick<ArtifactVersion, 'id' | 'version_number' | 'content'>[] } | undefined>> | null | undefined,
+  project: Partial<Pick<Project, 'manual_checks' | 'manual_check_versions'>>,
+  skipped: ReadonlySet<string> = new Set()
+): UpstreamOpen[] {
+  const at = template.stages.findIndex((s) => s.id === stageId);
+  if (at <= 0) return [];
+  const out: UpstreamOpen[] = [];
+  for (const stage of template.stages.slice(0, at)) {
+    if (skipped.has(stage.id)) continue;
+    const versions = bundles?.[stage.id]?.versions ?? [];
+    const head = versions.at(-1);
+    if (!head) continue;
+    const open = stage.exit_criteria.some((c) => c.check === 'manual' && c.blocking === true
+      && !(project.manual_checks?.[c.id] && approvalStandsOn(versions, project.manual_check_versions?.[c.id], head)));
+    if (open) out.push({ stage_id: stage.id, label: stage.label, version_number: head.version_number });
+  }
+  return out;
+}
+
+/** An earlier record still awaiting approval, as `approval_given.payload.upstream_open` records it (L-490). */
+export interface UpstreamOpen {
+  stage_id: string;
+  label: string;
+  version_number: number;
+}
+
+/** "Draft release packet v3", for each. */
+export function upstreamWords(list: readonly UpstreamOpen[]): string[] {
+  return list.map((u) => `${u.label} v${u.version_number}`);
 }
 
 /**
@@ -149,7 +203,7 @@ const SENDING = /\b(?:send|sending|sent|release|publish|distribut\w*|issue|circu
 
 /** Whether a record is ready to use: approved where it asks for approval, and not awaiting a recheck. */
 export function recordReady(status: RecordStatus): boolean {
-  return !status.stale && (status.kind === 'approved' || status.kind === 'none');
+  return !status.stale && !status.upstream?.length && (status.kind === 'approved' || status.kind === 'none');
 }
 
 function recordStatusOnly(
