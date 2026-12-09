@@ -136,6 +136,8 @@ export const zh: Messages = {
   'start.creatingNow': '正在创建你的项目——接下来会撰写初稿，你可以在这里看到。',
   'start.startNamed': '开始{name}',
   'start.startProject': '开始项目',
+  'start.needsObjective': '请先写下你想要的内容：开始需要一个目标。',
+  'start.needsWorkflow': '请先选择一个工作流程。',
   'start.title': '你想做什么，或想弄清楚什么？',
   'start.introSimple': '用一两句话说明。',
   'start.intro': '用你自己的话说明。PromptMaster 会建议如何设置——用哪个工作流、如何思考、面向谁——其中任何一项你都可以修改。',

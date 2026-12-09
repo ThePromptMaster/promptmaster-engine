@@ -120,11 +120,11 @@ function useRoleNow(project: Project): string {
 }
 
 function presetTools(key: FieldKey, project: Project, onPatch: (patch: ProjectPatch) => void, hasWork: boolean, roleNow: string, readOnly: boolean) {
-  if (key !== 'constraints' && key !== 'output_format') return null;
+  if (key !== 'constraints' && key !== 'output_format' && key !== 'audience') return null;
   return (
     <PresetFieldTools
       field={key}
-      project={{ constraints: project.constraints ?? '', output_format: project.output_format ?? '', mode: project.mode, custom_name: project.custom_name, stage_modes: project.stage_modes }}
+      project={{ constraints: project.constraints ?? '', output_format: project.output_format ?? '', audience: project.audience ?? '', mode: project.mode, custom_name: project.custom_name, stage_modes: project.stage_modes }}
       onPatch={(patch) => onPatch(patch as ProjectPatch)}
       hasWork={hasWork}
       roleNow={roleNow}

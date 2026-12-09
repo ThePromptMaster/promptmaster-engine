@@ -17,9 +17,10 @@ import type { ModeType } from '@/types';
 
 export const BUILT_IN_ROLES: Exclude<ModeType, 'custom'>[] = ['architect', 'critic', 'cold_critic', 'analyst', 'clarity', 'coach', 'therapist'];
 
-type Section = 'roles' | 'constraint' | 'format' | 'combo';
+type Section = 'roles' | 'audience' | 'constraint' | 'format' | 'combo';
 const SECTIONS: { key: Section; title: MessageKey }[] = [
   { key: 'roles', title: 'pre.roles' },
+  { key: 'audience', title: 'pre.audiences' },
   { key: 'constraint', title: 'pre.constraints' },
   { key: 'format', title: 'pre.formats' },
   { key: 'combo', title: 'pre.combos' },
@@ -34,10 +35,11 @@ interface Draft {
   tone: string;
   constraints: string;
   format: string;
+  audience: string;
   role: string;
 }
 
-const blank = (section: Section): Draft => ({ id: null, section, name: '', text: '', how: '', tone: '', constraints: '', format: '', role: '' });
+const blank = (section: Section): Draft => ({ id: null, section, name: '', text: '', how: '', tone: '', constraints: '', format: '', audience: '', role: '' });
 
 const field = 'w-full rounded-lg bg-[var(--surface-container-high)] px-3 py-2 text-body text-[var(--on-surface)] outline-none focus:ring-2 focus:ring-[var(--pm-primary)]';
 const quiet = 'rounded-lg px-2 py-1 text-label font-medium text-[var(--pm-primary)] hover:bg-[var(--surface-container-high)]';
@@ -83,7 +85,7 @@ export function MyPresets({ userId, onClose }: { userId: string; onClose: () => 
       } else {
         const type: PresetType = d.section;
         const payload: Preset['payload'] = type === 'combo'
-          ? { constraints: d.constraints.trim(), output_format: d.format.trim(), role: roleFromChoice(d.role, roles ?? [], modeName) }
+          ? { constraints: d.constraints.trim(), output_format: d.format.trim(), audience: d.audience.trim(), role: roleFromChoice(d.role, roles ?? [], modeName) }
           : {};
         const input = { label: type === 'combo' ? d.name : d.text, name: type === 'combo' ? null : d.name || null, payload };
         const saved = d.id ? await updateMyPreset(d.id, input) : await createMyPreset(userId, { type, ...input });
@@ -122,7 +124,7 @@ export function MyPresets({ userId, onClose }: { userId: string; onClose: () => 
     const role = p.payload.role;
     setDraft({
       ...blank(section), id: p.id, name: section === 'combo' ? p.label : p.name ?? '', text: p.label,
-      constraints: p.payload.constraints ?? '', format: p.payload.output_format ?? '',
+      constraints: p.payload.constraints ?? '', format: p.payload.output_format ?? '', audience: p.payload.audience ?? '',
       role: role ? (role.mode === 'custom' && role.custom_id ? `own:${role.custom_id}` : role.mode === 'custom' ? '' : role.mode) : '',
     });
   };
@@ -151,7 +153,7 @@ export function MyPresets({ userId, onClose }: { userId: string; onClose: () => 
           </label>
         </>
       )}
-      {(d.section === 'constraint' || d.section === 'format') && (
+      {(d.section === 'constraint' || d.section === 'format' || d.section === 'audience') && (
         <>
           <label className="text-label text-[var(--on-surface-variant)]">
             {t('pre.text')}
@@ -172,6 +174,10 @@ export function MyPresets({ userId, onClose }: { userId: string; onClose: () => 
               {BUILT_IN_ROLES.map((m) => <option key={m} value={m}>{modeName(m)}</option>)}
               {(roles ?? []).filter((r) => !r.archived_at).map((r) => <option key={r.id} value={`own:${r.id}`}>{r.name}</option>)}
             </select>
+          </label>
+          <label className="text-label text-[var(--on-surface-variant)]">
+            {t('pre.f.audience')}
+            <textarea className={field} rows={2} value={d.audience} maxLength={2000} onChange={(e) => setDraft({ ...d, audience: e.target.value })} />
           </label>
           <label className="text-label text-[var(--on-surface-variant)]">
             {t('pre.f.constraints')}
@@ -196,7 +202,7 @@ export function MyPresets({ userId, onClose }: { userId: string; onClose: () => 
     if (section === 'roles') return (item as MyRole).preamble;
     const p = item as Preset;
     if (section === 'combo') {
-      const parts = [p.payload.role?.name, p.payload.constraints, p.payload.output_format].filter(Boolean);
+      const parts = [p.payload.role?.name, p.payload.audience, p.payload.constraints, p.payload.output_format].filter(Boolean);
       return parts.join(' · ');
     }
     return p.name ? p.label : '';

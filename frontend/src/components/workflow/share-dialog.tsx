@@ -177,6 +177,26 @@ export function ShareDialog(props: Props) {
     await recordDrafted(t('sh.howEmailApp'));
     setDrafted(t('sh.opened', { to: who() }));
   };
+  // The next person (L-501, the client, 8 Dec: "record multiple people … for other functions similar"): one message,
+  // one link and one record each, every send confirmed on its own. What the message is for and the note stay.
+  const another = () => {
+    setName('');
+    setEmail('');
+    setLink(null);
+    setDraft(null);
+    setDone(null);
+    setDrafted(null);
+    setConfirming(false);
+    setThreadUrl(null);
+    setError(null);
+    setOpenTo('link');
+  };
+  const anotherButton = (
+    <button type="button" data-share-another onClick={another} className="inline-flex items-center gap-1 text-label font-semibold text-[var(--pm-primary)]">
+      <span aria-hidden className="material-symbols-outlined text-[18px]">{'person_add'}</span>
+      {t('sh.another')}
+    </button>
+  );
   const download = async () => {
     const blob = await manuscriptToDocx(version.content, label);
     downloadBlob(blob, `${label.replace(/[^\p{L}\p{N} ._-]/gu, '').trim() || 'version'}.docx`);
@@ -184,7 +204,7 @@ export function ShareDialog(props: Props) {
   const send = async () => {
     if (!draft || !mailbox) return;
     const to = oneAddress(draft.to);
-    if (!to) return setError(t('sh.needOneEmail'));
+    if (!to) return setError(t(/[,;\s]\S+@/.test(draft.to.trim()) ? 'sh.oneAtATime' : 'sh.needOneEmail'));
     setBusy(true);
     setError(null);
     try {
@@ -346,16 +366,22 @@ export function ShareDialog(props: Props) {
               </div>
             )}
             {done ? (
-              <p data-share-done role="status" className="text-label text-[var(--on-surface)]">
-                {done}
-                {threadUrl && (
-                  <a href={threadUrl} target="_blank" rel="noreferrer" className="ms-2 font-semibold text-[var(--pm-primary)]">{t('sh.openThread')}</a>
-                )}
-              </p>
+              <div className="space-y-2">
+                <p data-share-done role="status" className="text-label text-[var(--on-surface)]">
+                  {done}
+                  {threadUrl && (
+                    <a href={threadUrl} target="_blank" rel="noreferrer" className="ms-2 font-semibold text-[var(--pm-primary)]">{t('sh.openThread')}</a>
+                  )}
+                </p>
+                {anotherButton}
+              </div>
             ) : (
               <>
                 {drafted && (
-                  <p data-share-drafted role="status" className="text-label text-[var(--on-surface)]">{drafted}</p>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <p data-share-drafted role="status" className="text-label text-[var(--on-surface)]">{drafted}</p>
+                    {anotherButton}
+                  </div>
                 )}
                 {confirming && mailbox ? (
                   <div data-share-confirm className="rounded-xl bg-[var(--surface-container-low)] px-4 py-3 text-label text-[var(--on-surface)]">
@@ -379,7 +405,7 @@ export function ShareDialog(props: Props) {
                       <button
                         type="button"
                         data-share-send
-                        onClick={() => (oneAddress(draft.to) ? setConfirming(true) : setError(t('sh.needOneEmail')))}
+                        onClick={() => (oneAddress(draft.to) ? setConfirming(true) : setError(t(/[,;\s]\S+@/.test(draft.to.trim()) ? 'sh.oneAtATime' : 'sh.needOneEmail')))}
                         className={quiet}
                       >
                         {t('sh.sendFrom', { address: mailbox })}

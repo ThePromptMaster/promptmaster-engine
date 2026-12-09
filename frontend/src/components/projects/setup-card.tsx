@@ -219,6 +219,7 @@ export function SetupCard({
           <AutoGrowTextarea id="setup-audience" value={draft.audience} rows={2}
             onChange={(e) => onChange({ audience: withinLimit('audience', e.target.value) })} className={field} />
           <LimitCounter length={draft.audience.length} limit={INPUT_LIMITS.audience} />
+          <PresetFieldTools field="audience" project={{ constraints: draft.constraints, output_format: draft.output_format, audience: draft.audience, mode: draft.mode, stage_modes: draft.stage_modes }} onPatch={(patch) => onChange(patch as Partial<typeof draft>)} hasWork={false} roleNow="" />
           {why(rationale?.audience)}
         </section>
         <section>
@@ -227,7 +228,7 @@ export function SetupCard({
             placeholder={t('setup.constraintsPlaceholder')}
             onChange={(e) => onChange({ constraints: withinLimit('constraints', e.target.value) })} className={field} />
           <LimitCounter length={draft.constraints.length} limit={INPUT_LIMITS.constraints} />
-          <PresetFieldTools field="constraints" project={{ constraints: draft.constraints, output_format: draft.output_format, mode: draft.mode, stage_modes: draft.stage_modes }} onPatch={(patch) => onChange(patch as Partial<typeof draft>)} hasWork={false} roleNow="" />
+          <PresetFieldTools field="constraints" project={{ constraints: draft.constraints, output_format: draft.output_format, audience: draft.audience, mode: draft.mode, stage_modes: draft.stage_modes }} onPatch={(patch) => onChange(patch as Partial<typeof draft>)} hasWork={false} roleNow="" />
           {/* A suggestion is not a requirement until the user keeps it (Sean, 10 Oct, email 6.11). */}
           {rationale?.constraints && draft.constraints.trim() && (
             <p data-suggested className="mt-1 text-label text-[var(--pm-tertiary)]">
@@ -242,7 +243,7 @@ export function SetupCard({
             placeholder={t('setup.formatPlaceholder')}
             onChange={(e) => onChange({ output_format: withinLimit('output_format', e.target.value) })} className={field} />
           <LimitCounter length={draft.output_format.length} limit={INPUT_LIMITS.output_format} />
-          <PresetFieldTools field="output_format" project={{ constraints: draft.constraints, output_format: draft.output_format, mode: draft.mode, stage_modes: draft.stage_modes }} onPatch={(patch) => onChange(patch as Partial<typeof draft>)} hasWork={false} roleNow="" />
+          <PresetFieldTools field="output_format" project={{ constraints: draft.constraints, output_format: draft.output_format, audience: draft.audience, mode: draft.mode, stage_modes: draft.stage_modes }} onPatch={(patch) => onChange(patch as Partial<typeof draft>)} hasWork={false} roleNow="" />
           {/* For a reader new to the task (Sean, 10 Oct: an 18,818-character workshop brief). */}
           {!draft.output_format.includes(CONCISE) && (
             <button

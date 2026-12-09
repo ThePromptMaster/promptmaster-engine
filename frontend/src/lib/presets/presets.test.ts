@@ -82,3 +82,18 @@ describe('a version keeps the brief and the presets as they were when it was wri
     expect(presetsInUse(p, [{ ...TABLE, archived_at: '2026-12-08T00:00:00Z' }])).toEqual([]);
   });
 });
+
+
+describe('audience presets (L-499)', () => {
+  it('adds one audience per line, never twice, and replaces a bare "General"', async () => {
+    const { withAudience, audiencesOf, presetsInUse } = await import('./presets');
+    expect(withAudience('Finance team', 'Site supervisors')).toBe('Finance team\nSite supervisors');
+    expect(withAudience('Finance team\nsite supervisors', 'Site supervisors')).toBe('Finance team\nsite supervisors');
+    expect(withAudience('General', 'Site supervisors')).toBe('Site supervisors');
+    expect(withAudience('', 'Site supervisors')).toBe('Site supervisors');
+    expect(audiencesOf('- Finance team\n\n2. Site supervisors')).toEqual(['Finance team', 'Site supervisors']);
+    const board = { id: 'a', type: 'audience' as const, label: 'Site supervisors', name: 'Supervisors', payload: {}, archived_at: null };
+    expect(presetsInUse({ audience: 'Finance team\nSite supervisors' }, [board])).toEqual(['Supervisors']);
+    expect(presetsInUse({ audience: 'Finance team' }, [board])).toEqual([]);
+  });
+});

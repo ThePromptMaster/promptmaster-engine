@@ -134,6 +134,9 @@ export default function NewProjectPage() {
   // The user's presets taken off the list, to put back (Sean, 23 Oct).
   const [removedTemplates, setRemovedTemplates] = useState<(WorkflowTemplate & { id: string })[]>([]);
   const [step, setStep] = useState<Step>('ask');
+  // "Choose the workflow yourself" (L-500, the client, 8 Dec: in Simple it left nothing to do): that route shows the
+  // workflow list and every field, whatever the experience setting, because choosing them is the point.
+  const [choosing, setChoosing] = useState(false);
   // What the start conversation says about Go and accounts follows the person's own
   // settings (17 Nov hand pass: "Go starts on its own" with the switch off, and
   // "Connect an account … so this conversation can read it" with three connected).
@@ -500,6 +503,7 @@ export default function NewProjectPage() {
       );
       setRationale(suggestion.rationale);
       setDraft(suggested);
+      setChoosing(false);
       setStep('setup');
     } catch (e) {
       setError(
@@ -625,6 +629,7 @@ export default function NewProjectPage() {
     setWorkflowReason('');
     setRationale(null);
     setDraft((d) => ({ ...d, title: titleFrom(objective), ...withDocuments(objective) }));
+    setChoosing(true);
     setStep('setup');
   }
 
@@ -797,7 +802,8 @@ export default function NewProjectPage() {
 
   // With a recommendation the user can start from the top; choosing the
   // workflow yourself still ends the form with Start (Harold, via Sean, 9 Oct).
-  const startAtTop = simple || (Boolean(recommendedKey) && selected?.key === recommendedKey);
+  const simpleCard = simple && !choosing;
+  const startAtTop = simpleCard || (Boolean(recommendedKey) && selected?.key === recommendedKey);
   const linkNote = sourceAccessNote(objective);
   // Which setup is on, said as a switch with both sides showing (Sean, 23 Oct,
   // email 8: "I cannot tell if I am on simple setup or advanced setup … the
@@ -836,6 +842,12 @@ export default function NewProjectPage() {
     >
       {working === 'creating' ? t('start.creating') : selected ? t('start.startNamed', { name: words.name(selected) }) : t('start.startProject')}
     </button>
+    {/* What Start still needs, said beside it rather than left as a greyed button (L-500). */}
+    {user && working === null && (!selected || !draft.objective.trim()) && (
+      <p data-start-needs className="text-label text-[var(--on-surface-variant)]">
+        {!selected ? t('start.needsWorkflow') : t('start.needsObjective')}
+      </p>
+    )}
     {user && selected && selected.stages.length > 1 && !isQuickAnswer(selected) && <GoAutostartCheck userId={user.id} on={goAutostart} onChange={setGoAutostart} />}
     </div>
   );
@@ -1181,14 +1193,14 @@ export default function NewProjectPage() {
         <>
           <h1 className="text-display text-[var(--on-surface)]">{t('start.setupTitle')}</h1>
           <p className="mt-3 mb-8 text-body text-[var(--on-surface-variant)]">
-            {simple
+            {simpleCard
               ? t('start.setupSimple')
               : recommendedKey
               ? t('start.setupRecommended')
               : t('start.setupChoose')}
           </p>
           <SetupCard
-            simple={simple}
+            simple={simpleCard}
             start={startAtTop ? startButton : undefined}
             templates={templates}
             templateId={templateId}

@@ -115,3 +115,40 @@ describe('Share or hand off', () => {
     expect((document.querySelector('[data-share-purpose="correct"]') as HTMLInputElement).disabled).toBe(true);
   });
 });
+
+// L-501 (the client, 8 Dec: "make it so you can record multiple people … for other functions similar"): the next
+// person gets a message, a link and a record of their own, and every send is confirmed on its own.
+describe('sharing with several people', () => {
+  it('after one is sent, "Share with another person" starts the next with a new link and its own record', async () => {
+    const { onRecord, onCreateLink } = open();
+    fireEvent.change(document.querySelector('[data-share-email]')!, { target: { value: 'maya@example.com' } });
+    fireEvent.click(document.querySelector('[data-share-write]')!);
+    fireEvent.click(await screen.findByText('Send now from me@example.com'));
+    fireEvent.click(document.querySelector('[data-share-send-confirm]')!);
+    await screen.findByText(/Sent to maya@example.com/);
+    fireEvent.click(document.querySelector('[data-share-another]')!);
+    expect((document.querySelector('[data-share-email]') as HTMLInputElement).value).toBe('');
+    fireEvent.change(document.querySelector('[data-share-email]')!, { target: { value: 'lee@example.com' } });
+    fireEvent.click(document.querySelector('[data-share-write]')!);
+    await screen.findByText('Copy the message');
+    fireEvent.click(document.querySelector('[data-share-copy]')!);
+    await waitFor(() => expect(onRecord).toHaveBeenCalledTimes(2));
+    expect(onRecord.mock.calls.map((c) => (c as unknown as [{ to: string; status: string }])[0])).toEqual([
+      expect.objectContaining({ to: 'maya@example.com', status: 'sent' }),
+      expect.objectContaining({ to: 'lee@example.com', status: 'drafted' }),
+    ]);
+    expect(onCreateLink).toHaveBeenCalledTimes(2);
+    expect(api.shareSend).toHaveBeenCalledTimes(1);
+  });
+
+  it('two addresses in one message are refused with how to send to each', async () => {
+    open();
+    fireEvent.change(document.querySelector('[data-share-email]')!, { target: { value: 'maya@example.com' } });
+    fireEvent.click(document.querySelector('[data-share-write]')!);
+    await screen.findByText('Copy the message');
+    fireEvent.change(document.querySelector('[data-share-to]')!, { target: { value: 'maya@example.com, lee@example.com' } });
+    fireEvent.click(await screen.findByText('Send now from me@example.com'));
+    expect(await screen.findByText(/One address per message/)).toBeInTheDocument();
+    expect(api.shareSend).not.toHaveBeenCalled();
+  });
+});

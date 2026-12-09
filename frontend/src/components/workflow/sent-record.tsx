@@ -13,7 +13,7 @@
 import { useEffect, useState } from 'react';
 
 import { useLocale, useT } from '@/lib/i18n/i18n-provider';
-import { lastSent, SHARED_LIMITS, type SentBehind, type SharedRecord } from '@/lib/workflow/shared-versions';
+import { inBatches, lastSent, newRecordId, recipientsOf, SHARED_LIMITS, type SentBehind, type SharedRecord } from '@/lib/workflow/shared-versions';
 import type { ReviewState } from '@/lib/workflow/reviews';
 
 export interface RecordInput {
@@ -24,6 +24,8 @@ export interface RecordInput {
   how?: string;
   note?: string;
   notSending?: boolean;
+  /** Several people recorded in one press: one record each, one batch (L-501). */
+  batchId?: string;
 }
 
 function today(): string {
@@ -85,6 +87,7 @@ export function SentRecord({
     }
   };
   const save = async (input: RecordInput) => {
+    if (busy) return;
     setBusy(true);
     setError(null);
     try {
@@ -96,6 +99,47 @@ export function SentRecord({
       setBusy(false);
     }
   };
+  // Several people in one press (L-501, the client, 8 Dec): one record each, with a shared batch id.
+  const saveAll = async (input: Omit<RecordInput, 'to' | 'batchId'>, names: readonly string[]) => {
+    if (busy || !names.length) return;
+    setBusy(true);
+    setError(null);
+    const batchId = names.length > 1 ? newRecordId() : undefined;
+    let done = 0;
+    try {
+      for (const to of names) {
+        await onRecord({ ...input, to, ...(batchId ? { batchId } : {}) });
+        done += 1;
+      }
+      setForm(null);
+    } catch (e) {
+      const what = e instanceof Error && e.message ? e.message : t('sent.error');
+      setError(done ? t('sent.savedSome', { done, total: names.length, what }) : what);
+    } finally {
+      setBusy(false);
+    }
+  };
+  // One undo at a time, each record once: three presses wrote three undo events (L-501, a client's Riverside).
+  const undo = async (list: readonly SharedRecord[]) => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      for (const r of list) await onUndo(r);
+    } catch (e) {
+      setError(e instanceof Error && e.message ? e.message : t('sent.error'));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const names = (list: readonly SharedRecord[]) => {
+    const each = list.map((r) => r.to);
+    try {
+      return new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' }).format(each);
+    } catch {
+      return each.join(', ');
+    }
+  };
   const statusWord = (r: SharedRecord) => {
     if (r.status !== 'review') return t(`sent.status.${r.status}` as const);
     const state = reviewStateOf?.(r);
@@ -103,24 +147,45 @@ export function SentRecord({
   };
   // A review link nobody has answered was copied, not sent: it never reads "went to" (L-496, a client's Lakeside).
   const linkOnly = (r: SharedRecord) => r.status === 'review' && !['approved', 'declined', 'commented'].includes(reviewStateOf?.(r) ?? '');
-  const who = (r: SharedRecord) =>
-    `${linkOnly(r) ? t('sent.linkFor', { n: r.versionNumber, to: r.to, on: day(r.on) }) : r.how ? t('sent.wentHow', { n: r.versionNumber, to: r.to, on: day(r.on), how: r.how }) : t('sent.went', { n: r.versionNumber, to: r.to, on: day(r.on) })} · ${statusWord(r)}`;
-  const recordLine = (r: SharedRecord, current: boolean) => (
-    <li key={r.recordId} {...(current ? { 'data-sent-current': '' } : {})} className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      <span aria-hidden className="material-symbols-outlined text-[18px]">{'outgoing_mail'}</span>
-      <span className="text-[var(--on-surface)]">{who(r)}</span>
-      {r.note && <span>· {r.note}</span>}
-      {canRecord && (
-        <button type="button" disabled={busy} onClick={() => void onUndo(r)} className="rounded-md px-1.5 py-0.5 font-semibold text-[var(--pm-primary)] hover:bg-[var(--surface-container)] disabled:opacity-50">
-          {t('sent.undo')}
-        </button>
-      )}
-      {current && shareButton('deliver')}
-    </li>
-  );
+  const who = (r: SharedRecord, to: string = r.to) =>
+    `${linkOnly(r) ? t('sent.linkFor', { n: r.versionNumber, to, on: day(r.on) }) : r.how ? t('sent.wentHow', { n: r.versionNumber, to, on: day(r.on), how: r.how }) : t('sent.went', { n: r.versionNumber, to, on: day(r.on) })} · ${statusWord(r)}`;
+  const undoButton = 'rounded-md px-1.5 py-0.5 font-semibold text-[var(--pm-primary)] hover:bg-[var(--surface-container)] disabled:opacity-50';
+  const recordLine = (group: readonly SharedRecord[], current: boolean) => {
+    const r = group[0];
+    return (
+      <li key={r.recordId} {...(current ? { 'data-sent-current': '' } : {})} {...(group.length > 1 ? { 'data-sent-batch': group.length } : {})} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span aria-hidden className="material-symbols-outlined text-[18px]">{'outgoing_mail'}</span>
+        <span className="text-[var(--on-surface)]">{who(r, group.length > 1 ? names(group) : r.to)}</span>
+        {r.note && <span>· {r.note}</span>}
+        {canRecord && group.length === 1 && (
+          <button type="button" disabled={busy} onClick={() => void undo(group)} className={undoButton}>
+            {t('sent.undo')}
+          </button>
+        )}
+        {canRecord && group.length > 1 && (
+          <>
+            {group.map((one) => (
+              <button key={one.recordId} type="button" data-sent-undo-one disabled={busy} onClick={() => void undo([one])} aria-label={t('sent.undoOne', { to: one.to })} className={undoButton}>
+                <span aria-hidden className="material-symbols-outlined align-middle text-[16px]">{'close'}</span>
+                {one.to}
+              </button>
+            ))}
+            <button type="button" data-sent-undo-all disabled={busy} onClick={() => void undo(group)} className={undoButton}>
+              {t('sent.undoAll')}
+            </button>
+          </>
+        )}
+        {current && shareButton('deliver')}
+      </li>
+    );
+  };
+  const batchOf = (r: SharedRecord) => (r.batchId ? standingRecords().filter((x) => x.batchId === r.batchId && x.versionNumber === r.versionNumber) : [r]);
+  function standingRecords() {
+    return [...records].filter((x) => !x.notSending);
+  }
   // Everyone who has this stage, newest first: who got what, which version, when and how (8 Dec, production pass:
   // a review link to one person hid the copy drafted for another, and a newer version hid everyone but the last send).
-  const standing = [...records].filter((r) => !r.notSending).sort((a, b) => b.versionNumber - a.versionNumber || b.at.localeCompare(a.at));
+  const standing = inBatches([...records].filter((r) => !r.notSending).sort((a, b) => b.versionNumber - a.versionNumber || b.at.localeCompare(a.at)));
   const shareButton = (purpose: 'deliver' | 'correct') =>
     onShare && canRecord ? (
       <button
@@ -153,7 +218,7 @@ export function SentRecord({
           <p className="flex items-start gap-1.5 text-[var(--on-surface)]">
             <span aria-hidden className="material-symbols-outlined text-[18px] text-[var(--pm-tertiary)]">{'outgoing_mail'}</span>
             <span>
-              {who(behind.sent)} {t('sent.currentIs', { n: behind.current })}
+              {who(behind.sent, names(batchOf(behind.sent)))} {t('sent.currentIs', { n: behind.current })}
             </span>
           </p>
           {behind.changes.length > 0 && (
@@ -169,7 +234,7 @@ export function SentRecord({
               <button
                 type="button"
                 data-sent-again
-                onClick={() => setForm({ to: behind.sent.to, on: today(), how: behind.sent.how ?? '', note: '' })}
+                onClick={() => setForm({ to: batchOf(behind.sent).map((x) => x.to).join('\n'), on: today(), how: behind.sent.how ?? '', note: '' })}
                 className="rounded-lg bg-[var(--pm-primary)] px-3 py-1.5 font-semibold text-[var(--on-primary)] hover:opacity-90"
               >
                 {t('sent.recordCurrent', { n: behind.current })}
@@ -179,7 +244,7 @@ export function SentRecord({
                 data-sent-keep
                 disabled={busy}
                 onClick={() =>
-                  void save({ versionId: head.id, versionNumber: head.version_number, to: behind.sent.to, on: today(), notSending: true, note: t('sent.keepNote', { n: behind.sent.versionNumber }) })
+                  void save({ versionId: head.id, versionNumber: head.version_number, to: names(batchOf(behind.sent)), on: today(), notSending: true, note: t('sent.keepNote', { n: behind.sent.versionNumber }) })
                 }
                 className="rounded-lg bg-[var(--surface-container-high)] px-3 py-1.5 font-semibold text-[var(--on-surface)] hover:bg-[var(--surface-container-highest)] disabled:opacity-50"
               >
@@ -188,14 +253,28 @@ export function SentRecord({
               {shareButton('correct')}
             </div>
           )}
-          {standing.some((r) => r.recordId !== behind.sent.recordId) && (
+          {standing.some((g) => !g.some((r) => r.recordId === behind.sent.recordId)) && (
             <ul data-sent-list data-sent-others className="space-y-1 pt-1">
-              {standing.filter((r) => r.recordId !== behind.sent.recordId).map((r) => recordLine(r, false))}
+              {standing.filter((g) => !g.some((r) => r.recordId === behind.sent.recordId)).map((g) => recordLine(g, false))}
             </ul>
           )}
         </div>
       ) : sent ? (
-        <ul data-sent-list className="space-y-1">{standing.map((r) => recordLine(r, r.recordId === sent.recordId))}</ul>
+        <>
+          <ul data-sent-list className="space-y-1">{standing.map((g) => recordLine(g, g.some((r) => r.recordId === sent.recordId)))}</ul>
+          {/* Someone else has it too (L-501): recording another is always there, not only before the first. */}
+          {canRecord && !form && (
+            <button
+              type="button"
+              data-sent-another
+              onClick={() => setForm({ to: '', on: today(), how: '', note: '' })}
+              className="mt-1 flex items-center gap-1.5 font-semibold text-[var(--pm-primary)] hover:underline"
+            >
+              <span aria-hidden className="material-symbols-outlined text-[18px]">{'person_add'}</span>
+              {t('sent.another')}
+            </button>
+          )}
+        </>
       ) : (
         canRecord &&
         !form && (
@@ -220,14 +299,24 @@ export function SentRecord({
           className="mt-2 grid gap-2 sm:grid-cols-2"
           onSubmit={(e) => {
             e.preventDefault();
-            if (!form.to.trim() || !form.on) return;
-            void save({ versionId: head.id, versionNumber: head.version_number, to: form.to, on: form.on, how: form.how, note: form.note });
+            const people = recipientsOf(form.to);
+            if (!people.length || !form.on) return;
+            void saveAll({ versionId: head.id, versionNumber: head.version_number, on: form.on, how: form.how, note: form.note }, people);
           }}
         >
           <p className="font-semibold text-[var(--on-surface)] sm:col-span-2">{t('sent.formTitle', { n: head.version_number })}</p>
           <label className="block">
-            <span className="mb-0.5 block">{t('sent.to')}</span>
-            <input value={form.to} required maxLength={SHARED_LIMITS.to} placeholder={t('sent.toHint')} onChange={(e) => setForm({ ...form, to: e.target.value })} className={field} />
+            <span className="mb-0.5 block">{t('sent.toMany')}</span>
+            <textarea
+              value={form.to}
+              required
+              rows={Math.min(5, Math.max(2, form.to.split('\n').length))}
+              maxLength={SHARED_LIMITS.to * 20}
+              placeholder={t('sent.toManyHint')}
+              onChange={(e) => setForm({ ...form, to: e.target.value })}
+              className={field}
+            />
+            {recipientsOf(form.to).length > 1 && <span data-sent-count className="mt-0.5 block">{t('sent.peopleCount', { n: recipientsOf(form.to).length })}</span>}
           </label>
           <label className="block">
             <span className="mb-0.5 block">{t('sent.on')}</span>

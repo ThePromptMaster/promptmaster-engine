@@ -39,6 +39,8 @@ export interface SharedRecord {
   status: SharedStatus;
   /** The review request a `review` record is, when it was recorded with its id. */
   reviewId?: string;
+  /** Recorded together with others in one press (L-501): one record per person, one batch. */
+  batchId?: string;
   /** The link to this exact version that went with it. */
   link?: string;
   /** The sent email's id in the person's mailbox. */
@@ -90,6 +92,7 @@ export function sharedVersions(events: readonly WorkflowEvent[]): Record<string,
       ...(text(p.review_id, 64) ? { reviewId: text(p.review_id, 64) } : {}),
       ...(text(p.link, 500).startsWith('https://') ? { link: text(p.link, 500) } : {}),
       ...(text(p.message_id, 200) ? { messageId: text(p.message_id, 200) } : {}),
+      ...(text(p.batch_id, 64) ? { batchId: text(p.batch_id, 64) } : {}),
     };
     (out[e.stage_id] ??= []).push(rec);
   }
@@ -170,6 +173,7 @@ export function sharedPayload(input: {
   link?: string;
   messageId?: string;
   reviewId?: string;
+  batchId?: string;
 }): Record<string, unknown> {
   return {
     record_id: input.recordId,
@@ -184,7 +188,49 @@ export function sharedPayload(input: {
     ...(input.link && input.link.startsWith('https://') ? { link: input.link.slice(0, 500) } : {}),
     ...(input.messageId ? { message_id: input.messageId.slice(0, 200) } : {}),
     ...(input.reviewId ? { review_id: input.reviewId.slice(0, 64) } : {}),
+    ...(input.batchId ? { batch_id: input.batchId.slice(0, 64) } : {}),
   };
+}
+
+/** Most people one press records, shares with or sends for review (L-501). */
+export const MAX_RECIPIENTS = 20;
+
+/**
+ * The people a "Sent to" box names (L-501, the client, 8 Dec: "make it so you can record multiple people"): one per
+ * line, or separated by semicolons. A comma stays inside a name ("Bayview Grocers, Dana Ruiz" is one recipient
+ * described two ways until the person puts them on two lines). Each once, in the order given.
+ */
+export function recipientsOf(text: string): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const part of text.split(/[\n;]+/)) {
+    const name = part.replace(/\s+/g, ' ').trim().slice(0, SHARED_LIMITS.to);
+    if (!name || seen.has(name.toLowerCase())) continue;
+    seen.add(name.toLowerCase());
+    out.push(name);
+  }
+  return out.slice(0, MAX_RECIPIENTS);
+}
+
+/**
+ * Records as they are listed: a batch recorded in one press is one entry (same version, day, how and status), every
+ * other record its own. Order is kept: a batch sits where its first record does.
+ */
+export function inBatches(records: readonly SharedRecord[]): SharedRecord[][] {
+  const groups: SharedRecord[][] = [];
+  const byKey = new Map<string, SharedRecord[]>();
+  for (const r of records) {
+    const key = r.batchId ? [r.batchId, r.versionNumber, r.on, r.how ?? '', r.status].join('|') : '';
+    const group = key ? byKey.get(key) : undefined;
+    if (group) {
+      group.push(r);
+      continue;
+    }
+    const fresh = [r];
+    groups.push(fresh);
+    if (key) byKey.set(key, fresh);
+  }
+  return groups;
 }
 
 /** Taking a record back: it names the record, and keeps the version id the database asks for. */
