@@ -288,7 +288,11 @@ export function ReviewRequests({
           <div className="flex items-center gap-3">
             <button type="button" data-review-create onClick={() => void create()} disabled={busy || !(form.reviewerName.trim() || form.reviewerEmail?.trim()) || (form.openTo === 'invited' && others.some((o) => (o.name.trim() || o.email.trim()) && !o.email.trim()))}
               className="rounded-lg bg-[var(--pm-primary)] px-3 py-1.5 text-label font-semibold text-[var(--on-primary)] disabled:opacity-50">
-              {t('rv.create')}
+              {/* Each reviewer gets a link of their own: the button says how many (production pass, 9 Dec). */}
+              {(() => {
+                const n = 1 + others.filter((x) => x.name.trim() || x.email.trim()).length;
+                return n > 1 ? t('rv.createMany', { n }) : t('rv.create');
+              })()}
             </button>
             <button type="button" onClick={() => { setForm(null); setOthers([]); }} disabled={busy} className="text-label text-[var(--on-surface-variant)]">{t('rv.cancel')}</button>
           </div>

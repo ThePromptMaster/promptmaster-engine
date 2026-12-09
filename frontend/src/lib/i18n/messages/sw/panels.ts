@@ -107,6 +107,7 @@ export const sw: Record<keyof typeof en, string> = {
   "rv.checkNow": "Kagua v{version} sasa",
   'rv.message': 'Ujumbe kwao (si lazima)',
   'rv.create': 'Tengeneza kiungo',
+  'rv.createMany': 'Tengeneza viungo {n}',
   'rv.addOther': 'Ongeza mkaguzi mwingine',
   'rv.removeOther': 'Ondoa mkaguzi huyu',
   'rv.oneLinkEach': 'Kila mkaguzi anapata kiungo chake, na kila jibu ni lake.',

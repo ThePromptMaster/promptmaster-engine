@@ -136,3 +136,12 @@ describe('a batch on the page as it is used', () => {
     await waitFor(() => expect(undone).toEqual(['b', 'a', 'c']));
   });
 });
+
+describe('a copied message is a draft, not a send (production pass, 9 Dec)', () => {
+  it('reads "message drafted for", never "went to"', () => {
+    render(<SentRecord head={{ id: 'v1', version_number: 1 }} records={[rec({ recordId: 'd', to: 'Dana Ruiz', how: 'copied', status: 'drafted', versionNumber: 1, versionId: 'v1' })]} behind={null} canRecord onRecord={async () => {}} onUndo={async () => {}} />);
+    const line = document.querySelector('[data-sent-list]')!.textContent!;
+    expect(line).toMatch(/v1: message drafted for Dana Ruiz on .* \(copied\)\. · drafted/);
+    expect(line).not.toMatch(/went to/);
+  });
+});

@@ -107,6 +107,7 @@ export const zh: Record<keyof typeof en, string> = {
   "rv.checkNow": "立即检查 v{version}",
   'rv.message': '给对方的说明（可选）',
   'rv.create': '生成链接',
+  'rv.createMany': '创建 {n} 个链接',
   'rv.addOther': '再添加一位审阅人',
   'rv.removeOther': '移除此审阅人',
   'rv.oneLinkEach': '每位审阅人各有自己的链接，每个答复都属于他们本人。',
