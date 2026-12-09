@@ -30,7 +30,7 @@ import { parseAssessment, sortByVerdict } from '@/lib/workflow/assess';
 import { isCutSection } from '@/lib/jobs/continuation';
 import { chosenLongFormVersion, deliverableDocument } from '@/lib/workflow/deliverable';
 import { recordStages } from '@/lib/workflow/record-set';
-import { approvalsGivenByUser, recordReady, recordStatus, type RecordStatus } from '@/lib/workflow/record-status';
+import { approvalsGivenByUser, recordReady, recordStatus, upstreamAwaiting, upstreamWords, type RecordStatus } from '@/lib/workflow/record-status';
 import { approvalCheckNotes } from '@/lib/workflow/approval-check';
 import { withRecordedDecision } from '@/lib/workflow/decision-status';
 import { versionHref, withVersionLinks } from '@/lib/workflow/version-refs';
@@ -59,6 +59,8 @@ export interface ExportBundle {
   evaluations: Record<string, Evaluation>;
   /** The app's address ("https://…"): version links are full addresses a copy or a file opens from (L-449). */
   origin?: string;
+  /** What each version read of the earlier stages, by version id (`readVersionsOf`, L-493); loaded where it is needed. */
+  reads?: Readonly<Record<string, readonly { stage: string; number: number }[]>>;
 }
 
 /**
@@ -268,9 +270,68 @@ function pendingIn(bundle: Pick<ExportBundle, 'project' | 'template' | 'stages'>
   return decisionsPending(bundle.project, bundle.template, bundle.stages as unknown as Parameters<typeof decisionsPending>[2], declinesIn(bundle));
 }
 
-/** What still waits on other stages, for the handoff's line: reserved approvals, then routine ones not on their head (L-467). */
-function awaitingIn(bundle: Pick<ExportBundle, 'project' | 'template' | 'stages'> & Partial<Pick<ExportBundle, 'events'>>, pending: ReturnType<typeof pendingIn>) {
-  return [...pending, ...routineAwaiting(bundle.project, bundle.template, bundle.stages as unknown as Parameters<typeof routineAwaiting>[2])];
+/**
+ * What still waits on other stages, for the handoff's line: reserved approvals, then routine ones not on their head
+ * (L-467). Only required approvals, on stages not skipped (L-492, a client's Birch Hall: "I accept this output as
+ * finished", which the workflow leaves optional, was listed as awaited, inside a deliverable of exactly one line).
+ */
+function awaitingIn(bundle: Pick<ExportBundle, 'project' | 'template' | 'stages'> & Partial<Pick<ExportBundle, 'events' | 'state'>>, pending: ReturnType<typeof pendingIn>) {
+  const required = new Set(bundle.template.stages
+    .filter((s) => bundle.state?.stages?.[s.id]?.status !== 'skipped')
+    .flatMap((s) => s.exit_criteria.filter((c) => c.check === 'manual' && c.blocking === true).map((c) => `${s.label}\u0000${c.label.slice(0, 400)}`)));
+  return [...pending, ...routineAwaiting(bundle.project, bundle.template, bundle.stages as unknown as Parameters<typeof routineAwaiting>[2])]
+    .filter((p) => required.has(`${p.stage}\u0000${p.approval}`));
+}
+
+/**
+ * The approvals still awaited on stages the delivered document does not print, as one sentence for the interface
+ * and the full record, never inside the document itself (L-492, a client's Birch Hall: the deliverable had to be
+ * exactly one line, and every export printed the line above it). Empty when nothing waits.
+ */
+export function awaitingElsewhere(bundle: ExportBundle): string {
+  const records = recordStages(bundle.template, bundle.project);
+  const doc = records ? null : deliverableDocument(bundle.template, bundle.stages as Parameters<typeof deliverableDocument>[1]);
+  const printed = new Set(records ? records.map((r) => r.label) : doc ? [doc.stage.label] : []);
+  return pendingElsewhereLine(awaitingIn(bundle, pendingIn(bundle)), printed).replace(/\*\*/g, '');
+}
+
+/**
+ * The records the delivered version was made from, by the version it read: "Source: Draft manuscript v4" (L-493, a
+ * client's Ticket Stamp: the fact-check quoted the draft, and the handoff and print never said which version). The
+ * first stage (the setup) and a review are not sources: Birch Hall's one-line output read both and prints no line.
+ * "(now v5)" when the record has moved on since. Empty when nothing is known or nothing qualifies.
+ */
+export function sourceLine(bundle: Pick<ExportBundle, 'template' | 'stages' | 'reads'>, stageId: string, versionId: string | undefined): string {
+  const read = versionId ? bundle.reads?.[versionId] : undefined;
+  if (!read?.length) return '';
+  const first = bundle.template.stages[0]?.id;
+  const latest = new Map<string, number>();
+  for (const r of read) if (r.stage !== stageId) latest.set(r.stage, Math.max(latest.get(r.stage) ?? 0, r.number));
+  const named = bundle.template.stages
+    .filter((s) => latest.has(s.id) && s.id !== first && s.renderer !== 'review')
+    .map((s) => {
+      const n = latest.get(s.id)!;
+      const now = bundle.stages[s.id]?.latest_version ?? bundle.stages[s.id]?.versions.at(-1)?.version_number;
+      return `${s.label} v${n}${now && now > n ? ` (now v${now})` : ''}`;
+    });
+  return named.length ? `Source: ${named.join(', ')}` : '';
+}
+
+/**
+ * When the objective was last judged on an earlier version of the delivered work than the one shown: "Objective last
+ * checked on Final release packet v4; v7 not checked yet" (L-492, a client's Alder Park: the packet was handed over at
+ * v7 with the objective last judged on v4, and nothing said so). Empty when it was judged on this version, or never.
+ */
+export function objectiveCheckNote(bundle: Pick<ExportBundle, 'template' | 'stages' | 'events'>): string {
+  const doc = deliverableDocument(bundle.template, bundle.stages as Parameters<typeof deliverableDocument>[1]);
+  const shown = doc?.version;
+  if (!doc || !shown) return '';
+  const last = [...(bundle.events ?? [])].reverse().find((e) => e.type === 'objective_assessed');
+  const basis = (last?.payload as { basis?: { version_id?: string; version_number?: number; stage_label?: string; stage_id?: string } } | undefined)?.basis;
+  if (!basis?.version_id || basis.version_id === shown.id) return '';
+  const at = basis.stage_label && basis.version_number ? `${basis.stage_label} v${basis.version_number}` : 'an earlier version';
+  const sameStage = !basis.stage_id || basis.stage_id === doc.stage.id;
+  return `Objective last checked on ${at}; ${sameStage ? '' : `${doc.stage.label} `}v${shown.version_number} not checked yet.`;
 }
 
 /** A record's flags as lines under its status (L-361): what it says of a decision the record does not hold. */
@@ -296,8 +357,8 @@ export function pendingElsewhereLine(pending: readonly PendingDecision[], printe
 }
 
 /** The shown text with its "… decision pending." read as the decision on record, when made on it (L-364). */
-function decidedText(bundle: Pick<ExportBundle, 'project' | 'stages'> & Partial<Pick<ExportBundle, 'events'>>, stage: StageDefinition, shown: ArtifactVersion | null | undefined, content: string): string {
-  return withRecordedDecision(content, { stage, versions: bundle.stages[stage.id]?.versions ?? [], shown, project: bundle.project, declines: declinesIn(bundle) });
+function decidedText(bundle: Pick<ExportBundle, 'project' | 'stages'> & Partial<Pick<ExportBundle, 'events' | 'template'>>, stage: StageDefinition, shown: ArtifactVersion | null | undefined, content: string): string {
+  return withRecordedDecision(content, { stage, versions: bundle.stages[stage.id]?.versions ?? [], shown, project: bundle.project, declines: declinesIn(bundle), template: bundle.template });
 }
 
 /** The text with each other record's "vN" a link to that saved version, and "(now vM)" when newer (L-381). */
@@ -307,6 +368,12 @@ function linkedText(bundle: Pick<ExportBundle, 'project' | 'template' | 'stages'
     return n ? [[s.id, n]] : [];
   }));
   return withVersionLinks(text, { projectId: bundle.project.id, template: bundle.template, current, ownStageId: stageId, origin: bundle.origin });
+}
+
+/** The earlier records a stage rests on still awaiting approval (L-490); skipped stages are left out. */
+function upstreamIn(bundle: Pick<ExportBundle, 'project' | 'template' | 'stages'> & Partial<Pick<ExportBundle, 'state'>>, stageId: string): string[] {
+  const skipped = new Set(Object.entries(bundle.state?.stages ?? {}).filter(([, st]) => st?.status === 'skipped').map(([id]) => id));
+  return upstreamWords(upstreamAwaiting(bundle.template, stageId, bundle.stages, bundle.project, skipped));
 }
 
 /** The stage waits for a recheck in the state the bundle carries (L-378): the reason it was reopened, or false. */
@@ -319,8 +386,16 @@ function isStaleIn(bundle: Partial<Pick<ExportBundle, 'state'>>, stageId: string
 export function recordStatuses(bundle: Pick<ExportBundle, 'project' | 'template' | 'stages'> & Partial<Pick<ExportBundle, 'events' | 'state'>>): Record<string, RecordStatus> {
   const out: Record<string, RecordStatus> = {};
   const declines = declinesIn(bundle);
-  for (const stage of bundle.template.stages) out[stage.id] = recordStatus(stage, bundle.stages[stage.id]?.versions ?? [], bundle.project, declines, isStaleIn(bundle, stage.id), bundle.stages[stage.id]?.latest_version, byUserIn(bundle), checkNotesIn(bundle), throughIn(bundle, stage.id));
+  for (const stage of bundle.template.stages) out[stage.id] = recordStatus(stage, bundle.stages[stage.id]?.versions ?? [], bundle.project, declines, isStaleIn(bundle, stage.id), bundle.stages[stage.id]?.latest_version, byUserIn(bundle), checkNotesIn(bundle), throughIn(bundle, stage.id), upstreamIn(bundle, stage.id));
   return out;
+}
+
+/** A record's Ready column: ready, outdated, an earlier record still awaiting approval (L-490), or its own approval. */
+export function readyWords(st: RecordStatus): string {
+  if (recordReady(st)) return 'Ready';
+  if (st.stale) return 'Not yet: outdated';
+  if (st.upstream?.length && (st.kind === 'approved' || st.kind === 'none')) return `Not yet: ${st.upstream.join(', ')} awaiting approval`;
+  return 'Not yet: awaiting approval';
 }
 
 /**
@@ -354,16 +429,16 @@ function recordSetMarkdown(bundle: ExportBundle, records: readonly StageDefiniti
       const st = statuses[s.id];
       const current = st.current ? `[v${st.current}](${versionHref(project.id, s.id, st.current, bundle.origin)})` : 'not written yet';
       const approved = st.approvedOn && st.approvedOn !== st.current ? ` ([open v${st.approvedOn}](${versionHref(project.id, s.id, st.approvedOn, bundle.origin)}))` : '';
-      return `| ${cell(s.label)} | ${current} | ${cell(st.approval || '—')}${approved} | ${recordReady(st) ? 'Ready' : st.stale ? 'Not yet: outdated' : 'Not yet: awaiting approval'} |`;
+      return `| ${cell(s.label)} | ${current} | ${cell(st.approval || '—')}${approved} | ${readyWords(st)} |`;
     }),
   ];
   const all = parts.join('\n');
   const cited = sourcesSection(all, project.sources);
-  const elsewhere = pendingElsewhereLine(awaitingIn(bundle, pending), new Set(records.map((r) => r.label)));
+  // What still waits on other stages is said beside the document, never in it (L-492): `awaitingElsewhere`.
   return `# ${project.title || 'Untitled project'}
 
 ${table.join('\n')}
-${elsewhere ? `\n${elsewhere}\n` : ''}
+
 ${all.trim()}
 ${cited ? `\n${cited}` : ''}${carriedSection(bundle)}`;
 }
@@ -383,7 +458,7 @@ export function chosenStageDocument(bundle: ExportBundle, stageId: string): stri
   const versions = stages[stageId]?.versions ?? [];
   const shown = head(versions);
   if (!shown?.content.trim()) return null;
-  const status = recordStatus(stage, versions, project, declinesIn(bundle), isStaleIn(bundle, stageId), stages[stageId]?.latest_version, byUserIn(bundle), checkNotesIn(bundle), throughIn(bundle, stageId));
+  const status = recordStatus(stage, versions, project, declinesIn(bundle), isStaleIn(bundle, stageId), stages[stageId]?.latest_version, byUserIn(bundle), checkNotesIn(bundle), throughIn(bundle, stageId), upstreamIn(bundle, stageId));
   const body = rowsAsMarkdown(stage, shown.content) ?? assessmentAsMarkdown(stage, shown.content) ?? readerBody(project, decidedText(bundle, stage, shown, shown.content));
   return `# ${project.title || 'Untitled project'}\n\n## ${stage.label}\n\n${status.kind !== 'none' || status.stale ? `_${status.line}_\n\n` : ''}${body.trim()}\n`;
 }
@@ -407,14 +482,16 @@ export function toManuscriptMarkdown(bundle: ExportBundle): string {
   const cited = /^\s*[{[]/.test(raw) ? '' : sourcesSection(body, project.sources);
   // The approval the deliverable asks for, as saved, when it asks for one (L-355).
   // Every renderer: a table or a manuscript that is out of date says so too (L-429).
-  const status = recordStatus(doc.stage, stages[doc.stage.id]?.versions ?? [], project, declinesIn(bundle), isStaleIn(bundle, doc.stage.id), stages[doc.stage.id]?.latest_version, byUserIn(bundle), checkNotesIn(bundle), throughIn(bundle, doc.stage.id));
+  const status = recordStatus(doc.stage, stages[doc.stage.id]?.versions ?? [], project, declinesIn(bundle), isStaleIn(bundle, doc.stage.id), stages[doc.stage.id]?.latest_version, byUserIn(bundle), checkNotesIn(bundle), throughIn(bundle, doc.stage.id), upstreamIn(bundle, doc.stage.id));
   const line = status && (status.kind !== 'none' || status.stale) ? `_${status.line}_\n\n` : '';
+  // The records it was made from, by the version it read (L-493).
+  const source = sourceLine(bundle, doc.stage.id, doc.version?.id);
   const pending = pendingIn(bundle);
   const flags = /^\s*[{[]/.test(raw) ? [] : flagLines(body, pending, project);
-  const elsewhere = pendingElsewhereLine(awaitingIn(bundle, pending), new Set([doc.stage.label]));
+  // What still waits on other stages is said beside the document, never in it (L-492): `awaitingElsewhere`.
   return `# ${project.title || 'Untitled project'}
 
-${line}${elsewhere ? `${elsewhere}\n\n` : ''}${flags.length ? `${flags.join('\n')}\n` : ''}${body.trim()}
+${source ? `_${source}_\n\n` : ''}${line}${flags.length ? `${flags.join('\n')}\n` : ''}${body.trim()}
 ${cited ? `\n${cited}` : ''}`;
 }
 
@@ -504,6 +581,10 @@ export function toMarkdown(bundle: ExportBundle): string {
   if (chosen.length) {
     lines.push('', `_${chosen.map((st) => `${st.label} is shown at v${stages[st.id].versions.at(-1)?.version_number}, an earlier version (v${stages[st.id].latest_version} is current)`).join('; ')}; every other stage at its current version._`);
   }
+  // Kept in the full record (L-492): what still waits elsewhere, and an objective check older than the work.
+  const awaiting = awaitingElsewhere(bundle);
+  const checkedOn = objectiveCheckNote(bundle);
+  if (awaiting || checkedOn) lines.push('', ...[awaiting && `**${awaiting.replace(/^Still awaiting on other stages:/, 'Still awaiting on other stages:**')}`, checkedOn && `_${checkedOn}_`].filter(Boolean).map((l) => `${l}  `));
   lines.push('', `_${STAMP_NOTE}_`, '');
 
   for (const stage of template.stages) {
@@ -594,7 +675,7 @@ export function toMarkdown(bundle: ExportBundle): string {
     ].filter(Boolean);
     lines.push(`_${provenance.join(' · ')}_`, '', `_${stampFor(stage.id, current)}_`, '');
     // The approval as saved, the line every export prints (L-355).
-    const approval = recordStatus(stage, versions, project, declinesIn(bundle), isStaleIn(bundle, stage.id), stages[stage.id]?.latest_version, byUserIn(bundle), checkNotesIn(bundle), throughIn(bundle, stage.id));
+    const approval = recordStatus(stage, versions, project, declinesIn(bundle), isStaleIn(bundle, stage.id), stages[stage.id]?.latest_version, byUserIn(bundle), checkNotesIn(bundle), throughIn(bundle, stage.id), upstreamIn(bundle, stage.id));
     if (approval.kind !== 'none' || approval.stale) lines.push(`_Approval: ${approval.approval}_`, '');
     // A record's own words, not a review's table quoting them.
     if (stage.renderer === 'prose' || stage.renderer === 'list') lines.push(...flagLines(current.content, pending, project));
@@ -674,7 +755,7 @@ export function toJson(bundle: ExportBundle): string {
         renderer: s.renderer,
         status: stageStatus(state, s),
         skipped_reason: state.stages[s.id]?.skipped_reason ?? null,
-        approval_status: (({ kind, current, approvedOn, line }) => ({ kind, current, approved_on: approvedOn, line }))(recordStatus(s, stages[s.id]?.versions ?? [], project, declinesIn(bundle), isStaleIn(bundle, s.id), stages[s.id]?.latest_version, byUserIn(bundle), checkNotesIn(bundle), throughIn(bundle, s.id))),
+        approval_status: (({ kind, current, approvedOn, line }) => ({ kind, current, approved_on: approvedOn, line }))(recordStatus(s, stages[s.id]?.versions ?? [], project, declinesIn(bundle), isStaleIn(bundle, s.id), stages[s.id]?.latest_version, byUserIn(bundle), checkNotesIn(bundle), throughIn(bundle, s.id), upstreamIn(bundle, s.id))),
         // Out of date: something it used changed after it was written (L-429).
         outdated: isStaleIn(bundle, s.id) !== false,
         stale_reason: isStaleIn(bundle, s.id) || null,

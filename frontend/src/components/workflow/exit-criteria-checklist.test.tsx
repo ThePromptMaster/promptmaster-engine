@@ -382,6 +382,26 @@ describe('an approval waits for the check of its version', () => {
   });
 });
 
+describe('an earlier record still awaiting approval holds this one (L-490, a client\'s Alder Park)', () => {
+  const finalApproval = { id: 'final_release_packet.approved', label: 'I approve this release packet as it stands, with release blocked', satisfied: false, blocking: true, manual: true };
+  const held = { criterionId: finalApproval.id, version: 4, upstream: [{ label: 'Draft release packet', version_number: 3 }] };
+  it('names the open record, and Approve anyway records it with what was open', async () => {
+    const onToggleManual = vi.fn();
+    const user = userEvent.setup();
+    render(<ExitCriteriaChecklist criteria={[finalApproval]} onToggleManual={onToggleManual} headVersion={4} headVersionId="f4" held={held} />);
+    expect(screen.getByText('Not approved yet: v4 rests on Draft release packet v3, which still awaits approval. Fix it first, or approve it anyway on purpose.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Approve anyway' }));
+    expect(onToggleManual).toHaveBeenCalledWith(finalApproval.id, true, 'Approved v4 while Draft release packet v3 still awaited approval', { upstreamAnyway: true, versionId: 'f4' });
+  });
+  it('held after its check was overridden too, both are carried', async () => {
+    const onToggleManual = vi.fn();
+    const user = userEvent.setup();
+    render(<ExitCriteriaChecklist criteria={[finalApproval]} onToggleManual={onToggleManual} headVersion={4} headVersionId="f4" held={{ ...held, overCheck: true }} />);
+    await user.click(screen.getByRole('button', { name: 'Approve anyway' }));
+    expect(onToggleManual).toHaveBeenCalledWith(finalApproval.id, true, expect.any(String), { upstreamAnyway: true, versionId: 'f4', overCheck: true });
+  });
+});
+
 describe('the check a tick started holds every control of that approval (7 Dec production pass)', () => {
   it('Approve vN is not offered while "Checking v5 against the project…" runs', () => {
     const c = { id: 'final_handoff.approved', label: 'I approve this one-page setup handoff for the Maple Room', satisfied: false, blocking: true, manual: true };

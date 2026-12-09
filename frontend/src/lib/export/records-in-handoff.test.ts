@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { markdownToBlocks } from './docx-export';
-import { pendingElsewhereLine, toManuscriptMarkdown, type ExportBundle } from './project-export';
+import { awaitingElsewhere, pendingElsewhereLine, toManuscriptMarkdown, type ExportBundle } from './project-export';
 import { recordStages } from '@/lib/workflow/record-set';
 import { recordStatus } from '@/lib/workflow/record-status';
 import { approvalWording, briefSendsNothing, isOutgoing, outsideParty } from '@/lib/workflow/left-to-go-approvals';
@@ -84,11 +84,13 @@ describe('what still waits on other stages is said under the status (L-448)', ()
       final_draft_review: at(v('f1', 1, 'Draft.'), v('f2', 2, 'Received 8, installed 7, spare 1, missing 0.')),
     });
     expect(recordStages(bay, BAY)).toBeNull();
-    const md = toManuscriptMarkdown(b);
-    expect(md).toContain('**Still awaiting on other stages:** Count v3');
-    expect(md).toContain('I confirm these counts match what I supplied.');
+    // Said beside the handoff, never in it (L-492; revises L-448).
+    const said = awaitingElsewhere(b);
+    expect(said).toContain('Still awaiting on other stages: Count v3');
+    expect(said).toContain('I confirm these counts match what I supplied.');
     // Reconciliation's confirmation is on its current version: nothing waits there.
-    expect(md).not.toMatch(/Still awaiting[^\n]*Reconciliation/);
+    expect(said).not.toMatch(/Reconciliation/);
+    expect(toManuscriptMarkdown(b)).not.toContain('Still awaiting');
   });
 
   it('nothing waiting elsewhere: no line', () => {

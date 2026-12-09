@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { toManuscriptMarkdown, type ExportBundle } from '@/lib/export/project-export';
+import { awaitingElsewhere, toManuscriptMarkdown, type ExportBundle } from '@/lib/export/project-export';
 import { blocksCompletion, initialState, outstandingWork } from './engine';
 import { decisionsPending, routineAwaiting } from './pending-decisions';
 import type { StageContext, StageDefinition, WorkflowState, WorkflowTemplate } from './types';
@@ -48,18 +48,20 @@ function bundle(project: Partial<Project>): ExportBundle {
 
 describe('the handoff names a routine approval still open on an earlier stage (L-467)', () => {
   it('Alder: Final v4 approved, Draft approved on v2 with v3 current — the packet says Draft v3 is not yet approved', () => {
-    const md = toManuscriptMarkdown(bundle({}));
-    expect(md).toContain('**Still awaiting on other stages:** Draft release packet v3, routine approval not yet given ("I approve this draft of the release packet").');
+    // Said beside the packet, never in it (L-492).
+    expect(toManuscriptMarkdown(bundle({}))).not.toContain('Still awaiting');
+    const md = awaitingElsewhere(bundle({}));
+    expect(md).toContain('Still awaiting on other stages: Draft release packet v3, routine approval not yet given ("I approve this draft of the release packet").');
     // Final's own status stays its own: approved on v4.
     expect(md).not.toMatch(/Still awaiting[^\n]*Final release packet/);
   });
 
   it('under "Ask me" the same approval is said as the user\'s', () => {
-    expect(toManuscriptMarkdown(bundle({ routine_decisions: 'ask' }))).toContain('**Still awaiting on other stages:** Draft release packet v3, your approval ("I approve this draft of the release packet").');
+    expect(awaitingElsewhere(bundle({ routine_decisions: 'ask' }))).toContain('Still awaiting on other stages: Draft release packet v3, your approval ("I approve this draft of the release packet").');
   });
 
   it('with Draft approved on v3, nothing waits and there is no line', () => {
-    expect(toManuscriptMarkdown(bundle({ manual_check_versions: { ...ON, 'draft_release_packet.approved': 'd3' } }))).not.toContain('Still awaiting');
+    expect(awaitingElsewhere(bundle({ manual_check_versions: { ...ON, 'draft_release_packet.approved': 'd3' } }))).toBe('');
   });
 
   it('a stage with nothing written is not listed, and a writer\'s NOT YET DECIDED list stays reserved approvals only', () => {

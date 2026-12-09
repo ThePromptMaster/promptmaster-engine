@@ -180,6 +180,7 @@ export const ar: Record<keyof typeof en, string> = {
   'lu.othersBlocked_other': '{count} فحوص أخرى متوقفة، ليست بسبب هذا التحديث',
   'sst.written': 'كُتب v{n}',
   'sst.approvedThrough': 'v{n} معتمدة عبر {through}',
+  'sst.upstream': '{records} لا يزال بانتظار الموافقة',
   'rc.same': 'راجعت {review} {checked}، وهو النص نفسه للمخطوطة الآن{live}.',
   'rc.changed': 'راجعت {review} {checked}؛ وقد تغيّرت المخطوطة منذ ذلك: هي الآن {live}.',
   'rc.liveUnsaved': 'الفصول كما هي الآن',

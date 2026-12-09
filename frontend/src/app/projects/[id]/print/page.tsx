@@ -10,6 +10,7 @@ import { chosenStageDocument, toManuscriptMarkdown } from '@/lib/export/project-
 import { exportParts, outwardParts, withInternalNote } from '@/lib/export/parts';
 import { deliverableDocument } from '@/lib/workflow/deliverable';
 import { getLatestTemplate, getTemplateById, listWorkflowEvents } from '@/lib/supabase/workflow';
+import { readVersionsOf } from '@/lib/supabase/versions';
 import { initialState, projectState } from '@/lib/workflow/engine';
 import type { WorkflowEvent, WorkflowTemplate } from '@/lib/workflow/types';
 import { useProjectStore } from '@/stores/project-store';
@@ -32,6 +33,13 @@ export default function PrintPage({ params }: { params: Promise<{ id: string }> 
   const [pinned, setTemplate] = useState<WorkflowTemplate | null>(null);
   // The log, so the print view reads approvals as the page does (L-355); none is no reason not to print.
   const [events, setEvents] = useState<WorkflowEvent[]>([]);
+  // What each stage's versions read, so the print names the version it was made from (L-493).
+  const [reads, setReads] = useState<Record<string, { stage: string; id: string; number: number }[]>>({});
+  const versionIds = useMemo(() => Object.values(stages ?? {}).flatMap((b) => (b?.versions ?? []).slice(-10).map((v) => v.id)).sort().join(','), [stages]);
+  useEffect(() => {
+    if (!versionIds) return;
+    Promise.resolve().then(() => readVersionsOf(versionIds.split(','))).then(setReads).catch(() => setReads({}));
+  }, [versionIds]);
 
   useEffect(() => {
     void loadProject(id);
@@ -67,7 +75,7 @@ export default function PrintPage({ params }: { params: Promise<{ id: string }> 
     const note = printed !== stages && own
       ? `_Printed: ${template.stages.find((x) => x.id === chosenStage)?.label ?? chosenStage} v${chosenV}, the version chosen; v${own.versions.at(-1)?.version_number} is current._\n\n`
       : '';
-    const bundle = { project, template, state, events, stages: printed, evaluations: {}, origin: typeof window === 'undefined' ? undefined : window.location.origin };
+    const bundle = { project, template, state, events, stages: printed, evaluations: {}, origin: typeof window === 'undefined' ? undefined : window.location.origin, reads };
     // One part alone, as its reader gets it (L-434): its body, no title, label, note or status line.
     const parts = exportParts(deliverableDocument(template, printed as Parameters<typeof deliverableDocument>[1])?.text);
     const partAt = q?.get('part');
@@ -76,7 +84,7 @@ export default function PrintPage({ params }: { params: Promise<{ id: string }> 
     // A chosen stage the document does not hold prints itself, so the body is what the note names (L-415).
     const doc = withInternalNote((printed !== stages && chosenStageDocument(bundle, chosenStage)) || toManuscriptMarkdown(bundle), parts);
     return { text: doc && note ? doc.replace(/^(# [^\n]*\n\n)(_Internal record[^\n]*\n\n)?/, `$1$2${note}`) : doc, part: null as string | null };
-  }, [project, pinned, stages, events]);
+  }, [project, pinned, stages, events, reads]);
   const markdown = printView.text;
 
   if (loading || (!project && !error)) return <p className="p-8 text-body">{t('print.loading')}</p>;

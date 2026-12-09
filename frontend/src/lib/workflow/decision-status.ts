@@ -18,7 +18,7 @@ import { approvalStandsOn } from './approval-stands';
 import type { ArtifactVersion, Project } from '@/types/project';
 import type { Decline } from './declines';
 import { approverFor } from './pending-decisions';
-import type { StageDefinition } from './types';
+import type { StageDefinition, WorkflowTemplate } from './types';
 
 /** "the committee" → "Committee"; "" stays "". */
 export function approverName(approver: string): string {
@@ -48,7 +48,9 @@ export function decisionWritten(
   approver: string,
   outcome: 'approved' | 'declined',
   version: number,
-  date: string
+  date: string,
+  /** Which record the text is: a bare phrase about another one is left as written (`aboutAnother`, L-491). */
+  about?: RecordNames
 ): { content: string; changed: boolean } {
   const name = approverName(approver);
   // With no approver named the writers say "Approval pending." (L-424); before 4 Dec they said "Decision
@@ -66,12 +68,49 @@ export function decisionWritten(
     .map((line) =>
       line.replace(said, (m) => {
         if (!name && /^decision/i.test(m) && !ABOUT_APPROVAL.test(line.replace(m, ''))) return m;
+        if (!name && about && aboutAnother(line, m, about)) return m;
         changed = true;
         return plain;
       })
     )
     .join('\n');
   return { content: next, changed };
+}
+
+/** The record a text is, and the workflow's other records, by name (L-491). */
+export interface RecordNames {
+  own: readonly string[];
+  others: readonly string[];
+  /** The workflow's last stage: "final" and "finished" are about it. */
+  last: boolean;
+}
+
+/** The record names of a stage in its workflow, for `decisionWritten`. */
+export function recordNamesOf(template: Pick<WorkflowTemplate, 'stages'>, stageId: string): RecordNames {
+  const names = (s: Pick<StageDefinition, 'label' | 'short_label'>) => [s.label, s.short_label].filter((n): n is string => typeof n === 'string' && n.trim().length > 2);
+  const at = template.stages.findIndex((s) => s.id === stageId);
+  const own = at >= 0 ? names(template.stages[at]) : [];
+  const others = template.stages.filter((s) => s.id !== stageId).flatMap(names).filter((n) => !own.some((o) => o.toLowerCase() === n.toLowerCase()));
+  return { own, others, last: at === template.stages.length - 1 };
+}
+
+const nameIn = (line: string, name: string) => new RegExp(`(?<![\\p{L}\\p{N}])${esc(name)}(?![\\p{L}\\p{N}])`, 'iu').test(line);
+
+/**
+ * A bare "Approval pending." that is not this record's own (L-491, a client's Cedar Span, 6 Dec: the Objective's
+ * "5. The crew handoff is marked: **Schedule release — Approval pending.**" read "Approved on v1" once the Objective
+ * was approved). Left as written when it is quoted, when its line names another record and not this one, or when
+ * the line is about the final or finished work and this is not the last stage.
+ */
+function aboutAnother(line: string, match: string, about: RecordNames): boolean {
+  const at = line.indexOf(match);
+  const before = line.slice(0, at);
+  const quotes = (before.match(/["“”]/g) ?? []).length;
+  if (quotes % 2 === 1) return true;
+  const rest = line.replace(match, ' ');
+  if (about.own.some((n) => nameIn(rest, n))) return false;
+  if (about.others.some((n) => nameIn(rest, n))) return true;
+  return !about.last && /\b(?:final|finished)\b/i.test(rest);
 }
 
 /** The operation status-only versions were saved with before L-364: no longer written, still read. */
@@ -85,6 +124,8 @@ export interface RecordedDecisionInput {
   shown: Pick<ArtifactVersion, 'id' | 'content'> | null | undefined;
   project: Partial<Pick<Project, 'manual_checks' | 'manual_check_versions' | 'objective' | 'constraints'>>;
   declines?: Readonly<Record<string, Pick<Decline, 'versionId' | 'versionNumber' | 'at'>>>;
+  /** The workflow, so a bare "Approval pending." about another record is left alone (L-491). */
+  template?: Pick<WorkflowTemplate, 'stages'>;
 }
 
 /**
@@ -96,6 +137,8 @@ export function withRecordedDecision(content: string, input: RecordedDecisionInp
   const { stage, versions, shown, project } = input;
   if (!content || !shown) return content;
   const brief = [project.objective, project.constraints].filter(Boolean).join('\n');
+  const own = input.template?.stages.find((s) => s.label === stage.label);
+  const about = input.template && own ? recordNamesOf(input.template, own.id) : undefined;
   let out = content;
   for (const c of stage.exit_criteria) {
     // A routine approval given on this text is a decision on record too (L-415).
@@ -104,12 +147,12 @@ export function withRecordedDecision(content: string, input: RecordedDecisionInp
     const decline = input.declines?.[c.id];
     if (decline && decline.versionId === shown.id) {
       const when = decline.at ? new Date(decline.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '';
-      out = decisionWritten(out, approver, 'declined', decline.versionNumber, when).content;
+      out = decisionWritten(out, approver, 'declined', decline.versionNumber, when, about).content;
       continue;
     }
     if (!project.manual_checks?.[c.id]) continue;
     const on = versions.find((v) => v.id === project.manual_check_versions?.[c.id]);
-    if (on && approvalStandsOn(versions, on.id, shown)) out = decisionWritten(out, approver, 'approved', on.version_number, '').content;
+    if (on && approvalStandsOn(versions, on.id, shown)) out = decisionWritten(out, approver, 'approved', on.version_number, '', about).content;
   }
   return out;
 }
