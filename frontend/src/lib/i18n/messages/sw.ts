@@ -128,6 +128,8 @@ export const sw: Messages = {
   'start.creatingNow': 'Inaunda mradi wako — rasimu ya kwanza inaandikwa baadaye, na unaweza kuifuatilia hapa.',
   'start.startNamed': 'Anza {name}',
   'start.startProject': 'Anza mradi',
+  'start.needsObjective': 'Andika kwanza unachotaka: kuanza kunahitaji lengo.',
+  'start.needsWorkflow': 'Chagua mtiririko wa kazi kwanza.',
   'start.title': 'Unataka kufanya nini au kutatua nini?',
   'start.introSimple': 'Sema kwa sentensi moja au mbili.',
   'start.intro': 'Sema kwa maneno yako mwenyewe. PromptMaster itapendekeza jinsi ya kuusanidi — mtiririko upi wa kazi, jinsi ya kuufikiria, ni kwa ajili ya nani — na unaweza kubadilisha chochote.',

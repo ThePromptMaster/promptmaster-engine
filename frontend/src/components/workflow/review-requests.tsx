@@ -60,6 +60,9 @@ export function ReviewRequests({
   const t = useT();
   const locale = useLocale();
   const [form, setForm] = useState<NewReview | null>(null);
+  // More reviewers in the same press, one link each (L-501, the client, 8 Dec: "record multiple people … for other
+  // functions similar").
+  const [others, setOthers] = useState<{ name: string; email: string }[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
@@ -85,17 +88,35 @@ export function ReviewRequests({
     }
   };
   const create = async () => {
-    if (!form) return;
+    if (!form || busy) return;
     setBusy(true);
     setError(null);
+    const made: ReviewRequest[] = [];
     try {
-      const made = await onCreate(form);
+      made.push(await onCreate(form));
+      for (const o of others.filter((x) => x.name.trim() || x.email.trim())) {
+        const email = o.email.trim() || null;
+        made.push(await onCreate({ ...form, reviewerName: o.name.trim(), reviewerEmail: email, openTo: email ? form.openTo ?? 'link' : 'link' }));
+      }
       setForm(null);
-      await copy(made);
+      setOthers([]);
+      if (made.length === 1) await copy(made[0]);
+      else await copyAll(made);
     } catch (e) {
-      setError(e instanceof Error && e.message ? e.message : String(e));
+      const what = e instanceof Error && e.message ? e.message : String(e);
+      setError(made.length ? t('rv.madeSome', { done: made.length, what }) : what);
     } finally {
       setBusy(false);
+    }
+  };
+  // Several links at once: each on its own line with whose it is, each recorded as given (L-496).
+  const copyAll = async (list: readonly ReviewRequest[]) => {
+    try {
+      await navigator.clipboard.writeText(list.map((r) => `${reviewerLabel(r) || '—'}: ${reviewLink(origin, r.token)}`).join('\n'));
+      for (const r of list) onCopied?.(r);
+      setCopied(list[0]?.id ?? null);
+    } catch {
+      /* each link is shown on its row to copy by hand */
     }
   };
   const label = (id: string | null) => approvals.find((a) => a.id === id)?.label ?? '';
@@ -186,6 +207,30 @@ export function ReviewRequests({
               className="mt-1 w-full rounded-lg bg-[var(--surface-container-lowest)] px-3 py-1.5 text-body text-[var(--on-surface)]" />
           </label>
           {/* Who can open and who can respond are two answers, each said (L-484). */}
+          {others.map((o, i) => (
+            <div key={i} data-review-other className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+              <label className="block text-label text-[var(--on-surface-variant)]">
+                {t('rv.reviewer')}
+                <input value={o.name} onChange={(e) => setOthers(others.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} maxLength={120} disabled={busy}
+                  className="mt-1 w-full rounded-lg bg-[var(--surface-container-lowest)] px-3 py-1.5 text-body text-[var(--on-surface)]" />
+              </label>
+              <label className="block text-label text-[var(--on-surface-variant)]">
+                {t('rv.email')}
+                <input type="email" value={o.email} onChange={(e) => setOthers(others.map((x, j) => (j === i ? { ...x, email: e.target.value } : x)))} maxLength={254} disabled={busy}
+                  className="mt-1 w-full rounded-lg bg-[var(--surface-container-lowest)] px-3 py-1.5 text-body text-[var(--on-surface)]" />
+              </label>
+              <button type="button" onClick={() => setOthers(others.filter((_, j) => j !== i))} disabled={busy} aria-label={t('rv.removeOther')} className="self-end rounded-lg px-2 py-1.5 text-label text-[var(--on-surface-variant)] hover:bg-[var(--surface-container)]">
+                <span aria-hidden className="material-symbols-outlined text-[18px]">{'close'}</span>
+              </button>
+            </div>
+          ))}
+          {others.length < 9 && (
+            <button type="button" data-review-add-other onClick={() => setOthers([...others, { name: '', email: '' }])} disabled={busy} className="flex items-center gap-1 text-label font-semibold text-[var(--pm-primary)]">
+              <span aria-hidden className="material-symbols-outlined text-[18px]">{'person_add'}</span>
+              {t('rv.addOther')}
+            </button>
+          )}
+          {others.length > 0 && <p className="text-label text-[var(--on-surface-variant)]">{t('rv.oneLinkEach')}</p>}
           <fieldset data-review-open-to className="text-label text-[var(--on-surface-variant)]">
             <legend>{t('rv.openTo')}</legend>
             <label className="mt-1 flex items-center gap-2 text-[var(--on-surface)]">
@@ -236,11 +281,11 @@ export function ReviewRequests({
             {form.openTo === 'invited' && form.reviewerEmail?.trim() ? t('rv.linkNoteInvited', { email: form.reviewerEmail.trim() }) : t('rv.linkNote')}
           </p>
           <div className="flex items-center gap-3">
-            <button type="button" data-review-create onClick={() => void create()} disabled={busy || !(form.reviewerName.trim() || form.reviewerEmail?.trim())}
+            <button type="button" data-review-create onClick={() => void create()} disabled={busy || !(form.reviewerName.trim() || form.reviewerEmail?.trim()) || (form.openTo === 'invited' && others.some((o) => (o.name.trim() || o.email.trim()) && !o.email.trim()))}
               className="rounded-lg bg-[var(--pm-primary)] px-3 py-1.5 text-label font-semibold text-[var(--on-primary)] disabled:opacity-50">
               {t('rv.create')}
             </button>
-            <button type="button" onClick={() => setForm(null)} disabled={busy} className="text-label text-[var(--on-surface-variant)]">{t('rv.cancel')}</button>
+            <button type="button" onClick={() => { setForm(null); setOthers([]); }} disabled={busy} className="text-label text-[var(--on-surface-variant)]">{t('rv.cancel')}</button>
           </div>
         </div>
       )}

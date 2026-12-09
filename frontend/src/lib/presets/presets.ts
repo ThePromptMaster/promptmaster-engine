@@ -11,7 +11,7 @@
  */
 import type { ModeType } from '@/types';
 
-export type PresetType = 'constraint' | 'format' | 'combo';
+export type PresetType = 'constraint' | 'format' | 'audience' | 'combo';
 
 export interface PresetRole {
   /** A built-in mode, or 'custom' with the user's own role's words. */
@@ -25,29 +25,60 @@ export interface PresetRole {
 export interface Preset {
   id: string;
   type: PresetType;
-  /** The text a constraint or format preset adds; a combination's name. */
+  /** The text a constraint, format or audience preset adds; a combination's name. */
   label: string;
   /** A display name; the label when none. */
   name: string | null;
-  payload: { constraints?: string; output_format?: string; role?: PresetRole | null };
+  payload: { constraints?: string; output_format?: string; audience?: string; role?: PresetRole | null };
   archived_at: string | null;
 }
 
 export interface PresetFields {
   constraints?: string;
   output_format?: string;
+  audience?: string;
   role?: PresetRole | null;
 }
 
-/** The fields a preset sets. A constraint adds to the constraints; a format replaces the output format. */
+/**
+ * The fields a preset sets. A constraint adds to the constraints; a format replaces the output format; an audience
+ * is added as one more audience, a line of its own (L-499, the client, 8 Dec: "Could audience use the presets? You
+ * could have multiple audiences too perhaps?").
+ */
 export function presetFields(p: Pick<Preset, 'type' | 'label' | 'payload'>): PresetFields {
   if (p.type === 'constraint') return { constraints: p.label };
   if (p.type === 'format') return { output_format: p.label };
+  if (p.type === 'audience') return { audience: p.label };
   return {
     ...(p.payload.constraints?.trim() ? { constraints: p.payload.constraints.trim() } : {}),
     ...(p.payload.output_format?.trim() ? { output_format: p.payload.output_format.trim() } : {}),
+    ...(p.payload.audience?.trim() ? { audience: p.payload.audience.trim() } : {}),
     ...(p.payload.role ? { role: p.payload.role } : {}),
   };
+}
+
+/** The audiences a brief names: one per line, blanks and bullets left out. */
+export function audiencesOf(text: string | null | undefined): string[] {
+  return (text ?? '')
+    .split('\n')
+    .map((l) => l.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').trim())
+    .filter(Boolean);
+}
+
+/** The placeholder a new project's audience holds until someone says who reads it. */
+const NO_AUDIENCE_YET = /^(?:general|general audience|n\/?a|none|-)$/i;
+
+/**
+ * The audience with one more added: its own line, unless the brief already names it. A brief that only says
+ * "General" is replaced rather than kept beside a real audience.
+ */
+export function withAudience(current: string, added: string): string {
+  const a = added.trim();
+  if (!a) return current;
+  const now = audiencesOf(current);
+  if (now.some((x) => norm(x) === norm(a))) return current;
+  if (!now.length || (now.length === 1 && NO_AUDIENCE_YET.test(now[0]))) return a;
+  return `${current.trimEnd()}\n${a}`;
 }
 
 export const presetName = (p: Pick<Preset, 'name' | 'label'>): string => (p.name?.trim() || p.label).replace(/\s+/g, ' ').slice(0, 80);
@@ -66,7 +97,7 @@ export function withConstraint(current: string, added: string): string {
 }
 
 export interface PreviewRow {
-  field: 'constraints' | 'output_format' | 'role';
+  field: 'constraints' | 'output_format' | 'audience' | 'role';
   now: string;
   after: string;
   changed: boolean;
@@ -74,12 +105,18 @@ export interface PreviewRow {
 
 /** What applying the fields would change, field by field, and the patch that does it. */
 export function applyPreview(
-  project: { constraints: string; output_format: string; mode: ModeType; custom_name?: string | null; stage_modes?: 'stage' | 'project' | null },
+  project: { constraints: string; output_format: string; audience?: string; mode: ModeType; custom_name?: string | null; stage_modes?: 'stage' | 'project' | null },
   fields: PresetFields,
   opts: { withRole: boolean; roleNow: string }
 ): { rows: PreviewRow[]; patch: Record<string, unknown> } {
   const rows: PreviewRow[] = [];
   const patch: Record<string, unknown> = {};
+  if (fields.audience !== undefined) {
+    const now = project.audience ?? '';
+    const after = withAudience(now, fields.audience);
+    rows.push({ field: 'audience', now, after, changed: after !== now });
+    if (after !== now) patch.audience = after;
+  }
   if (fields.constraints !== undefined) {
     const after = withConstraint(project.constraints ?? '', fields.constraints);
     rows.push({ field: 'constraints', now: project.constraints ?? '', after, changed: after !== (project.constraints ?? '') });
@@ -108,16 +145,19 @@ export function applyPreview(
  * text the constraints contain, a format preset the output format is, a combination whose fields all hold.
  */
 export function presetsInUse(
-  project: { constraints?: string | null; output_format?: string | null },
+  project: { constraints?: string | null; output_format?: string | null; audience?: string | null },
   presets: readonly Preset[]
 ): string[] {
   const c = norm(project.constraints ?? '');
   const f = norm(project.output_format ?? '');
+  const audiences = audiencesOf(project.audience).map(norm);
   const holds = (p: Preset) => {
     const fields = presetFields(p);
-    const keys = [fields.constraints, fields.output_format].filter((x): x is string => typeof x === 'string' && Boolean(x.trim()));
+    const keys = [fields.constraints, fields.output_format, fields.audience].filter((x): x is string => typeof x === 'string' && Boolean(x.trim()));
     if (!keys.length) return false;
-    return (fields.constraints === undefined || c.includes(norm(fields.constraints))) && (fields.output_format === undefined || f === norm(fields.output_format));
+    return (fields.constraints === undefined || c.includes(norm(fields.constraints)))
+      && (fields.output_format === undefined || f === norm(fields.output_format))
+      && (fields.audience === undefined || audiences.includes(norm(fields.audience)));
   };
   return [...new Set(presets.filter((p) => !p.archived_at && holds(p)).map(presetName))].slice(0, 6);
 }

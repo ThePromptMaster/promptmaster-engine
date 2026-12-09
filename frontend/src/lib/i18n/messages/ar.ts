@@ -129,6 +129,8 @@ export const ar: Messages = {
   'start.creatingNow': 'جارٍ إنشاء مشروعك — تُكتب المسودة الأولى بعد ذلك، ويمكنك متابعتها هنا.',
   'start.startNamed': 'بدء {name}',
   'start.startProject': 'بدء المشروع',
+  'start.needsObjective': 'اكتب أولاً ما تريده: البدء يحتاج إلى هدف.',
+  'start.needsWorkflow': 'اختر سير عمل أولاً.',
   'start.title': 'ما الذي تريد فعله أو اكتشافه؟',
   'start.introSimple': 'قله في جملة أو اثنتين.',
   'start.intro': 'قله بكلماتك. سيقترح PromptMaster طريقة إعداده — أي سير عمل، وكيف يُفكَّر فيه، ولمن هو — ويمكنك تغيير أي من ذلك.',

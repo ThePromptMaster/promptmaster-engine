@@ -176,3 +176,28 @@ test('connect, search everything, suggest, brief, chat and disconnect', async ({
   await expect(page.getByRole('listitem').filter({ hasText: 'Gmail' }).first().getByRole('button', { name: 'Connect', exact: true })).toBeVisible();
   await shot('10-disconnected.png');
 });
+
+// L-497 (9 Dec, a client's Salesforce): an account that could not be read is named, and "nothing" is said only of the
+// accounts that could be, never as if every account had been read.
+test('with an account that could not be read, "nothing" is said of the ones that could', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto('/projects/settings');
+  await dismissBetaNotice(page);
+  const row = page.getByRole('listitem').filter({ hasText: 'Gmail' }).first();
+  if (await row.getByRole('button', { name: 'Connect', exact: true }).isVisible()) {
+    await row.getByRole('button', { name: 'Connect', exact: true }).click();
+    await page.waitForURL('**/projects/settings');
+  }
+  await page.route(`${API_URL}/api/connections/search`, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ query: 'q', matches: 0, items: [], files: [], skipped: [], problems: [{ toolkit: 'salesforce', message: 'Salesforce refused the read: reconnect it.' }] }),
+    })
+  );
+  await page.goto('/projects/from-accounts');
+  await expect(page.getByText('Salesforce: Salesforce refused the read: reconnect it.')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('Nothing to work from in the accounts that could be read.')).toBeVisible();
+  await expect(page.getByText('Nothing in your accounts to work from yet.')).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath('salesforce-unreadable.png'), fullPage: true });
+});

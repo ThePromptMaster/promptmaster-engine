@@ -96,3 +96,22 @@ describe('a change line beside who has which version is the change itself (26 No
     expect(changeLine(null)).toBe('');
   });
 });
+
+describe('several recipients (L-501)', () => {
+  it('reads one person per line or semicolon, keeps a comma inside a name, and each once', async () => {
+    const { recipientsOf } = await import('./shared-versions');
+    expect(recipientsOf('Bayview Grocers, Dana Ruiz')).toEqual(['Bayview Grocers, Dana Ruiz']);
+    expect(recipientsOf('Harbor Crew Hire\nJ. Ortiz; Pia\n harbor crew hire ')).toEqual(['Harbor Crew Hire', 'J. Ortiz', 'Pia']);
+  });
+
+  it('a batch id travels on the record and groups its people', async () => {
+    const { sharedPayload, sharedVersions, inBatches } = await import('./shared-versions');
+    const ev = (id: string, to: string, batch?: string) => ({
+      type: 'version_shared', stage_id: 's', created_at: `2026-12-09T10:00:0${id}Z`,
+      payload: sharedPayload({ recordId: id, versionId: 'v3', versionNumber: 3, to, on: '2026-12-09', how: 'email', batchId: batch }),
+    });
+    const recs = sharedVersions([ev('1', 'H', 'b'), ev('2', 'J', 'b'), ev('3', 'Solo')] as never).s;
+    expect(recs.map((r) => r.batchId ?? null)).toEqual(['b', 'b', null]);
+    expect(inBatches(recs).map((g) => g.map((r) => r.to))).toEqual([['H', 'J'], ['Solo']]);
+  });
+});

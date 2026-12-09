@@ -136,6 +136,8 @@ export const es: Messages = {
   "start.creatingNow": "Creando tu proyecto: el primer borrador se escribe a continuación y puedes verlo aquí.",
   "start.startNamed": "Empezar: {name}",
   "start.startProject": "Empezar el proyecto",
+  "start.needsObjective": "Escribe primero lo que quieres: para empezar hace falta un objetivo.",
+  "start.needsWorkflow": "Elige primero un flujo de trabajo.",
   "start.title": "¿Qué quieres hacer o averiguar?",
   "start.introSimple": "Dilo en una o dos frases.",
   "start.intro": "Dilo con tus propias palabras. PromptMaster te sugerirá cómo configurarlo —qué flujo de trabajo, cómo enfocarlo, para quién es— y podrás cambiar cualquier cosa.",

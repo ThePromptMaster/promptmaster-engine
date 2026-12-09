@@ -56,3 +56,22 @@ test('the advanced setup is one click away and remembered', async ({ page }) => 
   await expect(page.getByRole('radio', { name: 'Simple' })).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByRole('button', { name: /Ask me a few questions/ })).toHaveCount(0);
 });
+
+// L-500 (the client, 8 Dec: "if you start on 'simple' it doesn't have anything the user can do"): choosing the
+// workflow yourself shows the workflows and the fields in the Simple setup too, and Start says what it still needs.
+test('in Simple, choosing the workflow yourself shows the workflows and the objective, and Start says what it needs', async ({ page }) => {
+  await page.goto('/projects/new');
+  await dismissBetaNotice(page);
+  await expect(page.getByRole('radio', { name: 'Simple' })).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('button', { name: /Choose the workflow yourself/ }).click();
+  await expect(page.getByRole('heading', { name: 'Your setup' })).toBeVisible();
+  await expect(page.getByRole('radio', { name: /^Research/ })).toBeVisible();
+  const objective = page.getByLabel('Objective', { exact: true });
+  await expect(objective).toBeVisible();
+  await expect(page.getByText('Write what you want first: Start needs an objective.')).toBeVisible();
+  await page.getByRole('radio', { name: /^Research/ }).click();
+  await objective.fill('Find out which three suppliers deliver cold-room units fastest in the region');
+  await expect(page.getByText('Write what you want first: Start needs an objective.')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Start Research' }).click();
+  await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/);
+});

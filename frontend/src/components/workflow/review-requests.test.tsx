@@ -54,3 +54,28 @@ describe('an answer given after a newer version was saved', () => {
     await waitFor(() => expect(copied).toEqual(['r1']));
   });
 });
+
+describe('several reviewers in one press (L-501)', () => {
+  it('makes one link each, copies them together with whose each is, and records each as given', async () => {
+    const { fireEvent, waitFor } = await import('@testing-library/react');
+    const written: string[] = [];
+    Object.assign(navigator, { clipboard: { writeText: async (s: string) => { written.push(s); } } });
+    const made: unknown[] = [];
+    const copied: string[] = [];
+    const onCreate = async (input: { reviewerName: string; reviewerEmail: string | null }) => {
+      const r = { id: `r${made.length + 1}`, token: `t${made.length + 1}`.padEnd(43, 'x'), version_number: 2, reviewer_name: input.reviewerName, reviewer_email: input.reviewerEmail, ask: 'comment', response: null, revoked_at: null, created_at: '2026-12-09T10:00:00Z' };
+      made.push(input);
+      return r as never;
+    };
+    render(<ReviewRequests head={{ id: 'v2', version_number: 2 }} approvals={[]} rows={[]} canSend onCreate={onCreate} onRevoke={async () => {}} onCopied={(r) => copied.push(r.id)} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Send version 2 for review' }));
+    fireEvent.change(screen.getAllByLabelText("Reviewer's name")[0], { target: { value: 'Dana' } });
+    fireEvent.click(document.querySelector('[data-review-add-other]')!);
+    fireEvent.change(screen.getAllByLabelText("Reviewer's name")[1], { target: { value: 'Lee' } });
+    expect(screen.getByText('Each reviewer gets a link of their own, and each answer is theirs.')).toBeInTheDocument();
+    fireEvent.click(document.querySelector('[data-review-create]')!);
+    await waitFor(() => expect(copied).toEqual(['r1', 'r2']));
+    expect(made.map((m) => (m as { reviewerName: string }).reviewerName)).toEqual(['Dana', 'Lee']);
+    expect(written[0].split('\n')).toEqual([expect.stringMatching(/^Dana: .*\/review\/t1/), expect.stringMatching(/^Lee: .*\/review\/t2/)]);
+  });
+});

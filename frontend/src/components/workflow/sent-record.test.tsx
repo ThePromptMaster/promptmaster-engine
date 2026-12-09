@@ -65,3 +65,44 @@ describe('who has this, for a review link', () => {
     expect(others[0]).toMatch(/v2: review link copied for Maya.*awaiting response/);
   });
 });
+
+// L-501 (the client, 8 Dec: "I believe you can only record one item … make it so you can record multiple people").
+describe('several people on one version', () => {
+  it('one press records each person once, in one batch', async () => {
+    const { fireEvent, waitFor } = await import('@testing-library/react');
+    const calls: { to: string; batchId?: string }[] = [];
+    render(<SentRecord head={{ id: 'v3', version_number: 3 }} records={[]} behind={null} canRecord onRecord={async (i) => { calls.push(i); }} onUndo={async () => {}} />);
+    fireEvent.click(document.querySelector('[data-sent-open]')!);
+    fireEvent.change(screen.getByPlaceholderText(/Bayview Grocers/), { target: { value: 'Harbor Crew Hire\nJ. Ortiz\n\nharbor crew hire\nPia (Northwind)' } });
+    expect(screen.getByText('3 people: one record each.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Record it' }));
+    await waitFor(() => expect(calls).toHaveLength(3));
+    expect(calls.map((c) => c.to)).toEqual(['Harbor Crew Hire', 'J. Ortiz', 'Pia (Northwind)']);
+    expect(new Set(calls.map((c) => c.batchId)).size).toBe(1);
+    expect(calls[0].batchId).toBeTruthy();
+  });
+
+  it('a batch reads as one line, each person can be undone, all can be, and a second press undoes nothing more', async () => {
+    const { fireEvent, waitFor } = await import('@testing-library/react');
+    const batch = [
+      rec({ recordId: 'a', to: 'Harbor Crew Hire', how: 'email', status: 'recorded', batchId: 'b1', versionNumber: 3, versionId: 'v3' }),
+      rec({ recordId: 'b', to: 'J. Ortiz', how: 'email', status: 'recorded', batchId: 'b1', versionNumber: 3, versionId: 'v3' }),
+      rec({ recordId: 'c', to: 'Pia', how: 'email', status: 'recorded', batchId: 'b1', versionNumber: 3, versionId: 'v3' }),
+    ];
+    let release: () => void = () => {};
+    const undone: string[] = [];
+    render(
+      <SentRecord head={{ id: 'v3', version_number: 3 }} records={batch} behind={null} canRecord onRecord={async () => {}}
+        onUndo={(r) => { undone.push(r.recordId); return new Promise<void>((ok) => { release = ok; }); }} />
+    );
+    expect(document.querySelector('[data-sent-batch]')!.textContent).toMatch(/v3 went to Harbor Crew Hire, J\. Ortiz,? and Pia/);
+    expect(document.querySelector('[data-sent-another]')).not.toBeNull();
+    const one = screen.getByRole('button', { name: 'Undo the record for J. Ortiz' });
+    fireEvent.click(one);
+    fireEvent.click(one);
+    fireEvent.click(document.querySelector('[data-sent-undo-all]')!);
+    expect(undone).toEqual(['b']);
+    release();
+    await waitFor(() => expect((one as HTMLButtonElement).disabled).toBe(false));
+  });
+});

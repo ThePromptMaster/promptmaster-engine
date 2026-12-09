@@ -12,15 +12,15 @@ import { useState } from 'react';
 import { useAuth } from '@/hooks/use-auth';
 import { useT } from '@/lib/i18n/i18n-provider';
 import type { MessageKey } from '@/lib/i18n/messages/en';
-import { applyPreview, presetFields, presetName, type Preset } from '@/lib/presets/presets';
+import { applyPreview, presetFields, presetName, withAudience, type Preset } from '@/lib/presets/presets';
 import { createMyPreset, listMyPresets } from '@/lib/supabase/my-presets';
 import type { ModeType } from '@/types';
 
-type Field = 'constraints' | 'output_format';
+type Field = 'constraints' | 'output_format' | 'audience';
 
 interface Props {
   field: Field;
-  project: { constraints: string; output_format: string; mode: ModeType; custom_name?: string | null; stage_modes?: 'stage' | 'project' | null };
+  project: { constraints: string; output_format: string; audience?: string; mode: ModeType; custom_name?: string | null; stage_modes?: 'stage' | 'project' | null };
   onPatch: (patch: Record<string, unknown>) => void;
   /** Whether any stage has a version: the preview says finished work will be checked. */
   hasWork: boolean;
@@ -39,9 +39,19 @@ export function PresetFieldTools({ field, project, onPatch, hasWork, roleNow, re
   const [chosen, setChosen] = useState<Preset | null>(null);
   const [withRole, setWithRole] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const [adding, setAdding] = useState<string | null>(null);
   if (!user || readOnly) return null;
 
-  const type = field === 'constraints' ? 'constraint' : 'format';
+  const type = field === 'constraints' ? 'constraint' : field === 'audience' ? 'audience' : 'format';
+  // L-499: an audience change after work exists makes the next revision a rewrite for the new readers (L-327).
+  const rewriteNote = field === 'audience' && hasWork ? t('pre.audienceRewrites') : null;
+  const addAudience = () => {
+    const text = (adding ?? '').trim();
+    if (!text) return;
+    const after = withAudience(project.audience ?? '', text);
+    if (after !== (project.audience ?? '')) onPatch({ audience: after });
+    setAdding(null);
+  };
   const usable = (list ?? []).filter((p) => !p.archived_at && (p.type === type || (p.type === 'combo' && presetFields(p)[field] !== undefined)));
 
   const show = () => {
@@ -51,15 +61,25 @@ export function PresetFieldTools({ field, project, onPatch, hasWork, roleNow, re
   };
 
   const saveAs = async () => {
-    const text = (project[field] ?? '').trim();
+    // Several audiences are saved one preset each, so any of them can be used again on its own.
+    const texts = field === 'audience'
+      ? (project.audience ?? '').split('\n').map((l) => l.trim()).filter(Boolean)
+      : [(project[field] ?? '').trim()].filter(Boolean);
+    const text = texts[0] ?? '';
     if (!text) {
       setNote(t('pre.nothingToSave'));
       return;
     }
     try {
-      const made = await createMyPreset(user.id, { type, label: text });
-      setList((prior) => (prior ? [...prior, made] : prior));
-      setNote(t('pre.savedAs'));
+      const known = new Set((list ?? []).filter((p) => !p.archived_at && p.type === type).map((p) => p.label.trim().toLowerCase()));
+      const made: Preset[] = [];
+      for (const label of texts) {
+        if (known.has(label.toLowerCase())) continue;
+        made.push(await createMyPreset(user.id, { type, label }));
+        known.add(label.toLowerCase());
+      }
+      setList((prior) => (prior ? [...prior, ...made] : prior));
+      setNote(made.length > 1 ? t('pre.savedMany', { n: made.length }) : t('pre.savedAs'));
     } catch (e) {
       setNote(t('pre.failed', { what: e instanceof Error ? e.message.replace(/\.$/, '') : String(e) }));
     }
@@ -72,7 +92,33 @@ export function PresetFieldTools({ field, project, onPatch, hasWork, roleNow, re
     <div className="mt-1 flex flex-wrap items-center gap-1" data-preset-tools={field}>
       <button type="button" onClick={show} className={quiet} aria-expanded={open}>{t('pre.use')}</button>
       <button type="button" onClick={() => void saveAs()} className={quiet}>{t('pre.saveAs')}</button>
+      {field === 'audience' && (
+        <button type="button" data-audience-add-open onClick={() => setAdding((a) => (a === null ? '' : null))} className={quiet} aria-expanded={adding !== null}>
+          {t('pre.addAudience')}
+        </button>
+      )}
       {note && <span className="text-label text-[var(--on-surface-variant)]" role="status">{note}</span>}
+      {field === 'audience' && adding !== null && (
+        <div className="flex w-full flex-wrap items-center gap-2" data-audience-add>
+          <input
+            type="text"
+            value={adding}
+            maxLength={300}
+            aria-label={t('pre.addAudienceLabel')}
+            placeholder={t('pre.addAudienceHint')}
+            onChange={(e) => setAdding(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                addAudience();
+              }
+            }}
+            className="min-w-[14rem] flex-1 rounded-lg bg-[var(--surface-container-lowest)] px-2 py-1 text-body text-[var(--on-surface)]"
+          />
+          <button type="button" data-audience-add-save onClick={addAudience} disabled={!adding.trim()} className={quiet}>{t('pre.addAudienceSave')}</button>
+          {rewriteNote && <p className="w-full text-label text-[var(--on-surface-variant)]">{rewriteNote}</p>}
+        </div>
+      )}
       {open && (
         <div className="w-full rounded-xl bg-[var(--surface-container-low)] p-2" data-preset-list={field}>
           {list === null ? (
@@ -137,6 +183,7 @@ export function PresetFieldTools({ field, project, onPatch, hasWork, roleNow, re
               </tbody>
             </table>
             {hasWork && Object.keys(preview.patch).length > 0 && <p className="mt-3 text-label text-[var(--on-surface-variant)]">{t('pre.checkNote')}</p>}
+            {hasWork && 'audience' in preview.patch && <p data-preset-audience-note className="mt-1 text-label text-[var(--on-surface-variant)]">{t('pre.audienceRewrites')}</p>}
             <div className="mt-4 flex gap-2">
               <button
                 type="button"

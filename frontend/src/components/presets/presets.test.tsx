@@ -15,10 +15,11 @@ vi.mock('@/hooks/use-auth', () => ({ useAuth: () => ({ user: { id: 'u1' }, loadi
 const TABLE = { id: 'f1', type: 'format', label: 'A table: item, finding, evidence, source.', name: 'Findings table', payload: {}, archived_at: null };
 const SOURCES = { id: 'c1', type: 'constraint', label: 'Use only the attached sources.', name: null, payload: {}, archived_at: null };
 const OLD = { id: 'c2', type: 'constraint', label: 'An archived rule.', name: null, payload: {}, archived_at: '2026-12-01T00:00:00Z' };
+const BOARD = { id: 'a1', type: 'audience', label: 'Board members who have not seen the budget', name: 'Board', payload: {}, archived_at: null };
 const createMyPreset = vi.fn(async (_u: string, input: Record<string, unknown>) => ({ id: 'new', name: null, payload: {}, archived_at: null, ...input }));
 const archiveMyPreset = vi.fn(async () => {});
 vi.mock('@/lib/supabase/my-presets', () => ({
-  listMyPresets: vi.fn(async () => [TABLE, SOURCES, OLD]),
+  listMyPresets: vi.fn(async () => [TABLE, SOURCES, OLD, BOARD]),
   listMyRoles: vi.fn(async () => [{ id: 'r1', name: 'Mathematical Referee', preamble: 'Reads like a referee.', tone: 'exacting', created_at: '', updated_at: '', archived_at: null }]),
   createMyPreset: (u: string, input: Record<string, unknown>) => createMyPreset(u, input),
   updateMyPreset: vi.fn(),
@@ -87,5 +88,55 @@ describe('Examples in the helper', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Use this example' }));
     expect(sessionStorage.getItem('pm.start.goal')).toContain('Use these stages: Scope, Timeline, Staffing, Rollout plan.');
     expect(assign).toHaveBeenCalledWith('/projects/new');
+  });
+});
+
+
+// L-499 (the client, 8 Dec: "Could audience use the presets? You could have multiple audiences too perhaps?").
+describe('audience presets and several audiences', () => {
+  const withAudience = { ...project, audience: 'Finance team' };
+
+  it('an audience preset is added as one more audience, from its preview, with the rewrite note on started work', async () => {
+    const onPatch = vi.fn();
+    render(<PresetFieldTools field="audience" project={withAudience} onPatch={onPatch} hasWork roleNow="" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Use a preset' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Board' }));
+    const row = document.querySelector('[data-preview-row="audience"]')!;
+    expect(row.textContent).toContain('Finance team');
+    expect(row.textContent).toContain('Board members who have not seen the budget');
+    expect(document.querySelector('[data-preset-audience-note]')).not.toBeNull();
+    fireEvent.click(document.querySelector('[data-preset-apply]')!);
+    expect(onPatch).toHaveBeenCalledWith({ audience: 'Finance team\nBoard members who have not seen the budget' });
+  });
+
+  it('"Add another audience" adds a line, and "General" is replaced rather than kept', () => {
+    const onPatch = vi.fn();
+    const { rerender } = render(<PresetFieldTools field="audience" project={withAudience} onPatch={onPatch} hasWork={false} roleNow="" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add another audience' }));
+    fireEvent.change(screen.getByLabelText('Another audience'), { target: { value: 'Site supervisors' } });
+    fireEvent.click(document.querySelector('[data-audience-add-save]')!);
+    expect(onPatch).toHaveBeenLastCalledWith({ audience: 'Finance team\nSite supervisors' });
+    rerender(<PresetFieldTools field="audience" project={{ ...project, audience: 'General' }} onPatch={onPatch} hasWork={false} roleNow="" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add another audience' }));
+    fireEvent.change(screen.getByLabelText('Another audience'), { target: { value: 'Site supervisors' } });
+    fireEvent.click(document.querySelector('[data-audience-add-save]')!);
+    expect(onPatch).toHaveBeenLastCalledWith({ audience: 'Site supervisors' });
+  });
+
+  it('several audiences are saved one preset each, skipping one already saved', async () => {
+    render(<PresetFieldTools field="audience" project={{ ...project, audience: 'Board members who have not seen the budget\nSite supervisors\nThe lender' }} onPatch={vi.fn()} hasWork={false} roleNow="" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Use a preset' }));
+    await screen.findByRole('button', { name: 'Board' });
+    fireEvent.click(screen.getByRole('button', { name: 'Save as preset' }));
+    await waitFor(() => expect(createMyPreset).toHaveBeenCalledTimes(2));
+    expect(createMyPreset.mock.calls.map((c) => (c[1] as { label: string }).label)).toEqual(['Site supervisors', 'The lender']);
+    expect(createMyPreset.mock.calls.every((c) => (c[1] as { type: string }).type === 'audience')).toBe(true);
+    expect(await screen.findByText('Saved 2 presets, one per audience.')).toBeInTheDocument();
+  });
+
+  it('My presets lists audiences as their own section', async () => {
+    render(<MyPresets userId="u1" onClose={() => {}} />);
+    expect(await screen.findByRole('heading', { name: 'Audiences' })).toBeInTheDocument();
+    expect(await screen.findByText('Board')).toBeInTheDocument();
   });
 });

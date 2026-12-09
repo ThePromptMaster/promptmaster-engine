@@ -152,6 +152,8 @@ export const en = {
   "start.creatingNow": "Creating your project — the first draft is written next, and you can watch it here.",
   "start.startNamed": "Start {name}",
   "start.startProject": "Start project",
+  "start.needsObjective": "Write what you want first: Start needs an objective.",
+  "start.needsWorkflow": "Choose a workflow first.",
   "start.title": "What do you want to do or figure out?",
   "start.introSimple": "Say it in a sentence or two.",
   "start.intro": "Say it in your own words. PromptMaster will suggest how to set it up — which workflow, how to think about it, who it is for — and you can change any of it.",
