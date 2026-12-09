@@ -1442,12 +1442,16 @@ export function useGoLoop(opts: Options) {
         // The last approval is asked once the objective is judged on the version it approves (L-489, a client's Birch
         // Hall: asked first, approved, then found not met, revised and asked again).
         const deliverableNow = deliverableDocument(o.template, o.bundles);
-        const judgeFirst = !repair && !merge && !heldHere && !askedAdd && !userReturn && !askedStage && !o.project.inherited?.mismatches.length
+        const needNow = repair || merge || heldHere || askedAdd ? null : needsUser(needInput);
+        // Only when nothing but this stage's approval would be asked: a question, a finding or a failed check comes
+        // first (9 Dec hand pass on a Larch rebuild: v10's check found 17 clamps for 15, and Go asked for the approval).
+        const judgeFirst = (!needNow || (needNow.kind === 'tick_criterion' && needNow.stageId === o.stage.id))
+          && !repair && !merge && !heldHere && !askedAdd && !userReturn && !askedStage && !o.project.inherited?.mismatches.length
           && judgeObjectiveFirst({
             stage: o.stage, allowed, deliverableDone: Boolean(o.deliverableDone), unmet: stageEvaluation.unmet,
             judged: objectiveJudgedOn(freshEvents, o.project.facts ?? [], deliverableNow?.version?.id),
           });
-        let need = repair || merge || heldHere || askedAdd || judgeFirst ? null : needsUser(needInput);
+        let need = judgeFirst ? null : needNow;
         // A choice the document leaves open that the user's own words keep for them is asked before
         // its sign-off, and apart from it (L-422, a client's Marsh Point: Go asked "I approve this handoff
         // as it stands" while the handoff asked which source governs). Read once per version.
@@ -1544,17 +1548,18 @@ export function useGoLoop(opts: Options) {
                 work: `Apply the ${merge.rows.length} accepted finding${merge.rows.length === 1 ? '' : 's'} from ${o.stage.label}.`,
               },
             }
-          : null) ?? (judgeFirst
+          : null) ?? (justLeftToGo ? null : requiredWork({
+          stage: o.stage, facts, stageEvaluation, allowed, lookupDue, routine, commitTried, commitRefused, runAttemptsLeft, asItStands,
+          ...(loops ? { round: { staleDraft: stageDrafts(o.stage) && !hasDraft } } : {}),
+        })) ?? (judgeFirst
+          // After required work (a failed check's fixes are applied first), before the planner (L-489).
           ? {
               key: 'declare_objective_complete',
               rationale: `Only your approval of ${o.stage.label} is left. Checking the objective on this version first, so you are asked once, on the version that meets it.`,
               expected: 'The objective judged on the current version: met, and your approval is asked; not met, and it is fixed before you are asked.',
               params: {},
             }
-          : null) ?? (justLeftToGo ? null : requiredWork({
-          stage: o.stage, facts, stageEvaluation, allowed, lookupDue, routine, commitTried, commitRefused, runAttemptsLeft, asItStands,
-          ...(loops ? { round: { staleDraft: stageDrafts(o.stage) && !hasDraft } } : {}),
-        }));
+          : null);
         const planNext = () => planning(() => api.agentNextAction(
               {
                 // The planner thinks the way the stage it plans for is worked (26 Nov).

@@ -3007,7 +3007,10 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
       // was approved, called the objective met again on each press).
       const asks = open.map((i) => approvalsAskedBy(ctx.template, ctx.bundles, i));
       const first = asks[0]?.[0];
-      if (ctx.deliverableDone && first && asks.every((a) => a.length > 0)) {
+      // Only the last stage's own approval left: the objective is judged on this version first and the approval is
+      // asked after it (below, L-489, a client's Birch Hall: asked, approved, then judged "partly" and asked again).
+      const onlyThisLast = !ctx.stage.transitions.default_next && asks.length > 0 && asks.every((a) => a.length > 0 && a.every((x) => x.stageId === ctx.stage.id));
+      if (ctx.deliverableDone && first && !onlyThisLast && asks.every((a) => a.length > 0)) {
         const all = asks.flat();
         const head = ctx.bundles[first.stageId]?.versions.at(-1);
         const stageName = ctx.template.stages.find((x) => x.id === first.stageId)?.label ?? first.label;
@@ -3022,7 +3025,7 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
           needs: { kind: 'tick_criterion', stageId: first.stageId, criterionId: first.criterionId, label: first.approval, authority: 'reserved', ...(head ? { checkedVersionId: head.id } : {}) },
         });
       }
-      if (ctx.deliverableDone && open.length > 0) {
+      if (ctx.deliverableDone && open.length > 0 && !onlyThisLast) {
         // Each item without its own full stop: "…after this stage used it.." (27 Nov pass).
         const list = open.map((i) => describeOutstanding(i).replace(/\.+$/, '')).join('; ');
         const reason = `The deliverable is written, but the work is not finished: ${list}.`;
@@ -3149,8 +3152,9 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
           // client's Birch Hall: "I accept this output as finished" was asked before the objective was judged, then
           // judged not met after it was given). Asked now, once, on the version just judged; finishing reuses this
           // verdict for the same version (`stillMet`).
+          // The user's own: a routine one too while every approval waits for them ("Ask me").
           const mineLeft = !ctx.stage.transitions.default_next
-            ? evaluateStage(ctx.template, ctx.stage.id, ctx.context).unmet.filter((c) => c.manual && c.authority !== 'delegable')
+            ? evaluateStage(ctx.template, ctx.stage.id, ctx.context).unmet.filter((c) => c.manual && (c.authority !== 'delegable' || ctx.project.routine_decisions !== 'handle'))
             : [];
           if (mineLeft.length) {
             const ownHead = ctx.bundles[ctx.stage.id]?.versions.at(-1);
