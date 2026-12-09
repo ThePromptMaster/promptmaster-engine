@@ -86,6 +86,15 @@ describe('the last approval is asked once the objective is judged (L-489, Birch 
     const out = await performStep(ctx(true));
     expect(out.stop).toMatchObject({ status: 'completed' });
   });
+  it('approved on an earlier version (9 Dec hand pass, a Larch rebuild): judged on this one first, then asked of it', async () => {
+    const c = ctx(true);
+    const two = { ...c, project: { ...c.project, manual_check_versions: { 'summary.accepted': 'summary-v1' } },
+      bundles: { ...c.bundles, summary: { artifact: null, versions: [v('summary-v1', 1, 'Final review: the note matches.'), v('summary-v2', 2, 'Final review: the note matches the line.')] } },
+      context: { ...c.context, manualChecks: { 'input.ready': true, 'review.checked': true } } } as unknown as PerformContext;
+    const out = await performStep(two);
+    expect(agentAssessObjective).toHaveBeenCalledTimes(1);
+    expect(out.needs).toMatchObject({ kind: 'tick_criterion', criterionId: 'summary.accepted', checkedVersionId: 'summary-v2' });
+  });
   it('not met: nothing is asked of the approval', async () => {
     agentAssessObjective.mockResolvedValue({ outcome: 'not_met', reason: 'Not met: the line has a typo.', basis_quote: '', blockers: [], performed: [], proposed_next: [], criteria: [], model_used: 'm' });
     const out = await performStep(ctx(false));
