@@ -307,8 +307,11 @@ export function waitingOnTable(need: NeedsUser | null | undefined, stageId: stri
 
 /** Whether a stop reason is one of the "nothing is asked of you now" notes. */
 export function isClearedNote(reason: string | null | undefined): boolean {
-  return reason === NEED_CLEARED || reason === NEED_MOVED_ON || reason === NEED_ONLY_OBJECTIVE;
+  return reason === NEED_CLEARED || reason === NEED_MOVED_ON || reason === NEED_ONLY_OBJECTIVE || VERSION_MOVED.test(reason ?? '');
 }
+
+/** `needVersionMoved`'s sentence: the question was about an earlier version, and Resume asks again (L-488). */
+const VERSION_MOVED = /^.+ is now v\d+, written after Go asked — press Resume and Go asks about that version\.$/;
 
 /**
  * Moves that produce the stage's own work. With none of these left and only

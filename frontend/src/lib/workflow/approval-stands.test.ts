@@ -66,3 +66,13 @@ describe('a press drawn for a version the stage no longer holds records nothing 
     expect(approvalBlocker({ stageId: 'final_handoff', current: 10 }, { stageId: 'final_handoff', shown: 10 })).toBeNull();
   });
 });
+
+describe('no approval while Go writes the stage (L-489, Larch)', () => {
+  it('is held wherever the control is, with the stage named', () => {
+    expect(approvalBlocker({ stageId: 'final_equipment_note', current: 2, goWriting: true }, null)).toEqual({ kind: 'go_working', stageId: 'final_equipment_note', current: 2 });
+    expect(approvalBlocker({ stageId: 'final_equipment_note', current: 2, goWriting: true }, { stageId: 'final_equipment_note', shown: 2 })?.kind).toBe('go_working');
+  });
+  it('is not held once the step ends', () => {
+    expect(approvalBlocker({ stageId: 'final_equipment_note', current: 3, goWriting: false }, { stageId: 'final_equipment_note', shown: 3 })).toBeNull();
+  });
+});

@@ -84,6 +84,7 @@ import { createTask, listTasks } from '@/lib/supabase/tasks';
 import { hasSameTask, taskWords } from '@/lib/workflow/task-reconcile';
 import { describeLengthTarget, wholeLengthTarget } from '@/lib/workflow/measurable';
 import { latestObjectiveAssessment, stillMet } from '@/lib/workflow/objective';
+import { judgeObjectiveFirst, objectiveJudgedOn } from '@/lib/agent/judge-first';
 import { auditStop, describeAudit, proposedDefault, touchesObjective } from '@/lib/agent/stop-audit';
 import { recordRoutineDefault } from '@/lib/supabase/facts';
 import { MAX_RETURNS, allowedActions, unplannedMove, answeredReturn, returnsForAnswer, reconsiderNote, returnTargets, runAttemptsFor, stageHasCurrentDraft, draftPredatesInputs, lastBriefChangeAt, toolsFor, polishSinceDirection, userWroteHeadAt, untilChangeJudged, polishCapped, POLISH_WHEN_READY, isSetupStage, unsavedDerivation, saveInsteadOfRepeating, moveOnInsteadOfRejudging, withoutEndlessPolish, withoutSettledRuns, withoutOverride, DEFAULT_BUDGET_STEPS, MAX_MODEL_CALLS_PER_CHAIN, fitsBudget, noChange, plannedBeforeLatestChange, preempt, shouldPause, stateFingerprint, stepCost, levelFor } from '@/lib/agent/policy';
@@ -473,6 +474,8 @@ export function useGoLoop(opts: Options) {
   // What the settle check was last asked: the same rows and words are not asked about twice.
   const settleAskedRef = useRef('');
   const followRef = useRef<StepOutcome['followUp'] | null>(null);
+  /** The approvals as read when the current move was chosen (L-489). */
+  const planReadRef = useRef<Pick<Project, 'manual_checks' | 'manual_check_versions'> | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
   // The call ceiling (4 Nov): set when a run paused at it, so no window starts on its own past it.
   const callCapRef = useRef(false);
@@ -599,7 +602,7 @@ export function useGoLoop(opts: Options) {
         interpret: interpret
           ? { sandboxRunId: interpret.sandboxRunId, code: interpret.code, stdout: interpret.stdout, stderr: interpret.stderr, exitCode: interpret.exitCode }
           : undefined,
-        appendStageVersion: o.appendStageVersion, approvalsNow: () => latest.current.project, recordStageEvaluation: o.recordStageEvaluation,
+        appendStageVersion: o.appendStageVersion, approvalsNow: () => latest.current.project, approvalsPlanned: planReadRef.current ?? o.project, recordStageEvaluation: o.recordStageEvaluation,
         setStageSummary: o.setStageSummary, setStageFigures: o.setStageFigures, afterStageEvent: o.reloadEvents,
         loadEvents: async () => (o.loadEvents ? o.loadEvents() : latest.current.events), commitCriterion: o.commitCriterion, reopenApprovals: o.reopenApprovals, signal,
         facts, latestEvaluation: o.latestEvaluation, refresh: o.onRefresh, onProgress: setProgress,
@@ -888,6 +891,8 @@ export function useGoLoop(opts: Options) {
           if (now && !stillDriving(now)) throw new RunGone(false, new Error(`agent run ${now.id} is ${now.status}, not running`));
         }
         let o = latest.current;
+        // The approvals this move is chosen against: a save over one given since is refused (L-489).
+        planReadRef.current = { manual_checks: { ...(o.project.manual_checks ?? {}) }, manual_check_versions: { ...(o.project.manual_check_versions ?? {}) } };
         // A stage just added is entered before the page has drawn it: wait for
         // the page to catch up rather than call the stage missing (25 Oct).
         for (let i = 0; !o.stage && i < 30 && !signal.aborted; i += 1) {
@@ -1434,7 +1439,15 @@ export function useGoLoop(opts: Options) {
               params: { title: askedPlacement.title, work: askedStageWork(askedPlacement.title, askedPlacement.text), after: askedPlacement.after, asked: true, reason: `You asked: ${askedPlacement.text}`.slice(0, 1_000) } as Record<string, unknown>,
             }
           : null;
-        let need = repair || merge || heldHere || askedAdd ? null : needsUser(needInput);
+        // The last approval is asked once the objective is judged on the version it approves (L-489, a client's Birch
+        // Hall: asked first, approved, then found not met, revised and asked again).
+        const deliverableNow = deliverableDocument(o.template, o.bundles);
+        const judgeFirst = !repair && !merge && !heldHere && !askedAdd && !userReturn && !askedStage && !o.project.inherited?.mismatches.length
+          && judgeObjectiveFirst({
+            stage: o.stage, allowed, deliverableDone: Boolean(o.deliverableDone), unmet: stageEvaluation.unmet,
+            judged: objectiveJudgedOn(freshEvents, o.project.facts ?? [], deliverableNow?.version?.id),
+          });
+        let need = repair || merge || heldHere || askedAdd || judgeFirst ? null : needsUser(needInput);
         // A choice the document leaves open that the user's own words keep for them is asked before
         // its sign-off, and apart from it (L-422, a client's Marsh Point: Go asked "I approve this handoff
         // as it stands" while the handoff asked which source governs). Read once per version.
@@ -1530,6 +1543,13 @@ export function useGoLoop(opts: Options) {
                 reason: `The accepted findings on ${o.stage.label} are not in ${merge.target.label} yet.`,
                 work: `Apply the ${merge.rows.length} accepted finding${merge.rows.length === 1 ? '' : 's'} from ${o.stage.label}.`,
               },
+            }
+          : null) ?? (judgeFirst
+          ? {
+              key: 'declare_objective_complete',
+              rationale: `Only your approval of ${o.stage.label} is left. Checking the objective on this version first, so you are asked once, on the version that meets it.`,
+              expected: 'The objective judged on the current version: met, and your approval is asked; not met, and it is fixed before you are asked.',
+              params: {},
             }
           : null) ?? (justLeftToGo ? null : requiredWork({
           stage: o.stage, facts, stageEvaluation, allowed, lookupDue, routine, commitTried, commitRefused, runAttemptsLeft, asItStands,

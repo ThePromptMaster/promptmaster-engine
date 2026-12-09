@@ -102,3 +102,23 @@ describe('a Go revision of a version the user approved while it was being writte
     expect(saved[0].content).toContain('Access to the room: to confirm.');
   });
 });
+
+/**
+ * 8 Dec, a client's Larch QA (a5206fad): the check of Final equipment note v2 finished at 14:47:33.279, the user
+ * approved v2 at 14:47:34.300, Go's Apply began at 14:47:35.063 and saved v3 at 14:47:49 over the approval. The
+ * step read the project after the approval, so "approved since the step began" saw nothing (L-489).
+ */
+describe('an approval given after Go chose its move, before the move began (L-489, Larch)', () => {
+  const onV6 = { manual_checks: { 'output.approved': true }, manual_check_versions: { 'output.approved': 'v6' } };
+  it('refuses the save: the approvals compared are the ones the move was chosen against', async () => {
+    const { c, saved } = ctx(() => onV6 as unknown as PerformContext['project']);
+    const step = { ...c, project: { ...c.project, ...onV6 }, approvalsPlanned: { manual_checks: {}, manual_check_versions: {} } } as PerformContext;
+    await expect(performStep(step)).rejects.toBeInstanceOf(ApprovedWhileWorking);
+    expect(saved).toHaveLength(0);
+  });
+  it('without the plan-time read it would have been saved, as on 8 Dec', async () => {
+    const { c, saved } = ctx(() => onV6 as unknown as PerformContext['project']);
+    await performStep({ ...c, project: { ...c.project, ...onV6 } } as PerformContext);
+    expect(saved).toHaveLength(1);
+  });
+});

@@ -69,6 +69,12 @@ const WRITES_OR_CHECKS: ReadonlySet<string> = new Set([
   'evaluate_stage', 'recheck_stage', 'apply_findings', 'revise_stage', 'revise_sections', 'draft_stage', 'continue_writing',
 ]);
 
+/** The stage whose next version Go is writing right now, or null (L-489): no approval is given under it. */
+export function stageBeingWritten(step: Pick<AgentStep, 'action_key' | 'stage_id' | 'params' | 'status'> | null | undefined): string | null {
+  if (!step || step.status !== 'running' || step.action_key === 'evaluate_stage' || !WRITES_OR_CHECKS.has(step.action_key)) return null;
+  return stepTarget(step);
+}
+
 /** The stage whose version Go is writing or checking right now, or null. */
 export function stageBeingChecked(step: Pick<AgentStep, 'action_key' | 'stage_id' | 'params' | 'status'> | null | undefined): string | null {
   if (!step || step.status !== 'running' || !WRITES_OR_CHECKS.has(step.action_key)) return null;

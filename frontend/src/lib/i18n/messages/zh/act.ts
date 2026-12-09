@@ -158,6 +158,7 @@ export const zh: Record<keyof typeof en, string> = {
   "ap.answerNotRecorded": "你的回答给出了这项批准，但未被记录：请在其阶段查看该批准。",
   "ap.checkingNow": "正在检查 v{n}…检查完成后即可批准",
   "ap.moved": "这是针对 v{asked} 的；该阶段现在是 v{n}。打开 v{n} 以批准",
+  "ap.goWorking": "Go 正在修订 {stage}；等它停下后再批准 v{n} 或它写出的版本",
   "ap.notLoaded": "该阶段有一个本页面尚未加载的版本。请重新加载页面后再批准",
   "ap.checkFirst": "v{n} 尚未检查。请在它所在的阶段批准，那里会先进行检查",
   "ap.heldSeeStage": "未记录任何内容：对 v{n} 的检查先发现了问题。请在该阶段修正，或在那里仍然批准",
