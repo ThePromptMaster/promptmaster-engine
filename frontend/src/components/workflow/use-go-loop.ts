@@ -87,7 +87,7 @@ import { latestObjectiveAssessment, stillMet } from '@/lib/workflow/objective';
 import { judgeObjectiveFirst, objectiveJudgedOn } from '@/lib/agent/judge-first';
 import { auditStop, describeAudit, proposedDefault, touchesObjective } from '@/lib/agent/stop-audit';
 import { recordRoutineDefault } from '@/lib/supabase/facts';
-import { MAX_RETURNS, allowedActions, unplannedMove, answeredReturn, returnsForAnswer, reconsiderNote, returnTargets, runAttemptsFor, stageHasCurrentDraft, draftPredatesInputs, lastBriefChangeAt, toolsFor, polishSinceDirection, userWroteHeadAt, untilChangeJudged, polishCapped, POLISH_WHEN_READY, isSetupStage, unsavedDerivation, saveInsteadOfRepeating, moveOnInsteadOfRejudging, withoutEndlessPolish, withoutSettledRuns, withoutOverride, DEFAULT_BUDGET_STEPS, MAX_MODEL_CALLS_PER_CHAIN, fitsBudget, noChange, plannedBeforeLatestChange, preempt, shouldPause, stateFingerprint, stepCost, levelFor } from '@/lib/agent/policy';
+import { MAX_RETURNS, allowedActions, unplannedMove, answeredReturn, answerNotActedOn, returnsForAnswer, reconsiderNote, returnTargets, runAttemptsFor, stageHasCurrentDraft, draftPredatesInputs, lastBriefChangeAt, toolsFor, polishSinceDirection, userWroteHeadAt, untilChangeJudged, polishCapped, POLISH_WHEN_READY, isSetupStage, unsavedDerivation, saveInsteadOfRepeating, moveOnInsteadOfRejudging, withoutEndlessPolish, withoutSettledRuns, withoutOverride, DEFAULT_BUDGET_STEPS, MAX_MODEL_CALLS_PER_CHAIN, fitsBudget, noChange, plannedBeforeLatestChange, preempt, shouldPause, stateFingerprint, stepCost, levelFor } from '@/lib/agent/policy';
 import {
   autoWindowsLeft,
   createAgentRun,
@@ -1447,6 +1447,8 @@ export function useGoLoop(opts: Options) {
         // first (9 Dec hand pass on a Larch rebuild: v10's check found 17 clamps for 15, and Go asked for the approval).
         const judgeFirst = (!needNow || (needNow.kind === 'tick_criterion' && needNow.stageId === o.stage.id))
           && !repair && !merge && !heldHere && !askedAdd && !userReturn && !askedStage && !o.project.inherited?.mismatches.length
+          // An answer the planner has not read yet goes first: it may ask for work (main's E2E, 9 Dec, go-return).
+          && !answerNotActedOn([...priorStepsRef.current, ...stepsRef.current])
           && judgeObjectiveFirst({
             stage: o.stage, allowed, deliverableDone: Boolean(o.deliverableDone), unmet: stageEvaluation.unmet,
             judged: objectiveJudgedOn(freshEvents, o.project.facts ?? [], deliverableNow?.version?.id),

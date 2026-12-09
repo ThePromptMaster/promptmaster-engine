@@ -73,21 +73,37 @@ beforeEach(() => {
   agentAssessObjective.mockResolvedValue({ outcome: 'met', reason: 'The line is exact.', basis_quote: OUTPUT, blockers: [], performed: [], proposed_next: [], criteria: [], model_used: 'm' });
 });
 
+/** The same Final review with its acceptance made blocking, as a designed workflow's sign-off is. */
+function blocking(c: PerformContext): PerformContext {
+  const stages = SINGLE_OUTPUT_V1.stages.map((st) => st.id !== 'summary' ? st : { ...st, exit_criteria: st.exit_criteria.map((cr) => ({ ...cr, blocking: true })) });
+  const template = { ...SINGLE_OUTPUT_V1, stages };
+  return { ...c, template, stage: stages.find((st) => st.id === 'summary')! } as unknown as PerformContext;
+}
+
 describe('the last approval is asked once the objective is judged (L-489, Birch Hall)', () => {
-  it('met: the approval is asked with the verdict, on Final review\'s current version', async () => {
-    const out = await performStep(ctx(false));
+  it('met, with a blocking sign-off left: the approval is asked with the verdict, on Final review\'s current version', async () => {
+    const out = await performStep(blocking(ctx(false)));
     expect(agentAssessObjective).toHaveBeenCalledTimes(1);
     expect(out.stop).toMatchObject({ status: 'awaiting_decision' });
     expect(out.stop?.reason).toContain('The objective is met on');
     expect(out.stop?.reason).toContain('Your approval is left: "I accept this output as finished".');
     expect(out.needs).toMatchObject({ kind: 'tick_criterion', stageId: 'summary', criterionId: 'summary.accepted', checkedVersionId: 'summary-v1' });
   });
+  // Main's E2E, 9 Dec (acceptance-changed-requirement, objective-pause): Single output's "I accept this output as
+  // finished" is optional (not blocking), and a met objective finishes the run, as agreed on 11 Oct ("it stopped
+  // twice to ask whether to carry on"). The tick stays there for the user; Go does not stop for it.
+  it('met, with only an optional acceptance left: the run finishes, once judged, and asks nothing', async () => {
+    const out = await performStep(ctx(false));
+    expect(agentAssessObjective).toHaveBeenCalledTimes(1);
+    expect(out.stop).toMatchObject({ status: 'completed' });
+    expect(out.needs).toBeUndefined();
+  });
   it('once given, the run finishes on the same verdict', async () => {
     const out = await performStep(ctx(true));
     expect(out.stop).toMatchObject({ status: 'completed' });
   });
   it('approved on an earlier version (9 Dec hand pass, a Larch rebuild): judged on this one first, then asked of it', async () => {
-    const c = ctx(true);
+    const c = blocking(ctx(true));
     const two = { ...c, project: { ...c.project, manual_check_versions: { 'summary.accepted': 'summary-v1' } },
       bundles: { ...c.bundles, summary: { artifact: null, versions: [v('summary-v1', 1, 'Final review: the note matches.'), v('summary-v2', 2, 'Final review: the note matches the line.')] } },
       context: { ...c.context, manualChecks: { 'input.ready': true, 'review.checked': true } } } as unknown as PerformContext;

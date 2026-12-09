@@ -3152,9 +3152,12 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
           // client's Birch Hall: "I accept this output as finished" was asked before the objective was judged, then
           // judged not met after it was given). Asked now, once, on the version just judged; finishing reuses this
           // verdict for the same version (`stillMet`).
-          // The user's own: a routine one too while every approval waits for them ("Ask me").
+          // The user's own: a routine one too while every approval waits for them ("Ask me"). Only one the stage
+          // needs: an optional acceptance stays the user's to tick and does not stop a met run (main's E2E, 9 Dec;
+          // agreed 11 Oct, "it stopped twice to ask whether to carry on"). Birch Hall's double ask is still gone:
+          // the objective is judged before the planner can ask for it (`judgeObjectiveFirst`).
           const mineLeft = !ctx.stage.transitions.default_next
-            ? evaluateStage(ctx.template, ctx.stage.id, ctx.context).unmet.filter((c) => c.manual && (c.authority !== 'delegable' || ctx.project.routine_decisions !== 'handle'))
+            ? evaluateStage(ctx.template, ctx.stage.id, ctx.context).unmet.filter((c) => c.manual && c.blocking && (c.authority !== 'delegable' || ctx.project.routine_decisions !== 'handle'))
             : [];
           if (mineLeft.length) {
             const ownHead = ctx.bundles[ctx.stage.id]?.versions.at(-1);

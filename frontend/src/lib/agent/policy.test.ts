@@ -1119,3 +1119,15 @@ describe('a change the user just made is judged before Go plans the next move', 
     vi.useRealTimers();
   });
 });
+
+// Main's E2E, 9 Dec (go-return): straight after the user's answer, the objective check went first and the planner
+// never read the answer ("Keep every word at seven letters …"), so Go did not go back to Output.
+describe('an answer not yet acted on (L-489)', () => {
+  it('is unread until a step other than a record follows it', async () => {
+    const { answerNotActedOn } = await import('./policy');
+    expect(answerNotActedOn([{ action_key: 'request_user_decision' }, { action_key: 'user_answer' }])).toBe(true);
+    expect(answerNotActedOn([{ action_key: 'user_answer' }, { action_key: 'confirm_proposals' }])).toBe(true);
+    expect(answerNotActedOn([{ action_key: 'user_answer' }, { action_key: 'return_to_stage' }])).toBe(false);
+    expect(answerNotActedOn([{ action_key: 'advance_stage' }])).toBe(false);
+  });
+});

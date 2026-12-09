@@ -236,7 +236,7 @@ A project pins a **workflow template version** (`projects.workflow_template_id`)
 - **Go's question.** It records the head it asked of and ends when that approval lands or the head moves on.
 - **Same text.** An approval carries to a later version with the same text only while every version between has that text (`approvalStandsOn`).
 - **Declines.** A decline stays on its version ("v4 declined · v5 to decide").
-- **Go and approvals.** Go's save guard reads the approvals the step was chosen against. No approval is given on a stage Go is writing (`go_working`). The last approval is asked only after the objective is judged on that version.
+- **Go and approvals.** Go's save guard reads the approvals the step was chosen against. No approval is given on a stage Go is writing (`go_working`). The last approval is asked only after the objective is judged on that version, and only one the stage needs (`blocking`): an optional acceptance never stops a met run. An answer the planner has not read goes first (`answerNotActedOn`).
 - **Readiness.** "Ready" reads the earlier records a version read (`inputs_used.read_versions`). An approval over one still awaiting is held, and "Approve anyway" records `upstream_open`.
 - **Beside the document, not in it.** "Still awaiting on other stages" and a stale objective check are shown beside the finished work and in the full record, never in `toManuscriptMarkdown`.
 
