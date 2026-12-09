@@ -9,8 +9,9 @@ type Approvals = Partial<Pick<Project, 'manual_checks' | 'manual_check_versions'
  * Production pass on a Maple Room rebuild: Go began applying the check's findings to Final handoff v6, the user
  * ticked "I approve this one-page setup handoff" on v6 fourteen milliseconds later, and fifteen seconds after that
  * Go saved v7 over the version just approved. A version the user approved is left alone (L-320); a step already
- * under way when the approval came is no exception. `before` is the project as the step read it, `now` as the page
- * holds it at the moment of saving.
+ * under way when the approval came is no exception. `before` is the approvals as Go read them when it chose the step
+ * (L-489: not when the step began, which in a client's Larch came 0.8 s after the approval), `now` as the page holds
+ * them at the moment of saving.
  */
 export function approvedMeanwhile(stage: Pick<StageDefinition, 'exit_criteria'>, headId: string, before: Approvals, now: Approvals): string | null {
   for (const c of stage.exit_criteria) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { needVersionMoved, questionAsks, questionOutdated, type ApprovalsNow, type NeedsUser } from './needs';
+import { isClearedNote, needVersionMoved, questionAsks, questionOutdated, type ApprovalsNow, type NeedsUser } from './needs';
 import { en as stopEn } from '@/lib/i18n/messages/areas/stop';
 import { shownStopReason } from '@/lib/i18n/stop-reasons';
 
@@ -57,5 +57,9 @@ describe('a question asked of a version the stage has moved past is asked again 
     expect(note).toBe(stopEn['stop.versionMoved'].replace('{stage}', 'Final handoff').replace('{n}', '10'));
     expect(shownStopReason('es', note)).toContain('v10');
     expect(shownStopReason('es', note)).not.toBe(note);
+  });
+  it('is a note with nothing asked, so the card offers Resume and no answer', () => {
+    expect(isClearedNote(needVersionMoved('Final equipment note', 6))).toBe(true);
+    expect(isClearedNote('Final equipment note is now v6. Do you approve it?')).toBe(false);
   });
 });

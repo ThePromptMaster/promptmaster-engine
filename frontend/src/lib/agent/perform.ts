@@ -176,6 +176,11 @@ export interface PerformContext {
   appendStageVersion?: (stageId: string, name: string, version: NewVersion, evaluation?: undefined, options?: { keepRecommendations?: readonly string[]; writtenFor?: string; keepLaterStages?: boolean }) => Promise<unknown>;
   /** The project's approvals as the page holds them now, read again just before Go saves a version (L-465). */
   approvalsNow?: () => Partial<Pick<Project, 'manual_checks' | 'manual_check_versions'>>;
+  /**
+   * The approvals as Go read them when it chose this step (L-489, a client's Larch: the approval of Final v2 landed
+   * 0.8 s before Apply began, so "approved since the step began" missed it and v3 was saved over it).
+   */
+  approvalsPlanned?: Partial<Pick<Project, 'manual_checks' | 'manual_check_versions'>>;
   recordStageEvaluation?: (stageId: string, versionId: string, evaluation: NewEvaluation) => Promise<Evaluation>;
   setStageSummary?: (stageId: string, summary: string) => Promise<void>;
   setStageFigures?: (stageId: string, figures: StageFigures) => Promise<void>;
@@ -911,7 +916,7 @@ function leavingApprovalsAlone(ctx: PerformContext): PerformContext {
     appendStageVersion: (stageId, name, version, evaluation, options) => {
       const stage = ctx.template.stages.find((st) => st.id === stageId);
       const head = ctx.bundles[stageId]?.versions.at(-1);
-      if (stage && head && version.source_operation?.startsWith('agent_') && approvedMeanwhile(stage, head.id, ctx.project, now())) {
+      if (stage && head && version.source_operation?.startsWith('agent_') && approvedMeanwhile(stage, head.id, ctx.approvalsPlanned ?? ctx.project, now())) {
         throw new ApprovedWhileWorking(name, head.version_number);
       }
       return append(stageId, name, version, evaluation, options);
@@ -3138,6 +3143,25 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
                     next: left.required[0] ?? left.optional[0],
                     metOn: basis.stage_label,
                   },
+            });
+          }
+          // Met, with the user's own approval of the deliverable still to give, a non-blocking one too (L-489, a
+          // client's Birch Hall: "I accept this output as finished" was asked before the objective was judged, then
+          // judged not met after it was given). Asked now, once, on the version just judged; finishing reuses this
+          // verdict for the same version (`stillMet`).
+          const mineLeft = !ctx.stage.transitions.default_next
+            ? evaluateStage(ctx.template, ctx.stage.id, ctx.context).unmet.filter((c) => c.manual && c.authority !== 'delegable')
+            : [];
+          if (mineLeft.length) {
+            const ownHead = ctx.bundles[ctx.stage.id]?.versions.at(-1);
+            const on = `${basis.stage_label}${basis.version_number ? ` v${basis.version_number}` : ''}`;
+            const reason = `The objective is met on ${on}. Your approval is left: "${mineLeft[0].label}".`;
+            return finish(key, {
+              ...judged, status: 'succeeded',
+              output: `${reason} Evidence: "${assessment.basis_quote}". ${checked}${closedSaid}${deferredNote(ctx)}`,
+              stop: { status: 'awaiting_decision', reason },
+              // The approval's own stage's version, which the tick is drawn for (L-488): not the deliverable's.
+              needs: { kind: 'tick_criterion', stageId: ctx.stage.id, criterionId: mineLeft[0].id, label: mineLeft[0].label, authority: 'reserved', ...(ownHead ? { checkedVersionId: ownHead.id } : {}) },
             });
           }
           // Met on this text; an approval given on an earlier one still needs

@@ -34,7 +34,12 @@ export type ApprovalBlock =
    * v10 was saved and checked, and the Tick under the question saved the approval on v10). `asked` is 0 when the
    * page has not loaded the version the press names.
    */
-  | { kind: 'moved'; stageId: string; asked: number; current: number };
+  | { kind: 'moved'; stageId: string; asked: number; current: number }
+  /**
+   * Go is writing a new version of the stage right now (L-489, a client's Larch: Final v2 was approved while Go's
+   * Apply was under way, and v3 was saved over it). Held wherever the control is, until the step ends.
+   */
+  | { kind: 'go_working'; stageId: string; current: number };
 
 /** The stage and version the page shows: `shown` is null when the stage holds nothing yet. */
 export interface OnScreen {
@@ -56,10 +61,13 @@ export interface ApprovalTarget {
    * (`approvalStandsOn`): 0 when the page does not hold it yet. Unset when it is the current one.
    */
   asked?: number;
+  /** A step of Go's that writes this stage's next version is running now (L-489). */
+  goWriting?: boolean;
 }
 
 export function approvalBlocker(target: ApprovalTarget, screen: OnScreen | null | undefined): ApprovalBlock | null {
   if (target.asked !== undefined && target.asked !== target.current) return { kind: 'moved', stageId: target.stageId, asked: target.asked, current: target.current };
+  if (target.goWriting) return { kind: 'go_working', stageId: target.stageId, current: target.current };
   if (!screen) return null;
   if (screen.stageId !== target.stageId) return { kind: 'elsewhere', stageId: target.stageId, current: target.current };
   if (screen.shown !== null && target.current > 0 && screen.shown !== target.current) {
@@ -81,6 +89,7 @@ export function approvalBlockLabel(
   if (block.kind === 'older') return t('cl.openToApprove', { shown: block.shown, n: block.current });
   if (block.kind === 'elsewhere') return t('ap.openStageToApprove', { stage: stageName(block.stageId), n: block.current });
   if (block.kind === 'checking') return t('ap.checkingNow', { n: block.current });
+  if (block.kind === 'go_working') return t('ap.goWorking', { n: block.current, stage: stageName(block.stageId) });
   if (block.kind === 'moved') return block.asked ? t('ap.moved', { asked: block.asked, n: block.current }) : t('ap.notLoaded');
   return block.reason.trim()
     ? t('ap.awaitingRecheckWhy', { n: block.current, reason: block.reason.trim().replace(/\.$/, '') })

@@ -126,7 +126,7 @@ import { listProjectFacts, recordFacts, retireFact, supersedeFact } from '@/lib/
 import { approvalOutranks, DECLINED, declinedByStage, declineFact, declineLine, declinePayload, declinesApproval, declinesOf } from '@/lib/workflow/declines';
 import { approverFor } from '@/lib/workflow/pending-decisions';
 import { asError, dbErrorTechnical } from '@/lib/supabase/errors';
-import { stageBeingChecked } from '@/lib/agent/doing';
+import { stageBeingChecked, stageBeingWritten } from '@/lib/agent/doing';
 import { writeDecision } from '@/lib/workflow/record-decision';
 import { factsAlreadyRecorded, planFactRecording } from '@/lib/workflow/record-facts';
 import { ProjectReferences } from './project-references';
@@ -827,10 +827,14 @@ export function WorkflowWorkspace({
       // production pass, Alder Dock: a repaired Loading Schedule never approved read "Complete").
       const status = state.stages[s.id]?.status;
       if (status !== 'in_progress' && !isDone(status)) continue;
-      if (approvalPending(evaluateStage(template, s.id, context).criteria) && !blockedStageIds.has(s.id)) ids.add(s.id);
+      // Declined on an earlier version than it holds now: the current one waits for the user's decision (L-488, a
+      // client's Oak Hall: v4 declined, Go wrote v5 and asked, and the summary counted the stage done).
+      const head = stageBundles[s.id]?.versions.at(-1)?.version_number;
+      const declinedEarlier = head !== undefined && Object.values(context.declined ?? {}).some((d) => d.stageId === s.id && d.versionNumber < head);
+      if ((approvalPending(evaluateStage(template, s.id, context).criteria) || declinedEarlier) && !blockedStageIds.has(s.id)) ids.add(s.id);
     }
     return ids;
-  }, [template, state, context, blockedStageIds]);
+  }, [template, state, context, blockedStageIds, stageBundles]);
 
   // Stages in progress whose every requirement is met: ready to mark complete (L-481, the client's Regge project:
   // Objective was approved and read "In progress" with nothing saying it only needed marking complete).
@@ -945,6 +949,8 @@ export function WorkflowWorkspace({
   );
   // The stage whose version Go is writing or checking now (L-460), set once Go's loop is read below.
   const goCheckingStageRef = useRef<string | null>(null);
+  /** The stage Go's running step is writing, if any: its approval waits for the new version (L-489). */
+  const goWritingStageRef = useRef<string | null>(null);
   const approvalBlockFor = useCallback(
     (where: { stageId?: string; criterionId?: string; versionId?: string }): ApprovalBlock | null => {
       const sid = where.stageId ?? template.stages.find((s) => s.exit_criteria.some((c) => c.id === where.criterionId))?.id;
@@ -961,7 +967,7 @@ export function WorkflowWorkspace({
       const asked = where.versionId && head && where.versionId !== head.id && !approvalStandsOn(versions, where.versionId, head) ? named?.version_number ?? 0 : undefined;
       // A check of the stage is running, the page's or Go's: the approval waits for what it says (L-460).
       const checking = (stageEvaluation.evaluating && sid === stage?.id) || goCheckingStageRef.current === sid;
-      return approvalBlocker({ stageId: sid, current, staleReason, checking, ...(asked !== undefined ? { asked } : {}) }, onScreen);
+      return approvalBlocker({ stageId: sid, current, staleReason, checking, goWriting: goWritingStageRef.current === sid, ...(asked !== undefined ? { asked } : {}) }, onScreen);
     },
     [template, state, project.status, locale, stageBundles, onScreen, stageEvaluation.evaluating, stage?.id]
   );
@@ -2358,6 +2364,7 @@ export function WorkflowWorkspace({
   }, [shownKey]);
   // Read by every approval control through `approvalBlockFor` (L-460).
   goCheckingStageRef.current = stageBeingChecked(go.steps.at(-1));
+  goWritingStageRef.current = stageBeingWritten(go.steps.at(-1));
 
   /**
    * 13 Oct (Sean, email 1): "return to a stage, supply changes, and run Go

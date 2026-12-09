@@ -1,0 +1,94 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const agentAssessObjective = vi.fn();
+const agentCheckDeliverable = vi.fn();
+vi.mock('@/lib/api/client', () => ({
+  api: {
+    agentAssessObjective: (...a: unknown[]) => agentAssessObjective(...a),
+    agentCheckDeliverable: (...a: unknown[]) => agentCheckDeliverable(...a),
+  },
+}));
+vi.mock('@/lib/supabase/workflow', () => ({ appendWorkflowEvent: vi.fn(async () => undefined), listWorkflowEvents: vi.fn(async () => []) }));
+vi.mock('@/lib/supabase/sources', () => ({ saveSources: vi.fn(async () => []) }));
+vi.mock('@/lib/supabase/versions', () => ({
+  getInputsUsed: vi.fn(async () => null),
+  folderKeysOf: vi.fn(async () => new Map()),
+  getArtifact: vi.fn(async () => null),
+  listVersions: vi.fn(async () => []),
+  listArtifacts: vi.fn(async () => []),
+}));
+
+import { performStep, type PerformContext } from './perform';
+import { SINGLE_OUTPUT_V1 } from '@/lib/workflow/templates/single-output.v1';
+
+/**
+ * A client's Birch Hall (8 Dec, dba6f5e8): Single output, Final review marked complete with "I accept this output as
+ * finished" (reserved, not blocking) still to give. Go asked for it before judging the objective; the user approved;
+ * the objective check after it found the work not met, Go revised the approved version and asked again (L-489).
+ * Judged first, a met verdict asks the approval once, on Final review's current version.
+ */
+const OUTPUT = 'Birch Hall has 8 spare badges.';
+const v = (id: string, n: number, content: string) => ({ id, version_number: n, content, source_operation: 'agent_draft', created_at: '2026-12-08T16:36:45Z' });
+const summary = SINGLE_OUTPUT_V1.stages.find((s) => s.id === 'summary')!;
+
+function ctx(accepted: boolean): PerformContext {
+  return {
+    project: {
+      id: 'p', user_id: 'u', objective: `Fictional QA fixture: Birch Hall Badge Note. The final deliverable is exactly one line: ${OUTPUT}`, facts: [], data_files: [], sources: [], web_access: 'off',
+      routine_decisions: 'handle', manual_checks: accepted ? { 'summary.accepted': true } : {}, manual_check_versions: accepted ? { 'summary.accepted': 'summary-v1' } : {},
+    },
+    template: SINGLE_OUTPUT_V1,
+    state: {
+      current_stage_id: 'summary',
+      stages: { input: { status: 'complete' }, review: { status: 'complete' }, output: { status: 'complete' }, realign: { status: 'skipped' }, summary: { status: 'complete' } },
+    },
+    stage: summary,
+    bundles: {
+      input: { artifact: null, versions: [v('input-v1', 1, 'Objective: one line.')] },
+      review: { artifact: null, versions: [v('review-v1', 1, 'The prompt asks for the line exactly.')] },
+      output: { artifact: null, versions: [v('output-v1', 1, OUTPUT)] },
+      summary: { artifact: null, versions: [v('summary-v1', 1, 'Final review: the note matches the line.')] },
+    },
+    context: {
+      fields: {}, itemCounts: {}, itemsMissingStatus: {}, outlineApproved: true, sections: {}, findings: {}, measured: {},
+      artifactNonEmpty: { input: true, review: true, output: true, summary: true },
+      manualChecks: { 'input.ready': true, 'review.checked': true, ...(accepted ? { 'summary.accepted': true } : {}) },
+    },
+    approvedOutline: [],
+    run: { id: 'run1', policy: 'autonomous' },
+    step: { action_key: 'declare_objective_complete', params: {}, rationale: 'Only your approval of Final review is left.' },
+    digest: { recent_steps: [] },
+    approvedByUser: false,
+    deliverableDone: true,
+    afterStageEvent: async () => undefined,
+    loadEvents: async () => [],
+    signal: new AbortController().signal,
+  } as unknown as PerformContext;
+}
+
+beforeEach(() => {
+  agentAssessObjective.mockReset();
+  agentCheckDeliverable.mockReset();
+  agentCheckDeliverable.mockResolvedValue({ findings: [], contradictions: [] });
+  agentAssessObjective.mockResolvedValue({ outcome: 'met', reason: 'The line is exact.', basis_quote: OUTPUT, blockers: [], performed: [], proposed_next: [], criteria: [], model_used: 'm' });
+});
+
+describe('the last approval is asked once the objective is judged (L-489, Birch Hall)', () => {
+  it('met: the approval is asked with the verdict, on Final review\'s current version', async () => {
+    const out = await performStep(ctx(false));
+    expect(agentAssessObjective).toHaveBeenCalledTimes(1);
+    expect(out.stop).toMatchObject({ status: 'awaiting_decision' });
+    expect(out.stop?.reason).toContain('The objective is met on');
+    expect(out.stop?.reason).toContain('Your approval is left: "I accept this output as finished".');
+    expect(out.needs).toMatchObject({ kind: 'tick_criterion', stageId: 'summary', criterionId: 'summary.accepted', checkedVersionId: 'summary-v1' });
+  });
+  it('once given, the run finishes on the same verdict', async () => {
+    const out = await performStep(ctx(true));
+    expect(out.stop).toMatchObject({ status: 'completed' });
+  });
+  it('not met: nothing is asked of the approval', async () => {
+    agentAssessObjective.mockResolvedValue({ outcome: 'not_met', reason: 'Not met: the line has a typo.', basis_quote: '', blockers: [], performed: [], proposed_next: [], criteria: [], model_used: 'm' });
+    const out = await performStep(ctx(false));
+    expect(out.needs?.kind).not.toBe('tick_criterion');
+  });
+});
