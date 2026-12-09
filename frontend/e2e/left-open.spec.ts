@@ -22,6 +22,9 @@ test('ticking the last required box on a stage you moved past closes it, and the
   // Objective and Audience: requirements met, both complete.
   await pressTransition(page);
   await expect(page.getByRole('heading', { name: /Audience/ })).toBeVisible();
+  // Audience's draft lands before moving on: pressed while it drafted, the move was an override and Audience was
+  // left open too (main's CI, 9 Dec: "1 done · 2 left open · 10 to go").
+  await expect(page.getByRole('region', { name: / work$/ }).getByText(/Mock /).first()).toBeVisible({ timeout: 30_000 });
   await pressTransition(page);
 
   // Positioning: its required "differentiator" box is unticked, so moving on
@@ -119,6 +122,9 @@ test('a stage left open still reaches the next stage\'s prompt, labelled as left
   await expect(page.getByText('Mock output').first()).toBeVisible();
   await pressTransition(page);
   await expect(page.getByRole('heading', { name: /Audience/ })).toBeVisible();
+  // Audience's draft lands before moving on: pressed while it drafted, the move was an override and Audience was
+  // left open too (main's CI, 9 Dec: "1 done · 2 left open · 10 to go").
+  await expect(page.getByRole('region', { name: / work$/ }).getByText(/Mock /).first()).toBeVisible({ timeout: 30_000 });
   await pressTransition(page);
   await expect(page.getByRole('heading', { name: /Positioning/ })).toBeVisible();
   await expect(page.getByRole('region', { name: / work$/ }).getByText(/Mock /).first()).toBeVisible({ timeout: 30_000 });

@@ -242,6 +242,16 @@ export function answeredReturn(
 const RECORDS_ONLY = new Set(['confirm_proposals', 'extract_facts']);
 
 /**
+ * The user's latest answer has not been acted on yet: only records followed it. The planner reads it first; nothing
+ * planned in code (the objective judged first, L-489) takes that move (main's E2E, 9 Dec: "Keep every word at seven
+ * letters …" was answered, the objective was judged at once, and Go never went back to Output).
+ */
+export function answerNotActedOn(steps: readonly { action_key: string }[]): boolean {
+  const at = steps.map((s) => s.action_key).lastIndexOf(USER_ANSWER_STEP);
+  return at >= 0 && !steps.slice(at + 1).some((s) => !RECORDS_ONLY.has(s.action_key));
+}
+
+/**
  * The stages the user's latest answer may send the work back to when it does
  * not say so in words, or null when no answer is waiting to be acted on.
  *
@@ -267,8 +277,7 @@ export function returnsForAnswer(input: {
   steps: readonly { action_key: string; status: string }[];
 }): { stages: { id: string; label: string }[]; mayGo: boolean } | null {
   const { template, stage, steps } = input;
-  const at = steps.map((s) => s.action_key).lastIndexOf(USER_ANSWER_STEP);
-  if (at < 0 || steps.slice(at + 1).some((s) => !RECORDS_ONLY.has(s.action_key))) return null;
+  if (!answerNotActedOn(steps)) return null;
   const stages = (stage.transitions.allow_return_to ?? [])
     .map((id) => template.stages.find((s) => s.id === id))
     .filter((s): s is StageDefinition => Boolean(s))

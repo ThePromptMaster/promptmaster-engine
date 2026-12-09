@@ -162,9 +162,17 @@ test('on Research, "nothing more for me here" on a stage waiting for approval be
 
   // The card's button gives the approval, as the user. It says "Approve" when something
   // else still waits and the run stays paused for one Resume (19 Nov), "Approve and resume" otherwise.
+  // Literature v1 was moved past without its own approval ("I agree this says what is not yet known"), and the
+  // hypotheses rest on it: the press is held, as the checklist's box is, with Fix it first / Approve anyway, and
+  // Approve anyway records what was still open (L-490, main's E2E, 9 Dec).
   await card.getByRole('button', { name: /^Approve(?: and resume)?$/ }).click();
+  const held = page.locator('[data-approval-held]');
+  await expect(held).toContainText('Not approved yet: v1 rests on work still awaiting approval: Literature context v1.', { timeout: 30_000 });
+  await held.getByRole('button', { name: 'Approve anyway' }).click();
   await expect(criterion(page, 'I accept these hypotheses as the working set').getByRole('checkbox')).toBeChecked({ timeout: 30_000 });
   await expect(card).toHaveCount(0);
+  const [given] = await serviceSelect('workflow_events', `project_id=eq.${id}&type=eq.approval_given&stage_id=eq.hypothesis&select=actor,payload`);
+  expect(given).toMatchObject({ actor: 'user', payload: { criterion_id: 'hyp.accept', upstream_open: [{ stage_id: 'literature', version_number: 1 }] } });
 });
 
 /**
