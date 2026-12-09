@@ -28,7 +28,13 @@ export type ApprovalBlock =
    * A check of the version is running, the page's or Go's (L-460, the client's Maple fixture: "Written v2,
    * checked v1, Checking Inventory", and the box for v2 was enabled): nothing is approved until it is done.
    */
-  | { kind: 'checking'; stageId: string; current: number };
+  | { kind: 'checking'; stageId: string; current: number }
+  /**
+   * The control was drawn for a version the stage no longer holds (L-488, a client's Oak Hall: Go asked about v9,
+   * v10 was saved and checked, and the Tick under the question saved the approval on v10). `asked` is 0 when the
+   * page has not loaded the version the press names.
+   */
+  | { kind: 'moved'; stageId: string; asked: number; current: number };
 
 /** The stage and version the page shows: `shown` is null when the stage holds nothing yet. */
 export interface OnScreen {
@@ -45,9 +51,15 @@ export interface ApprovalTarget {
   staleReason?: string | null;
   /** A check of this stage, or a step of Go's that writes or checks its version, is running now (L-460). */
   checking?: boolean;
+  /**
+   * The version the pressed control was drawn for, when its approval would not stand on the current one
+   * (`approvalStandsOn`): 0 when the page does not hold it yet. Unset when it is the current one.
+   */
+  asked?: number;
 }
 
 export function approvalBlocker(target: ApprovalTarget, screen: OnScreen | null | undefined): ApprovalBlock | null {
+  if (target.asked !== undefined && target.asked !== target.current) return { kind: 'moved', stageId: target.stageId, asked: target.asked, current: target.current };
   if (!screen) return null;
   if (screen.stageId !== target.stageId) return { kind: 'elsewhere', stageId: target.stageId, current: target.current };
   if (screen.shown !== null && target.current > 0 && screen.shown !== target.current) {
@@ -69,6 +81,7 @@ export function approvalBlockLabel(
   if (block.kind === 'older') return t('cl.openToApprove', { shown: block.shown, n: block.current });
   if (block.kind === 'elsewhere') return t('ap.openStageToApprove', { stage: stageName(block.stageId), n: block.current });
   if (block.kind === 'checking') return t('ap.checkingNow', { n: block.current });
+  if (block.kind === 'moved') return block.asked ? t('ap.moved', { asked: block.asked, n: block.current }) : t('ap.notLoaded');
   return block.reason.trim()
     ? t('ap.awaitingRecheckWhy', { n: block.current, reason: block.reason.trim().replace(/\.$/, '') })
     : t('ap.awaitingRecheck', { n: block.current });

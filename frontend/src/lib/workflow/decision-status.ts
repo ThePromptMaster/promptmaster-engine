@@ -14,6 +14,7 @@
  * status-only version the approval (or the decline) carries to: "Committee approved v3 (28 Nov)."
  */
 
+import { approvalStandsOn } from './approval-stands';
 import type { ArtifactVersion, Project } from '@/types/project';
 import type { Decline } from './declines';
 import { approverFor } from './pending-decisions';
@@ -108,7 +109,7 @@ export function withRecordedDecision(content: string, input: RecordedDecisionInp
     }
     if (!project.manual_checks?.[c.id]) continue;
     const on = versions.find((v) => v.id === project.manual_check_versions?.[c.id]);
-    if (on && (on.id === shown.id || on.content === shown.content)) out = decisionWritten(out, approver, 'approved', on.version_number, '').content;
+    if (on && approvalStandsOn(versions, on.id, shown)) out = decisionWritten(out, approver, 'approved', on.version_number, '').content;
   }
   return out;
 }

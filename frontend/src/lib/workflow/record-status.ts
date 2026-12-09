@@ -13,6 +13,7 @@
  * went back to the stage (`reopenApprovals`) keeps its version, and stays on record as
  * given on that version; one the user unticked has none and is not shown.
  */
+import { approvalStandsOn } from './approval-stands';
 import type { ArtifactVersion, Project } from '@/types/project';
 import { chosenFor } from './approvals';
 import { briefSendsNothing, isOutgoing, outsideParty } from './left-to-go-approvals';
@@ -110,7 +111,7 @@ export function recordStatus(
   // The wording approved by Go under the routine policy, said beside a permission still the user's.
   const routine = stage.exit_criteria.filter((c) => c.check === 'manual' && c.authority === 'delegable' && project.routine_decisions === 'handle');
   const head = versions.at(-1);
-  const wordingByGo = sends && routine.length && head && routine.every((c) => project.manual_checks?.[c.id] && versions.find((v) => v.id === project.manual_check_versions?.[c.id])?.content === head.content);
+  const wordingByGo = sends && routine.length && head && routine.every((c) => project.manual_checks?.[c.id] && approvalStandsOn(versions, project.manual_check_versions?.[c.id], head));
   if (wordingByGo) approval = `wording approved by Go (routine) · ${approval}`;
   // An approval without a passing check of its version says so, wherever the record is read (L-461).
   const noted = mine.map((c) => checkNotes[c.id]).filter(Boolean);
@@ -173,7 +174,7 @@ function recordStatusOnly(
     const routine = stage.exit_criteria.filter((c) => c.check === 'manual');
     if (!routine.length || !current) return status('none', current ? 'no approval asked' : '');
     const byGo = routine.map((c) => versions.find((v) => v.id === project.manual_check_versions?.[c.id] && project.manual_checks?.[c.id]));
-    if (byGo.every((v) => v && (v.id === head!.id || v.content === head!.content))) {
+    if (byGo.every((v) => v && approvalStandsOn(versions, v.id, head))) {
       return routine.every((c) => byUser.has(c.id)) ? status('approved', 'approved by you') : status('approved', 'approved by Go (a routine approval left to it)');
     }
     const on = byGo.filter((v): v is NonNullable<typeof v> => Boolean(v)).map((v) => v.version_number);
@@ -220,7 +221,7 @@ function recordStatusOnly(
     // writing that decision in.
     const later = versions.filter((v) => v.version_number > on!.version_number);
     if (ticked && on.id === head.id) onHead.push(true);
-    else if (ticked && on.content === head.content) sameText.push(on.version_number);
+    else if (ticked && approvalStandsOn(versions, on.id, head)) sameText.push(on.version_number);
     else if (ticked && chosen.has(c.id) && later.every((v) => GO_ROUTINE_OPERATIONS.has(v.source_operation))) onHead.push(true);
     else earlier.push(on.version_number);
   }

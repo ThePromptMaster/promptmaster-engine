@@ -21,6 +21,7 @@ export const ar: Record<keyof typeof en, string> = {
   'rail.doneOpenWhy_other': 'منجزة، مع ملاحظات لا تزال مفتوحة (العدد: {count}) — افتح المرحلة لرؤيتها',
   'rail.reapprove': 'إعادة الموافقة',
   'rail.declined': 'مرفوض',
+  'rail.declinedThen': 'v{version} مرفوض · v{current} بانتظار القرار',
   'rail.reapproveWhy': 'منجزة، لكن موافقتك أُعطيت على الإصدار {version} والمرحلة الآن على الإصدار {current}: {approvals}. وافق عليها مجددًا في قائمة المرحلة.',
   'rail.waiting': 'بانتظارك',
   'rail.waitingWhy': 'عمل هذه المرحلة منجز، لكن هدف المشروع لم يتحقق بعد — اطّلع في المرحلة على ما تنتظره',

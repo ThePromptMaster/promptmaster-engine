@@ -125,7 +125,7 @@ import type { Evaluation, Project } from '@/types/project';
 import { actionFor, AWAIT_SECTIONS_STEP, INTERPRET_STEP, LEFT_TO_GO_STEP } from './actions';
 import type { AgentStateDigest } from './digest';
 import type { StageFacts } from './facts';
-import { carriedRowsOf, listOpenRows, openRowsElsewhere, openRowsOf, type NeedsUser, type OpenRow } from './needs';
+import { approvalsAskedFor, askableApprovals, carriedRowsOf, listOpenRows, openRowsElsewhere, openRowsOf, type NeedsUser, type OpenRow, type QuestionAsk } from './needs';
 import { askedIds, choiceEffects, namedRows, type NamedRow, type RowDecision } from './left-to-go';
 import { rowsQuotingSame } from './same-wording';
 import { addressedRows, carriedOutReason, describeAddressed, type AddressedRow } from './addressed-rows';
@@ -2932,6 +2932,15 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
       const audit = typeof params.stop_audit === 'string' ? `\n\n${params.stop_audit}` : '';
       // Q3a: a question for an expert carries the package for them, on the record.
       const expertPackage = typeof params.expert_package === 'string' && params.expert_package.trim() ? params.expert_package : '';
+      // The approvals the question asks for, as the card offers them, each with the version asked of (L-488): the
+      // question is over once they are given, or once their stage holds a later version. Only a head this step
+      // knows is current is recorded: this stage's, after any status refresh, or one of a stage it saved nothing on.
+      const asks: QuestionAsk[] = approvalsAskedFor(question, askableApprovals(ctx.template, ctx.state, ctx.context.manualChecks, (id) => Boolean(ctx.bundles[id]?.versions.at(-1)?.content.trim()))).flatMap((a) => {
+        const stageId = ctx.template.stages.find((st) => st.exit_criteria.some((c) => c.id === a.id))?.id;
+        if (!stageId) return [];
+        const head = stageId === ctx.stage.id ? (refreshed ?? ctx.bundles[stageId]?.versions.at(-1)?.id) : saved.versionIds.length ? undefined : ctx.bundles[stageId]?.versions.at(-1)?.id;
+        return [{ criterionId: a.id, stageId, ...(head ? { versionId: head } : {}) }];
+      });
       return done(key, {
         status: 'succeeded', toolsUsed: expertPackage ? ['model'] : [],
         changes: saved.versionIds.length ? { version_ids: saved.versionIds, items_triaged: saved.rows.map((r) => r.id) } : {},
@@ -2941,6 +2950,7 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
           kind: 'answer_question', question, ...(expertPackage ? { expertPackage } : {}), ...(choices.length >= 2 ? { choices } : {}), ...(rows.length ? { rows } : {}),
           // The control Go named: an answer is read against that approval when it is one (L-480).
           ...(typeof params.control === 'string' && params.control.trim() ? { control: params.control.trim().slice(0, 300) } : {}),
+          ...(asks.length ? { asks } : {}),
         },
       });
     }

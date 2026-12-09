@@ -8,6 +8,7 @@
  * prompt was told: the final review and the objective check judged the work
  * as if nothing had been approved. Pure.
  */
+import { approvalStandsOn } from './approval-stands';
 import { coversOf } from './approval-covers';
 import type { ArtifactVersion, Project, ProjectFact } from '@/types/project';
 import type { StageArtifactBundle } from './digest';
@@ -238,7 +239,7 @@ export function approvalsOnEarlierVersion(
       if (c.check !== 'manual' || !ticked[c.id]) continue;
       if (project.routine_decisions === 'handle' && c.authority === 'delegable') continue;
       const on = versions.find((v) => v.id === given[c.id]);
-      if (!on || on.id === head.id || on.content === head.content) continue;
+      if (!on || approvalStandsOn(versions, on.id, head)) continue;
       // An approval given by choosing an option is the decision itself; Go
       // writing that decision into the stage is not a change to re-confirm
       // (12 Nov: "I choose option A or option B" was given on v3, Go recorded
@@ -304,7 +305,7 @@ export function routineOnEarlierText(
     for (const c of stage.exit_criteria) {
       if (c.check !== 'manual' || c.authority !== 'delegable' || !ticked[c.id]) continue;
       const on = versions.find((v) => v.id === given[c.id]);
-      if (!on || on.id === head.id || on.content === head.content) continue;
+      if (!on || approvalStandsOn(versions, on.id, head)) continue;
       out.push(c.id);
     }
   }
@@ -328,7 +329,7 @@ export function approvalsLeftBehind(
     if (c.check !== 'manual' || !project.manual_checks?.[c.id]) continue;
     if (project.routine_decisions === 'handle' && c.authority === 'delegable') continue;
     const on = versions.find((v) => v.id === project.manual_check_versions?.[c.id]);
-    if (!on || on.id === version.id || on.content === version.content) continue;
+    if (!on || approvalStandsOn([...versions.filter((v) => v.id !== version.id), version], on.id, version)) continue;
     const since = versions.filter((v) => v.version_number > on.version_number);
     if (chosen.has(c.id) && since.every((v) => GO_ROUTINE_OPERATIONS.has(v.source_operation))) continue;
     out.push(c.id);

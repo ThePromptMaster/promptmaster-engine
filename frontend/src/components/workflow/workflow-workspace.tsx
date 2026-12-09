@@ -240,6 +240,7 @@ import { createClient as createBrowserClient } from '@/lib/supabase/client';
 import { changeOutcomes } from '@/lib/workflow/change-outcomes';
 import { changeSummary, decisionStillAwaited } from '@/lib/workflow/change-summary';
 import { plainReason } from '@/lib/workflow/plain-reason';
+import { approvalStandsOn } from '@/lib/workflow/approval-stands';
 import { approvalBlocker, approvalBlockLabel, type ApprovalBlock } from '@/lib/workflow/approval-on-screen';
 
 interface Props {
@@ -898,6 +899,11 @@ export function WorkflowWorkspace({
   }, [focusApprovalOn, stageId]);
   // Stages whose approval was declined on their current text (L-347): drawn "declined" on the rail.
   const declinedStages = useMemo(() => declinedByStage(context.declined ?? {}), [context.declined]);
+  // Each stage's current version number, for a decline on an earlier one (L-488).
+  const headNumbers = useMemo(
+    () => Object.fromEntries(Object.entries(stageBundles).flatMap(([id, b]) => (b?.versions.length ? [[id, b.versions.at(-1)!.version_number]] : []))),
+    [stageBundles]
+  );
   // Review links sent from this project (28 Nov, L-348): read again whenever the log moves, since a
   // reviewer's answer arrives as an event.
   const [reviews, setReviews] = useState<ReviewRequest[]>([]);
@@ -945,12 +951,17 @@ export function WorkflowWorkspace({
       if (!sid) return null;
       const st = state.stages[sid];
       const staleReason = st?.status === 'stale' && project.status !== 'finalized' ? shownCheckText(locale, plainReason(st.stale?.reason)) : null;
-      // The version the approval records: the one a question named (L-363), else the stage's current one.
+      // The approval is recorded on the stage's current version. A control drawn for another one (a question Go
+      // asked of v9 with v10 now current, a label drawn before the last save) records nothing (L-488), unless the
+      // versions between kept its exact text.
       const versions = stageBundles[sid]?.versions ?? [];
-      const current = (where.versionId ? versions.find((v) => v.id === where.versionId) : undefined)?.version_number ?? versions.at(-1)?.version_number ?? 0;
+      const head = versions.at(-1);
+      const current = head?.version_number ?? 0;
+      const named = where.versionId ? versions.find((v) => v.id === where.versionId) : undefined;
+      const asked = where.versionId && head && where.versionId !== head.id && !approvalStandsOn(versions, where.versionId, head) ? named?.version_number ?? 0 : undefined;
       // A check of the stage is running, the page's or Go's: the approval waits for what it says (L-460).
       const checking = (stageEvaluation.evaluating && sid === stage?.id) || goCheckingStageRef.current === sid;
-      return approvalBlocker({ stageId: sid, current, staleReason, checking }, onScreen);
+      return approvalBlocker({ stageId: sid, current, staleReason, checking, ...(asked !== undefined ? { asked } : {}) }, onScreen);
     },
     [template, state, project.status, locale, stageBundles, onScreen, stageEvaluation.evaluating, stage?.id]
   );
@@ -1618,8 +1629,9 @@ export function WorkflowWorkspace({
           return false;
         }
       }
+      // Always the current version: the gate above refused a press drawn for any other (L-488).
       const versions = stageBundles[at]?.versions ?? [];
-      const target = (versionId ? versions.find((v) => v.id === versionId) : undefined) ?? versions.at(-1);
+      const target = versions.at(-1);
       const targetStage = getStage(template, at);
       const evaluationOf = (vid: string) => useProjectStore.getState().evaluations?.[vid] ?? evaluations?.[vid];
       // An approval is given on a version a check has read (L-428 for a restore; L-460 for every version, a
@@ -2798,7 +2810,7 @@ export function WorkflowWorkspace({
         if (draft) onReload?.();
       },
       unblock: () => setBlocked(null),
-      tick: (criterionId: string, reason?: string, onStageId?: string, opts?: { overCheck?: boolean }) => handleToggleManual(criterionId, true, reason, onStageId, undefined, opts),
+      tick: (criterionId: string, reason?: string, onStageId?: string, opts?: { overCheck?: boolean; versionId?: string }) => handleToggleManual(criterionId, true, reason, onStageId, opts?.versionId, opts),
       decide: decideApproval,
       decline: declineApproval,
       reviewWaiting: (criterionId: string) => {
@@ -3071,7 +3083,7 @@ export function WorkflowWorkspace({
       if (entry.items.length === 1 && first.kind === 'approval' && first.criterionId) {
         if (answer.kind === 'choose' || answer.kind === 'answer') return decideApproval(first.criterionId, first.stageId, answer.kind === 'choose' ? answer.choice : answer.text);
         if (answer.kind === 'approve') {
-          await handleToggleManual(first.criterionId, true, undefined, first.stageId);
+          await handleToggleManual(first.criterionId, true, undefined, first.stageId, first.versionId);
           return;
         }
         return;
@@ -3787,6 +3799,7 @@ export function WorkflowWorkspace({
             openFindings={openFindings}
             reapprove={reapprove}
             declined={declinedStages}
+            currentVersions={headNumbers}
             compact={compact}
             viewingId={stage?.id}
             onAddStage={appendStageVersion && project.status !== 'finalized' && !project.example_key ? addStageByHand : undefined}
@@ -3838,6 +3851,7 @@ export function WorkflowWorkspace({
               openFindings={openFindings}
               reapprove={reapprove}
               declined={declinedStages}
+            currentVersions={headNumbers}
               nextSuggestedId={nextSuggested}
               approvalPendingIds={approvalPendingIds}
                 readyIds={readyIds}
@@ -4720,7 +4734,7 @@ export function WorkflowWorkspace({
               manualIds={manualIds}
               committedByPolicy={committedByPolicy}
               approvedVersions={approvedVersions(stageBundles[stageId]?.versions ?? [], project.manual_check_versions)}
-              onToggleManual={(id, checked, reason, opts) => void handleToggleManual(id, checked, reason, undefined, undefined, opts)}
+              onToggleManual={(id, checked, reason, opts) => void handleToggleManual(id, checked, reason, undefined, opts?.versionId, opts)}
               held={heldApproval}
               onDismissHeld={() => setHeldApproval(null)}
               offers={decisionOffers}
@@ -4732,6 +4746,7 @@ export function WorkflowWorkspace({
               approvers={stage ? Object.fromEntries(stage.exit_criteria.map((c) => [c.id, approverFor(stage, c, [project.objective, project.constraints].filter(Boolean).join('\n'))])) : {}}
               openMajors={openMajorFindings(outstanding)}
               headVersion={stageBundles[stageId]?.versions.at(-1)?.version_number}
+              headVersionId={stageBundles[stageId]?.versions.at(-1)?.id}
               // The version on screen, when it is an earlier one: approving waits for the current one (L-410).
               viewingVersion={viewedOlder?.shown}
               onOpenCurrent={() => setActiveVersionId(null)}

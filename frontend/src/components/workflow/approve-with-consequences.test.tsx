@@ -31,7 +31,7 @@ describe('a major finding open asks why before approving (8 Nov)', () => {
     expect(send.disabled).toBe(true);
     fireEvent.change(document.querySelector('[data-major-open] textarea') as HTMLTextAreaElement, { target: { value: 'The sponsor accepted this risk.' } });
     fireEvent.click(send);
-    expect(onToggle).toHaveBeenCalledWith('a', true, 'The sponsor accepted this risk.');
+    expect(onToggle).toHaveBeenCalledWith('a', true, 'The sponsor accepted this risk.', { versionId: undefined });
   });
 
   it('with no major finding the tick goes through, and says which version it is for', () => {
@@ -39,14 +39,14 @@ describe('a major finding open asks why before approving (8 Nov)', () => {
     render(<ExitCriteriaChecklist criteria={[approval]} onToggleManual={onToggle} headVersion={7} />);
     expect(screen.getByText('Ticking records your approval on version 7. Nothing is sent.')).toBeTruthy();
     fireEvent.click(screen.getByRole('checkbox'));
-    expect(onToggle).toHaveBeenCalledWith('a', true);
+    expect(onToggle).toHaveBeenCalledWith('a', true, undefined, { versionId: undefined });
   });
 
   it('a routine approval is not asked why', () => {
     const onToggle = vi.fn();
     render(<ExitCriteriaChecklist criteria={[{ ...approval, authority: 'delegable' } as CriterionResult]} onToggleManual={onToggle} openMajors={[major]} />);
     fireEvent.click(screen.getByRole('checkbox'));
-    expect(onToggle).toHaveBeenCalledWith('a', true);
+    expect(onToggle).toHaveBeenCalledWith('a', true, undefined, { versionId: undefined });
   });
 
   it('Go’s approval card waits for the reason too', () => {

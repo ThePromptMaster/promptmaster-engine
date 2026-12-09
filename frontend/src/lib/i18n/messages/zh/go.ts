@@ -242,6 +242,7 @@ export const zh: Record<keyof typeof en, string> = {
   'qp.asks': 'Go 模式提问',
   'qp.answers': '回答',
   'qp.tick': '勾选：“{label}”',
+  'qp.tickVersion': '批准 v{n}：“{label}”',
   'qp.recording': '记录中…',
   'qp.tickNote': '勾选即记录你的批准，Go 会继续。如果还不对，请在下方说明要修改什么。',
   'qp.tickFailed': '操作未成功。',

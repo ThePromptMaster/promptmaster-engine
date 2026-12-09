@@ -119,6 +119,22 @@ describe('approval pending reads the same everywhere (2 Oct, item 3)', () => {
 });
 
 describe('StageRail', () => {
+  it('a decline stays on its version: "v4 declined · v5 to decide" once v5 is written (L-488, Oak Hall)', () => {
+    const state = projectState(SINGLE_OUTPUT_V1, []);
+    state.stages.input = { ...state.stages.input, status: 'complete' } as never;
+    state.current_stage_id = 'review';
+    const declined = { input: [{ criterionId: 'x', stageId: 'input', versionId: 'in-v4', versionNumber: 4, by: '', note: '', at: '', via: 'project' as const }] };
+    const { unmount } = render(
+      <StageRail template={SINGLE_OUTPUT_V1} state={state} nextSuggestedId={null} onSelect={vi.fn()} declined={declined} currentVersions={{ input: 5 }} />
+    );
+    const input = screen.getByRole('button', { name: /Input/ });
+    expect(input).toHaveTextContent('v4 declined · v5 to decide');
+    expect(input.querySelector('.material-symbols-outlined')?.textContent).toBe('approval');
+    unmount();
+    render(<StageRail template={SINGLE_OUTPUT_V1} state={state} nextSuggestedId={null} onSelect={vi.fn()} declined={declined} currentVersions={{ input: 4 }} />);
+    expect(screen.getByRole('button', { name: /Input/ })).toHaveTextContent(/declined/i);
+    expect(screen.getByRole('button', { name: /Input/ })).not.toHaveTextContent('to decide');
+  });
   it('draws a done stage approved on an earlier text as "re-approve", not a tick (L-273, 21 Nov, Sean, warehouse)', () => {
     const state = projectState(SINGLE_OUTPUT_V1, []);
     state.stages.input = { ...state.stages.input, status: 'complete' } as never;
@@ -301,7 +317,7 @@ describe('ExitCriteriaChecklist', () => {
     expect(boxes).toHaveLength(1);
 
     await userEvent.click(boxes[0]);
-    expect(onToggle).toHaveBeenCalledWith('c', true);
+    expect(onToggle).toHaveBeenCalledWith('c', true, undefined, { versionId: undefined });
   });
 
   it('splits what PromptMaster checks from what the user decides, and says which is required (C1)', () => {

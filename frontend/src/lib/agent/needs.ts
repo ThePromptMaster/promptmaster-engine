@@ -90,6 +90,13 @@ type Need =
       choices?: string[];
       /** The control Go named beside the question (L-480): the approval an answer gives, when it is one. */
       control?: string;
+      /**
+       * The approvals the question asks for, each with the version it was asked of when Go knew it (L-488). The
+       * question is over once each is given on its stage's current version (a client's Birch Hall: Summary v8
+       * approved from the checklist, and Finish still listed Go's question asking for it), or once a stage moves
+       * past the version asked of (Oak Hall: asked of v9, v10 saved and checked, the Tick saved v10).
+       */
+      asks?: QuestionAsk[];
       /** A pause on a question already answered: "do whatever is best" would only bring it back. */
       repeat?: boolean;
       /**
@@ -275,6 +282,9 @@ export function afterCleared(input: { last: boolean; objectiveStands: boolean; a
   if (input.last) return { kind: 'note', note: NEED_ONLY_OBJECTIVE };
   return { kind: 'note', note: input.movedOn ? NEED_MOVED_ON : NEED_CLEARED };
 }
+
+/** …and when the question asked of a version the stage has since moved past (L-488): asked again of the new one. */
+export const needVersionMoved = (stage: string, n: number) => `${stage || 'The stage'} is now v${n}, written after Go asked — press Resume and Go asks about that version.`;
 
 /** …and when a stage the user asked for is not in the workflow yet (L-401): the approval waits for it. */
 export const needAskedStage = (title: string) => `You asked for a "${title}" stage, which the workflow does not have yet — press Resume and Go adds it before asking for this approval.`;
@@ -1310,6 +1320,41 @@ export function overtakenByChange(need: NeedsUser, state: WorkflowState): boolea
   });
 }
 
+/** An approval a question of Go's asks for (L-488): the version it was asked of, when Go knew it. */
+export interface QuestionAsk {
+  criterionId: string;
+  stageId: string;
+  versionId?: string;
+}
+
+/** The approvals as they stand now: given on the current version (`effectiveManualChecks`), and each stage's head. */
+export interface ApprovalsNow {
+  given: Readonly<Record<string, boolean>>;
+  head: (stageId: string) => string | null | undefined;
+  /** Every approval, by stage, for a question asked before `asks` was recorded: found by its control's label. */
+  criteria?: readonly { id: string; stageId: string; label: string }[];
+}
+
+/** The approvals a question asks for: as recorded, or, for one asked before 9 Dec, the control it named. */
+export function questionAsks(need: Extract<NeedsUser, { kind: 'answer_question' }>, now: ApprovalsNow): QuestionAsk[] {
+  if (need.asks?.length) return need.asks;
+  const control = need.control?.trim().toLowerCase();
+  if (!control || !now.criteria) return [];
+  return now.criteria.filter((c) => c.label.trim().toLowerCase() === control).map((c) => ({ criterionId: c.id, stageId: c.stageId }));
+}
+
+/**
+ * Whether a question asking for approvals is over: each is given on its stage's current version, or a stage
+ * now holds a later version than the one asked of, which Go asks about again (L-488). Pure.
+ */
+export function questionOutdated(need: Extract<NeedsUser, { kind: 'answer_question' }>, now: ApprovalsNow): 'given' | 'moved' | null {
+  const asks = questionAsks(need, now);
+  if (!asks.length) return null;
+  if (asks.some((a) => a.versionId && now.head(a.stageId) && now.head(a.stageId) !== a.versionId && !now.given[a.criterionId])) return 'moved';
+  if (asks.every((a) => now.given[a.criterionId])) return 'given';
+  return null;
+}
+
 /**
  * Whether a stop the run recorded still describes the project. Pure.
  *
@@ -1326,6 +1371,8 @@ export function needStillHolds(
     currentStageId: string;
     /** A stage the user asked for by name that the workflow does not have yet (L-401). */
     askedStageMissing?: string | null;
+    /** The project's approvals as they stand now, for a question that asks for some (L-488). */
+    approvalsNow?: ApprovalsNow;
   }
 ): boolean {
   // Another window is the user's click whatever stage the project is on.
@@ -1338,6 +1385,7 @@ export function needStillHolds(
     case 'answer_question':
       // An open choice asked of a version the stage no longer holds is asked again of the one it does (L-422).
       if (need.openChoice && input.facts.headVersionId && need.onStage === need.openChoice.stageId && need.openChoice.versionId !== input.facts.headVersionId) return false;
+      if (input.approvalsNow && questionOutdated(need, input.approvalsNow)) return false;
       return true;
     case 'skip_stage':
     case 'next_round':

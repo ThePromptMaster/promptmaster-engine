@@ -242,6 +242,7 @@ export const hi: Record<keyof typeof en, string> = {
   "qp.asks": "Go मोड पूछता है",
   "qp.answers": "उत्तर",
   "qp.tick": "टिक करें: “{label}”",
+  "qp.tickVersion": "v{n} स्वीकृत करें: “{label}”",
   "qp.recording": "दर्ज किया जा रहा है…",
   "qp.tickNote": "टिक करने से आपकी स्वीकृति दर्ज होती है और Go आगे बढ़ता है। अगर यह अभी सही नहीं है, तो नीचे बताएँ कि क्या बदलना है।",
   "qp.tickFailed": "यह नहीं हो पाया।",

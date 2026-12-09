@@ -95,6 +95,8 @@ interface Props {
   reapprove?: Readonly<Record<string, { approvals: string[]; version: number; current: number }>>;
   /** Per stage, approvals declined on its current text (28 Nov, Sean's Northline; L-347): drawn "declined". */
   declined?: Readonly<Record<string, readonly Decline[]>>;
+  /** Each stage's current version number: a decline on an earlier one is said with it (L-488). */
+  currentVersions?: Readonly<Record<string, number>>;
   /**
    * Icons only, for the rail pulled in to a strip (24 Nov, Sean: "a moving thingy
    * to shorten the stage side, like the side chat"). Each stage keeps its glyph and
@@ -107,7 +109,7 @@ interface Props {
   viewingId?: string;
 }
 
-export function StageRail({ template, state, nextSuggestedId, onSelect, approvalPendingIds, readyIds, projectOpenOn, openFindings, reapprove, declined, compact = false, onAddStage, viewingId }: Props) {
+export function StageRail({ template, state, nextSuggestedId, onSelect, approvalPendingIds, readyIds, projectOpenOn, openFindings, reapprove, declined, currentVersions, compact = false, onAddStage, viewingId }: Props) {
   // Group consecutive stages so the rail reads as phases rather than a flat
   // list of 13. Consecutive, not sorted: a template may legitimately revisit a
   // group later (Research returns to planning for Mechanism).
@@ -137,10 +139,14 @@ export function StageRail({ template, state, nextSuggestedId, onSelect, approval
     const toReapprove = isDone(status) && !projectOpen ? reapprove?.[stage.id] ?? null : null;
     // Declined is a decision, shown whatever else the stage is doing: the record is still there to read.
     const declinedHere = declined?.[stage.id]?.length ? declined[stage.id] : null;
-    const icon = projectOpen ? 'pending_actions' : openElsewhere ? OPEN_ELSEWHERE_ICON : toReapprove || (awaitingApproval && isDone(status)) ? REAPPROVE_ICON : declinedHere && isDone(status) ? 'cancel' : STATUS_ICON[status];
+    // Declined on an earlier version than the stage holds now: the newer one waits for a decision (L-488).
+    const current = currentVersions?.[stage.id];
+    const declinedOlder = declinedHere && current !== undefined ? declinedHere.find((d) => d.versionNumber < current) ?? null : null;
+    const declinedWord = declinedOlder && current !== undefined ? t('rail.declinedThen', { version: declinedOlder.versionNumber, current }) : t('rail.declined');
+    const icon = projectOpen ? 'pending_actions' : openElsewhere ? OPEN_ELSEWHERE_ICON : toReapprove || (awaitingApproval && isDone(status)) ? REAPPROVE_ICON : declinedOlder && isDone(status) ? REAPPROVE_ICON : declinedHere && isDone(status) ? 'cancel' : STATUS_ICON[status];
     const iconColour = openElsewhere || projectOpen || ((openCount || toReapprove || (awaitingApproval && isDone(status))) && !isCurrent) ? 'text-[var(--pm-tertiary)]' : statusColor(status, isCurrent);
     const ready = status === 'in_progress' && Boolean(readyIds?.has(stage.id)) && !awaitingApproval;
-    return { status, isCurrent, isNext, openElsewhere, leftOpen, awaitingApproval, projectOpen, openCount, toReapprove, declinedHere, icon, iconColour, ready };
+    return { status, isCurrent, isNext, openElsewhere, leftOpen, awaitingApproval, projectOpen, openCount, toReapprove, declinedHere, declinedWord, icon, iconColour, ready };
   };
 
   if (compact) {
@@ -158,7 +164,7 @@ export function StageRail({ template, state, nextSuggestedId, onSelect, approval
                   : m.toReapprove
                     ? t('rail.reapprove')
                     : m.declinedHere
-                      ? t('rail.declined')
+                      ? m.declinedWord
                     : m.openCount > 0
                       ? t('rail.doneOpen', { count: m.openCount })
                       : m.awaitingApproval && (m.isCurrent || isDone(m.status))
@@ -213,7 +219,7 @@ export function StageRail({ template, state, nextSuggestedId, onSelect, approval
 
           <ul className="space-y-0.5">
             {group.stages.map((stage) => {
-              const { status, isCurrent, isNext, openElsewhere, leftOpen, awaitingApproval, projectOpen, openCount, toReapprove, declinedHere, icon, iconColour, ready } = marks(stage);
+              const { status, isCurrent, isNext, openElsewhere, leftOpen, awaitingApproval, projectOpen, openCount, toReapprove, declinedHere, declinedWord, icon, iconColour, ready } = marks(stage);
               const skipReason = state.stages[stage.id]?.skipped_reason;
 
               return (
@@ -303,9 +309,9 @@ export function StageRail({ template, state, nextSuggestedId, onSelect, approval
                       <span
                         data-declined
                         title={declinedHere.map((d) => `${t('cl.declined', { version: d.versionNumber })}${d.by ? ` ${t('cl.declinedBy', { by: d.by })}` : ''}${d.note ? ` — ${d.note}` : ''}`).join(' · ')}
-                        className="shrink-0 text-label uppercase tracking-wide text-[var(--pm-tertiary)]"
+                        className={`shrink-0 text-label tracking-wide text-[var(--pm-tertiary)] ${declinedWord === t('rail.declined') ? 'uppercase' : ''}`}
                       >
-                        {t('rail.declined')}
+                        {declinedWord}
                       </span>
                     )}
 

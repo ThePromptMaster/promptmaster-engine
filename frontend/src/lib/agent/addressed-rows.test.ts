@@ -263,3 +263,10 @@ describe('the option chosen is recorded on the finding as the user\'s (20 Nov, a
     expect(i11).toMatchObject({ status: 'accepted', status_source: 'user', reason: 'Your answer — You chose: Hold the proposal until the client confirms' });
   });
 });
+
+describe('the question records the approval and version it asks of (L-488)', () => {
+  it('names the deliverable\'s approval on the version on screen when it asked', async () => {
+    const out = await performStep(ctx('guided', []));
+    expect(out.needs).toMatchObject({ kind: 'answer_question', asks: [{ criterionId: 'final_proposal.approved', stageId: 'final_proposal', versionId: 'final-v7' }] });
+  });
+});

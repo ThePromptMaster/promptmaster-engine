@@ -12,6 +12,7 @@
  * claim against it.
  */
 
+import { approvalStandsOn } from '@/lib/workflow/approval-stands';
 import { QUOTE_DIFFERS } from '@/lib/workflow/cited-quotes';
 import { sectionsSinceApproval, type ApprovalSections } from './approved-sections';
 import { outreachFacts, type OutreachFacts } from '@/lib/outreach/go-work';
@@ -261,7 +262,7 @@ export function approvalOnHead(
   const ticked = project.manual_checks ?? {};
   const given = project.manual_check_versions ?? {};
   const reserved = stage.exit_criteria.filter((c) => c.check === 'manual' && c.authority !== 'delegable' && ticked[c.id]);
-  const onHead = (id: string | undefined) => id === head.id || (id !== undefined && versions.find((v) => v.id === id)?.content === head.content);
+  const onHead = (id: string | undefined) => approvalStandsOn(versions, id, head);
   const reapprovalDue = reserved.some((c) => given[c.id] !== undefined && !onHead(given[c.id]));
   const sections = reapprovalDue ? sectionsSinceApproval(versions, reserved.map((c) => given[c.id]).filter((id): id is string => typeof id === 'string' && !onHead(id))) : undefined;
   return {

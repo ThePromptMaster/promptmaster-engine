@@ -59,7 +59,7 @@ import { keptQuestions } from '@/lib/agent/account';
 import { approvalOnHead, contextWithFacts, readOutcomeProof, readStageFacts, type StageFacts } from '@/lib/agent/facts';
 import { serializeItems, stageDrafts } from '@/lib/workflow/stage-artifact';
 import { carryNewerFixes, describeCarried, fixesToMerge, reasksCarried, type NewerFixes } from '@/lib/agent/review-rounds';
-import { approvedAsItStands, delegableToCommit, earlierChoiceWaiting, refusalToRepair, refusedCommits, exhaustedRepair, withoutTriesBeforeInsertion, policyConfirmable, repairStuckNeed, repairTries, staleRepair, unrepairableStale, afterCleared, describeNeed, everyStageFinished, NEED_CLEARED, needAskedStage, needStillHolds, needsUser, openRowsElsewhere, requiredWork, waitingOnTable, type NeedsUser, REPAIR_TRIES } from '@/lib/agent/needs';
+import { approvedAsItStands, delegableToCommit, earlierChoiceWaiting, refusalToRepair, refusedCommits, exhaustedRepair, withoutTriesBeforeInsertion, policyConfirmable, repairStuckNeed, repairTries, staleRepair, unrepairableStale, afterCleared, describeNeed, everyStageFinished, NEED_CLEARED, needAskedStage, needStillHolds, needsUser, needVersionMoved, questionAsks, questionOutdated, type ApprovalsNow, openRowsElsewhere, requiredWork, waitingOnTable, type NeedsUser, REPAIR_TRIES } from '@/lib/agent/needs';
 import { assertHonestOutcome, verifyOutcome } from '@/lib/agent/outcome';
 import { outlineStageFor } from '@/lib/outline/actions';
 import { effectiveRenderer } from '@/lib/workflow/stage-artifact';
@@ -2709,14 +2709,24 @@ export function useGoLoop(opts: Options) {
           ...[...priorStepsRef.current, ...stepsRef.current].filter((st) => st.action_key === USER_ANSWER_STEP).map((st) => st.output ?? ''),
           ...stageRequestTexts(o.project.facts, o.events, o.project),
         ], o.template);
+        // The approvals as they stand, for a question asking for some (L-488).
+        const approvalsNow: ApprovalsNow = {
+          given: context.manualChecks ?? {},
+          head: (id) => o.bundles[id]?.versions.at(-1)?.id ?? null,
+          criteria: o.template.stages.flatMap((st) => st.exit_criteria.filter((c) => c.check === 'manual').map((c) => ({ id: c.id, stageId: st.id, label: c.label }))),
+        };
         const holds = needStillHolds(need, {
           state: o.state, stage: o.stage, facts, stageEvaluation: evaluateStage(o.template, o.stage.id, context),
           allowed: allowedActions(o.template, o.state, o.stage, hasDraft, toolsFor(o.project), facts, !o.deliverableDone && current.policy === 'autonomous' && o.project.routine_decisions === 'handle'), policy: current.policy,
           outlineStageId: outlineStageFor(o.template)?.id ?? null, largeJobAcknowledged: largeJobOkRef.current,
           objective: o.project.objective, currentStageId: o.state.current_stage_id,
-          askedStageMissing,
+          askedStageMissing, approvalsNow,
         });
         if (holds) return;
+        // Asked of a version the stage has moved past: said so, and asked again of the current one on Resume.
+        const moved = need.kind === 'answer_question' && questionOutdated(need, approvalsNow) === 'moved'
+          ? questionAsks(need, approvalsNow).find((a) => a.versionId && approvalsNow.head(a.stageId) !== a.versionId)
+          : undefined;
         // What the user did may have been the last thing anywhere (L-462, a client's Maple Reading Room, 6 Dec:
         // "four done and Go is waiting" after the last approval was given on the stage itself).
         const last = !askedStageMissing
@@ -2734,9 +2744,12 @@ export function useGoLoop(opts: Options) {
           await setRunStatus('completed', next.note);
           return;
         }
+        const movedTo = moved ? o.bundles[moved.stageId]?.versions.at(-1) : undefined;
         const note = askedStageMissing && need.kind === 'tick_criterion'
           ? needAskedStage(askedStageMissing)
-          : next.kind === 'note' ? next.note : NEED_CLEARED;
+          : moved && movedTo
+            ? needVersionMoved(o.template.stages.find((st) => st.id === moved.stageId)?.label ?? '', movedTo.version_number)
+            : next.kind === 'note' ? next.note : NEED_CLEARED;
         await updateAgentRun(current.id, { needs: null, stop_reason: note });
         if (runRef.current?.id === current.id) commitRun({ ...runRef.current, needs: null, stop_reason: note });
         // As "Approve and resume" on the card would have: Go checks the objective and finishes.

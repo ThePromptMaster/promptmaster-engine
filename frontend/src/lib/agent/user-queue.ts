@@ -38,6 +38,8 @@ export interface QueueItem {
   /** One-click answers the project already holds for it. */
   choices?: string[];
   criterionId?: string;
+  /** An approval: the version it was listed for, sent with the press (L-488). */
+  versionId?: string;
   rowId?: string;
   stepId?: string;
   /** The stages that cannot finish until it is answered, in order, by name. */
@@ -128,6 +130,7 @@ export function userQueue(input: {
       out.push({
         id: idOf('approval', stage.id, c.id), kind: 'approval', stageId: stage.id, stageLabel: label(stage.id),
         text: c.label, criterionId: c.id, holdsUp: heldBy(stage.id), blocksFinish: Boolean(c.blocking),
+        ...(input.bundles?.[stage.id]?.versions.at(-1)?.id ? { versionId: input.bundles[stage.id]!.versions.at(-1)!.id } : {}),
       });
     }
   }
