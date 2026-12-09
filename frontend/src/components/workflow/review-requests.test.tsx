@@ -79,3 +79,16 @@ describe('several reviewers in one press (L-501)', () => {
     expect(written[0].split('\n')).toEqual([expect.stringMatching(/^Dana: .*\/review\/t1/), expect.stringMatching(/^Lee: .*\/review\/t2/)]);
   });
 });
+
+describe('the button counts the links (production pass, 9 Dec)', () => {
+  it('reads "Make 2 links" once a second reviewer is named', async () => {
+    const { fireEvent } = await import('@testing-library/react');
+    render(<ReviewRequests head={{ id: 'v2', version_number: 2 }} approvals={[]} rows={[]} canSend onCreate={async () => ({}) as never} onRevoke={async () => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Send version 2 for review' }));
+    expect(document.querySelector('[data-review-create]')!.textContent).toBe('Make the link');
+    fireEvent.click(document.querySelector('[data-review-add-other]')!);
+    expect(document.querySelector('[data-review-create]')!.textContent).toBe('Make the link');
+    fireEvent.change(screen.getAllByLabelText("Reviewer's name")[1], { target: { value: 'Lee' } });
+    expect(document.querySelector('[data-review-create]')!.textContent).toBe('Make 2 links');
+  });
+});

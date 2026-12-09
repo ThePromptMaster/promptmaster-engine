@@ -38,6 +38,7 @@ export const hi: Record<keyof typeof en, string> = {
   "sent.undoOne": "{to} का रिकॉर्ड पूर्ववत करें",
   "sent.savedSome": "{total} में से {done} रिकॉर्ड किए गए: {what}",
   "sent.linkFor": "v{n}: {to} के लिए समीक्षा लिंक {on} को कॉपी किया गया।",
+  "sent.draftedFor": "v{n}: {to} के लिए {on} को संदेश का मसौदा बना ({how})।",
   "sent.currentIs": "मौजूदा v{n} है, तब से बदला:",
   "sent.changedIn": "v{n}: {what}",
   "sent.recordCurrent": "v{n} को भेजा गया दर्ज करें",

@@ -163,7 +163,7 @@ export function SentRecord({
   // A review link nobody has answered was copied, not sent: it never reads "went to" (L-496, a client's Lakeside).
   const linkOnly = (r: SharedRecord) => r.status === 'review' && !['approved', 'declined', 'commented'].includes(reviewStateOf?.(r) ?? '');
   const who = (r: SharedRecord, to: string = r.to) =>
-    `${linkOnly(r) ? t('sent.linkFor', { n: r.versionNumber, to, on: day(r.on) }) : r.how ? t('sent.wentHow', { n: r.versionNumber, to, on: day(r.on), how: r.how }) : t('sent.went', { n: r.versionNumber, to, on: day(r.on) })} · ${statusWord(r)}`;
+    `${linkOnly(r) ? t('sent.linkFor', { n: r.versionNumber, to, on: day(r.on) }) : r.status === 'drafted' ? t('sent.draftedFor', { n: r.versionNumber, to, on: day(r.on), how: r.how || '—' }) : r.how ? t('sent.wentHow', { n: r.versionNumber, to, on: day(r.on), how: r.how }) : t('sent.went', { n: r.versionNumber, to, on: day(r.on) })} · ${statusWord(r)}`;
   const undoButton = 'rounded-md px-1.5 py-0.5 font-semibold text-[var(--pm-primary)] hover:bg-[var(--surface-container)] disabled:opacity-50';
   const recordLine = (all: readonly SharedRecord[], current: boolean) => {
     // A batch reads in the order it was typed (production pass, 9 Dec: Harbor, Ortiz, Pia read Pia, Ortiz, Harbor),

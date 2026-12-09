@@ -38,6 +38,7 @@ export const zh: Record<keyof typeof en, string> = {
   "sent.undoOne": "撤销 {to} 的记录",
   "sent.savedSome": "已记录 {total} 条中的 {done} 条：{what}",
   "sent.linkFor": "v{n}：已于 {on} 为 {to} 复制审阅链接。",
+  "sent.draftedFor": "v{n}：已于 {on} 为 {to} 起草消息（{how}）。",
   "sent.currentIs": "当前是 v{n}，此后的改动：",
   "sent.changedIn": "v{n}：{what}",
   "sent.recordCurrent": "记录 v{n} 已发送",

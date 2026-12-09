@@ -107,6 +107,7 @@ export const ar: Record<keyof typeof en, string> = {
   "rv.checkNow": "افحص v{version} الآن",
   'rv.message': 'ملاحظة له (اختياري)',
   'rv.create': 'أنشئ الرابط',
+  'rv.createMany': 'أنشئ {n} روابط',
   'rv.addOther': 'أضف مراجعاً آخر',
   'rv.removeOther': 'أزل هذا المراجع',
   'rv.oneLinkEach': 'يحصل كل مراجع على رابطه الخاص، وكل إجابة تعود إليه.',

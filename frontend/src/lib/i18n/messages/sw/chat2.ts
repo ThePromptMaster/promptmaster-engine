@@ -38,6 +38,7 @@ export const sw: Record<keyof typeof en, string> = {
   "sent.undoOne": "Tendua rekodi ya {to}",
   "sent.savedSome": "Zimerekodiwa {done} kati ya {total}: {what}",
   "sent.linkFor": "v{n}: kiungo cha mapitio kimenakiliwa kwa {to} tarehe {on}.",
+  "sent.draftedFor": "v{n}: ujumbe umeandaliwa kwa {to} tarehe {on} ({how}).",
   "sent.currentIs": "Ya sasa ni v{n}, imebadilika tangu hapo:",
   "sent.changedIn": "v{n}: {what}",
   "sent.recordCurrent": "Rekodi v{n} kama imetumwa",

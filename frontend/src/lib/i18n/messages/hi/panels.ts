@@ -107,6 +107,7 @@ export const hi: Record<keyof typeof en, string> = {
   "rv.checkNow": "v{version} अभी जाँचें",
   'rv.message': 'उनके लिए एक नोट (वैकल्पिक)',
   'rv.create': 'लिंक बनाएँ',
+  'rv.createMany': '{n} लिंक बनाएँ',
   'rv.addOther': 'एक और समीक्षक जोड़ें',
   'rv.removeOther': 'यह समीक्षक हटाएँ',
   'rv.oneLinkEach': 'हर समीक्षक को अपना लिंक मिलता है, और हर उत्तर उसी का होता है।',

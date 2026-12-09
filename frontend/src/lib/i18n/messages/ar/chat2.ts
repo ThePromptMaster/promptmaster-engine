@@ -38,6 +38,7 @@ export const ar: Record<keyof typeof en, string> = {
   "sent.undoOne": "تراجع عن سجل {to}",
   "sent.savedSome": "سُجّل {done} من {total}: {what}",
   "sent.linkFor": "الإصدار v{n}: نُسخ رابط المراجعة لـ {to} في {on}.",
+  "sent.draftedFor": "v{n}: صيغت رسالة إلى {to} في {on} ({how}).",
   "sent.currentIs": "الإصدار الحالي v{n}، وتغيّر منذ ذلك:",
   "sent.changedIn": "v{n}: {what}",
   "sent.recordCurrent": "سجّل الإصدار v{n} كمُرسل",
