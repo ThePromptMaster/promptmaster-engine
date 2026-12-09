@@ -10,7 +10,7 @@
  * since: …", with "Record v2 as sent" and "Keep v1 with them".
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { useLocale, useT } from '@/lib/i18n/i18n-provider';
 import { inBatches, lastSent, newRecordId, recipientsOf, SHARED_LIMITS, type SentBehind, type SharedRecord } from '@/lib/workflow/shared-versions';
@@ -66,6 +66,11 @@ export function SentRecord({
   const locale = useLocale();
   const [form, setForm] = useState<{ to: string; on: string; how: string; note: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  // `busy` is state, read from the render a press was drawn in: presses that land before the page redraws all saw
+  // it false and undid J. Ortiz three times (production pass, 9 Dec, seq 6, 7, 9). The ref is read at the press.
+  const working = useRef(false);
+  // Records already taken back from this page, so a press on a line not yet redrawn writes nothing.
+  const undoneHere = useRef<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const sent = lastSent(records);
 
@@ -87,7 +92,8 @@ export function SentRecord({
     }
   };
   const save = async (input: RecordInput) => {
-    if (busy) return;
+    if (working.current) return;
+    working.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -96,12 +102,14 @@ export function SentRecord({
     } catch (e) {
       setError(e instanceof Error && e.message ? e.message : t('sent.error'));
     } finally {
+      working.current = false;
       setBusy(false);
     }
   };
   // Several people in one press (L-501, the client, 8 Dec): one record each, with a shared batch id.
   const saveAll = async (input: Omit<RecordInput, 'to' | 'batchId'>, names: readonly string[]) => {
-    if (busy || !names.length) return;
+    if (working.current || !names.length) return;
+    working.current = true;
     setBusy(true);
     setError(null);
     const batchId = names.length > 1 ? newRecordId() : undefined;
@@ -116,19 +124,26 @@ export function SentRecord({
       const what = e instanceof Error && e.message ? e.message : t('sent.error');
       setError(done ? t('sent.savedSome', { done, total: names.length, what }) : what);
     } finally {
+      working.current = false;
       setBusy(false);
     }
   };
   // One undo at a time, each record once: three presses wrote three undo events (L-501, a client's Riverside).
   const undo = async (list: readonly SharedRecord[]) => {
-    if (busy) return;
+    const todo = list.filter((r) => !undoneHere.current.has(r.recordId));
+    if (working.current || !todo.length) return;
+    working.current = true;
     setBusy(true);
     setError(null);
     try {
-      for (const r of list) await onUndo(r);
+      for (const r of todo) {
+        await onUndo(r);
+        undoneHere.current.add(r.recordId);
+      }
     } catch (e) {
       setError(e instanceof Error && e.message ? e.message : t('sent.error'));
     } finally {
+      working.current = false;
       setBusy(false);
     }
   };
@@ -150,7 +165,11 @@ export function SentRecord({
   const who = (r: SharedRecord, to: string = r.to) =>
     `${linkOnly(r) ? t('sent.linkFor', { n: r.versionNumber, to, on: day(r.on) }) : r.how ? t('sent.wentHow', { n: r.versionNumber, to, on: day(r.on), how: r.how }) : t('sent.went', { n: r.versionNumber, to, on: day(r.on) })} · ${statusWord(r)}`;
   const undoButton = 'rounded-md px-1.5 py-0.5 font-semibold text-[var(--pm-primary)] hover:bg-[var(--surface-container)] disabled:opacity-50';
-  const recordLine = (group: readonly SharedRecord[], current: boolean) => {
+  const recordLine = (all: readonly SharedRecord[], current: boolean) => {
+    // A batch reads in the order it was typed (production pass, 9 Dec: Harbor, Ortiz, Pia read Pia, Ortiz, Harbor),
+    // less any record taken back here and not yet gone from the page.
+    const group = all.filter((x) => !undoneHere.current.has(x.recordId)).sort((a, b) => a.at.localeCompare(b.at));
+    if (!group.length) return null;
     const r = group[0];
     return (
       <li key={r.recordId} {...(current ? { 'data-sent-current': '' } : {})} {...(group.length > 1 ? { 'data-sent-batch': group.length } : {})} className="flex flex-wrap items-center gap-x-2 gap-y-1">

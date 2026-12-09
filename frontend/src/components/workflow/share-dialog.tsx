@@ -11,7 +11,7 @@
  * and Go has no path to it.
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { useAuth } from '@/hooks/use-auth';
 import { api } from '@/lib/api/client';
@@ -197,14 +197,17 @@ export function ShareDialog(props: Props) {
       {t('sh.another')}
     </button>
   );
+  const sending = useRef(false);
   const download = async () => {
     const blob = await manuscriptToDocx(version.content, label);
     downloadBlob(blob, `${label.replace(/[^\p{L}\p{N} ._-]/gu, '').trim() || 'version'}.docx`);
   };
   const send = async () => {
-    if (!draft || !mailbox) return;
+    // Read at the press, not from the render: a second press before the page redraws must not send twice.
+    if (!draft || !mailbox || sending.current) return;
     const to = oneAddress(draft.to);
     if (!to) return setError(t(/[,;\s]\S+@/.test(draft.to.trim()) ? 'sh.oneAtATime' : 'sh.needOneEmail'));
+    sending.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -216,6 +219,7 @@ export function ShareDialog(props: Props) {
     } catch (e) {
       setError(t('sh.error', { what: e instanceof Error ? e.message.replace(/\.$/, '') : String(e) }));
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   };

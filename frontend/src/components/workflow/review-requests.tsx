@@ -8,7 +8,7 @@
  * access."
  */
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { useLocale, useT } from '@/lib/i18n/i18n-provider';
 import type { ReviewAsk, ReviewRequest } from '@/lib/supabase/reviews';
@@ -63,6 +63,8 @@ export function ReviewRequests({
   // More reviewers in the same press, one link each (L-501, the client, 8 Dec: "record multiple people … for other
   // functions similar").
   const [others, setOthers] = useState<{ name: string; email: string }[]>([]);
+  // Read at the press, not from the render it was drawn in.
+  const creating = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
@@ -88,7 +90,9 @@ export function ReviewRequests({
     }
   };
   const create = async () => {
-    if (!form || busy) return;
+    // Read at the press: two presses before the page redraws would make every link twice.
+    if (!form || creating.current) return;
+    creating.current = true;
     setBusy(true);
     setError(null);
     const made: ReviewRequest[] = [];
@@ -106,6 +110,7 @@ export function ReviewRequests({
       const what = e instanceof Error && e.message ? e.message : String(e);
       setError(made.length ? t('rv.madeSome', { done: made.length, what }) : what);
     } finally {
+      creating.current = false;
       setBusy(false);
     }
   };
