@@ -103,6 +103,36 @@ describe('several people on one version', () => {
     fireEvent.click(document.querySelector('[data-sent-undo-all]')!);
     expect(undone).toEqual(['b']);
     release();
-    await waitFor(() => expect((one as HTMLButtonElement).disabled).toBe(false));
+    // J. Ortiz leaves the line once taken back; the others can be pressed again.
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Undo the record for J. Ortiz' })).toBeNull());
+    expect((screen.getByRole('button', { name: 'Undo the record for Pia' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+});
+
+// Production pass, 9 Dec: presses that land before the page redraws undid J. Ortiz three times (seq 6, 7, 9), and a
+// batch typed Harbor, Ortiz, Pia was listed Pia, Ortiz, Harbor.
+describe('a batch on the page as it is used', () => {
+  it('presses before a redraw undo each record once', async () => {
+    const { act, waitFor } = await import('@testing-library/react');
+    const batch = [
+      rec({ recordId: 'a', to: 'Harbor Crew Hire', how: 'email', status: 'recorded', batchId: 'b1', versionNumber: 1, versionId: 'v1', at: '2026-12-09T19:33:11Z' }),
+      rec({ recordId: 'b', to: 'J. Ortiz', how: 'email', status: 'recorded', batchId: 'b1', versionNumber: 1, versionId: 'v1', at: '2026-12-09T19:33:12Z' }),
+      rec({ recordId: 'c', to: 'Pia (Northwind)', how: 'email', status: 'recorded', batchId: 'b1', versionNumber: 1, versionId: 'v1', at: '2026-12-09T19:33:13Z' }),
+    ];
+    const undone: string[] = [];
+    render(<SentRecord head={{ id: 'v1', version_number: 1 }} records={batch} behind={null} canRecord onRecord={async () => {}} onUndo={async (r) => { undone.push(r.recordId); }} />);
+    expect(document.querySelector('[data-sent-batch]')!.textContent).toMatch(/v1 went to Harbor Crew Hire, J\. Ortiz,? and Pia \(Northwind\)/);
+    const one = screen.getByRole('button', { name: 'Undo the record for J. Ortiz' });
+    await act(async () => {
+      one.click();
+      one.click();
+      (document.querySelector('[data-sent-undo-all]') as HTMLButtonElement).click();
+    });
+    await waitFor(() => expect(undone).toEqual(['b']));
+    await act(async () => {
+      (document.querySelector('[data-sent-undo-all]') as HTMLButtonElement).click();
+    });
+    // Each record once, whatever was pressed: J. Ortiz is not undone a second time.
+    await waitFor(() => expect(undone).toEqual(['b', 'a', 'c']));
   });
 });
