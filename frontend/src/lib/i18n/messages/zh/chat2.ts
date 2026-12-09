@@ -30,6 +30,7 @@ export const zh: Record<keyof typeof en, string> = {
   "sent.label": "谁拿到了",
   "sent.went": "v{n} 已于 {on} 发给 {to}。",
   "sent.wentHow": "v{n} 已于 {on} 发给 {to}（{how}）。",
+  "sent.linkFor": "v{n}：已于 {on} 为 {to} 复制审阅链接。",
   "sent.currentIs": "当前是 v{n}，此后的改动：",
   "sent.changedIn": "v{n}：{what}",
   "sent.recordCurrent": "记录 v{n} 已发送",

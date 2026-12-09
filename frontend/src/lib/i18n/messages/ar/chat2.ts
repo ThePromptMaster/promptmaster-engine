@@ -30,6 +30,7 @@ export const ar: Record<keyof typeof en, string> = {
   "sent.label": "من لديه هذا",
   "sent.went": "أُرسل الإصدار v{n} إلى {to} في {on}.",
   "sent.wentHow": "أُرسل الإصدار v{n} إلى {to} في {on} ({how}).",
+  "sent.linkFor": "الإصدار v{n}: نُسخ رابط المراجعة لـ {to} في {on}.",
   "sent.currentIs": "الإصدار الحالي v{n}، وتغيّر منذ ذلك:",
   "sent.changedIn": "v{n}: {what}",
   "sent.recordCurrent": "سجّل الإصدار v{n} كمُرسل",

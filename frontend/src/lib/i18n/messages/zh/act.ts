@@ -168,7 +168,7 @@ export const zh: Record<keyof typeof en, string> = {
   'cl.notYet': '暂不',
   'cl.checkingFirst': '在你批准之前，正在按项目当前情况检查 v{n}…',
   'cl.heldByCheck': '尚未批准：v{n} 的检查发现 {says}。请先修正，或明知如此仍然批准。',
-  'cl.heldUpstream': '尚未批准：v{n} 依赖于 {records}，而它仍在等待批准。请先修正，或明知如此仍予批准。',
+  'cl.heldUpstream': '尚未批准：v{n} 依赖仍在等待批准的内容：{records}。请先修正，或有意仍然批准。',
   'cl.approveOverCheck': '仍然批准',
   'cl.fixFirst': '先修正',
   'cl.decided': '已决定：{choice}',

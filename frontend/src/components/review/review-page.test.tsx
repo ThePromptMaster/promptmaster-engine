@@ -30,6 +30,19 @@ describe('the page a shared or review link opens', () => {
     expect(screen.queryByText(/the note above/)).toBeNull();
   });
 
+  it('says when a newer version was saved after the link was sent, and that the answer stays on this one (L-496)', async () => {
+    opened.value = { ...shared, ask: 'comment', kind: 'review', current_version_number: 3 };
+    render(<ReviewPage token={'t'.repeat(43)} />);
+    expect(await screen.findByText('A newer version, v3, has been saved since this link was sent. You are reviewing v2, and your answer stays on v2.')).toBeInTheDocument();
+  });
+
+  it('says nothing of a newer version when the link is still the current one', async () => {
+    opened.value = { ...shared, current_version_number: 2 };
+    render(<ReviewPage token={'t'.repeat(43)} />);
+    await screen.findByText('The Willow Room opens at 11:45 a.m. on Saturday.');
+    expect(document.querySelector('[data-review-newer]')).toBeNull();
+  });
+
   it('an invited link opened by another account shows whose it is and no title, stage or text', async () => {
     opened.value = { ...shared, project_title: null, stage_label: null, saved_at: null, content: null, reviewer_name: null, open_to: 'invited', restricted: true, invited_email: 'm***@example.com' };
     render(<ReviewPage token={'t'.repeat(43)} />);

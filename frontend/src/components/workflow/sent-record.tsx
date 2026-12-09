@@ -101,8 +101,10 @@ export function SentRecord({
     const state = reviewStateOf?.(r);
     return state ? t(`sent.review.${state}` as const) : t('sent.status.review');
   };
+  // A review link nobody has answered was copied, not sent: it never reads "went to" (L-496, a client's Lakeside).
+  const linkOnly = (r: SharedRecord) => r.status === 'review' && !['approved', 'declined', 'commented'].includes(reviewStateOf?.(r) ?? '');
   const who = (r: SharedRecord) =>
-    `${r.how ? t('sent.wentHow', { n: r.versionNumber, to: r.to, on: day(r.on), how: r.how }) : t('sent.went', { n: r.versionNumber, to: r.to, on: day(r.on) })} · ${statusWord(r)}`;
+    `${linkOnly(r) ? t('sent.linkFor', { n: r.versionNumber, to: r.to, on: day(r.on) }) : r.how ? t('sent.wentHow', { n: r.versionNumber, to: r.to, on: day(r.on), how: r.how }) : t('sent.went', { n: r.versionNumber, to: r.to, on: day(r.on) })} · ${statusWord(r)}`;
   const recordLine = (r: SharedRecord, current: boolean) => (
     <li key={r.recordId} {...(current ? { 'data-sent-current': '' } : {})} className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <span aria-hidden className="material-symbols-outlined text-[18px]">{'outgoing_mail'}</span>

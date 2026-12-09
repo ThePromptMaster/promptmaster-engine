@@ -24,3 +24,33 @@ describe('who can open it, said where the link is made (8 Dec, production pass)'
     expect(document.querySelector('[data-review-link-note]')!.textContent).toBe('Only maya@example.com, signed in, can open it, and reads only this version and your note.');
   });
 });
+
+// L-496 (9 Dec, a client's Lakeside): the link was sent for v2, v3 was saved, and the reviewer answered on v2 with
+// nothing on either side saying so. The owner's list says which version was current when the answer came.
+describe('an answer given after a newer version was saved', () => {
+  const row = {
+    id: 'r1', project_id: 'p', user_id: 'u', stage_id: 'plan', version_id: 'v2', version_number: 2, criterion_id: null, ask: 'comment', kind: 'review', open_to: 'link',
+    reviewer_name: 'Maya', reviewer_email: null, message: '', token: 't'.repeat(43), created_at: '2026-12-09T10:00:00Z', revoked_at: null,
+    response: 'commented', response_note: 'Fine by me.', responder_name: 'Maya', responder_email: null, responded_at: '2026-12-09T11:00:00Z',
+  } as unknown as Parameters<typeof ReviewRequests>[0]['rows'][number];
+
+  it('reads "answered on v2 while v3 was current" from the answer event', () => {
+    render(<ReviewRequests head={{ id: 'v3', version_number: 3 }} approvals={[]} rows={[row]} canSend onCreate={async () => row} onRevoke={async () => {}} answeredWhile={{ r1: 3 }} />);
+    expect(screen.getByText('Answered on v2 while v3 was current; the answer stays on v2.')).toBeInTheDocument();
+  });
+
+  it('an answer on the version that was current then says only that a newer one exists now', () => {
+    render(<ReviewRequests head={{ id: 'v3', version_number: 3 }} approvals={[]} rows={[row]} canSend onCreate={async () => row} onRevoke={async () => {}} answeredWhile={{ r1: 2 }} />);
+    expect(document.querySelector('[data-review-answered-older]')).toBeNull();
+  });
+
+  it('copying a link tells the page, so the version is recorded as given then and not when the link was made', async () => {
+    const { fireEvent, waitFor } = await import('@testing-library/react');
+    Object.assign(navigator, { clipboard: { writeText: async () => {} } });
+    const copied: string[] = [];
+    const open = { ...row, response: null, responded_at: null, response_note: null } as typeof row;
+    render(<ReviewRequests head={{ id: 'v2', version_number: 2 }} approvals={[]} rows={[open]} canSend onCreate={async () => open} onRevoke={async () => {}} onCopied={(r) => copied.push(r.id)} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
+    await waitFor(() => expect(copied).toEqual(['r1']));
+  });
+});

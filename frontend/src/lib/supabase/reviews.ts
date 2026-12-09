@@ -113,6 +113,8 @@ export interface OpenedReview {
   stage_label: string | null;
   approval: string | null;
   version_number: number;
+  /** The stage's current version as the link is opened (L-496): newer than `version_number` when one was saved since. */
+  current_version_number?: number | null;
   saved_at: string | null;
   content: string | null;
   ask: ReviewAsk;

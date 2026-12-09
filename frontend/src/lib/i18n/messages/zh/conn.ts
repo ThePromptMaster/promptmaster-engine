@@ -81,6 +81,8 @@ export const zh: Record<keyof typeof en, string> = {
   'conn.nextMeetings': '你接下来的会议',
   'conn.noneFound': '你的账户中暂时没有可用的内容。',
   'conn.noneNew': '你的账户中没有这个项目的新内容。',
+  'conn.noneNewReadable': '在能读取的账户中，没有此项目的新内容。',
+  'conn.noneFoundReadable': '在能读取的账户中，没有可用的内容。',
   'conn.noMeetings': '你的日历中没有即将到来的会议。',
   'conn.tryAgain': '重试',
   'conn.readTitle': 'PromptMaster 读取的内容',

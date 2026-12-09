@@ -30,6 +30,7 @@ export const hi: Record<keyof typeof en, string> = {
   "sent.label": "यह किसके पास है",
   "sent.went": "v{n} {on} को {to} को गया।",
   "sent.wentHow": "v{n} {on} को {to} को गया ({how})।",
+  "sent.linkFor": "v{n}: {to} के लिए समीक्षा लिंक {on} को कॉपी किया गया।",
   "sent.currentIs": "मौजूदा v{n} है, तब से बदला:",
   "sent.changedIn": "v{n}: {what}",
   "sent.recordCurrent": "v{n} को भेजा गया दर्ज करें",

@@ -912,6 +912,17 @@ export function WorkflowWorkspace({
   // Review links sent from this project (28 Nov, L-348): read again whenever the log moves, since a
   // reviewer's answer arrives as an event.
   const [reviews, setReviews] = useState<ReviewRequest[]>([]);
+  // Review links already recorded as given this session, so a second copy records nothing (L-496).
+  const recordedReviewLinks = useRef(new Set<string>());
+  // The stage's current version when each review was answered, from its event (L-496).
+  const answeredWhile = useMemo(() => {
+    const out: Record<string, number> = {};
+    for (const e of events ?? []) {
+      const p = e.payload as { review_id?: unknown; current_version_number?: unknown } | null;
+      if (e.type === 'review_answered' && typeof p?.review_id === 'string' && typeof p.current_version_number === 'number') out[p.review_id] = p.current_version_number;
+    }
+    return out;
+  }, [events]);
   const reloadReviews = useCallback(async () => {
     try {
       setReviews(await listReviewRequests(project.id));
@@ -4261,14 +4272,22 @@ export function WorkflowWorkspace({
                 reviewerName: input.reviewerName, reviewerEmail: input.reviewerEmail, message: input.message, openTo: input.openTo,
                 snapshot: { project_title: project.title || '', stage_label: stage.label, approval: stage.exit_criteria.find((c) => c.id === input.criterionId)?.label ?? '' },
               });
-              // Who has which version (L-289): a review link is the version sent.
-              await appendEvent({
-                type: 'version_shared', stage_id: stage.id, actor: 'user',
-                payload: sharedPayload({ recordId: newRecordId(), versionId: headVersion.id, versionNumber: headVersion.version_number, to: reviewerLabel(made), on: new Date().toISOString().slice(0, 10), how: 'review link', status: 'review', reviewId: made.id }),
-              }).catch(() => undefined);
+              // Nothing is recorded as given to them yet: making a link sends nothing (L-496, a client's Lakeside: the
+              // record read "went to" at creation). The record is written when the link is copied, below.
               await reloadReviews();
               return made;
             }}
+            onCopied={(r) => {
+              // Who has which version (L-289): a review link copied is the version given to them, once per link.
+              const already = (events ?? []).some((e) => e.type === 'version_shared' && (e.payload as { review_id?: unknown } | null)?.review_id === r.id);
+              if (already || recordedReviewLinks.current.has(r.id)) return;
+              recordedReviewLinks.current.add(r.id);
+              void appendEvent({
+                type: 'version_shared', stage_id: stage.id, actor: 'user',
+                payload: sharedPayload({ recordId: newRecordId(), versionId: r.version_id, versionNumber: r.version_number, to: reviewerLabel(r), on: new Date().toISOString().slice(0, 10), how: 'review link', status: 'review', reviewId: r.id }),
+              }).catch(() => recordedReviewLinks.current.delete(r.id));
+            }}
+            answeredWhile={answeredWhile}
             onRevoke={async (id) => {
               await revokeReviewRequest(id);
               await reloadReviews();

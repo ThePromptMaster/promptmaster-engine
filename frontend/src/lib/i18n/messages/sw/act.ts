@@ -168,7 +168,7 @@ export const sw: Record<keyof typeof en, string> = {
   'cl.notYet': 'Bado',
   'cl.checkingFirst': 'Inakagua v{n} dhidi ya mradi ulivyo sasa kabla ya idhini yako…',
   'cl.heldByCheck': 'Bado haijaidhinishwa: ukaguzi wa v{n} umepata {says}. Rekebisha kwanza, au idhinisha hata hivyo kwa makusudi.',
-  'cl.heldUpstream': 'Bado haijaidhinishwa: v{n} inategemea {records}, ambayo bado inasubiri idhini. Irekebishe kwanza, au uiidhinishe hata hivyo kwa makusudi.',
+  'cl.heldUpstream': 'Bado haijaidhinishwa: v{n} inategemea kazi ambayo bado inasubiri idhini: {records}. Irekebishe kwanza, au uidhinishe hata hivyo kwa makusudi.',
   'cl.approveOverCheck': 'Idhinisha hata hivyo',
   'cl.fixFirst': 'Rekebisha kwanza',
   'cl.decided': 'Imeamuliwa: {choice}',
