@@ -346,7 +346,8 @@ test('a question that asks for an approval offers the tick itself, and Go carrie
   await choose(page, 'Autonomous');
 
   const ask = page.getByRole('region', { name: 'Go mode asks you' });
-  const tick = ask.getByRole('button', { name: 'Tick: “I agree this says what is not yet known, and that this work addresses it”' });
+  // The tick names the version the question asked of (L-488).
+  const tick = ask.getByRole('button', { name: 'Approve v1: “I agree this says what is not yet known, and that this work addresses it”' });
   await expect(tick).toBeVisible({ timeout: 30_000 });
   await page.screenshot({ path: test.info().outputPath('01-question-offers-the-tick.png'), fullPage: true });
   await tick.click();
