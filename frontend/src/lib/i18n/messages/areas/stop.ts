@@ -7,6 +7,7 @@
 export const en = {
   'stop.cleared': 'Ready to carry on — press Resume.',
   'stop.movedOn': 'The project has moved past that stage — press Resume to carry on from here.',
+  'stop.versionMoved': '{stage} is now v{n}, written after Go asked — press Resume and Go asks about that version.',
   "stop.allDone": "Objective met: every stage is done and approved, and nothing is waiting on you.",
   "stop.onlyObjective": "Every stage is done and approved. Press Resume and Go checks the objective against the work as it stands.",
   'stop.waitingApproval': 'Waiting for your approval: {action}.',
@@ -40,6 +41,7 @@ type Keys = Record<keyof typeof en, string>;
 export const es: Keys = {
   'stop.cleared': 'Listo para continuar: pulsa Reanudar.',
   'stop.movedOn': 'El proyecto ya ha pasado esa etapa: pulsa Reanudar para continuar desde aquí.',
+  'stop.versionMoved': '{stage} está ahora en la v{n}, escrita después de que Go preguntara: pulsa Reanudar y Go preguntará por esa versión.',
   "stop.allDone": "Objetivo cumplido: todas las etapas están hechas y aprobadas, y nada te espera.",
   "stop.onlyObjective": "Todas las etapas están hechas y aprobadas. Pulsa Reanudar y Go comprueba el objetivo con el trabajo tal como está.",
   'stop.waitingApproval': 'Esperando tu aprobación: {action}.',
@@ -71,6 +73,7 @@ export const es: Keys = {
 export const fr: Keys = {
   'stop.cleared': 'Prêt à continuer — appuyez sur Reprendre.',
   'stop.movedOn': 'Le projet a dépassé cette étape — appuyez sur Reprendre pour continuer d’ici.',
+  'stop.versionMoved': '{stage} est maintenant en v{n}, écrite après la question de Go — appuyez sur Reprendre et Go posera la question sur cette version.',
   "stop.allDone": "Objectif atteint : chaque étape est faite et approuvée, et rien ne vous attend.",
   "stop.onlyObjective": "Chaque étape est faite et approuvée. Appuyez sur Reprendre et Go vérifie l’objectif sur le travail tel qu’il est.",
   'stop.waitingApproval': 'En attente de votre approbation : {action}.',
@@ -102,6 +105,7 @@ export const fr: Keys = {
 export const pt: Keys = {
   'stop.cleared': 'Pronto para continuar — pressione Retomar.',
   'stop.movedOn': 'O projeto já passou dessa etapa — pressione Retomar para continuar daqui.',
+  'stop.versionMoved': '{stage} está agora na v{n}, escrita depois de o Go perguntar — pressione Retomar e o Go pergunta sobre essa versão.',
   "stop.allDone": "Objetivo atingido: todas as etapas estão feitas e aprovadas, e nada está esperando você.",
   "stop.onlyObjective": "Todas as etapas estão feitas e aprovadas. Pressione Retomar e o Go verifica o objetivo com o trabalho como está.",
   'stop.waitingApproval': 'Aguardando sua aprovação: {action}.',

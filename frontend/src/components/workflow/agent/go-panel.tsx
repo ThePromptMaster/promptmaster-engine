@@ -44,7 +44,8 @@ export interface NeedsActions {
    * `onStageId`: the stage the approval belongs to, when it is not the one on the page. False when nothing was
    * recorded: refused, or held by the check of its version (L-460), so Go is not resumed past it.
    */
-  tick: (criterionId: string, reason?: string, onStageId?: string, opts?: { overCheck?: boolean }) => Promise<boolean | void>;
+  /** `versionId`: the version the control asked about; the write refuses it once the stage holds another (L-488). */
+  tick: (criterionId: string, reason?: string, onStageId?: string, opts?: { overCheck?: boolean; versionId?: string }) => Promise<boolean | void>;
   /**
    * Give a reserved approval by choosing (12 Nov): the tick on that stage, the
    * choice recorded as a fact, and the stage reopened for the decision to be
@@ -130,7 +131,7 @@ export function GoPanel({
    * Why an approval cannot be given from what is on screen (L-410, L-437): an earlier version, another
    * stage, or a stage waiting for its recheck. Every approval control here reads it, the pinned copy too.
    */
-  approvalBlock?: (where: { stageId?: string; criterionId?: string }) => ApprovalBlock | null;
+  approvalBlock?: (where: { stageId?: string; criterionId?: string; versionId?: string }) => ApprovalBlock | null;
   /** What a blocked control says instead ("Open Final handoff v3 to approve it"). */
   blockText?: (block: ApprovalBlock) => string;
   /** Takes the reviewer to the version the approval is for, or rechecks a stage waiting for it. */
@@ -262,7 +263,7 @@ export function GoPanel({
     await resume();
   };
   // The approval Go's stop asks for, when it cannot be given from what is on screen (L-437).
-  const tickBlock = need?.kind === 'tick_criterion' ? (approvalBlock?.({ stageId: need.stageId }) ?? null) : null;
+  const tickBlock = need?.kind === 'tick_criterion' ? (approvalBlock?.({ stageId: need.stageId, ...(need.checkedVersionId ? { versionId: need.checkedVersionId } : {}) }) ?? null) : null;
   const blocked = (b: ApprovalBlock | null) => (b ? { label: blockText ? blockText(b) : '', open: () => onOpenForApproval?.(b) } : null);
   const act = async (option?: StuckOption, note?: string) => {
     if (!need) return;
@@ -302,7 +303,7 @@ export function GoPanel({
           return;
         }
         if (option === 'approve_anyway' && need.checkIncomplete) {
-          if ((await needsActions?.tick(need.criterionId, `Approved over the check, which said ${need.checkIncomplete}.`, need.stageId)) === false) return;
+          if ((await needsActions?.tick(need.criterionId, `Approved over the check, which said ${need.checkIncomplete}.`, need.stageId, need.checkedVersionId ? { versionId: need.checkedVersionId } : undefined)) === false) return;
           await resumeUnlessMoreWaits({ criterionIds: [need.criterionId] }, `“${need.label}”`, () => go.go());
           return;
         }
@@ -320,7 +321,7 @@ export function GoPanel({
         // The card said what the check found and that approving accepts the version as it stands (L-460): the
         // press is on purpose, recorded over the check with its words. Asked with no word of it, the tick holds.
         const pressed = cardApproval(need, note);
-        if ((await needsActions?.tick(need.criterionId, pressed.reason, need.stageId, pressed.overCheck ? { overCheck: true } : undefined)) === false) return;
+        if ((await needsActions?.tick(need.criterionId, pressed.reason, need.stageId, { ...(pressed.overCheck ? { overCheck: true } : {}), ...(need.checkedVersionId ? { versionId: need.checkedVersionId } : {}) })) === false) return;
         await resumeUnlessMoreWaits({ criterionIds: [need.criterionId] }, `“${need.label}”`, () => go.go());
         return;
       case 'skip_stage':
@@ -654,12 +655,22 @@ export function GoPanel({
                 return go.answer(t, contradicted, decided ? { decided: true } : undefined);
               }}
               checkAnswer={go.checkAnswer}
-              approvals={approvalsAskedFor(go.run.stop_reason, needContext?.openApprovals, { openChoice: go.run.needs?.kind === 'answer_question' && Boolean(go.run.needs.openChoice) })}
-              tickBlocked={(id) => blocked(approvalBlock?.({ criterionId: id }) ?? null)}
+              approvals={approvalsAskedFor(go.run.stop_reason, needContext?.openApprovals, { openChoice: go.run.needs?.kind === 'answer_question' && Boolean(go.run.needs.openChoice) }).map((a) => {
+                // The version each tick approves, said on the button (L-488): the one the question asked of.
+                const asked = go.run?.needs?.kind === 'answer_question' ? go.run.needs.asks?.find((x) => x.criterionId === a.id) : undefined;
+                const n = asked?.versionId ? needContext?.versionOf?.[asked.stageId] : undefined;
+                return n ? { ...a, version: n } : a;
+              })}
+              // Each tick is for the version the question asked of (L-488): refused, and said, once the stage holds another.
+              tickBlocked={(id) => {
+                const asked = go.run?.needs?.kind === 'answer_question' ? go.run.needs.asks?.find((a) => a.criterionId === id) : undefined;
+                return blocked(approvalBlock?.({ criterionId: id, ...(asked?.versionId ? { versionId: asked.versionId } : {}) }) ?? null);
+              }}
               onTick={
                 needsActions
                   ? async (a) => {
-                      if ((await needsActions.tick(a.id)) === false) return;
+                      const askedOf = go.run?.needs?.kind === 'answer_question' ? go.run.needs.asks?.find((x) => x.criterionId === a.id) : undefined;
+                      if ((await needsActions.tick(a.id, undefined, askedOf?.stageId, askedOf?.versionId ? { versionId: askedOf.versionId } : undefined)) === false) return;
                       // Every approval the question named, each ticked here: one answer for them all (17 Nov).
                       const here = tickedHere.current.runId === (go.run?.id ?? null) ? tickedHere.current : { runId: go.run?.id ?? null, ids: new Set<string>(), labels: [] };
                       here.ids.add(a.id);

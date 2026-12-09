@@ -13,6 +13,7 @@
  * every request (`PMInput.decisions_pending`, `project_context.pending_decisions_block`).
  */
 
+import { approvalStandsOn } from './approval-stands';
 import type { Project } from '@/types/project';
 import type { StageArtifactBundle } from './digest';
 import type { Decline } from './declines';
@@ -88,7 +89,7 @@ export function decisionsPending(
       if (c.check !== 'manual' || c.authority !== 'reserved') continue;
       const on = versions.find((v) => v.id === given[c.id]);
       // On the current text (or the same text saved again): decided.
-      if (ticked[c.id] && on && head && (on.id === head.id || on.content === head.content)) continue;
+      if (ticked[c.id] && on && head && approvalStandsOn(versions, on.id, head)) continue;
       const no = declined[c.id];
       out.push({
         stage: stage.label,
@@ -127,7 +128,7 @@ export function routineAwaiting(
     for (const c of stage.exit_criteria) {
       if (c.check !== 'manual' || c.authority === 'reserved') continue;
       const on = versions.find((v) => v.id === given[c.id]);
-      if (ticked[c.id] && on && (on.id === head.id || on.content === head.content)) continue;
+      if (ticked[c.id] && on && approvalStandsOn(versions, on.id, head)) continue;
       out.push({ stage: stage.label, approval: c.label.slice(0, 400), approver: '', given_on: on?.version_number ?? 0, current: head.version_number, routine: whose });
     }
   }

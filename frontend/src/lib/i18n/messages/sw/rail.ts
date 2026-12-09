@@ -21,6 +21,7 @@ export const sw: Record<keyof typeof en, string> = {
   'rail.doneOpenWhy_other': 'Imekamilika, huku hoja {count} bado ziko wazi — fungua hatua ili kuziona',
   'rail.reapprove': 'idhinisha upya',
   'rail.declined': 'imekataliwa',
+  'rail.declinedThen': 'v{version} imekataliwa · v{current} ya kuamua',
   'rail.reapproveWhy': 'Imekamilika, lakini idhini yako ilitolewa kwenye v{version} na hatua sasa iko v{current}: {approvals}. Iidhinishe tena kwenye orodha ya hatua.',
   'rail.waiting': 'inakusubiri',
   'rail.waitingWhy': 'Kazi ya hatua hii imekamilika, lakini lengo la mradi bado halijatimizwa — angalia kwenye hatua inasubiri nini',

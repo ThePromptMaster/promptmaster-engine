@@ -4,6 +4,7 @@ import type { en } from '../areas/stop';
 export const sw: Record<keyof typeof en, string> = {
   'stop.cleared': 'Tayari kuendelea — bonyeza Endelea tena.',
   'stop.movedOn': 'Mradi umepita hatua hiyo — bonyeza Endelea tena ili uendelee kuanzia hapa.',
+  'stop.versionMoved': '{stage} sasa iko v{n}, iliyoandikwa baada ya Go kuuliza — bonyeza Endelea tena na Go itauliza kuhusu toleo hilo.',
   "stop.allDone": "Lengo limefikiwa: kila hatua imekamilika na kuidhinishwa, na hakuna kinachokusubiri.",
   "stop.onlyObjective": "Kila hatua imekamilika na kuidhinishwa. Bonyeza Endelea na Go hukagua lengo dhidi ya kazi ilivyo.",
   'stop.waitingApproval': 'Inasubiri idhini yako: {action}.',

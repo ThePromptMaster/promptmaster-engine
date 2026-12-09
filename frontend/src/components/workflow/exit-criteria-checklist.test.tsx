@@ -100,7 +100,7 @@ describe('an approval that is a decision is given by choosing (12 Nov)', () => {
     render(<ExitCriteriaChecklist criteria={[decision, routine]} onToggleManual={onToggleManual} offers={{ r: offers['cap.approved'] }} onDecide={async () => undefined} />);
     expect(screen.queryByRole('button', { name: 'Option B: keep $180,000' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('checkbox', { name: /I approve this decision on the cap/ }));
-    expect(onToggleManual).toHaveBeenCalledWith('cap.approved', true);
+    expect(onToggleManual).toHaveBeenCalledWith('cap.approved', true, undefined, { versionId: undefined });
   });
 });
 
@@ -224,6 +224,33 @@ describe('declining a reserved approval (28 Nov, Sean’s Northline; L-347)', ()
   });
 });
 
+describe('a decline stays on its version; a later one is decided on its own (L-488, Oak Hall)', () => {
+  const handoff = { id: 'h', label: 'I approve this install handoff', satisfied: true, blocking: true, manual: true };
+  const declined = { versionNumber: 4, by: '', note: 'Add a Lender clearance stage', at: '', via: 'project' as const };
+  it('v5 written after the v4 decline: said, with Approve v5 and Decline', async () => {
+    const user = userEvent.setup();
+    const onToggleManual = vi.fn();
+    render(<ExitCriteriaChecklist criteria={[{ ...handoff, declined }]} onToggleManual={onToggleManual} onDecline={async () => {}} headVersion={5} headVersionId="handoff-v5" />);
+    expect(screen.getByText(/Declined on v4/)).toBeInTheDocument();
+    expect(screen.getByText('v5 was written after that and waits for your decision.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Decline' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Approve version 5' }));
+    expect(onToggleManual).toHaveBeenCalledWith('h', true, undefined, { versionId: 'handoff-v5' });
+  });
+  it('still on the declined version: nothing to decide', () => {
+    render(<ExitCriteriaChecklist criteria={[{ ...handoff, declined }]} onToggleManual={() => {}} onDecline={async () => {}} headVersion={4} headVersionId="handoff-v4" />);
+    expect(screen.queryByText(/waits for your decision/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Decline' })).not.toBeInTheDocument();
+  });
+  it('the box sends the version it was drawn for (Birch Hall: "Approve v8", labelled version 7)', async () => {
+    const user = userEvent.setup();
+    const onToggleManual = vi.fn();
+    render(<ExitCriteriaChecklist criteria={[{ id: 'c', label: 'I accept this output as finished', satisfied: false, blocking: true, manual: true }]} onToggleManual={onToggleManual} headVersion={8} headVersionId="summary-v8" />);
+    await user.click(screen.getByRole('checkbox'));
+    expect(onToggleManual).toHaveBeenCalledWith('c', true, undefined, { versionId: 'summary-v8' });
+  });
+});
+
 describe('a re-approval while the stage is only viewed (a peer\u2019s acceptance pass, 28 Nov)', () => {
   it('offers Approve v5 and Decline without editing the stage', async () => {
     const user = userEvent.setup();
@@ -237,7 +264,7 @@ describe('a re-approval while the stage is only viewed (a peer\u2019s acceptance
     );
     expect(screen.getByRole('button', { name: 'Decline' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Approve version 5' }));
-    expect(onToggleManual).toHaveBeenCalledWith('c', true);
+    expect(onToggleManual).toHaveBeenCalledWith('c', true, undefined, { versionId: undefined });
   });
   it('offers nothing on a viewed stage that is not awaiting re-approval', () => {
     render(<ExitCriteriaChecklist criteria={[{ id: 'c', label: 'I approve', satisfied: false, blocking: true, manual: true }]} onToggleManual={() => {}} onDecline={async () => {}} readOnly reapprovable />);
@@ -338,7 +365,7 @@ describe('an approval waits for the check of its version', () => {
     render(<ExitCriteriaChecklist criteria={[{ ...inventory, id: 'final_handoff.approved', label: 'I approve this final handoff as it stands' }]} onToggleManual={onToggleManual} headVersion={6} uncheckedVersion={6} />);
     expect(screen.getByText('v6 has not been checked yet. Ticking checks it first; your approval is saved only if the check passes.')).toBeInTheDocument();
     await user.click(screen.getByRole('checkbox'));
-    expect(onToggleManual).toHaveBeenCalledWith('final_handoff.approved', true);
+    expect(onToggleManual).toHaveBeenCalledWith('final_handoff.approved', true, undefined, { versionId: undefined });
   });
 
   it('approved anyway over what the check said: recorded as that, on purpose', async () => {
@@ -351,7 +378,7 @@ describe('an approval waits for the check of its version', () => {
       />
     );
     await user.click(screen.getByRole('button', { name: 'Approve anyway' }));
-    expect(onToggleManual).toHaveBeenCalledWith(inventory.id, true, 'Approved v6 over its check, which said the check could not run', { overCheck: true });
+    expect(onToggleManual).toHaveBeenCalledWith(inventory.id, true, 'Approved v6 over its check, which said the check could not run', { overCheck: true, versionId: undefined });
   });
 });
 

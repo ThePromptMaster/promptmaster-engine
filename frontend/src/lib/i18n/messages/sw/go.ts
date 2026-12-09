@@ -242,6 +242,7 @@ export const sw: Record<keyof typeof en, string> = {
   'qp.asks': 'Hali ya Go inauliza',
   'qp.answers': 'Majibu',
   'qp.tick': 'Weka tiki: “{label}”',
+  'qp.tickVersion': 'Idhinisha v{n}: “{label}”',
   'qp.recording': 'Inarekodi…',
   'qp.tickNote': 'Kuweka tiki kunarekodi idhini yako na Go inaendelea. Kama bado si sahihi, eleza cha kubadilisha hapa chini.',
   'qp.tickFailed': 'Hilo halikufanikiwa.',

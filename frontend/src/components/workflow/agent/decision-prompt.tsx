@@ -108,7 +108,8 @@ export function QuestionPrompt({
   /** Reads the answer against the saved record first; null when nothing contradicts it. */
   checkAnswer?: (text: string) => Promise<AnswerContradiction | null>;
   /** Approvals the question asks for, offered as the tick itself (4 Oct). */
-  approvals?: { id: string; label: string }[];
+  /** `version`: the version the tick approves, when the question asked of one (L-488). */
+  approvals?: { id: string; label: string; version?: number }[];
   onTick?: (approval: { id: string; label: string }) => Promise<void>;
   /**
    * An approval that cannot be ticked from what is on screen (L-437: another version, another stage, or
@@ -230,7 +231,7 @@ export function QuestionPrompt({
               className="flex items-center gap-2 rounded-lg bg-[var(--pm-primary)] px-4 py-2 text-start text-title text-[var(--on-primary)] disabled:opacity-60"
             >
               <span aria-hidden className="material-symbols-outlined text-[20px]">check_box</span>
-              {ticking === a.id ? t('qp.recording') : t('qp.tick', { label: a.label })}
+              {ticking === a.id ? t('qp.recording') : a.version ? t('qp.tickVersion', { label: a.label, n: a.version }) : t('qp.tick', { label: a.label })}
             </button>
             );
           })}

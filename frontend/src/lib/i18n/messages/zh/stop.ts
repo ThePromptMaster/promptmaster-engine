@@ -4,6 +4,7 @@ import type { en } from '../areas/stop';
 export const zh: Record<keyof typeof en, string> = {
   'stop.cleared': '可以继续了——请按“继续”。',
   'stop.movedOn': '项目已经越过了那个阶段——请按“继续”从这里接着进行。',
+  'stop.versionMoved': '{stage} 现在是 v{n}，是在 Go 提问之后写的——请按“继续”，Go 会就该版本提问。',
   "stop.allDone": "目标已达成：每个阶段都已完成并获批准，没有任何事项在等你。",
   "stop.onlyObjective": "每个阶段都已完成并获批准。按“继续”，Go 会按当前的工作检查目标。",
   'stop.waitingApproval': '正在等待你的批准：{action}。',

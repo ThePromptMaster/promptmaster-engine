@@ -22,7 +22,12 @@ interface Props {
    */
   manualIds?: Set<string>;
   /** `overCheck`: given anyway over what the check of its version said, or with the check unable to run (L-461). */
-  onToggleManual: (id: string, checked: boolean, reason?: string, opts?: { overCheck?: boolean }) => void;
+  /**
+   * `versionId`: the version this press was drawn for (L-488, a client's Birch Hall: the button read "Approve v8"
+   * and its label "Approve version 7"; Oak Hall: Go asked about v9 and the tick saved v10). The write refuses a
+   * version that is no longer the stage's current one.
+   */
+  onToggleManual: (id: string, checked: boolean, reason?: string, opts?: { overCheck?: boolean; versionId?: string }) => void;
   /**
    * An approval the check of its version holds (L-428): being checked first, or what the check found.
    * Given anyway, it is given with what the check said as its reason.
@@ -42,6 +47,8 @@ interface Props {
   openMajors?: readonly OpenFindingRow[];
   /** The stage's current version number: what an approval is given on. */
   headVersion?: number;
+  /** The current version's id, sent with every approval press (L-488). */
+  headVersionId?: string;
   /** A sign-off recorded as not applying to this version, which the user says does apply after all (18 Nov). */
   onDoesApply?: (id: string) => void;
   /** An approval left to Go by the brief or an answer, which the user takes back as theirs (19 Nov). */
@@ -230,6 +237,7 @@ export function ExitCriteriaChecklist({
   finishOverride = false,
   openMajors = [],
   headVersion,
+  headVersionId,
   openElsewhere = 0,
   onDoesApply,
   onTakeBack,
@@ -285,6 +293,8 @@ export function ExitCriteriaChecklist({
     // choosing one gives the approval, so the bare box does not.
     const offer = manual && !c.satisfied && !locked && c.authority !== 'delegable' && onDecide ? offers[c.id] : undefined;
     const choosing = Boolean(offer && !offer.loading && offer.options.length);
+    // Declined on an earlier version than the stage holds now: the current one is decided here (L-488).
+    const declinedOlder = Boolean(manual && c.declined && headVersion !== undefined && c.declined.versionNumber < headVersion && c.authority !== 'delegable');
     return (
       <li key={c.id} id={manual ? `approval-${c.id}` : undefined} data-approval-target={manual ? c.id : undefined} tabIndex={manual ? -1 : undefined}>
         <Row className={`flex items-start gap-2.5 text-body ${manual && !locked ? 'cursor-pointer' : ''}`}>
@@ -299,7 +309,7 @@ export function ExitCriteriaChecklist({
                 // Met because it does not apply: unticking says it does, and puts it back to you.
                 if (!e.target.checked && c.notApplicable !== undefined) onDoesApply?.(c.id);
                 else if (e.target.checked && openMajors.length && c.authority !== 'delegable') setAskingWhy(c.id);
-                else onToggleManual(c.id, e.target.checked);
+                else onToggleManual(c.id, e.target.checked, undefined, { versionId: headVersionId });
               }}
               className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--pm-primary)]"
             />
@@ -387,6 +397,28 @@ export function ExitCriteriaChecklist({
                 )}
               </span>
             )}
+            {/* A version written after the decline is a new text to decide on (L-488, a client's Oak Hall: v4 declined,
+                Go wrote v5 and asked for its approval, and the stage still said only "Declined"). The decline stays on
+                its version; the current one is approved or declined here. */}
+            {declinedOlder && headVersion !== undefined && c.declined && (
+              <span data-declined-newer className="mt-0.5 block text-label leading-snug text-[var(--on-surface-variant)]">
+                {t('cl.declinedNewer', { version: c.declined.versionNumber, current: headVersion })}
+                {!locked && declining !== c.id && (
+                  <button
+                    type="button"
+                    data-approve-after-decline
+                    aria-label={t('cl.approveVersionAria', { version: headVersion })}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onToggleManual(c.id, true, undefined, { versionId: headVersionId });
+                    }}
+                    className="ms-2 rounded bg-[var(--pm-primary)] px-2 py-0.5 text-label font-semibold text-[var(--on-primary)]"
+                  >
+                    {t('cl.approveVersion', { version: headVersion })}
+                  </button>
+                )}
+              </span>
+            )}
             {/* Also on a re-approval (28 Nov, Northline: approved v3, now v5): the new text can be declined. */}
             {/* On the stage being worked too (L-377, 29 Nov, Sean's Copper Fern: "I had to uncheck the earlier
                 approval before ticking it again"): one press approves the version now current. */}
@@ -397,14 +429,14 @@ export function ExitCriteriaChecklist({
                 aria-label={t('cl.approveVersionAria', { version: olderApprovals[c.id].current })}
                 onClick={(e) => {
                   e.preventDefault();
-                  onToggleManual(c.id, true);
+                  onToggleManual(c.id, true, undefined, { versionId: headVersionId });
                 }}
                 className="ms-2 rounded bg-[var(--pm-primary)] px-2 py-0.5 text-label font-semibold text-[var(--on-primary)]"
               >
                 {t('cl.approveVersion', { version: olderApprovals[c.id].current })}
               </button>
             )}
-            {manual && (!c.satisfied || olderApprovals[c.id]) && !c.declined && (!locked || ((reapprovable && !blocked) && olderApprovals[c.id])) && onDecline && c.authority !== 'delegable' && declining !== c.id && (
+            {manual && (!c.satisfied || olderApprovals[c.id] || declinedOlder) && (!c.declined || declinedOlder) && (!locked || ((reapprovable && !blocked) && olderApprovals[c.id])) && onDecline && c.authority !== 'delegable' && declining !== c.id && (
               <button
                 type="button"
                 data-decline
@@ -527,7 +559,7 @@ export function ExitCriteriaChecklist({
                 type="button"
                 disabled={!why.trim()}
                 onClick={() => {
-                  onToggleManual(c.id, true, why.trim());
+                  onToggleManual(c.id, true, why.trim(), { versionId: headVersionId });
                   setAskingWhy(null);
                   setWhy('');
                 }}
@@ -555,7 +587,7 @@ export function ExitCriteriaChecklist({
                     data-approve-over-check
                     onClick={(e) => {
                       e.preventDefault();
-                      onToggleManual(c.id, true, `Approved v${held.version} over its check, which said ${held.says ?? ''}`.slice(0, 300), { overCheck: true });
+                      onToggleManual(c.id, true, `Approved v${held.version} over its check, which said ${held.says ?? ''}`.slice(0, 300), { overCheck: true, versionId: headVersionId });
                       onDismissHeld?.();
                     }}
                     className="rounded-lg bg-[var(--surface-container-high)] px-3 py-1.5 text-label font-semibold text-[var(--on-surface)]"

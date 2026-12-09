@@ -242,6 +242,7 @@ export const ar: Record<keyof typeof en, string> = {
   'qp.asks': 'وضع Go يسأل',
   'qp.answers': 'الإجابات',
   'qp.tick': 'علّم: «{label}»',
+  'qp.tickVersion': 'الموافقة على v{n}: «{label}»',
   'qp.recording': 'جارٍ التسجيل…',
   'qp.tickNote': 'التعليم يسجّل موافقتك ويتابع Go. إن لم يكن صحيحًا بعد، فاذكر ما يجب تغييره أدناه.',
   'qp.tickFailed': 'لم يتم ذلك.',
