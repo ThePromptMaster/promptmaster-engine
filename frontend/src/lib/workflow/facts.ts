@@ -117,9 +117,10 @@ export function scopeOf(text: string): { scope: string; phrase: string } | null 
  * as the old value, and every repair "still gave 18"). A second clause that says what something is now ends
  * the replaced one: "45 staff now attend instead of 30, and the approved budget is now $2,000" replaces 30 only
  * (28 Nov, a peer's quick-answer rerun: every repair "still gave $2000"). A list ("$30, $40, and $50 tiers")
- * has no verb after its "and", and stays whole.
+ * has no verb after its "and", and stays whole. "changed from March 9, 2027 to March 11, 2027" replaces March 9 only
+ * (L-495, a client's Lakeside: March 11 was read as replaced too, by the fact that set it).
  */
-const NEW_VALUE = /\s+(?:with|to)\s+(?=(?:the\s+|a\s+|an\s+)?(?:[$€£]?\d|[A-Z]{1,8}-?\d))|,\s*now\b|,\s*(?:and|but|while|whereas)\s+(?=[^.;]*\b(?:now|becomes?|is|are|was|were|has|have|holds?)\b)/;
+const NEW_VALUE = /\s+(?:with|to)\s+(?=(?:the\s+|a\s+|an\s+)?(?:[$€£]?\d|[A-Z]{1,8}-?\d|(?:(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day,?\s+)?(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?\s+\d))|,\s*now\b|,\s*(?:and|but|while|whereas)\s+(?=[^.;]*\b(?:now|becomes?|is|are|was|were|has|have|holds?)\b)/;
 
 /**
  * A fact that names what it replaces, split: what it says now, and the clause
@@ -250,7 +251,12 @@ export function supersededFactValues(
     if (old) {
       // A replacement limited to one person replaces the old value for them alone (L-318).
       const scope = scopeOf(answerOf(f.statement))?.scope;
-      return supersededValues(old.statement, f.statement)
+      // What the earlier fact stated as current against what this one does: "changed from March 9 to March 11"
+      // after "changed from March 5 to March 9" replaces March 9, never the March 5 the earlier change had already
+      // moved from (L-495, a client's Lakeside: March 5 was also the crew's notice deadline, and every repair failed).
+      const newClause = replacedClause(f.statement);
+      return supersededValues(replacedClause(old.statement)?.now ?? old.statement, newClause?.now ?? f.statement)
+        .map((v) => ({ ...v, was: old.statement, now: f.statement, ...(newClause ? { stated: newClause.now } : {}) }))
         .map((v) => (scope ? { ...v, scope } : v))
         .filter((v) => v.scope || !stated(v, () => false));
     }

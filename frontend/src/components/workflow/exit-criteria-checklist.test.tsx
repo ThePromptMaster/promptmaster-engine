@@ -393,6 +393,20 @@ describe('an earlier record still awaiting approval holds this one (L-490, a cli
     await user.click(screen.getByRole('button', { name: 'Approve anyway' }));
     expect(onToggleManual).toHaveBeenCalledWith(finalApproval.id, true, 'Approved v4 while Draft release packet v3 still awaited approval', { upstreamAnyway: true, versionId: 'f4' });
   });
+  it('Approve anyway over a check clears its hold before the press, so a hold the press sets stays (9 Dec hand pass)', async () => {
+    const order: string[] = [];
+    const user = userEvent.setup();
+    render(
+      <ExitCriteriaChecklist
+        criteria={[finalApproval]} headVersion={4} headVersionId="f4"
+        held={{ criterionId: finalApproval.id, version: 4, says: 'it is incomplete' }}
+        onToggleManual={() => order.push('press')} onDismissHeld={() => order.push('dismiss')}
+      />
+    );
+    await user.click(screen.getByRole('button', { name: 'Approve anyway' }));
+    expect(order).toEqual(['dismiss', 'press']);
+  });
+
   it('held after its check was overridden too, both are carried', async () => {
     const onToggleManual = vi.fn();
     const user = userEvent.setup();

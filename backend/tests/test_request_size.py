@@ -311,6 +311,12 @@ from promptmaster.request_size import SizeResponse, requires_approval, stated_st
     ("Stages discussed: Objective › Step dates › Schedule\nApprovals wanted: x", ["Objective", "Step dates", "Schedule"]),
     ("Write a memo with two sections: background and recommendation.", []),
     ("Use three stages: Facts, Plan.", []),
+    # L-494, the client's Oak Hall brief as "Change it" rewrote it: no verb before the count.
+    ("Four stages in this order: Object list, Draft labels, Lender clearance, Final handoff. Each object gets a label.", ["Object list", "Draft labels", "Lender clearance", "Final handoff"]),
+    ("Three stages in this order: Object list, Draft labels, Lender clearance, Final handoff.", []),
+    # A sentence of its own inside a paragraph (9 Dec hand pass).
+    ("Keep actual release blocked. Stages: Draft release packet, Final release packet. I approve each stage myself.", ["Draft release packet", "Final release packet"]),
+    ("Three outputs: summary, notice. The stages: none named here", []),
 ])
 def test_stated_stages(text, stages):
     assert stated_stages(text) == stages
