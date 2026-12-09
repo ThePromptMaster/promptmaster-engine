@@ -231,6 +231,22 @@ A project pins a **workflow template version** (`projects.workflow_template_id`)
 
 **Share or hand off** (8 Dec, L-484): one version, one purpose, a message written from the record, and one link that always opens that version (`review_requests.kind = 'share'`; `open_to = 'invited'` shows nothing to any other account). Copy and Open in email are recorded as drafted, a confirmed Gmail send as sent (`version_shared.status`). Approval and permission to send stay apart in the preview; Go never sends.
 
+**Every approval press carries the version it was drawn for** (9 Dec, L-488–L-493):
+- **The press.** `handleToggleManual(…, { versionId })` refuses a version the stage no longer holds (`approvalBlocker` reason `moved`). A new approval control passes the version it shows, and its label is drawn from that same version.
+- **Go's question.** It records the head it asked of and ends when that approval lands or the head moves on.
+- **Same text.** An approval carries to a later version with the same text only while every version between has that text (`approvalStandsOn`).
+- **Declines.** A decline stays on its version ("v4 declined · v5 to decide").
+- **Go and approvals.** Go's save guard reads the approvals the step was chosen against. No approval is given on a stage Go is writing (`go_working`). The last approval is asked only after the objective is judged on that version.
+- **Readiness.** "Ready" reads the earlier records a version read (`inputs_used.read_versions`). An approval over one still awaiting is held, and "Approve anyway" records `upstream_open`.
+- **Beside the document, not in it.** "Still awaiting on other stages" and a stale objective check are shown beside the finished work and in the full record, never in `toManuscriptMarkdown`.
+
+**Several people per version** (9 Dec, L-496/L-501):
+- **Sent record.** It takes one person per line, one `version_shared` each, sharing a `batch_id`. Undo is guarded by a ref read at the press, never by `busy` state alone.
+- **Share dialog.** One message and link per person.
+- **Review.** One link per reviewer.
+- **Review links.** Making one records nothing; copying it writes the record (status `review`). `review_open` returns the stage's current version, and an answer on an older one is `on_older`.
+- **Audiences.** They are presets (`user_presets.type = 'audience'`), one audience per line of `projects.audience`.
+
 **Linked projects reach every check, and Go makes a separate deliverable the user chose** (L-367–L-369): claim support, approver and dependent-claims checks read `references`, and `lib/agent/linked-project.ts` creates and links the project. **Go drafts record sets past held approvals** (L-379): a change judges left-open records (L-387), and a check's refused routine approval goes back to its records, never to a user-approved head (L-388).
 
 **What PromptMaster can verify is a rule; what is left is the user's approval, worded in the first person** ("I approve this analysis plan for execution"). The checklist groups them as "PromptMaster verified" and "You approve".

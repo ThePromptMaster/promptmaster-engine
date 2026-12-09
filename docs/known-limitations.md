@@ -7796,6 +7796,7 @@ On Bay Fern, Final draft review v2 was approved while Count v3 waited for its co
 - **Seen by hand** on a single-deliverable rebuild (Fern Row). The counts were confirmed on v1 and the final record approved; after the counts stage was edited, the reader showed "Still awaiting on other stages: User confirms the counts v3, your approval ("I confirm the counts: 8 received, 7 installed, 1 stored spare, 0 missing")".
 - **On the Bay Fern rebuild** (a record set, since its brief names the three stages), the table read "Count v2 · approved on v1 (an earlier version) · v2 pending approval · Not yet: awaiting approval".
 - **Not covered:** routine approvals pending under Ask me are not listed. The line reads reserved approvals only.
+- **Revised 9 Dec (L-492):** the line is no longer in the document. It shows beside the finished work and in the full record, and lists only required approvals on stages not skipped.
 
 ### L-449 — Version links are full addresses (2026-12-06)
 Exports and copies carry `https://…/projects/<id>?stage=…&v=N`, built from the page's own origin. Word links are clickable, in text and in tables. Seen by hand: Word, Copy and reader links were absolute and opened the right version. The full Markdown export ("Markdown document") carries no version links, so there is nothing to make absolute there.
@@ -8322,3 +8323,79 @@ The second half of the same request, on the Outline stage of Book and the Chapte
   - The Spanish interface showed them in Spanish.
 - **Second hand pass (8 Dec):** a finished Outline opened from a later stage shows its thread with no next questions and no box. A designed workflow made from Build a plan with me got an outline-type "Chapter plan": the same questions, a reply that read the six unsaved chapters, a press that fills the box. In Arabic the side chat is right to left with the questions translated, and at 390px (a frame, not a phone) both the side chat's questions and the start conversation's suggestions fit. On that start, a suggestion's `[country]` typed over as "Canada" reached the saved requirements, and nothing from suggestions never sent did.
 - **Not covered:** questions are fixed text, not written from the outline itself. A question asked in one interface language is not recognised as asked after switching to another, because the match is on its words. Research's outline sits on its Drafting stage, which keeps the drafting questions.
+
+### L-488 — Every approval saves the version it was drawn for (2026-12-09)
+Sean's Oak Hall, Birch Hall and Larch (7–8 Dec). Go asked about v9 and the card's Tick saved v10. A question outlived the checklist approval it asked for and was the Finish dialog's only open item. An approval of v3 carried to v5 and v7 because they restored v3's words after v4 was flagged. A decline of v4 stood over the v5 Go wrote to answer it.
+- **The version travels with the press.** The checklist box, "Approve vN" (its label is drawn from the same version), Go's dock and question card, the queue and a reopened stage's re-approval all send the version they show. `handleToggleManual` refuses one the stage no longer holds (`approvalBlocker` reason `moved`) and records nothing.
+- **Go's question carries its version.** The `answer_question` need records the head it asked of and the approvals it asks for. It ends when those are approved on the head, or when the head moves past it ("asked about v9; v10 is now current", with Resume asking again).
+- **Same words, same approval, only while nothing between changed** (`approvalStandsOn` in `lib/workflow/approval-stands.ts`, read at every site that carried by text).
+- **Declines stay on their version.** A later version reads "v4 declined · v5 to decide" on the rail, the checklist and the card.
+- **Seen by hand on production** (test project 89113a18): Larch's same-words v1→v2→v3 read "1 of 2 done · Approve v3" with Finish shut. "Approve vN" and its aria label matched on v3, v7 and v9, and each saved that version after a check of it. Decline v4, then Go's v5, read as above. An edit to v6 under Go's question ended the question with the "now v6" note. On Birch, the checklist approval of v9 ended Go's question, Go completed, and Finish listed nothing.
+- **Unit-only:** a press refused as `moved`. The card is replaced before it can be pressed, so the refusal could not be reached by hand.
+
+### L-489 — Go finishes revising before it asks for the last approval (2026-12-09)
+On Larch, Final v2 was approved 0.8 s after Go's Apply step began, and Apply saved v3 over it. On Birch, Go asked for the final approval, then judged the objective "not met", revised the approved version and asked again.
+- **Go's save guard reads the approvals the step was chosen against** (plan time, not the project as read after the approval landed).
+- **No approval control on a stage Go is writing** (`go_working`: "Go is revising this stage — approve once it stops").
+- **The last approval is asked once the objective is judged on that version.** If not met, Go repairs first. If met, completion reuses the judgment for the same version.
+- **Seen by hand:** a Birch rebuild (53c52148, Single output, Handle) was judged once, asked once ("Approve v2"), and completed with no second check. A Larch rebuild (89113a18) found a regression in #991: judge-first ran before a failed check's fixes were applied. Fixed in #992, then re-run: check v11, apply, v12, recheck, judge, one ask, approve v12, met, nothing revised. No approval control showed during Go's check or Apply.
+- **Unit-only:** the plan-time race itself (Larch 14:47:34) and the "Go is revising" wording, which shows only on the dock and queue paths.
+
+### L-490 — Ready means the records it rests on are approved too (2026-12-09)
+Maple and Alder Park: Final handoff read "Ready" while Receiving procedure v6 awaited approval, and Final release packet v4 was approved with Draft release packet v3 unapproved.
+- **Ready.** `recordStatus` reads earlier records the version read (`inputs_used.read_versions`) that still await approval on their current version: "Not yet: Receiving procedure v6 awaiting approval". This shows in the table, the handoff, print, the readiness panel and Timeline. Skipped stages are left out.
+- **The approval is held** with "Fix it first / Approve anyway". Approve anyway records `upstream_open: [{stage_id, version_number}]` beside the `check_id`, and every surface says "approved v4 · Draft release packet v3 still awaiting approval".
+- **Seen by hand:** Alder rebuild 11d29b2e: hold, then Approve anyway (payload checked), readiness "Not yet", and the note on the finished view. Ticket Stamp 9f125b28 printed the upstream line.
+
+### L-491 — "Approval pending." about another record is left as written (2026-12-09)
+Cedar Span: a description of how the finished schedule is marked read "Approved on v1" once the Objective was approved. `withRecordedDecision` now rewrites a bare "Approval pending." only in a sentence about this record. It skips one naming another stage, "final/finished …", or a quoted phrase (`recordNamesOf`, `aboutAnother`).
+- **Seen by hand** on Ticket Stamp's Finalise v3: its own "Approval pending." became "Approved on v3.", and the line about Fact-check was kept.
+
+### L-492 — What waits elsewhere is said beside the work, not in it (2026-12-09; revises L-448)
+Birch Hall's deliverable had to be exactly one line, and every export printed "Still awaiting on other stages" above it. That line, and an objective check older than the work ("Objective last checked on Final release packet v4; v7 not checked yet"), now show as a note above the finished view and in the full-record export. They are not in `toManuscriptMarkdown`, so they are not in Copy, .md, Word, Excel, print or the reader. Only required approvals on stages not skipped are listed.
+- **Seen by hand:** Birch 53c52148's print held only its one line. Alder's finished view showed the note.
+
+### L-493 — A single deliverable names the version it was made from (2026-12-09)
+Ticket Stamp: the handoff and print never said which draft the final text came from. A code-written line, "Source: Draft manuscript v4", is read from the shown version's `read_versions`, which is loaded for that version only (`readVersionsOf`).
+- **Seen by hand** in Ticket Stamp 9f125b28's print.
+
+### L-494 — A stage asked for through "Change it" is added (2026-12-09)
+On Oak Hall, "Change it" rewrote the brief to "includes a separate stage …" and "Four stages in this order: …". Neither matched a verb list or a stated-stages pattern, so the stage was not added until a decline asked again ten minutes later. `stageRequestTexts` now also reads the user's own words on a revision fact (`source_ref.instruction`). "include/includes/have" count as asking, and "<N> stages in this order: A, B, C" is a stage list.
+- **Seen by hand** on Oak Hall f356d2ad: Change it with Sean's sentence wrote `stage_added` Lender clearance (actor user, after Draft labels). It survived a reload and print, Go drafted it, and stopped for the user's final approval.
+
+### L-495 — A change replaces only what the fact before it said now (2026-12-09)
+Lakeside's delivery date went March 3 → 5 → 9 → 11, and the March 5 notice deadline (March 12 − 7 days) was flagged as a replaced value again and again. A superseded fact now replaces only its own "now" value (`replacedClause(old).now`), never its "from". A date worked out from current facts (± N days of a current value) counts as coincident.
+- **Seen by hand** on Lakeside 948d5a6c (3→5→9 March): one repair per change, an answer of 9/10/3 March, and no loop.
+
+### L-496 — A review link knows about newer versions, and making one is not sending it (2026-12-09)
+Lakeside: the reviewer page never said a newer version existed, and the sent record said "went to" as soon as the link was made.
+- `review_open` returns the stage's current version (migration 20261231000300). The reviewer page says "A newer version (v4) exists. Your answer stays on v3", and `review_respond` records `on_older` with the current number in the `review_answered` payload and the fact. The owner's row reads "Answered on v3 while v4 was current".
+- A link records nothing when it is made. Copying it writes one `version_shared` (status `review`), listed as "v3: review link copied for Dana" until an answer comes.
+- **Seen by hand** on Lakeside: a link made recorded nothing; Copy link recorded one; v4 saved by hand showed the banner; a comment stored on_older true and the owner's row said so. The answer came from the owner's own account, not a second one.
+
+### L-497 — "Nothing new" is said only of accounts that could be read (2026-12-09)
+When an account failed (Salesforce refused the read), the connect flow still said "Nothing new in your accounts". With any problem it now says "Nothing new in the accounts that could be read" after the problem lines.
+- **Browser-checked only locally:** connections.spec with a mocked search. On production every account read fine, and the page's own navigation dropped an injected response.
+
+### L-498 — A decision's options come in the stage's order (2026-12-09)
+Riverside: the decision card listed B, A, C, the order of the stage's recommendation table. `parse_options` (`promptmaster/decision_options.py`) now sorts by a leading "Option X" letter or number when every label has a unique one, otherwise by where each label first appears in the stage text. The open-choice path uses the same parser.
+- **Checked on production through the deployed API**, called from the page with Riverside's text: A, B, C twice. Not seen on a card.
+
+### L-499 — Audiences are presets, and a project can have several (2026-12-09)
+Sean: "Could audience use the presets? You could have multiple audiences too perhaps?" `user_presets.type` allows `audience` (migration 20261231000400). The audience field stays text, one audience per line.
+- Applied from its preview, an audience preset is added as one more line, and a lone "General" is replaced. "Add another audience" adds a line. "Save as preset" saves one preset per line. My presets has an Audiences section, and a combination may carry one.
+- On a project with work, the preview and the add say that an audience change makes the next revision a rewrite (L-327). Applying goes through the brief-change path. `inputs_used.settings.presets` names the audience presets used.
+- **Seen by hand on production:** on Lakeside, "Add another audience" replaced "General", then added a line, and "Save as preset" saved two rows. My presets listed them and added a third. A new Research project's setup card applied both, and its v1 recorded them in `settings.presets`. On that project with work, the preview showed the rewrite note, and Apply wrote one `brief_changed` (audience).
+
+### L-500 — Simple "Choose the workflow yourself" shows the workflows (2026-12-09)
+In Simple, that route picked Book and hid the workflow list and every field, and Start needed an objective nobody could see. It now shows the workflow cards and every field, and Start says what it still needs ("Write what you want first: Start needs an objective." / "Choose a workflow first.").
+- **Seen by hand on production:** Simple with an empty box, then Choose the workflow yourself: the cards and the needs line showed. Picked Research, wrote the objective, and Start Research made the project on Research.
+
+### L-501 — Several people per version (2026-12-09)
+Sean: "make it so you can record multiple people. Also, for other functions similar".
+- **Sent record:** "Sent to" takes one person per line, and one press writes one `version_shared` per person with a shared `batch_id`. A batch is one line in the order typed ("v1 went to Harbor Crew Hire, J. Ortiz, and Pia (Northwind)"), undone per person or all at once. "Record another person" is always there. A copied message reads "v1: message drafted for Dana", not "went to".
+- **Share dialog:** one message, link and record per person, each send confirmed on its own, then "Share with another person". Two addresses in one message are refused ("One address per message").
+- **Review:** "Add another reviewer" makes one link each in one press ("Make 2 links"), copied together with whose each is.
+- **Kept single on purpose:** a reported approval's approver and a task's owner. An approval is one person's act, and a task with two owners has none.
+- **Found in the production pass and fixed (#997, #998):** presses that landed before the page redrew undid J. Ortiz three times, and a batch read newest first. The guard is now read at the press, and each record is undone once. A copied message said "went to", and the button said "Make the link" for two.
+- **Seen by hand after the fixes** (project 7d74714c): a double-click and a burst of presses each wrote one undo. Dana copied (drafted), the tester's own address was sent once from the connected Gmail with a double-click on Send it, and Maya and Lee got two links, each recorded once when copied.
