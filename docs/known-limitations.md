@@ -8411,3 +8411,8 @@ Found in the 10 Dec hand pass on Oak Hall (f356d2ad). With Final handoff done an
 - **Fix.** `needStillHolds` reads a `tick_criterion` request for another stage on that stage: it holds until the approval is given on that stage's current version, and a newer version asks again of it.
 - **Seen:** unit test in `needs.test.ts`; production re-run on Oak Hall after deploy.
 
+### L-504 — While Go revises a stage, its approval box says so (2026-12-10)
+Found in the 10 Dec hand pass on Oak Hall (f356d2ad). While Go applied findings to Final handoff (writing v17 from v16), the stage's approval box was locked, as L-489 intended, but its line read "Checking v16… approval opens when the check is done". The "Go is revising" wording only appeared if a locked control was pressed, and the box cannot be pressed.
+- **Fix.** While Go's running step writes the stage on screen, the box's line reads "Go is revising Final handoff now; approve v16 or the version it writes once it stops". A check alone still reads "Checking vN…".
+- **Seen:** component test in `exit-criteria-checklist.test.tsx`; production re-run on Oak Hall after deploy.
+

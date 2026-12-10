@@ -4810,6 +4810,8 @@ export function WorkflowWorkspace({
               // Also while the check a tick started runs: Approve vN stayed pressable under "Checking v5 against the
               // project…" (7 Dec production pass; the press recorded nothing, but it should not be offered).
               checkingVersion={stageEvaluation.evaluating || heldApproval?.checking || goCheckingStageRef.current === stageId ? stageBundles[stageId]?.versions.at(-1)?.version_number ?? null : null}
+              // …and while Go writes its next version, it says so (L-504).
+              revisingText={goWritingStageRef.current === stageId ? approvalBlockText({ kind: 'go_working', stageId, current: stageBundles[stageId]?.versions.at(-1)?.version_number ?? 0 }) : null}
               uncheckedVersion={(() => {
                 const head = stageBundles[stageId]?.versions.at(-1);
                 return head && stage && head.content.trim() && !ROWS_DECIDED.has(stage.renderer) && needsCheckBeforeApproval(evaluations?.[head.id], head) ? head.version_number : null;
