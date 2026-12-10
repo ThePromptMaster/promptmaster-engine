@@ -116,6 +116,11 @@ interface Props {
    * for v2 was enabled while Go was "Checking Inventory"): nothing is approved until the check is done.
    */
   checkingVersion?: number | null;
+  /**
+   * Said in place of the check's line while Go writes this stage's next version (L-504, 10 Dec hand pass: the box
+   * read "Checking v16…" while Go revised Final handoff to v17).
+   */
+  revisingText?: string | null;
   /** The current version when no check has read it (L-460): a tick checks it first, and approves only if it passes. */
   uncheckedVersion?: number | null;
   /**
@@ -222,6 +227,7 @@ export function ExitCriteriaChecklist({
   staleReason = null,
   onRecheck,
   checkingVersion = null,
+  revisingText = null,
   uncheckedVersion = null,
   wording = {},
   criteria,
@@ -485,7 +491,7 @@ export function ExitCriteriaChecklist({
             )}
             {manual && !c.satisfied && checkingNow && !c.declined && held?.criterionId !== c.id && (
               <span data-approval-checking role="status" className="mt-1 block text-label leading-snug text-[var(--on-surface-variant)]">
-                {t('ap.checkingNow', { n: checkingVersion! })}
+                {revisingText ?? t('ap.checkingNow', { n: checkingVersion! })}
               </span>
             )}
             {manual && !c.satisfied && !locked && !c.declined && uncheckedVersion !== null && uncheckedVersion !== undefined && uncheckedVersion === headVersion && c.authority !== 'delegable' && held?.criterionId !== c.id && (

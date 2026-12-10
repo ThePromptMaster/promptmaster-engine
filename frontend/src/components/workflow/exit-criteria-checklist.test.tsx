@@ -359,6 +359,16 @@ describe('an approval waits for the check of its version', () => {
     expect(onToggleManual).not.toHaveBeenCalled();
   });
 
+  it('while Go writes the next version, the locked box says Go is revising, not checking (L-504)', async () => {
+    const onToggleManual = vi.fn();
+    render(<ExitCriteriaChecklist criteria={[inventory]} onToggleManual={onToggleManual} headVersion={16} checkingVersion={16} revisingText="Go is revising Final handoff now; approve v16 or the version it writes once it stops" />);
+    expect(screen.getByRole('checkbox')).toBeDisabled();
+    expect(screen.getByText('Go is revising Final handoff now; approve v16 or the version it writes once it stops')).toBeInTheDocument();
+    expect(screen.queryByText('Checking v16… approval opens when the check is done')).not.toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole('checkbox'));
+    expect(onToggleManual).not.toHaveBeenCalled();
+  });
+
   it('a version no check has read: ticking checks it first, and says so before the press', async () => {
     const onToggleManual = vi.fn();
     const user = userEvent.setup();
