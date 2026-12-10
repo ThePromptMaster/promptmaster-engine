@@ -28,13 +28,14 @@ begin
   insert into public.projects (id, user_id, title, workflow_template_id) values (proj, u, 'tick test', tpl);
   insert into public.artifacts (id, user_id, project_id, kind, name, stage_id) values (art, u, proj, 'prose', 'Final handoff', 'handoff');
   insert into public.artifact_versions (user_id, project_id, artifact_id, content) values (u, proj, art, 'Handoff v1') returning id into v1;
-  insert into public.artifact_versions (user_id, project_id, artifact_id, content) values (u, proj, art, 'Handoff v2') returning id into v2;
   insert into public.evaluations (user_id, project_id, version_id, alignment_score, alignment_explanation, drift_score, drift_explanation, clarity_score, clarity_explanation)
     values (u, proj, v1, 'High', 'Matches the objective.', 'Low', 'On topic.', 'High', 'Clear.') returning id into chk;
   -- v1 is approved on its check, as the page records it.
   insert into public.workflow_events (project_id, user_id, type, stage_id, actor, payload)
     values (proj, u, 'approval_given', 'handoff', 'user',
             jsonb_build_object('criterion_id', 'handoff.approved', 'version_id', v1, 'version_number', 1, 'check_id', chk));
+  -- …and v2 saved after it: an approval is given on the newest version (20261231000500).
+  insert into public.artifact_versions (user_id, project_id, artifact_id, content) values (u, proj, art, 'Handoff v2') returning id into v2;
 
   perform set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, true);
   set local role authenticated;
