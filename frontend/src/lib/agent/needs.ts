@@ -1414,6 +1414,14 @@ export function needStillHolds(
       // (L-401, a client's Maple Room: a requirement for a Readiness check before the Final handoff was
       // recorded while Go waited for the handoff's approval, and the card went on asking for it).
       if (input.askedStageMissing) return false;
+      // Asked of another stage than the one the project is on (L-472: an earlier stage's approval asked at the
+      // completion step): read on that stage, its head and its approvals. Read against the stage the project is
+      // on, the request was cleared at once to "Ready to carry on" (L-503, 10 Dec hand pass, Oak Hall).
+      if (need.stageId !== input.currentStageId && input.approvalsNow) {
+        const head = input.approvalsNow.head(need.stageId);
+        if (need.checkedVersionId && head && need.checkedVersionId !== head) return false;
+        return !input.approvalsNow.given[need.criterionId];
+      }
       // Asked of a version the stage no longer holds: asked again of the one it does (L-320).
       if (need.checkedVersionId && input.facts.headVersionId && need.checkedVersionId !== input.facts.headVersionId) return false;
       // A check of the current version made after the stop found something: the approval is not asked

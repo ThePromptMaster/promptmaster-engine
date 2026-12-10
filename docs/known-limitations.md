@@ -8406,3 +8406,8 @@ Found in the 10 Dec hand pass on Oak Hall (f356d2ad): Final handoff v12 was save
 - **The database refuses it.** `approval_given_needs_check` (migration 20261231000500) refuses an approval whose version is not the newest of its stage: "v11 is no longer current: v12 was saved since. Open v12 to approve it." Nothing is ticked, and the page reloads so it shows the newer version. `review_respond` writes no `approval_given`, so a reviewer's answer on an older version is unaffected. Go's own approvals follow the same rule.
 - **Seen:** browser test `approval-stale-page.spec.ts` (two tabs, local database). Production: re-run on Oak Hall after deploy, listed in the reply.
 
+### L-503 — Go's request for an earlier stage's approval is read on that stage (2026-12-10)
+Found in the 10 Dec hand pass on Oak Hall (f356d2ad). With Final handoff done and Draft labels reopened and repaired to v5, Go's completion step asked for Draft labels v5's approval (L-472), and the request was cleared within a second to "Ready to carry on — press Resume". The page reads a recorded request against the stage the project is on, Final handoff, so Draft labels' version and criterion were never found there. Resume would have asked again and cleared again.
+- **Fix.** `needStillHolds` reads a `tick_criterion` request for another stage on that stage: it holds until the approval is given on that stage's current version, and a newer version asks again of it.
+- **Seen:** unit test in `needs.test.ts`; production re-run on Oak Hall after deploy.
+
