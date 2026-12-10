@@ -1734,7 +1734,11 @@ export function WorkflowWorkspace({
             payload: { criterion_id: id, version_id: head, version_number: target.version_number, label: (criterion?.label ?? '').slice(0, 300), ...record, ...(reason ? { note: reason.slice(0, 300) } : {}), ...(covers.length ? { covers } : {}), ...(opts?.keptStepIds?.length ? { kept_step_ids: opts.keptStepIds } : {}), ...(upstreamOpen.length ? { upstream_open: upstreamOpen.map(({ stage_id, version_number }) => ({ stage_id, version_number })) } : {}) },
           });
         } catch (e) {
-          setTransitionError(t('ap.notOnScreen', { what: asError(e, t('wsa.failed')).message.replace(/\.$/, '') }));
+          const message = asError(e, t('wsa.failed')).message;
+          setTransitionError(t('ap.notOnScreen', { what: message.replace(/\.$/, '') }));
+          // A newer version this page had not seen (10 Dec, Oak Hall: saved in another tab): read the stage again, so
+          // the controls speak of the version the database refused for.
+          if (/is no longer current/.test(message)) void onReload?.();
           return false;
         }
         // An earlier answer that gave this approval in words is replaced by it, not left to outrank it (L-480).

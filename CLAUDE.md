@@ -233,6 +233,7 @@ A project pins a **workflow template version** (`projects.workflow_template_id`)
 
 **Every approval press carries the version it was drawn for** (9 Dec, L-488–L-493):
 - **The press.** `handleToggleManual(…, { versionId })` refuses a version the stage no longer holds (`approvalBlocker` reason `moved`). A new approval control passes the version it shows, and its label is drawn from that same version.
+- **The database.** `approval_given_needs_check` also refuses an approval of a version a newer one of its stage has followed ("v11 is no longer current: v12 was saved since", 20261231000500): a page that never saw the newer version cannot approve the old one, and the page reloads on that refusal (L-502).
 - **Go's question.** It records the head it asked of and ends when that approval lands or the head moves on.
 - **Same text.** An approval carries to a later version with the same text only while every version between has that text (`approvalStandsOn`).
 - **Declines.** A decline stays on its version ("v4 declined · v5 to decide").
