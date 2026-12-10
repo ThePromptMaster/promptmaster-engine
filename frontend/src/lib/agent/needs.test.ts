@@ -270,6 +270,21 @@ describe('needStillHolds: a recorded stop is checked against the project (1 Oct,
     expect(needStillHolds(need, at('positioning', { stageEvaluation: evaluation('positioning', other) }))).toBe(false);
   });
 
+  it('an approval asked of an earlier stage is read on that stage, not the one the project is on (L-503)', () => {
+    // 10 Dec hand pass, Oak Hall: on Final handoff, Go asked for Draft labels v5's approval (L-472), and the
+    // request was read against Final handoff's head and criteria, so it was cleared at once to "Ready to carry on".
+    const need: NeedsUser = { kind: 'tick_criterion', stageId: 'positioning', criterionId: 'pos.differentiator', label: 'x', onStage: 'outline', checkedVersionId: 'p5', authority: 'reserved' };
+    const approvalsNow = (given: Record<string, boolean>, head = 'p5') => ({
+      given, head: (id: string) => (id === 'positioning' ? head : id === 'outline' ? 'o15' : null), criteria: [],
+    });
+    const onOutline = (over: Record<string, unknown>) => at('outline', { facts: { headVersionId: 'o15' }, ...over });
+    expect(needStillHolds(need, onOutline({ approvalsNow: approvalsNow({}) }))).toBe(true);
+    // Given on that stage's head: done.
+    expect(needStillHolds(need, onOutline({ approvalsNow: approvalsNow({ 'pos.differentiator': true }) }))).toBe(false);
+    // That stage moved on: asked again of its new version.
+    expect(needStillHolds(need, onOutline({ approvalsNow: approvalsNow({}, 'p6') }))).toBe(false);
+  });
+
   it('an approval asked of an earlier version, or before a check that found something, is asked again (L-320)', () => {
     const unmet = [{ id: 'pos.differentiator', label: 'One-sentence differentiator', satisfied: false, blocking: true, manual: true }];
     const need: NeedsUser = { kind: 'tick_criterion', stageId: 'positioning', criterionId: 'pos.differentiator', label: 'x', onStage: 'positioning', checkedVersionId: 'v3', raisedAt: '2026-11-27T15:07:00Z' };
