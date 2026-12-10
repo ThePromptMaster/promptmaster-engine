@@ -15,6 +15,7 @@ declare
   art     uuid := gen_random_uuid();
   v1      uuid;
   v2      uuid;
+  chk     uuid;
   failed  boolean;
   def     jsonb := '{"outline_stage":"none","stages":[{"id":"draft","label":"Draft release packet","renderer":"prose",'
                    '"exit_criteria":[{"id":"draft.approved","check":"manual","label":"I approve this draft","authority":"delegable"}],'
@@ -46,12 +47,27 @@ begin
   failed := false;
   begin
     insert into public.workflow_events (project_id, user_id, type, stage_id, actor, payload)
-      values (proj, u, 'approval_given', 'draft', 'user', jsonb_build_object('criterion_id', 'draft.approved', 'version_id', v1, 'version_number', 1));
+      values (proj, u, 'approval_given', 'draft', 'user', jsonb_build_object('criterion_id', 'draft.approved', 'version_id', v2, 'version_number', 2));
   exception when check_violation then
     failed := true;
-    if sqlerrm not like 'v1 has not been checked.%' then raise exception 'test 2: wrong refusal: %', sqlerrm; end if;
+    if sqlerrm not like 'v2 has not been checked.%' then raise exception 'test 2: wrong refusal: %', sqlerrm; end if;
   end;
   if not failed then raise exception 'test 2: an unchecked approval was accepted'; end if;
+
+  -- 3. An approval of v1, checked, with v2 saved since: refused, naming both (20261231000500, L-502).
+  reset role;
+  insert into public.evaluations (user_id, project_id, version_id, alignment_score, alignment_explanation, drift_score, drift_explanation, clarity_score, clarity_explanation)
+    values (u, proj, v1, 'High', 'Matches the objective.', 'Low', 'On topic.', 'High', 'Clear.') returning id into chk;
+  set local role authenticated;
+  failed := false;
+  begin
+    insert into public.workflow_events (project_id, user_id, type, stage_id, actor, payload)
+      values (proj, u, 'approval_given', 'draft', 'user', jsonb_build_object('criterion_id', 'draft.approved', 'version_id', v1, 'version_number', 1, 'check_id', chk));
+  exception when check_violation then
+    failed := true;
+    if sqlerrm not like 'v1 is no longer current: v2 was saved since.%' then raise exception 'test 3: wrong refusal: %', sqlerrm; end if;
+  end;
+  if not failed then raise exception 'test 3: an approval of a superseded version was accepted'; end if;
 end;
 $$;
 
