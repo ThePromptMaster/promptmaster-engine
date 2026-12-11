@@ -25,6 +25,8 @@ import { draftingStageId } from './derived-outline';
 import type { StageArtifactBundle } from './digest';
 import { carriedForwardUnmet, carriedRows, carriedText, deferredNotBlocking, confirmableProposals, openFindingRows, openUnmet, isPendingResearch, effectiveRenderer, isTriaged, itemSchemaFor, parseItems, rendererHoldsItems } from './stage-artifact';
 import { keptOpen, type CarriedRow } from './settled-rows';
+import { pendingCorrections, type PendingCorrection } from './pending-corrections';
+import { proposedChange } from './offered-change';
 import type { OpenFindingRow, StageContext, StageDefinition, WorkflowEvent, WorkflowTemplate } from './types';
 import { deliverableStage, rowsRequired } from './engine';
 import { answerOf, currentFacts } from './facts';
@@ -242,9 +244,19 @@ export function buildStageContext(input: BuildContextInput): StageContext {
     if (notCounted.length) unverified[s.id] = notCounted;
   }
 
+  // Accepted corrections still not in the text they correct, and a change still offered (L-505).
+  const corrections: Record<string, PendingCorrection[]> = {};
+  for (const c of pendingCorrections(template, bundles)) (corrections[c.stageId] ??= []).push(c);
+  const offered = proposedChange(events);
+  const changeWaiting = offered
+    ? { at: offered.at, stageIds: offered.affected.map((a) => a.stage_id).filter((id) => template.stages.some((s) => s.id === id)), now: offered.now ?? [] }
+    : null;
+
   return {
     measured,
     ...(Object.keys(unverified).length ? { unverified } : {}),
+    ...(Object.keys(corrections).length ? { pendingCorrections: corrections } : {}),
+    ...(changeWaiting?.stageIds.length ? { changeWaiting } : {}),
     carriedForward,
     carriedRows: carriedDetail,
     deferred,

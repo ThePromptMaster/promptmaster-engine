@@ -107,6 +107,12 @@ _ASSESS_INSTRUCTION = (
     "requirement: list it under \"limitations\", with \"allowed_by\" copied exactly from the words that allow it. "
     "\"needs_decision\" is only for a decision that changes what the deliverable concludes or commits someone to. "
     "How to word, place, round or label something is not the user's decision: name it under proposed_next. "
+    # L-505 (11 Dec, a client's Marsh Point): v5 was approved, this check called a coordination step between two
+    # suppliers "unmet" although nothing asked for one, and Go saved v6 with a condition the brief never gave.
+    "Something is unmet only when the objective, the brief, the accepted facts or an approval on record asks for "
+    "it, and you can say which. A step, check or safeguard you would add that none of them asks for (a "
+    "coordination call, an extra review, a contingency) is a suggestion: name it under proposed_next, never as "
+    "unmet, a contradiction or a blocker. "
     "Return JSON only."
 )
 

@@ -170,12 +170,14 @@ import { useTaskReconcile } from './use-task-reconcile';
 import { StageStatusLine } from './stage-status-line';
 import { OutdatedNote } from './outdated-note';
 import { VersionConflictsNote } from './version-conflicts-note';
+import { PendingCorrectionsNote } from './pending-corrections-note';
+import { applyCorrections } from '@/lib/workflow/pending-corrections';
 import { versionConflicts } from '@/lib/workflow/version-refs';
 import { outdatedRecord } from '@/lib/workflow/outdated';
 import { sectionsSinceApproval } from '@/lib/agent/approved-sections';
 import { latestChangeGroup, latestUpdate } from '@/lib/workflow/latest-update';
 import { stageStatusSummary } from '@/lib/workflow/stage-status';
-import { upstreamAwaiting, upstreamWords, type UpstreamOpen } from '@/lib/workflow/record-status';
+import { recordHolds, upstreamAwaiting, upstreamWords, type UpstreamOpen } from '@/lib/workflow/record-status';
 import { currentTasks, openSystemTasks } from '@/lib/workflow/task-reconcile';
 import { openBriefChange, proposedChange, settledChange, SETTLED_SHOWN_MS, type ProposedChange } from '@/lib/workflow/brief-change';
 import { replaceDocumentInContext, contextFromDocuments, documentInContext } from '@/lib/data/extract-text';
@@ -242,7 +244,7 @@ import { changeOutcomes } from '@/lib/workflow/change-outcomes';
 import { changeSummary, decisionStillAwaited } from '@/lib/workflow/change-summary';
 import { plainReason } from '@/lib/workflow/plain-reason';
 import { approvalStandsOn } from '@/lib/workflow/approval-stands';
-import { approvalBlocker, approvalBlockLabel, type ApprovalBlock } from '@/lib/workflow/approval-on-screen';
+import { approvalBlocker, approvalBlockLabel, changeHolds, type ApprovalBlock } from '@/lib/workflow/approval-on-screen';
 
 interface Props {
   project: Project;
@@ -979,9 +981,11 @@ export function WorkflowWorkspace({
       const asked = where.versionId && head && where.versionId !== head.id && !approvalStandsOn(versions, where.versionId, head) ? named?.version_number ?? 0 : undefined;
       // A check of the stage is running, the page's or Go's: the approval waits for what it says (L-460).
       const checking = (stageEvaluation.evaluating && sid === stage?.id) || goCheckingStageRef.current === sid;
-      return approvalBlocker({ stageId: sid, current, staleReason, checking, goWriting: goWritingStageRef.current === sid, ...(asked !== undefined ? { asked } : {}) }, onScreen);
+      // A change the user recorded and has not decided holds approvals from the first stage it names on (L-505).
+      const changeWaiting = project.status === 'finalized' ? [] : changeHolds(template.stages, sid, context.changeWaiting);
+      return approvalBlocker({ stageId: sid, current, staleReason, checking, goWriting: goWritingStageRef.current === sid, ...(asked !== undefined ? { asked } : {}), ...(changeWaiting.length ? { changeWaiting } : {}) }, onScreen);
     },
-    [template, state, project.status, locale, stageBundles, onScreen, stageEvaluation.evaluating, stage?.id]
+    [template, state, project.status, locale, stageBundles, onScreen, stageEvaluation.evaluating, stage?.id, context.changeWaiting]
   );
   const approvalBlockText = useCallback(
     (b: ApprovalBlock) =>
@@ -1920,9 +1924,11 @@ export function WorkflowWorkspace({
             stages: template.stages,
             // Earlier records still awaiting approval (L-490).
             upstream: upstreamWords(upstreamAwaiting(template, stage.id, stageBundles, project, skippedStageIds)),
+            // A correction accepted and not applied, or the user's change not taken up (L-505).
+            holds: project.status === 'finalized' ? [] : recordHolds(stage.id, context.pendingCorrections, context.changeWaiting),
           })
         : null,
-    [stage, stageVersionList, evaluations, events, project, taskView.actionable, context.declined, template, stageBundles, skippedStageIds]
+    [stage, stageVersionList, evaluations, events, project, taskView.actionable, context.declined, template, stageBundles, skippedStageIds, context.pendingCorrections, context.changeWaiting]
   );
   // Out of date, and what governs now (L-340): on the record itself, waiting or finished.
   const outdatedHere = useMemo(
@@ -2917,6 +2923,13 @@ export function WorkflowWorkspace({
       },
       openStage: (openId: string) => setViewingStageId(openId === state.current_stage_id ? null : openId),
       // Finish from where Go stopped: the last stage's Finish, or finishing early before it.
+      // Go's stop on a change still offered decides it as the impact panel would, for every stage it names (L-505).
+      takeOfferedChange: async () => {
+        if (offeredChange) await takeOfferedChange(offeredChange);
+      },
+      keepOfferedChange: async () => {
+        if (offeredChange) await keepOfferedChange(offeredChange);
+      },
       finishWithLimitation: (items: readonly string[]) => {
         setViewingStageId(null);
         const last = !getStage(template, state.current_stage_id)?.transitions.default_next;
@@ -2986,7 +2999,7 @@ export function WorkflowWorkspace({
         panel.scrollIntoView({ block: 'center' });
       },
     }),
-    [project, goRunId, materialiseOutline, refreshEvents, setBlocked, handleToggleManual, decideApproval, declineApproval, reviews, onReload, transitions, handleTransition, state, appendEvent, template, bundles, stageBundles, events, showApproval, appendStageVersion, stage?.label, t]
+    [project, goRunId, materialiseOutline, refreshEvents, setBlocked, handleToggleManual, decideApproval, declineApproval, reviews, onReload, transitions, handleTransition, state, appendEvent, template, bundles, stageBundles, events, showApproval, appendStageVersion, stage?.label, t, offeredChange, takeOfferedChange, keepOfferedChange]
   );
 
   // 12 Nov (a client): "If one answer clears three blockers, Go should ask
@@ -4189,6 +4202,29 @@ export function WorkflowWorkspace({
           })()}
           <OutdatedNote record={outdatedHere} stageName={(id) => stageNameShown(id, 'short')} onOpenStage={(id) => (reapprove[id] || approvalPendingIds.has(id) ? showApproval(id) : openStage(id))} />
           <VersionConflictsNote conflicts={conflictsNow} stageName={(id) => stageNameShown(id, 'short')} onOpenStage={(id) => (reapprove[id] || approvalPendingIds.has(id) ? showApproval(id) : openStage(id))} />
+          {project.status !== 'finalized' && (
+            <PendingCorrectionsNote
+              corrections={context.pendingCorrections?.[stage.id] ?? []}
+              disabled={go.active}
+              onOpenCheck={(id) => openStage(id)}
+              onApply={appendStageVersion ? async () => {
+                // Made in code, exactly as accepted, on the stage's current version (L-505).
+                const list = context.pendingCorrections?.[stage.id] ?? [];
+                const head = stageBundles[stage.id]?.versions.at(-1);
+                const fixed = head ? applyCorrections(head.content, list) : null;
+                if (!head || !fixed || !list.length) return false;
+                const from = [...new Set(list.map((c) => `${c.fromLabel} v${c.fromVersion}`))].join(' and ');
+                const said = list.map((c) => (c.replacement !== null ? `"${c.old}" → "${c.replacement}"` : `took out "${c.old}"`)).join('; ');
+                await appendStageVersion(stage.id, stage.label, {
+                  content: fixed, source_operation: 'stage_edit', base_content: head.content,
+                  instruction: `Made the corrections ${from} accepted, exactly as accepted: ${said}`.slice(0, 1_000),
+                  model: project.model, mode: project.mode,
+                  change_summary: `Made the ${list.length === 1 ? 'correction' : `${list.length} corrections`} ${from} accepted — ${said}`.slice(0, 300),
+                });
+                return true;
+              } : undefined}
+            />
+          )}
           <WebFoundNotice projectId={project.id} stageId={stage.id} />
           <SentRecord
             head={headVersion ? { id: headVersion.id, version_number: headVersion.version_number } : null}

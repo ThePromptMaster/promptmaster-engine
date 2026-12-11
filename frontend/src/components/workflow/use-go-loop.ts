@@ -59,7 +59,8 @@ import { keptQuestions } from '@/lib/agent/account';
 import { approvalOnHead, contextWithFacts, readOutcomeProof, readStageFacts, type StageFacts } from '@/lib/agent/facts';
 import { serializeItems, stageDrafts } from '@/lib/workflow/stage-artifact';
 import { carryNewerFixes, describeCarried, fixesToMerge, reasksCarried, type NewerFixes } from '@/lib/agent/review-rounds';
-import { approvedAsItStands, delegableToCommit, earlierChoiceWaiting, refusalToRepair, refusedCommits, exhaustedRepair, withoutTriesBeforeInsertion, policyConfirmable, repairStuckNeed, repairTries, staleRepair, unrepairableStale, afterCleared, describeNeed, everyStageFinished, NEED_CLEARED, needAskedStage, needStillHolds, needsUser, needVersionMoved, questionAsks, questionOutdated, type ApprovalsNow, openRowsElsewhere, requiredWork, waitingOnTable, type NeedsUser, REPAIR_TRIES } from '@/lib/agent/needs';
+import { approvedAsItStands, delegableToCommit, earlierChoiceWaiting, refusalToRepair, refusedCommits, exhaustedRepair, withoutTriesBeforeInsertion, policyConfirmable, repairStuckNeed, repairTries, staleRepair, unrepairableStale, afterCleared, describeNeed, everyStageFinished, NEED_CLEARED, needAskedStage, needStillHolds, needsUser, offeredChangeNeed, needVersionMoved, questionAsks, questionOutdated, type ApprovalsNow, openRowsElsewhere, requiredWork, waitingOnTable, type NeedsUser, REPAIR_TRIES } from '@/lib/agent/needs';
+import { proposedChange } from '@/lib/workflow/offered-change';
 import { assertHonestOutcome, verifyOutcome } from '@/lib/agent/outcome';
 import { outlineStageFor } from '@/lib/outline/actions';
 import { effectiveRenderer } from '@/lib/workflow/stage-artifact';
@@ -355,10 +356,17 @@ export function refusalSetAside(
  */
 export function unmetIsRoutine(
   outcome: StepOutcome,
-  input: { policy: ExecutionPolicy; routine: string | null | undefined; template: Pick<WorkflowTemplate, 'stages'>; tried: readonly string[] }
+  input: {
+    policy: ExecutionPolicy; routine: string | null | undefined; template: Pick<WorkflowTemplate, 'stages'>; tried: readonly string[];
+    /** The version of a stage the user approved, when its current one is (L-505): never repaired by Go by itself. */
+    approvedOn?: (stageId: string) => number | null;
+  }
 ): StepOutcome {
   const need = outcome.needs;
   if (need?.kind !== 'objective_check' || need.finding !== 'unmet') return outcome;
+  // On a version the user approved, under any policy: the stop stays and says so (the client's Marsh Point).
+  const approved = input.approvedOn?.(need.stageId) ?? null;
+  if (approved) return { ...outcome, needs: { ...need, approvedOn: approved } };
   if (input.policy !== 'autonomous' || input.routine !== 'handle') return outcome;
   if (input.template.stages.find((s) => s.id === need.stageId)?.renderer !== 'prose') return outcome;
   if (input.tried.filter((id) => id === need.stageId).length >= REPAIR_TRIES) return outcome;
@@ -665,6 +673,11 @@ export function useGoLoop(opts: Options) {
       // …and what the final check found unmet is a routine repair: the next move makes it (8 Nov).
       outcome = unmetIsRoutine(outcome, {
         policy: current.policy, routine: o.project.routine_decisions, template: o.template,
+        approvedOn: (id) => {
+          const sv = o.bundles[id]?.versions ?? [];
+          const st = o.template.stages.find((x) => x.id === id);
+          return st && approvalOnHead(o.project, st, sv).approvedHead ? sv.at(-1)?.version_number ?? null : null;
+        },
         tried: repairTries(withoutTriesBeforeInsertion([...priorStepsRef.current, ...stepsRef.current], o.template, o.events), o.state, new Set(stepsRef.current.map((s) => s.id))),
       });
 
@@ -1054,6 +1067,15 @@ export function useGoLoop(opts: Options) {
           continue;
         }
 
+        // A change the user recorded with its impact shown first, and has neither taken up nor left, is theirs to decide
+        // before Go revises or asks approval of anything that rests on it (L-505, the client's Oak Hall copy: Final
+        // handoff was rewritten three times over Lender clearance v4, which the change named). Go never takes it up.
+        const offeredNeed = offeredChangeNeed(o.template, o.state, o.stage.id, o.project.status === 'finalized' ? null : proposedChange(freshEvents));
+        if (offeredNeed) {
+          await setRunStatus('awaiting_decision', describeNeed(offeredNeed, stageLabelFor).message, offeredNeed);
+          break;
+        }
+
         const hasDraft = stageHasCurrentDraft(o.template, o.state, o.stage.id, o.bundles[o.stage.id]?.versions.at(-1), { bundles: o.bundles, changedAt: lastBriefChangeAt(freshEvents, o.project.facts) });
         // One read decides the moves, the requirements and what the planner
         // is told (1 Oct, item 1).
@@ -1315,7 +1337,10 @@ export function useGoLoop(opts: Options) {
         // is not rewritten for it again and again (L-418, a client's The Amber Compass: after he deferred a
         // major Critique finding, Go kept reopening Drafting and reopening every review after it).
         const carriedRows = rowsGoRepairs(Object.values(context.carriedRows ?? {}).flat(), Object.values(context.carriedForward ?? {}).flat(), checkUnmet);
-        const carried = current.policy === 'autonomous' && routine === 'handle' && holder && carriedRows.length
+        // Never over a version the user approved (L-505, the client's Marsh Point: v5 approved, and Go saved v6 for
+        // what the check called unmet): the objective check's stop asks them instead (`unmetIsRoutine`).
+        const holderApproved = holder ? approvalOnHead(o.project, holder, o.bundles[holder.id]?.versions ?? []).approvedHead : false;
+        const carried = current.policy === 'autonomous' && routine === 'handle' && holder && carriedRows.length && !holderApproved
           ? { deliverableId: holder.id, rows: carriedRows }
           : null;
         // 17 Nov (Hidden Innovation): what the review after a manuscript accepted
@@ -1335,7 +1360,9 @@ export function useGoLoop(opts: Options) {
         const heldByChoice = heldStages(o.project.inherited, freshEvents);
         const repair = reconsider?.withdrawn.includes('recheck_stage')
           ? null
-          : staleRepair(o.template, o.state, recheckTried, context.measured ?? {}, drafted, carried, Object.fromEntries(Object.entries(context.sections ?? {}).filter(([, v]) => v.cut?.length).map(([id, v]) => [id, v.cut!])), outlineToo, fixes, new Set(heldByChoice.keys()));
+          : staleRepair(o.template, o.state, recheckTried, context.measured ?? {}, drafted, carried, Object.fromEntries(Object.entries(context.sections ?? {}).filter(([, v]) => v.cut?.length).map(([id, v]) => [id, v.cut!])), outlineToo, fixes, new Set(heldByChoice.keys()),
+            // Accepted corrections not yet in the stage they correct (L-505): the user's under any policy, Go's under Handle.
+            Object.values(context.pendingCorrections ?? {}).flat().filter((c) => (c.byUser || (current.policy === 'autonomous' && routine === 'handle'))));
         if (repair) allowed.push('recheck_stage');
         // A reopened stage whose repairs are used up is the user's next
         // decision, said with what is unresolved (13 Oct, screenplay).
@@ -2748,6 +2775,7 @@ export function useGoLoop(opts: Options) {
           outlineStageId: outlineStageFor(o.template)?.id ?? null, largeJobAcknowledged: largeJobOkRef.current,
           objective: o.project.objective, currentStageId: o.state.current_stage_id,
           askedStageMissing, approvalsNow,
+          offeredChangeAt: proposedChange(events)?.at ?? null,
         });
         if (holds) return;
         // Asked of a version the stage has moved past: said so, and asked again of the current one on Resume.

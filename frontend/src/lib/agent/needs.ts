@@ -15,6 +15,7 @@ import type { FixToCarry } from './manuscript-fixes';
 import { isLargeJob } from '@/components/workflow/large-job-warning';
 import type { AgentStep, ExecutionPolicy } from '@/types/agent';
 import type { ExitCriterion, StageDefinition, StageEvaluation, WorkflowState, WorkflowTemplate } from '@/lib/workflow/types';
+import type { PendingCorrection } from '@/lib/workflow/pending-corrections';
 import { isDone, type StageStatus } from '@/lib/workflow/types';
 import { asksForDecision } from '@/lib/workflow/decision-options';
 import type { RoutineDecisions } from '@/types/project';
@@ -140,6 +141,12 @@ type Need =
       /** A reopened stage of a kind Go does not revise (a chapter plan): kept or opened by the user, never retried. */
       byHand?: boolean;
     }
+  /**
+   * A change the user recorded with its impact shown first, neither taken up nor left (L-505, the client's Oak Hall
+   * copy: Go rewrote Final handoff three times over Lender clearance v4, which the change named and which still said
+   * "pending for both"). The choice is the user's (L-483), under Handle too: Go never takes a change up by itself.
+   */
+  | { kind: 'offered_change'; stageId: string; at: string; stages: string[]; change: string }
   /** Go thinks this stage is not the best next move; skipping it is the user's call. */
   | { kind: 'skip_stage'; stageId: string; reason: string }
   /** Go's proposal to add the next task as a stage (25 Oct); the user adds it. */
@@ -184,6 +191,12 @@ type Need =
        * user's answer, and the stop offered no way to say it was settled).
        */
       carried?: CarriedOpenRow[];
+      /**
+       * `unmet`: the version the user approved that the check would change (L-505, the client's Marsh Point: v5 was
+       * approved, the check called a missing coordination step unmet, and Go saved v6 over the approval). Go does not
+       * revise it by itself: the card offers revising it or keeping it as approved.
+       */
+      approvedOn?: number;
     };
 
 /** An undecided review row on some stage, by id and wording, for a request that names it. */
@@ -525,6 +538,24 @@ export function unsettledRepairs(state: WorkflowState, steps: readonly AgentStep
 }
 
 /**
+ * The stop for a change the user recorded with its impact shown first and has not decided (L-505), or null: the
+ * stages it would update that the workflow holds and that are not skipped, and the change in the user's words.
+ */
+export function offeredChangeNeed(
+  template: Pick<WorkflowTemplate, 'stages'>,
+  state: Pick<WorkflowState, 'stages'>,
+  currentStageId: string,
+  offered: { at: string; affected: readonly { stage_id: string }[]; was?: readonly string[]; now?: readonly string[] } | null | undefined
+): Extract<NeedsUser, { kind: 'offered_change' }> | null {
+  if (!offered) return null;
+  const stages = [...new Set(offered.affected.map((a) => a.stage_id))]
+    .filter((id) => template.stages.some((s) => s.id === id) && state.stages[id]?.status !== 'skipped');
+  if (!stages.length) return null;
+  const change = offered.now?.length ? offered.now.join('; ') : offered.was?.length ? `no longer: ${offered.was.join('; ')}` : '';
+  return { kind: 'offered_change', stageId: currentStageId, at: offered.at, stages, change };
+}
+
+/**
  * What kind of stop this is, for the card's heading (8 Nov: "what is my
  * business decision and what is an internal repair"). A repair is
  * PromptMaster's own unfinished work; a decision is the user's to make.
@@ -539,7 +570,10 @@ export function needHeading(need: NeedsUser): 'suggestion' | 'repair' | 'decisio
     case 'repair_stuck':
       return 'repair';
     case 'objective_check':
+      if (need.approvedOn) return 'decision';
       return need.finding === 'unmet' || need.finding === 'repair_limit' || need.finding === 'no_evidence' ? 'repair' : 'decision';
+    case 'offered_change':
+      return 'decision';
     case 'wait_for_jobs':
     case 'continue_budget':
     case 'unblock_stage':
@@ -652,7 +686,13 @@ export function staleRepair(
    * never revised meanwhile, even when a change before them reopened them (24 Nov
    * pass: Go rewrote a held report after the stages before it changed).
    */
-  held: ReadonlySet<string> = new Set()
+  held: ReadonlySet<string> = new Set(),
+  /**
+   * Corrections a check accepted that the stage they correct does not have yet (L-505, the client's Cedar Span):
+   * made in code exactly as accepted, then the check reads the text again. Those the user accepted are made under any
+   * policy, as `fixes` are; the caller leaves out Go's own unless routine decisions are Go's.
+   */
+  corrections: readonly PendingCorrection[] = []
 ): RequiredMove | null {
   const loops = template.stages.some((s) => s.transitions.loop_to);
   const here = template.stages.findIndex((s) => s.id === state.current_stage_id);
@@ -698,6 +738,23 @@ export function staleRepair(
       };
     }
     if (st?.status !== 'stale') {
+      const mine = stage.renderer === 'prose' && (isDone(st?.status) || open) ? corrections.filter((c) => c.stageId === stage.id).slice(0, 8) : [];
+      if (mine.length) {
+        const from = [...new Set(mine.map((c) => `${c.fromLabel} v${c.fromVersion}`))].join(' and ');
+        const said = mine.map((c) => (c.replacement !== null ? `"${c.old}" → "${c.replacement}"` : `take out "${c.old}"`)).join('; ');
+        return {
+          key: 'recheck_stage',
+          rationale: `${from} accepted ${mine.length === 1 ? 'a correction' : `${mine.length} corrections`} that ${stage.label} does not have yet: ${said}. I make ${mine.length === 1 ? 'it' : 'them'} exactly as accepted, change nothing else, and save ${stage.label}.`,
+          expected: `A new version of ${stage.label} with the accepted ${mine.length === 1 ? 'correction' : 'corrections'} in it, word for word.`,
+          params: {
+            stage_id: stage.id,
+            corrections: mine.map((c) => ({ key: c.key, old: c.old, replacement: c.replacement, from: `${c.fromLabel} v${c.fromVersion}` })),
+            // A wording the text holds more than once is left to a writer, told the rows as accepted findings.
+            carried: mine.map((c) => (c.replacement !== null ? `Replace "${c.old}" with "${c.replacement}"` : `Take out "${c.old}"`)),
+            accepted_fixes: true,
+          },
+        };
+      }
       if (fixes?.rows.length && stage.id === fixes.deliverableId && stage.renderer === 'long_form' && (isDone(st?.status) || st?.status === 'in_progress')) {
         const rows = fixes.rows.slice(0, 8);
         return {
@@ -1376,6 +1433,8 @@ export function needStillHolds(
     askedStageMissing?: string | null;
     /** The project's approvals as they stand now, for a question that asks for some (L-488). */
     approvalsNow?: ApprovalsNow;
+    /** When the change still offered and undecided was recorded (`proposedChange`), or null (L-505). */
+    offeredChangeAt?: string | null;
   }
 ): boolean {
   // Another window is the user's click whatever stage the project is on.
@@ -1395,6 +1454,9 @@ export function needStillHolds(
     case 'add_stage':
     case 'objective_check':
       return true;
+    case 'offered_change':
+      // Decided on the page (Update selected, Keep them as they are) or here: the card goes.
+      return input.offeredChangeAt === need.at;
     case 'unblock_stage':
       return input.state.stages[need.stageId]?.status === 'blocked';
     case 'paste_batch':
@@ -1446,7 +1508,7 @@ export function needStillHolds(
  * lifts the block and leaves the user on the stage — what the More menu's
  * "Continue this stage" does — without Go resuming.
  */
-export type StuckOption = 'resume' | 'add_data' | 'skip' | 'retry' | 'clear' | 'fix' | 'stop' | 'keep' | 'open' | 'finish' | 'accept_row' | 'reject_row' | 'settle_row' | 'approve_anyway';
+export type StuckOption = 'resume' | 'add_data' | 'skip' | 'retry' | 'clear' | 'fix' | 'stop' | 'keep' | 'open' | 'finish' | 'accept_row' | 'reject_row' | 'settle_row' | 'approve_anyway' | 'take_change' | 'keep_change';
 
 /** At most this many ways forward on a stuck card (2 Oct screenshots: five was too many). */
 export const STUCK_OPTIONS_MAX = 3;
@@ -1742,6 +1804,17 @@ export function describeNeed(
       };
     case 'objective_check':
       return describeObjectiveCheck(need, stageLabel, locale);
+    case 'offered_change': {
+      const stages = listWords(need.stages.map(stageLabel));
+      const options = [
+        { id: 'take_change' as const, label: t('need.takeChange') },
+        { id: 'keep_change' as const, label: t('need.keepChange') },
+      ];
+      return {
+        message: t(need.change ? 'need.offeredChange' : 'need.offeredChangePlain', { change: need.change.slice(0, 300), stages }),
+        action: options[0].label, options,
+      };
+    }
     case 'repair_stuck':
       return describeRepairStuck(need, stageLabel(need.stageId), locale);
     case 'triage_findings':
@@ -1808,6 +1881,16 @@ function describeObjectiveCheck(
   const list = need.items.map((i) => i.replace(/[.\s]+$/, '')).join('; ');
   switch (need.finding) {
     case 'unmet': {
+      // On a version the user approved: revising it is theirs to ask for, and keeping it is a choice (L-505).
+      if (need.approvedOn) {
+        const n = need.approvedOn;
+        const options = [
+          { id: 'fix' as const, label: t('need.reviseApproved', { stage, n }) },
+          { id: 'finish' as const, label: t('need.keepApproved', { n }) },
+          { id: 'stop' as const, label: t('need.stopHere') },
+        ];
+        return { message: t('need.unmetApproved', { stage, n, list: list || t('need.seeRecord') }), action: options[0].label, options };
+      }
       const options = [
         { id: 'fix' as const, label: t('need.fixAndCheck', { stage }) },
         { id: 'stop' as const, label: t('need.fixMyself') },

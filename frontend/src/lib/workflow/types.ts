@@ -591,6 +591,17 @@ export interface StageContext {
   openRows?: Record<string, OpenFindingRow[]>;
   /** Findings that only say a source has to be read in full (17 Nov): research to do, holding nothing up. */
   pendingResearch?: Record<string, OpenFindingRow[]>;
+  /**
+   * Per stage id: corrections a check accepted that the stage's text does not have yet (`pendingCorrections`, L-505,
+   * the client's Cedar Span: "four weekdays" accepted as "four days", and Step dates v1 finished with the old words).
+   */
+  pendingCorrections?: Record<string, import('./pending-corrections').PendingCorrection[]>;
+  /**
+   * A change the user recorded with its impact shown first, neither taken up nor left yet (`proposedChange`, L-505,
+   * the client's Oak Hall copy: Final handoff v13 was asked for approval while Lender clearance v4, which the change
+   * named, still said both objects were pending).
+   */
+  changeWaiting?: { at: string; stageIds: string[]; now: string[] } | null;
 }
 
 /** One undecided review row, as every surface that names it shows it. */

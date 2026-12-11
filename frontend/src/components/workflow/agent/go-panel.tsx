@@ -90,6 +90,10 @@ export interface NeedsActions {
   openStage?: (stageId: string) => void;
   /** Open the Finish dialog, with what is still unmet recorded as the limitation it finishes with (5 Nov). */
   finishWithLimitation?: (items: readonly string[]) => void;
+  /** Update every stage a change still offered names (L-505): the impact panel's Update with all of them. */
+  takeOfferedChange?: () => Promise<void>;
+  /** Leave every stage a change still offered names as it is (L-505): the impact panel's Keep them as they are. */
+  keepOfferedChange?: () => Promise<void>;
   /**
    * Decide one review row on another stage, from Go's stop that names it
    * (1 Nov): saved as the user's own decision on that stage's table.
@@ -365,6 +369,15 @@ export function GoPanel({
           );
         }
         await go.go();
+        return;
+      case 'offered_change':
+        // The user's choice, as on the impact panel (L-483/L-505): Update reopens the stages and Go updates them.
+        if (option === 'keep_change') {
+          await needsActions?.keepOfferedChange?.();
+          await go.go();
+          return;
+        }
+        await needsActions?.takeOfferedChange?.();
         return;
       case 'repair_stuck':
         // What each button does is on it (13 Oct): once more, keep it, or open it.

@@ -159,6 +159,7 @@ export const sw: Record<keyof typeof en, string> = {
   "ap.checkingNow": "Inakagua v{n}… idhini itafunguka ukaguzi ukimalizika",
   "ap.moved": "Hii ilikuwa ya v{asked}; hatua sasa ina v{n}. Fungua v{n} ili kuidhinisha",
   "ap.goWorking": "Go inarekebisha {stage} sasa; idhinisha v{n} au toleo itakaloandika ikisimama",
+  "ap.changePending": "Mabadiliko yako bado hayajafika {stages}: yasasishe au yaache kama yalivyo, kisha idhinisha v{n}",
   "ap.notLoaded": "Hatua ina toleo ambalo ukurasa huu haujapakia bado. Pakia upya ukurasa, kisha uidhinishe",
   "ap.checkFirst": "v{n} haijakaguliwa. Iidhinishe kwenye hatua yake, ambapo ukaguzi huanza kwanza",
   "ap.heldSeeStage": "Hakuna kilichorekodiwa: ukaguzi wa v{n} ulipata kitu kwanza. Kirekebishe kwenye hatua, au uidhinishe hapo hata hivyo",

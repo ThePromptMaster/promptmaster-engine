@@ -39,7 +39,13 @@ export type ApprovalBlock =
    * Go is writing a new version of the stage right now (L-489, a client's Larch: Final v2 was approved while Go's
    * Apply was under way, and v3 was saved over it). Held wherever the control is, until the step ends.
    */
-  | { kind: 'go_working'; stageId: string; current: number };
+  | { kind: 'go_working'; stageId: string; current: number }
+  /**
+   * A change the user recorded with its impact shown first names this stage or one before it, and has been neither
+   * taken up nor left (L-505, the client's Oak Hall copy: Final handoff v13 was approved while Lender clearance v4,
+   * which the change named, still said "pending for both objects"). Held until the user decides the change.
+   */
+  | { kind: 'change_pending'; stageId: string; current: number; stages: string[] };
 
 /** The stage and version the page shows: `shown` is null when the stage holds nothing yet. */
 export interface OnScreen {
@@ -63,11 +69,29 @@ export interface ApprovalTarget {
   asked?: number;
   /** A step of Go's that writes this stage's next version is running now (L-489). */
   goWriting?: boolean;
+  /** The stages an undecided change would update, when it names this one or one before it (`changeHolds`, L-505). */
+  changeWaiting?: readonly string[];
+}
+
+/**
+ * The stages an undecided change holds this stage's approval on: those it names, when it names this stage or one
+ * before it in the workflow. Empty when it holds nothing here.
+ */
+export function changeHolds(
+  stages: readonly { id: string }[],
+  stageId: string,
+  change: { stageIds: readonly string[] } | null | undefined
+): string[] {
+  if (!change?.stageIds.length) return [];
+  const at = stages.findIndex((s) => s.id === stageId);
+  const first = Math.min(...change.stageIds.map((id) => stages.findIndex((s) => s.id === id)).filter((i) => i >= 0));
+  return at >= 0 && Number.isFinite(first) && first <= at ? [...change.stageIds] : [];
 }
 
 export function approvalBlocker(target: ApprovalTarget, screen: OnScreen | null | undefined): ApprovalBlock | null {
   if (target.asked !== undefined && target.asked !== target.current) return { kind: 'moved', stageId: target.stageId, asked: target.asked, current: target.current };
   if (target.goWriting) return { kind: 'go_working', stageId: target.stageId, current: target.current };
+  if (target.changeWaiting?.length) return { kind: 'change_pending', stageId: target.stageId, current: target.current, stages: [...target.changeWaiting] };
   if (!screen) return null;
   if (screen.stageId !== target.stageId) return { kind: 'elsewhere', stageId: target.stageId, current: target.current };
   if (screen.shown !== null && target.current > 0 && screen.shown !== target.current) {
@@ -91,6 +115,7 @@ export function approvalBlockLabel(
   if (block.kind === 'checking') return t('ap.checkingNow', { n: block.current });
   if (block.kind === 'go_working') return t('ap.goWorking', { n: block.current, stage: stageName(block.stageId) });
   if (block.kind === 'moved') return block.asked ? t('ap.moved', { asked: block.asked, n: block.current }) : t('ap.notLoaded');
+  if (block.kind === 'change_pending') return t('ap.changePending', { n: block.current, stages: block.stages.map(stageName).join(', ') });
   return block.reason.trim()
     ? t('ap.awaitingRecheckWhy', { n: block.current, reason: block.reason.trim().replace(/\.$/, '') })
     : t('ap.awaitingRecheck', { n: block.current });

@@ -21,7 +21,8 @@ import { awaitSectionJobs, type WaitResult } from '@/lib/jobs/await';
 import { cutSections } from '@/lib/jobs/continuation';
 import { enqueueContinueJobs, enqueueDraftJobs, enqueueRevisionJobs, pendingJobs, writtenSections, type SectionTarget } from '@/lib/jobs/sections';
 import { changeTerms, repairWaitMs, sectionExcerpt, sectionsWithOldValues } from './repair-targets';
-import { findingsQuoteChange, reopenedByBriefChange, upstreamChanges } from './recheck-first';
+import { applyCorrections } from '@/lib/workflow/pending-corrections';
+import { citesEarlierVersion, findingsQuoteChange, stageNames, reopenedByBriefChange, upstreamChanges } from './recheck-first';
 import { copiesTheManuscript, loneManuscript } from './manuscript-fixes';
 import { ownerOfAll, redoesStage, unmetElsewhere } from './unmet-owner';
 import { changeWindow } from '@/lib/data/context-for-request';
@@ -1722,6 +1723,33 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
       if (target?.renderer === 'outreach' && st?.status === 'stale') {
         const r = await recheckOutreach(ctx, target, (res) => keepWeb(ctx, res, target));
         return done(key, { status: r.status, output: r.output, toolsUsed: r.toolsUsed, changes: r.versionIds.length ? { version_ids: r.versionIds } : {} });
+      }
+      // An accepted correction is made in code, exactly as accepted, when its wording occurs once in the text (L-505,
+      // the client's Cedar Span: Check dates accepted "four weekdays" → "four days", and nothing put it into Step dates).
+      const corrections = Array.isArray(params.corrections)
+        ? (params.corrections as { key?: unknown; old?: unknown; replacement?: unknown; from?: unknown }[])
+            .filter((c) => typeof c?.old === 'string' && c.old.trim().length > 0)
+            .map((c) => ({ key: String(c.key ?? ''), old: c.old as string, replacement: typeof c.replacement === 'string' ? c.replacement : null, from: String(c.from ?? '') }))
+        : [];
+      if (target && corrections.length && target.renderer === 'prose' && ctx.appendStageVersion && st?.status !== 'stale') {
+        const headV = ctx.bundles[target.id]?.versions.at(-1);
+        const fixed = headV ? applyCorrections(headV.content, corrections) : null;
+        if (headV && fixed) {
+          const from = [...new Set(corrections.map((c) => c.from).filter(Boolean))].join(' and ') || 'the check';
+          const said = corrections.map((c) => (c.replacement !== null ? `"${c.old}" → "${c.replacement}"` : `took out "${c.old}"`)).join('; ');
+          const created = await ctx.appendStageVersion(target.id, target.label, {
+            content: fixed, source_operation: 'agent_revise', base_content: headV.content,
+            instruction: `Make the corrections ${from} accepted, exactly as accepted: ${said}`.slice(0, 1_000),
+            model: ctx.project.model, mode: modeForStage(ctx.project, target),
+            change_summary: `Go mode: made the ${corrections.length === 1 ? 'correction' : `${corrections.length} corrections`} ${from} accepted — ${said}`.slice(0, 300),
+          });
+          const id = (created as { id?: unknown } | null)?.id;
+          return done(key, {
+            status: 'succeeded', toolsUsed: [],
+            changes: { ...(typeof id === 'string' ? { version_ids: [id] } : {}), corrections_applied: corrections.map((c) => c.key).filter(Boolean) },
+            output: `Made ${corrections.length === 1 ? 'the correction' : `the ${corrections.length} corrections`} ${from} accepted in ${target.label}, word for word and nothing else: ${said}. Saved as v${headV.version_number + 1}.`,
+          });
+        }
       }
       // L-63 (9 Oct): a finished stage whose measured requirement fails
       // ("Announcement: 100–140 words — 74 words") is repaired as well, not
@@ -3834,6 +3862,12 @@ async function keptAfterCheck(ctx: PerformContext, key: string, target: StageDef
   // A check whose findings quote what the change took out is checked again (1 Dec second pass, Pine Bell).
   const rows = rendererHoldsItems(target.renderer) ? parseItems(head.content) ?? [] : [];
   if (rows.length && findingsQuoteChange(rows.map((r) => `${r.finding ?? ''} ${r.suggested_change ?? ''}`), changes)) return null;
+  // A text that names a changed stage at its older version is rewritten, whatever a model would say (L-505).
+  const namesOf = (id: string) => {
+    const st = ctx.template.stages.find((x) => x.id === id);
+    return st ? stageNames(st) : [];
+  };
+  if (citesEarlierVersion(head.content, changes, namesOf)) return null;
   const artifact = ctx.bundles[target.id]?.artifact;
   const figures = artifact?.key_figures?.figures ?? [];
   // Each earlier stage's change, side by side, within one request.

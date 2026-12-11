@@ -45,6 +45,8 @@ export interface StageStatusSummary {
   approvedThrough?: { version: number; through: string };
   /** Earlier records it rests on still awaiting approval, said beside this one's approval (L-490). */
   upstream?: string[];
+  /** A correction accepted and not applied, or the user's change not taken up, holding this record (L-505). */
+  holds?: string[];
 }
 
 export function stageStatusSummary(input: {
@@ -67,6 +69,8 @@ export function stageStatusSummary(input: {
   stages?: readonly Pick<StageDefinition, 'id' | 'label' | 'short_label'>[];
   /** Earlier records still awaiting approval on their current version (`upstreamAwaiting`, L-490). */
   upstream?: readonly string[];
+  /** What else holds the record (`recordHolds`, L-505), said whether or not it is approved. */
+  holds?: readonly string[];
 }): StageStatusSummary | null {
   const head = input.versions.at(-1);
   if (!head) return null;
@@ -105,6 +109,7 @@ export function stageStatusSummary(input: {
   if (through) line.approvedThrough = { version: through.version, through: through.through };
   // Approved while an earlier record it rests on still waits (L-490, a client's Alder Park): said beside the approval.
   if (input.upstream?.length && approved !== null) line.upstream = [...input.upstream];
-  const differs = Boolean(line.upstream) || (checked !== null && checked !== line.written) || (approved !== null && approved !== line.written) || open.length > 0 || Boolean(no) || (goApproved !== null && goApproved !== checked) || Boolean(line.approvedNote) || Boolean(line.approvedThrough);
+  if (input.holds?.length) line.holds = [...input.holds];
+  const differs = Boolean(line.upstream) || Boolean(line.holds) || (checked !== null && checked !== line.written) || (approved !== null && approved !== line.written) || open.length > 0 || Boolean(no) || (goApproved !== null && goApproved !== checked) || Boolean(line.approvedNote) || Boolean(line.approvedThrough);
   return differs ? line : null;
 }
