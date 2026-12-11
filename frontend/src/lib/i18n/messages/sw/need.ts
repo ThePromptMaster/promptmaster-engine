@@ -98,6 +98,7 @@ export const sw: Record<keyof typeof en, string> = {
   "need.unmetApproved": "Uliidhinisha {stage} v{n}. Ukaguzi wa lengo unasema: {list}. Sibadilishi mwenyewe toleo ulilolidhinisha.",
   "need.reviseApproved": "Rekebisha {stage} v{n}",
   "need.keepApproved": "Baki na v{n} kama ilivyoidhinishwa",
+  "need.unmetAnswered": "Uliidhinisha {stage} v{n} na ukajibu “{answer}” nilipouliza. Ukaguzi wa lengo bado unasema: {list}. Ninaiacha v{n} kama ulivyoidhinisha: maliza ukiwa na hili kwenye rekodi, au niombe niirekebishe.",
   'need.seeRecord': 'ona ukaguzi kwenye rekodi hapa chini',
   'need.carryOn': 'Endelea',
   'need.stopHere': 'Simama hapa',

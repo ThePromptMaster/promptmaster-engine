@@ -98,6 +98,7 @@ export const hi: Record<keyof typeof en, string> = {
   "need.unmetApproved": "आपने {stage} v{n} को मंज़ूरी दी है। उद्देश्य की जाँच कहती है: {list}। आपकी मंज़ूर की हुई संस्करण को मैं अपने आप नहीं बदलता।",
   "need.reviseApproved": "{stage} v{n} में संशोधन करें",
   "need.keepApproved": "v{n} को मंज़ूर रूप में रखें",
+  "need.unmetAnswered": "आपने {stage} v{n} को स्वीकृत किया और मेरे पूछने पर उत्तर दिया “{answer}”। उद्देश्य जाँच अब भी कहती है: {list}। मैं v{n} को वैसा ही छोड़ता हूँ जैसा आपने स्वीकृत किया: इसे दर्ज करके समाप्त करें, या मुझसे इसे संशोधित करने को कहें।",
   'need.seeRecord': 'नीचे रिकॉर्ड में जाँच देखें',
   'need.carryOn': 'आगे बढ़ें',
   'need.stopHere': 'यहीं रुकें',

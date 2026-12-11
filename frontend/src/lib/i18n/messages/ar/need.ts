@@ -98,6 +98,7 @@ export const ar: Record<keyof typeof en, string> = {
   "need.unmetApproved": "لقد وافقت على {stage} v{n}. يقول فحص الهدف: {list}. لا أغيّر من تلقاء نفسي نسخة وافقت عليها.",
   "need.reviseApproved": "مراجعة {stage} v{n}",
   "need.keepApproved": "الإبقاء على v{n} كما وُوفق عليها",
+  "need.unmetAnswered": "وافقت على {stage} v{n} وأجبت «{answer}» عندما سألتك. ما زال فحص الهدف يقول: {list}. أترك v{n} كما وافقت عليها: أنهِ مع تسجيل هذا، أو اطلب مني مراجعتها.",
   'need.seeRecord': 'انظر الفحص في السجل أدناه',
   'need.carryOn': 'تابع',
   'need.stopHere': 'توقف هنا',

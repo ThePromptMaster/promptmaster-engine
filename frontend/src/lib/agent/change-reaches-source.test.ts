@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { citesEarlierVersion, stageNames } from './recheck-first';
-import { describeNeed, needHeading, needStillHolds, offeredChangeNeed } from './needs';
+import { answeredOnApproved, describeNeed, needHeading, needStillHolds, offeredChangeNeed } from './needs';
 import { unmetIsRoutine } from '@/components/workflow/use-go-loop';
 import { approvalBlocker, approvalBlockLabel, changeHolds } from '@/lib/workflow/approval-on-screen';
 import { proposedChange } from '@/lib/workflow/offered-change';
@@ -122,6 +122,44 @@ describe('an objective check on a version the user approved (L-505, Marsh Point)
     expect(d.message).toContain('I do not change a version you approved by myself');
     expect(d.options?.map((o) => [o.id, o.label])).toEqual([['fix', 'Revise Final event plan v5'], ['finish', 'Keep v5 as approved'], ['stop', 'Stop here']]);
     expect(needHeading(out.needs!)).toBe('decision');
+  });
+});
+
+describe('an unmet check on an approved version the user already answered about (11 Dec hand pass, Oak Hall copy)', () => {
+  // The fact recorded at 22:48:18 and the objective check run again at 22:48:51 on Final handoff v20 (saved 22:33:56).
+  const QUESTION = 'Should I correct section 2 of the handoff so it no longer calls the approved labels "draft"? The fix would remove the line "Both labels are draft until approved." and the [DRAFT] tags, and leave every word of the label text unchanged.';
+  const fact = {
+    statement: `Decided by the user — asked "${QUESTION}", answered: No, keep v20 exactly as I approved it`,
+    source_ref: { via: 'go answer', stage_id: 'final_handoff', question: QUESTION },
+    created_at: '2026-12-11T22:48:18Z',
+  };
+  const ITEM = 'Final handoff contradicts itself: "*Both labels are draft until approved.*" against "Labels 2.1 and 2.2 were approved on 11 Dec, word for word as they appear below."';
+  const V20 = '2026-12-11T22:33:56Z';
+
+  it('finds the answer when the question quotes the wording the check names', () => {
+    expect(answeredOnApproved([ITEM], [fact], 'final_handoff', V20)).toBe('No, keep v20 exactly as I approved it');
+    // Another stage, an answer from before this version, or a question about other wording: none.
+    expect(answeredOnApproved([ITEM], [fact], 'draft_labels', V20)).toBeNull();
+    expect(answeredOnApproved([ITEM], [fact], 'final_handoff', '2026-12-11T22:50:00Z')).toBeNull();
+    expect(answeredOnApproved(['Install date not given'], [fact], 'final_handoff', V20)).toBeNull();
+  });
+
+  it('is not asked again: keeping the version leads, with the answer quoted', () => {
+    const template = { stages: [stage('final_handoff', 'Final handoff')] } as unknown as WorkflowTemplate;
+    const unmet = {
+      status: 'succeeded', toolsUsed: [], changes: {}, output: 'Not met',
+      stop: { status: 'awaiting_decision', reason: 'The objective is not met yet.' },
+      needs: { kind: 'objective_check', stageId: 'final_handoff', finding: 'unmet', items: [ITEM] },
+    } as unknown as StepOutcome;
+    const out = unmetIsRoutine(unmet, {
+      policy: 'autonomous', routine: 'handle', template, tried: [],
+      approvedOn: () => 20, answered: (id, items) => answeredOnApproved(items, [fact], id, V20),
+    });
+    expect(out.needs).toMatchObject({ approvedOn: 20, keptByAnswer: 'No, keep v20 exactly as I approved it' });
+    const d = describeNeed(out.needs!, () => 'Final handoff');
+    expect(d.message).toContain('answered “No, keep v20 exactly as I approved it” when I asked about it');
+    expect(d.options?.map((o) => o.id)).toEqual(['finish', 'fix']);
+    expect(out.stop?.reason).toBe(d.message);
   });
 });
 
