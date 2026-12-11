@@ -78,3 +78,14 @@ describe('pendingCorrections (L-505, Cedar Span)', () => {
     expect(pendingCorrections(book, { drafting: { versions: [{ content: STEP_DATES_V1, version_number: 1 }] }, critique: { versions: [{ content: checkDates(), version_number: 1 }] } })).toEqual([]);
   });
 });
+
+describe('a correction written with single quotes (11 Dec hand pass, Cedar rebuild)', () => {
+  it('reads the wording and its replacement', () => {
+    expect(replacementIn("In the Step 2 sentence, replace 'starts on Thursday 3 June 2026' with 'starts on Wednesday 3 June 2026'."))
+      .toEqual({ old: 'starts on Thursday 3 June 2026', replacement: 'starts on Wednesday 3 June 2026' });
+    // An apostrophe inside a word opens nothing.
+    expect(replacementIn("Replace Step 2's start date with the next working day's date.")).toBeNull();
+    expect(replacementIn("Delete 'subject to the lender's sign-off' from Step 3.")).toBeNull();
+    expect(replacementIn("Delete 'subject to final sign-off' from Step 3.")).toEqual({ old: 'subject to final sign-off', replacement: null });
+  });
+});
