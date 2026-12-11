@@ -171,6 +171,9 @@ import { StageStatusLine } from './stage-status-line';
 import { OutdatedNote } from './outdated-note';
 import { VersionConflictsNote } from './version-conflicts-note';
 import { PendingCorrectionsNote } from './pending-corrections-note';
+import { checkRecord } from '@/lib/workflow/check-record';
+import type { RefusedApproval } from '@/lib/workflow/refused-approval';
+import { checksOnStage } from '@/lib/workflow/checks-on-stage';
 import { applyCorrections } from '@/lib/workflow/pending-corrections';
 import { versionConflicts } from '@/lib/workflow/version-refs';
 import { outdatedRecord } from '@/lib/workflow/outdated';
@@ -712,6 +715,7 @@ export function WorkflowWorkspace({
     // closed on an unchecked v2, because the check ran only on the current stage).
     enabled: Boolean(recordStageEvaluation) && isEditable && events !== null,
     recordStageEvaluation,
+    events,
   });
 
   /**
@@ -1357,6 +1361,8 @@ export function WorkflowWorkspace({
   // by Mark complete, and by the tick that closes a stage left open (3 Dec second pass).
   // An approval the check of its version held (L-428): checking, or what the check said.
   const [heldApproval, setHeldApproval] = useState<{ criterionId: string; version: number; checking?: boolean; says?: string; upstream?: UpstreamOpen[]; overCheck?: boolean } | null>(null);
+  // The last approval press that recorded nothing, for the control that was pressed to say why (L-506).
+  const [refusedApproval, setRefusedApproval] = useState<RefusedApproval | null>(null);
   useEffect(() => setHeldApproval(null), [stageId]);
 
   const checkHeadFirst = useCallback(async () => {
@@ -1654,11 +1660,16 @@ export function WorkflowWorkspace({
       // Nothing is approved that is not on screen as the version it records, that waits for its recheck
       // (L-437, a client's Maple Annex: Go's pinned "Approve and resume" approved v3 while v2 was read), or
       // whose check is running (L-460).
+      // Every refusal below is kept for the control that was pressed (L-506): Go's card asks from any stage.
+      const refuse = (why: string, anyway: RefusedApproval['anyway'] = null, version?: { id: string; version_number: number }) => {
+        if (checked) setRefusedApproval({ stageId: at, criterionId: id, versionId: version?.id ?? null, version: version?.version_number ?? null, why: why.replace(/\.$/, ''), anyway });
+        return false;
+      };
       if (checked) {
         const block = approvalBlockFor({ stageId: at, versionId });
         if (block) {
           setTransitionError(t('ap.notOnScreen', { what: approvalBlockText(block) }));
-          return false;
+          return refuse(approvalBlockText(block), null, stageBundles[at]?.versions.at(-1));
         }
       }
       // Always the current version: the gate above refused a press drawn for any other (L-488).
@@ -1674,14 +1685,14 @@ export function WorkflowWorkspace({
         // Only the current version of the stage on screen can be checked from here.
         if (at !== stageId || target.id !== versions.at(-1)?.id || !stageEvaluation.evaluate) {
           setTransitionError(t('ap.notOnScreen', { what: t('ap.checkFirst', { n: target.version_number }) }));
-          return false;
+          return refuse(t('ap.checkFirst', { n: target.version_number }), null, target);
         }
         setHeldApproval({ criterionId: id, version: target.version_number, checking: true });
         await stageEvaluation.evaluate().catch(() => undefined);
         const says = checkHoldsApproval(evaluationOf(target.id), targetStage, target.id);
         if (says) {
           setHeldApproval({ criterionId: id, version: target.version_number, says });
-          return false;
+          return refuse(t('ap.refusedCheck', { n: target.version_number, says }), 'check', target);
         }
         setHeldApproval(null);
       } else if (checked && target && targetStage) {
@@ -1692,7 +1703,7 @@ export function WorkflowWorkspace({
         if (says) {
           setHeldApproval({ criterionId: id, version: target.version_number, says });
           if (at === stageId) showApproval(at);
-          return false;
+          return refuse(t('ap.refusedCheck', { n: target.version_number, says }), 'check', target);
         }
       }
       // An earlier record it rests on still awaits approval (L-490, a client's Alder Park: Final release packet v4 was
@@ -1705,7 +1716,7 @@ export function WorkflowWorkspace({
         setHeldApproval({ criterionId: id, version: target!.version_number, upstream: upstreamOpen, ...(opts?.overCheck ? { overCheck: true } : {}) });
         if (at === stageId) showApproval(at);
         else setTransitionError(t('cl.heldUpstream', { n: target!.version_number, records: upstreamWords(upstreamOpen).join(', ') }));
-        return false;
+        return refuse(t('ap.refusedUpstream', { n: target!.version_number, records: upstreamWords(upstreamOpen).join(', ') }), 'upstream', target);
       }
       // From the store's latest copy, as commitCriterion does: a tick built on
       // this render's \`project\` wiped an approval Go had committed since (2 Nov,
@@ -1728,7 +1739,7 @@ export function WorkflowWorkspace({
         const record = targetStage ? approvalCheckRecord({ evaluation: evaluationOf(head), version: target, stage: targetStage, overCheck: opts?.overCheck, decision: opts?.decision }) : null;
         if (!record) {
           setTransitionError(t('ap.notOnScreen', { what: t('ap.checkFirst', { n: target.version_number }) }));
-          return false;
+          return refuse(t('ap.checkFirst', { n: target.version_number }), null, target);
         }
         // The earlier records this approval approves, at the versions the approved version read (L-480).
         const covers = criterion ? approvalCovers(template, at, criterion.label, (await getInputsUsed(head).catch(() => null))?.read_versions) : [];
@@ -1743,7 +1754,7 @@ export function WorkflowWorkspace({
           // A newer version this page had not seen (10 Dec, Oak Hall: saved in another tab): read the stage again, so
           // the controls speak of the version the database refused for.
           if (/is no longer current/.test(message)) void onReload?.();
-          return false;
+          return refuse(message, null, target);
         }
         // An earlier answer that gave this approval in words is replaced by it, not left to outrank it (L-480).
         // The store keeps the facts beside the project, not on it (8 Dec hand pass: read from the stored project,
@@ -1755,6 +1766,7 @@ export function WorkflowWorkspace({
         }
       }
       onPatchProject({ manual_checks, manual_check_versions: checked && head ? { ...others, [id]: head } : others });
+      if (checked) setRefusedApproval((r) => (r?.criterionId === id ? null : r));
       // Approved with a major finding open: the reason goes on the decision trail.
       if (checked && reason) {
         void recordDecision(project.id, project.user_id, {
@@ -2507,6 +2519,15 @@ export function WorkflowWorkspace({
 
   // Where a blocked approval takes the reviewer (L-437): the stage at its current version and its approval,
   // or, for a stage waiting for its recheck, the recheck itself.
+  // Given on purpose over what held it, from where it was refused (L-506): the check's words go on the record.
+  const approveRefusedAnyway = useCallback(
+    (r: RefusedApproval) => r.anyway
+      ? handleToggleManual(r.criterionId, true, r.anyway === 'check' ? `Approved over the check: ${r.why}.` : undefined, r.stageId, r.versionId ?? undefined, r.anyway === 'check' ? { overCheck: true } : { upstreamAnyway: true })
+      : Promise.resolve(false),
+    [handleToggleManual]
+  );
+  // A refusal speaks of the version it was for; a newer one on the stage retires it.
+  const refusedNow = refusedApproval && (!refusedApproval.versionId || stageBundles[refusedApproval.stageId]?.versions.at(-1)?.id === refusedApproval.versionId) ? refusedApproval : null;
   const openForApproval = useCallback((b: ApprovalBlock) => {
     if (b.kind === 'stale') {
       void continueWork();
@@ -3529,6 +3550,8 @@ export function WorkflowWorkspace({
         },
         content,
         digest: buildStageDigest(template, state, project, stageBundles, deliverable.id),
+        // The record the verdict rests on (L-505).
+        ...(events ? { history: checkRecord(template, stageBundles, events, deliverable.id, content) } : {}),
         model: project.model,
       });
       setObjectiveCheck({ running: false, result: response.evaluation, error: null });
@@ -4171,6 +4194,7 @@ export function WorkflowWorkspace({
               if (finalCheck && finalCheck.status !== 'unchecked' && finalCheck.status !== 'checking' && finalCheck.status !== 'failed') return null;
               return shown.version_number;
             })()}
+            checks={checksOnStage(stage.id, stageVersionList, (vid) => { const e = evaluations?.[vid]; return Boolean(e && !isFailedEvaluation(e)); }, events)}
           />
           <StageStatusLine line={stageStatus} />
           {reviewChecked?.checked && (
@@ -4353,6 +4377,8 @@ export function WorkflowWorkspace({
               approvalBlock={approvalBlockFor}
               blockText={approvalBlockText}
               onOpenForApproval={openForApproval}
+              refusedApproval={refusedNow}
+              onApproveAnyway={approveRefusedAnyway}
               folderChoice={(id) => {
                 const mismatch = project.inherited?.mismatches.find((m) => m.conflict.id === id);
                 return mismatch ? <MismatchChoice mismatch={mismatch} userId={project.user_id} projectId={project.id} onDone={() => onReload?.()} /> : null;

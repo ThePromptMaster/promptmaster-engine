@@ -35,7 +35,7 @@ import { countNamedSections, parseOutlineDocument, coerceOutlineDocument } from 
 import { approvedOutlineVersionId, carryOutlineApproval, commitOutlineVersion } from '@/lib/supabase/outline';
 import { materialiseOutlineInto } from '@/lib/outline/actions';
 import { appendWorkflowEvent, listWorkflowEvents } from '@/lib/supabase/workflow';
-import { getArtifact } from '@/lib/supabase/versions';
+import { getArtifact, listEvaluations } from '@/lib/supabase/versions';
 import { listRecentRunOutputs } from '@/lib/supabase/agent';
 import { eachPartMeasurements, manuscriptArtifactFor, manuscriptSourceFor, measureStageContent, measuredLines, projectRequirements, stageRequirements, reviewedStage } from '@/lib/workflow/context';
 import { COUNTING_RULE, countWords, isPart, measure, replaceSection, sectionFor, type MeasurableRequirement, describeLengthTarget, wholeLengthTarget } from '@/lib/workflow/measurable';
@@ -118,6 +118,8 @@ import {
 import type { ExitCriterion, StageContext, StageDefinition, StageEvaluation, WorkflowEvent, WorkflowState, WorkflowTemplate } from '@/lib/workflow/types';
 import { roundClose, type RoundClose } from '@/lib/agent/round-close';
 import { knownVersions, referencedVersions } from '@/lib/agent/version-history';
+import { checkRecord, claimRecord, withHead } from '@/lib/workflow/check-record';
+import { isFailedEvaluation } from '@/lib/workflow/evaluation-failure';
 import { approvedComparisons, comparisonLine } from '@/lib/agent/approved-sections';
 import type { NewEvaluation, NewVersion } from '@/lib/supabase/versions';
 import type { AgentRun, AgentStep, BlockKind, ExecutionLabel } from '@/types/agent';
@@ -355,6 +357,20 @@ export function approvalsAt<P extends Pick<Project, 'approvals'>>(project: P, st
   return { ...project, approvals: project.approvals.map((a) => (a.stage === stage.label ? { ...a, current } : a)) };
 }
 
+/** The stage check of `version`, when no check has read it (L-507). A failure is left to the objective check. */
+async function stageCheckFirst(ctx: PerformContext, stage: StageDefinition, version: { id: string; version_number: number; content?: string }): Promise<void> {
+  try {
+    const evaluations = await listEvaluations(ctx.project.id);
+    if (evaluations.some((e) => e.version_id === version.id && !isFailedEvaluation(e))) return;
+    const saved = ctx.bundles[stage.id]?.versions.find((v) => v.id === version.id);
+    const content = saved?.content ?? version.content ?? '';
+    if (!content.trim()) return;
+    await checkVersion(ctx, stage, { id: version.id, version_number: version.version_number, content });
+  } catch {
+    // Not run or not saved: the objective check still reads the version, and says so on its own.
+  }
+}
+
 /**
  * A stage's version checked and the check saved on it: the one check Go runs, whether asked for
  * (`evaluate`) or after a repair (L-407: a repaired stage was marked complete 17 s before its check,
@@ -373,7 +389,10 @@ async function checkVersion(
   // check read "Final release packet v6: approved by the user" as covering v7, called v7's "Approval pending."
   // unsupported, and Go wrote approval by part into v8).
   const project = approvalsAt(ctx.project, stage, version.version_number);
-  const request = evaluationRequest(project, ctx.template, ctx.state, (await readManuscript(ctx, stage)) ?? ctx.bundles, stage, version.content, ctx.approvedOutline);
+  // The record the check's decision rests on, with the version checked as its stage's latest (L-505).
+  const events = ctx.loadEvents ? await ctx.loadEvents().catch(() => [] as readonly WorkflowEvent[]) : [];
+  const recordBundles = withHead(ctx.bundles, stage.id, ctx.bundles[stage.id]?.versions.find((v) => v.id === version.id) ?? ({ ...version, created_at: new Date().toISOString(), source_operation: 'agent_revise' } as never)) as Record<string, StageArtifactBundle>;
+  const request = evaluationRequest(project, ctx.template, ctx.state, (await readManuscript(ctx, stage)) ?? recordBundles, stage, version.content, ctx.approvedOutline, events);
   const res = withoutHandCounts(await api.evaluateStageArtifact(request, ctx.signal), request.measured ?? []);
   const record = evaluationRecord(res, ctx.project.model, 'manual', [
     ...figureFindings(version.content, figureSources(ctx.project, ctx.bundles, stage.id)),
@@ -385,7 +404,7 @@ async function checkVersion(
     // A decision this record still waits on, stated as made (28 Nov, Northline; L-346).
     ...(rendererHoldsItems(stage.renderer) ? [] : decisionClaimFindings(version.content, pendingOn(ctx.project, stage.label), [ctx.project.objective, ctx.project.constraints].filter(Boolean).join('\n'))),
     // 18 Oct (Summit): a conclusion the corrected facts no longer support is a finding, not a pass.
-    ...(rendererHoldsItems(stage.renderer) ? [] : await writtenClaimFindings(project, stage.label, version.content, ctx.signal)),
+    ...(rendererHoldsItems(stage.renderer) ? [] : await writtenClaimFindings(project, stage.label, version.content, ctx.signal, claimRecord(ctx.template, recordBundles, events, stage.id, version.content))),
   ]);
   await ctx.recordStageEvaluation(stage.id, version.id, record);
   const says = sharedCheckVerdict({ version_id: version.id, completeness_status: record.completeness_status, completeness_reason: record.completeness_reason, needs_realignment: record.alignment_score === 'Low' || record.drift_score === 'High' }, version.id, stage);
@@ -3096,6 +3115,11 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
         const kept = holder && head
           ? stillMet(await listWorkflowEvents(ctx.project.id), ctx.project.facts ?? [], { stageId: holder.id, versionId: head.id })
           : null;
+        // The stage check reads the version the objective is judged on, so the stage says both (L-507, a client's
+        // Silver Alder: Recruiter handoff v5 was judged met by Go while its header said "v5 not checked yet").
+        if (!kept && holder && head && ctx.recordStageEvaluation) {
+          await stageCheckFirst(ctx, holder, head);
+        }
         const { assessment, basis } = kept
           ? { assessment: kept, basis: kept.basis }
           : await judgeObjective(ctx, holder ?? null, content, undefined, undefined, doc ? { version: doc.version } : undefined, liveNaming(ctx, doc));
@@ -3593,7 +3617,7 @@ async function keptAndSupplied(
  * met" ("the stage text is only a list of eight accepted findings"), and the approval was left on v2 for good.
  */
 export async function checkRoutineApproval(
-  ctx: Pick<PerformContext, 'project' | 'signal'> & Partial<Pick<PerformContext, 'template'>>,
+  ctx: Pick<PerformContext, 'project' | 'signal'> & Partial<Pick<PerformContext, 'template' | 'bundles' | 'loadEvents'>>,
   stage: StageDefinition,
   criterion: Pick<ExitCriterion, 'label'>,
   text: string
@@ -3601,10 +3625,14 @@ export async function checkRoutineApproval(
   const decided = restatesTriage(criterion.label) ? findingsAllDecided(stage, text) : null;
   // Counted on the table's rows, with no model call.
   if (decided) return { met: true, reason: `Every finding on ${stage.label} has a decision (${decided} of ${decided}), each recorded on its row with its reason.`, counted: true };
+  // The record the approval rests on (L-505): the stage's versions, the approvals on record and the text it cites.
+  const events = ctx.loadEvents ? await ctx.loadEvents().catch(() => [] as readonly WorkflowEvent[]) : [];
+  const history = ctx.template && ctx.bundles ? checkRecord(ctx.template, ctx.bundles, events, stage.id, text) : [];
   return api.agentCheckCriterion(
     {
       inputs: inputsFrom(ctx.project), stage_label: stage.label, criterion: criterion.label, content: text,
       ...(ctx.template ? { measured: measuredLines(ctx.project, ctx.template, stage, text) } : {}),
+      ...(history.length ? { history } : {}),
       findings_table: isTriageTable(itemSchemaFor(stage)), model: ctx.project.model,
     },
     ctx.signal

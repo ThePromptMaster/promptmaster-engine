@@ -13,6 +13,8 @@ import { GoTerms } from './authorization-dialog';
 import { DecisionPrompt, QuestionPrompt, type LatestChange } from './decision-prompt';
 import { GoControl } from './go-control';
 import { GoAlertsControl } from './go-alerts-control';
+import { RefusedApprovalNote } from './refused-approval-note';
+import { refusalOf, type RefusedApproval } from '@/lib/workflow/refused-approval';
 import type { GoAlerts } from './use-go-alerts';
 import { NeedsYouCard } from './needs-you-card';
 import { PolicySelector } from './policy-selector';
@@ -121,6 +123,8 @@ export function GoPanel({
   onOpenStage,
   onApplyAnyway,
   stageName,
+  refusedApproval = null,
+  onApproveAnyway,
   stageByEnglish,
   otherWork,
   meanwhileFor,
@@ -167,6 +171,9 @@ export function GoPanel({
    * … Question, Literature" under Español). Go's own `stageLabelFor` is the
    * English it records and is told; this is only for showing.
    */
+  /** The last approval press that recorded nothing, and giving it anyway on purpose (L-506). */
+  refusedApproval?: RefusedApproval | null;
+  onApproveAnyway?: (refused: RefusedApproval) => Promise<boolean>;
   stageName?: (id: string) => string;
   /** A stage's English name, as the page says it: for the names inside Go's recorded reasons. */
   stageByEnglish?: (english: string) => string;
@@ -446,8 +453,22 @@ export function GoPanel({
   // "Approve and resume", when something else still waits and the run stays paused.
   const cardPauses = need?.kind === 'tick_criterion' && Boolean(queue) && stillWaiting(queue!.entries, { criterionIds: [need.criterionId] }).length > 0;
   const dockLabel = (label: string) => (cardPauses && label === t('need.approveResume') ? t('qq.approve') : label);
+  // An approval pressed and refused says so, with why, on the card, its pinned copy and the queue (L-506).
+  const refusedHere = need?.kind === 'tick_criterion' ? refusalOf(refusedApproval, need.criterionId, need.stageId, null) : null;
+  const refusedNote = (r: RefusedApproval, label: string) => (
+    <RefusedApprovalNote
+      refused={r}
+      stageName={shownStage(r.stageId)}
+      onOpen={onOpenStage ? () => onOpenStage(r.stageId) : undefined}
+      onAnyway={onApproveAnyway ? async () => {
+        if (await onApproveAnyway(r)) await resumeUnlessMoreWaits({ criterionIds: [r.criterionId] }, `“${label}”`, () => go.go());
+      } : undefined}
+    />
+  );
   const dockAction: { label: string; option?: StuckOption; acts: boolean; opens?: () => void } | null =
-    tickBlock
+    refusedHere
+      ? { label: t('ap.refusedTitle', { what: refusedHere.version ? `${shownStage(refusedHere.stageId)} v${refusedHere.version}` : shownStage(refusedHere.stageId) }), acts: false }
+      : tickBlock
       // The dock is one line: a stage awaiting its recheck says only that; the card above says why (L-437).
       ? { label: tickBlock.kind === 'stale' ? t('ap.recheckFirst', { n: tickBlock.current }) : blocked(tickBlock)!.label, acts: false, opens: blocked(tickBlock)!.open }
       : choosesOnCard
@@ -608,6 +629,7 @@ export function GoPanel({
               }
             />
           )}
+          {need?.kind === 'tick_criterion' && refusedHere && refusedNote(refusedHere, need.label)}
           {go.phase === 'watching' && (
             <p role="status" className="text-body text-[var(--on-surface-variant)]">
               {t('go.otherTab')}
@@ -720,7 +742,13 @@ export function GoPanel({
             </div>
           )}
           {queue && showsQueue({ entries: queue.entries.length, active: go.active, pendingStep: Boolean(go.pendingStep), need: Boolean(need), canResume: canResume || Boolean(recorded) }) && (
-            <QuestionQueue entries={queue.entries} offers={queue.offers} onAnswer={queue.onAnswer} blockedFor={(stageId) => blocked(approvalBlock?.({ stageId }) ?? null)} />
+            <QuestionQueue
+              entries={queue.entries} offers={queue.offers} onAnswer={queue.onAnswer} blockedFor={(stageId) => blocked(approvalBlock?.({ stageId }) ?? null)}
+              refusedFor={(criterionId, stageId) => {
+                const r = refusalOf(refusedApproval, criterionId, stageId, null);
+                return r && r !== refusedHere ? refusedNote(r, queue.entries.flatMap((e) => e.items).find((i) => i.criterionId === criterionId)?.text ?? '') : null;
+              }}
+            />
           )}
           {/* "Use my mode on every stage" was here; how PromptMaster thinks is now chosen on the stage itself (26 Nov). */}
           <LatestUpdateCard update={latestUpdate} stageName={shownStage} onOpenStage={onOpenStage} />

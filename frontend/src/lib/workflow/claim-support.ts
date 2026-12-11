@@ -12,7 +12,7 @@
  * quote — held in code there against the text and the supplied passage.
  */
 import type { AuditFinding } from '@/types';
-import type { Project } from '@/types/project';
+import type { Project, ProjectFact } from '@/types/project';
 import { api } from '@/lib/api/client';
 import { dependentClaimFindings, dependentClaimsFor } from './dependent-claims';
 import { factsForRequest } from './facts';
@@ -79,9 +79,23 @@ function approvesAlso(a: { covers?: string[]; covers_text?: string[]; given_at?:
   return ` — it approves ${what}${a.given_at ? ` (given ${a.given_at.slice(0, 16).replace('T', ' ')} UTC; it outranks any earlier fact or answer about that record)` : ''}`;
 }
 
-export function suppliedMaterial(project: SuppliedProject): string {
+/**
+ * What a check is sent of the record besides the supplied material (L-505): the stage's versions, every approval and
+ * decline, the earlier text the work cites (`checkRecord`), and which version of a stage each fact was said of.
+ */
+export interface CheckRecordInput {
+  history: string[];
+  /** " (recorded …, said of Fact-check v2; Fact-check is now v3)", or "" (`factSaidOf`). */
+  saidOf?: (fact: Pick<ProjectFact, 'statement' | 'created_at'>) => string;
+}
+
+export function suppliedMaterial(project: SuppliedProject, saidOf?: CheckRecordInput['saidOf']): string {
   // A folder's rules and documents are the user's too (Sean, 23 Nov).
-  const facts = factsForRequest(project.facts, project.inherited).map((f) => `- ${f.statement}`);
+  const own = new Map((project.facts ?? []).map((f) => [f.statement, f]));
+  const facts = factsForRequest(project.facts, project.inherited).map((f) => {
+    const fact = own.get(f.statement);
+    return `- ${f.statement}${fact && saidOf ? saidOf(fact) : ''}`;
+  });
   const approvals = (project.approvals ?? [])
     .filter((a) => !a.by_policy)
     .map((a) => `- ${a.stage}${a.version ? ` v${a.version}` : ''}: approved by the user ("${a.approval}")${a.choice ? `, choosing: ${a.choice}` : ''}${earlierVersion(a)}${approvesAlso(a)}`);
@@ -120,12 +134,17 @@ export async function claimSupportFor(
   project: SuppliedProject & Pick<Project, 'model'>,
   stageLabel: string,
   text: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  record?: CheckRecordInput
 ): Promise<UnsupportedClaim[]> {
-  const supplied = suppliedMaterial(project);
+  const supplied = suppliedMaterial(project, record?.saidOf);
   if (!supplied || !text.trim()) return [];
   try {
-    const res = await api.claimSupport({ stage_label: stageLabel, text: text.slice(0, 120_000), supplied, model: project.model || undefined }, signal);
+    const res = await api.claimSupport({
+      stage_label: stageLabel, text: text.slice(0, 120_000), supplied,
+      ...(record?.history.length ? { record: record.history } : {}),
+      model: project.model || undefined,
+    }, signal);
     return res.claims ?? [];
   } catch {
     return [];
@@ -152,11 +171,13 @@ export async function writtenClaimFindings(
   project: SuppliedProject & Pick<Project, 'model'>,
   stageLabel: string,
   text: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  /** The record the check's decision rests on (L-505). */
+  record?: CheckRecordInput
 ): Promise<AuditFinding[]> {
   const [stale, unsupported] = await Promise.all([
     dependentClaimsFor(project, stageLabel, text, signal),
-    claimSupportFor(project, stageLabel, text, signal),
+    claimSupportFor(project, stageLabel, text, signal, record),
   ]);
   return [...dependentClaimFindings(stale), ...claimSupportFindings(unsupported)];
 }

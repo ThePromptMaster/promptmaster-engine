@@ -46,19 +46,27 @@ export interface GivenApproval {
   unchanged_sections?: string[];
 }
 
+/** From this day every approval the user gives is recorded as `approval_given` (the database refuses a tick without). */
+const APPROVAL_RECORDS_FROM = '2026-12-07';
+
 /**
  * The approvals Go committed itself, by criterion: the versions it committed
  * them on. One Go only re-confirmed on a newer version (`reconfirmed`) counts
  * as Go's only when Go also gave it in the first place.
  */
-export function goCommitted(events: readonly Pick<WorkflowEvent, 'type' | 'payload'>[] | null | undefined): Map<string, Set<string>> {
+export function goCommitted(events: readonly (Pick<WorkflowEvent, 'type' | 'payload'> & { created_at?: string })[] | null | undefined): Map<string, Set<string>> {
   const versions = new Map<string, Set<string>>();
   const original = new Set<string>();
+  // Since 7 Dec every approval the user gives is an `approval_given` (L-461): a re-confirmation made since then of an
+  // approval nobody gave on record is Go's own (L-505, a client's Copper Lantern Replay: Fact-check v3's routine
+  // approval, re-confirmed by Go with no earlier approval, was read by every check as "approved by the user").
+  const userGave = new Set<string>();
+  for (const e of events ?? []) if (e.type === 'approval_given' && typeof e.payload?.criterion_id === 'string') userGave.add(e.payload.criterion_id as string);
   for (const e of events ?? []) {
     if (e.type !== 'criterion_committed') continue;
     const p = (e.payload ?? {}) as { criterion_id?: unknown; evidence_version_id?: unknown; reconfirmed?: unknown; policy?: unknown };
     if (typeof p.criterion_id !== 'string' || p.policy !== 'routine_decisions') continue;
-    if (!p.reconfirmed) original.add(p.criterion_id);
+    if (!p.reconfirmed || (!userGave.has(p.criterion_id) && (e.created_at ?? '') >= APPROVAL_RECORDS_FROM)) original.add(p.criterion_id);
     if (typeof p.evidence_version_id === 'string') {
       if (!versions.has(p.criterion_id)) versions.set(p.criterion_id, new Set());
       versions.get(p.criterion_id)!.add(p.evidence_version_id);

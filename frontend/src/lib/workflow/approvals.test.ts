@@ -65,4 +65,17 @@ describe('an approval Go gave under the routine policy is marked as Go\'s (16 No
     const [retick] = approvalsGiven({ manual_checks: { ok: true }, manual_check_versions: { ok: 'v10' }, facts: [] }, template, bundles, [committed('v9')] as never);
     expect(retick.by_policy).toBeUndefined();
   });
+
+  it('a re-confirmation since approvals are recorded, of one nobody gave on record, is Go\'s (L-505, Copper Lantern Replay)', () => {
+    const at = (created_at: string) => ({ ...committed('v10', true), created_at });
+    const [go] = approvalsGiven({ manual_checks: { ok: true }, manual_check_versions: { ok: 'v10' }, facts: [] }, template, bundles, [at('2026-12-11T01:54:43Z')] as never);
+    expect(go.by_policy).toBe(true);
+    // The user gave it on record: Go only re-confirmed the user's approval.
+    const given = { type: 'approval_given', payload: { criterion_id: 'ok', version_id: 'v9' }, created_at: '2026-12-11T01:50:00Z' };
+    const [mine] = approvalsGiven({ manual_checks: { ok: true }, manual_check_versions: { ok: 'v10' }, facts: [] }, template, bundles, [given, at('2026-12-11T01:54:43Z')] as never);
+    expect(mine.by_policy).toBeUndefined();
+    // Before approvals were recorded, a bare tick may have been the user's.
+    const [old] = approvalsGiven({ manual_checks: { ok: true }, manual_check_versions: { ok: 'v10' }, facts: [] }, template, bundles, [at('2026-11-20T10:00:00Z')] as never);
+    expect(old.by_policy).toBeUndefined();
+  });
 });

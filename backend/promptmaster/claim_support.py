@@ -23,6 +23,7 @@ import re
 from pydantic import BaseModel, Field
 
 from .llm_client import OpenRouterClient
+from .record_history import MAX_HISTORY_ITEMS, history_block, record_text
 
 MAX_CLAIMS = 6
 
@@ -32,6 +33,8 @@ class ClaimSupportRequest(BaseModel):
     text: str = Field(min_length=1, max_length=200_000)
     #: What the user supplied: their request and the accepted facts.
     supplied: str = Field(min_length=1, max_length=100_000)
+    #: The stage's versions, the approvals and declines on record, and the earlier text it cites (L-505).
+    record: list[str] = Field(default_factory=list, max_length=MAX_HISTORY_ITEMS)
     model: str = ""
 
 
@@ -86,11 +89,21 @@ def _norm(text: str) -> str:
 
 
 def build_prompt(req: ClaimSupportRequest) -> tuple[str, str]:
+    record = history_block(req.record)
     prompt = (
         f"WHAT THE USER SUPPLIED:\n{req.supplied.strip()}\n\n"
-        f"THE TEXT ({req.stage_label.strip() or 'the document'}):\n{req.text.strip()}"
+        + (f"{record}\n\n" if record else "")
+        + f"THE TEXT ({req.stage_label.strip() or 'the document'}):\n{req.text.strip()}"
     )
-    return _INSTRUCTION, prompt
+    return _INSTRUCTION + (_RECORD_INSTRUCTION if record else ""), prompt
+
+
+#: L-505: a fact said of an earlier version, and what the record shows, are not misread as supplied requirements.
+_RECORD_INSTRUCTION = (
+    "\nDo NOT report a statement about an earlier version, an approval or a decline that THE RECORD shows: it is "
+    "supported. A fact marked \"said of <stage> vN\" describes that version; a later version of that stage that "
+    "differs does not contradict it, and it asks nothing of the later version unless it says so."
+)
 
 
 def _clean(value: object, n: int) -> str:
@@ -102,7 +115,7 @@ def parse(raw: object, req: ClaimSupportRequest) -> ClaimSupportResponse:
     passage, when one is named, verbatim in what was supplied."""
     if not isinstance(raw, dict) or not isinstance(raw.get("claims"), list):
         return ClaimSupportResponse()
-    text, supplied = _norm(req.text), _norm(req.supplied)
+    text, supplied = _norm(req.text), _norm(req.supplied + "\n" + record_text(req.record))
     out: list[UnsupportedClaim] = []
     for item in raw["claims"][: MAX_CLAIMS * 2]:
         if not isinstance(item, dict):

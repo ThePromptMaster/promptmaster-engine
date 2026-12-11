@@ -1,5 +1,6 @@
 'use client';
 
+import type { ChecksOnStage } from '@/lib/workflow/checks-on-stage';
 import type { MessageKey } from '@/lib/i18n/messages/en';
 import { useT } from '@/lib/i18n/i18n-provider';
 import { useState } from 'react';
@@ -49,6 +50,8 @@ interface Props {
    * so rather than "Complete" (a client's Cedar Span: v2 read "Complete" while its check was pending).
    */
   uncheckedVersion?: number | null;
+  /** Which version each check read, when Go's objective check has read one (L-507). */
+  checks?: ChecksOnStage | null;
   /** How this stage is worked, and where that came from (26 Nov). */
   thinking?: Thinking;
   /** The select's value for the project: 'auto' when PromptMaster chooses. */
@@ -57,7 +60,7 @@ interface Props {
   onPickThinking?: (value: string, own?: { name: string; preamble: string; tone: string }) => void;
 }
 
-export function StageHeader({ stage, status, skippedReason, position, onPickMode, currentMode, leftOpen, isCurrent = true, approvalPending = false, hasDraft = false, awaitingApproval = null, uncheckedVersion = null, thinking, thinkingChoice, onPickThinking }: Props) {
+export function StageHeader({ stage, status, skippedReason, position, onPickMode, currentMode, leftOpen, isCurrent = true, approvalPending = false, hasDraft = false, awaitingApproval = null, uncheckedVersion = null, checks = null, thinking, thinkingChoice, onPickThinking }: Props) {
   const t = useT();
   const [showGuidance, setShowGuidance] = useState(true);
   const [changingThinking, setChangingThinking] = useState(false);
@@ -79,7 +82,7 @@ export function StageHeader({ stage, status, skippedReason, position, onPickMode
     done && (awaitingApproval || approvalPending)
       ? t('stageHead.awaitingApproval')
       : done && uncheckedVersion
-      ? t('stageHead.notChecked', { version: uncheckedVersion })
+      ? t(checks?.objective === uncheckedVersion ? 'stageHead.stageCheckNotRun' : 'stageHead.notChecked', { version: uncheckedVersion })
       : status === 'in_progress' && !isCurrent ? t(leftOpen ? 'stageHead.leftOpen' : 'stageHead.reopened') : STATUS_LABEL[status] ? t(STATUS_LABEL[status]!) : undefined;
   const statusWhy = done && awaitingApproval ? t('stageHead.awaitingApprovalWhy', { version: awaitingApproval.version, current: awaitingApproval.current }) : undefined;
 
@@ -121,6 +124,12 @@ export function StageHeader({ stage, status, skippedReason, position, onPickMode
           </span>
         )}
       </div>
+
+      {checks && (
+        <p data-checks-on-stage className="mt-1 text-label text-[var(--on-surface-variant)]">
+          {t('stageHead.checks', { stage: checks.stage ? `v${checks.stage}` : t('stageHead.checkNotRun'), objective: checks.objective })}
+        </p>
+      )}
 
       {status === 'skipped' && skippedReason && (
         <p className="mt-2 text-body text-[var(--on-surface-variant)]">{t('stageHead.skippedWhy', { reason: skippedReason })}</p>

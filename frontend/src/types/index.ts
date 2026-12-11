@@ -705,6 +705,8 @@ export interface EvaluateStageArtifactRequest {
   measured?: MeasuredLine[];
   /** A test account's simulated empty check (4 Nov); refused for anyone else. */
   simulate?: 'empty';
+  /** The stage's versions, the approvals and declines on record, and the earlier text it cites (L-505). */
+  history?: string[];
   model?: string;
 }
 

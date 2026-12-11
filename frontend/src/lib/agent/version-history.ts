@@ -55,6 +55,8 @@ export function referencedVersions(
   text: string,
   /** Other text that cites versions: the facts, where an approval names "Output v2" (L-329). */
   cites = '',
+  /** A cited current version too, for a check sent no digest of the stages (the claim check, L-505). */
+  opts: { heads?: boolean } = {},
 ): string[] {
   const cited: { stageId: string; label: string; n: number }[] = [];
   const citing = cites ? `${text}\n${cites}` : text;
@@ -72,7 +74,7 @@ export function referencedVersions(
     const versions = bundles[c.stageId]?.versions ?? [];
     const head = versions.at(-1);
     const v = versions.find((x) => x.version_number === c.n);
-    if (!v || v.id === head?.id) continue;
+    if (!v || (v.id === head?.id && !opts.heads)) continue;
     const items = parseItems(v.content);
     const prefix = `${c.label} v${c.n}`;
     // A section the citing text names is sent whole, not the version's opening (L-329: OUTREACH began past the cut).

@@ -489,7 +489,7 @@ export const api = {
    * check reports nothing.
    */
   async claimSupport(
-    req: { stage_label: string; text: string; supplied: string; model?: string },
+    req: { stage_label: string; text: string; supplied: string; record?: string[]; model?: string },
     signal?: AbortSignal
   ): Promise<{ claims: { quote: string; supplied: string; why: string }[] }> {
     return apiFetch('/api/claim-support', { method: 'POST', body: JSON.stringify(req), signal });
@@ -1309,7 +1309,7 @@ export const api = {
 
   /** Whether a stage's text satisfies a routine approval, before Go commits it (5 Oct). Commits nothing. */
   async agentCheckCriterion(
-    req: { inputs: PMInput; stage_label: string; criterion: string; content: string; measured?: { label: string; value: string; met: boolean | null }[]; findings_table?: boolean; model?: string },
+    req: { inputs: PMInput; stage_label: string; criterion: string; content: string; measured?: { label: string; value: string; met: boolean | null }[]; findings_table?: boolean; history?: string[]; model?: string },
     signal?: AbortSignal
   ): Promise<{ met: boolean; reason: string; model_used: string }> {
     return apiFetch('/api/agent/check-criterion', { method: 'POST', body: JSON.stringify(req), signal });

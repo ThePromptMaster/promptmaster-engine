@@ -34,6 +34,7 @@ from __future__ import annotations
 import logging
 import uuid
 
+from .record_history import history_block
 from .conversation import _shared_system
 from .critique_style import MAX_FINDINGS, critique_style_block, intensity_of
 from .errors import PRESERVED_EVALUATION, classify_error
@@ -208,6 +209,7 @@ def build_stage_evaluation_prompt(
     digest: StageDigest,
     approved_outline: list[OutlineSection] | None = None,
     iterations: list[Iteration] | None = None,
+    history: list[str] | None = None,
 ) -> tuple[str, str]:
     """Build (system, user) prompts for one stage artifact's evaluation.
 
@@ -315,6 +317,8 @@ def build_stage_evaluation_prompt(
             if digest.manuscript.strip()
             else []
         ),
+        # L-505: what the record shows about earlier versions and approvals is supported.
+        *([history_block(history), ""] if history_block(history) else []),
         "--- BEGIN STAGE ARTIFACT UNDER EVALUATION ---",
         content.strip() or "(this stage's artifact is empty)",
         "--- END STAGE ARTIFACT ---",
@@ -521,6 +525,7 @@ async def evaluate_stage_artifact(
     iterations: list[Iteration] | None = None,
     model: str | None = None,
     measured: list[MeasuredLine] | None = None,
+    history: list[str] | None = None,
 ) -> StageEvaluationResponse:
     """Evaluate one stage's artifact. Exactly one LLM call."""
     system, user = build_stage_evaluation_prompt(
@@ -530,6 +535,7 @@ async def evaluate_stage_artifact(
         digest=digest,
         approved_outline=approved_outline,
         iterations=iterations,
+        history=history,
     )
     # 4 Nov (Sean): a check estimated "roughly 480 words" of a memo code had counted.
     counts = measured_block(measured or [], "THE WRITTEN WORK THIS CHECK READS" if stage.renderer == "review" else "THIS TEXT")
