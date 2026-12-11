@@ -107,3 +107,38 @@ export function findingsQuoteChange(findings: readonly string[], changes: readon
   return findings.some((f) => [...f.matchAll(QUOTED)].some((m) => gone((m[1] ?? m[2]).trim())));
 }
 
+
+/**
+ * The text names a changed earlier stage at a version older than its current one (L-505, the client's Copper Lantern:
+ * Final review v2 said "Fact-check v1" and was kept as it was after Fact-check v2, so the review on record described
+ * a fact-check that no longer stood). Such a stage is rewritten, never kept: its own words say what it read.
+ * `labels` gives each changed stage's names (label and short label); a number is read after "v" or "version".
+ */
+export function citesEarlierVersion(
+  text: string,
+  changes: readonly Pick<UpstreamChange, 'stageId' | 'after'>[],
+  labels: (stageId: string) => readonly string[]
+): { stageId: string; cited: number; current: number } | null {
+  for (const c of changes) {
+    for (const name of labels(c.stageId)) {
+      const words = name.trim().split(/[\s\-–—_]+/).filter(Boolean).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+      if (!words.length) continue;
+      const re = new RegExp(`\\b${words.join('[\\s\\-–—_]*')}\\w*\\s*(?:\\(|,)?\\s*(?:v|version\\s*)(\\d+)\\b`, 'gi');
+      for (const m of text.matchAll(re)) {
+        const cited = Number(m[1]);
+        if (cited > 0 && cited < c.after.number) return { stageId: c.stageId, cited, current: c.after.number };
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * The names a text may call a stage by: its label, its short label, and the head of a longer label as a stem
+ * ("Fact-checking and citation review" is "Fact-check v1" in a review's own words; Copper Lantern, L-505).
+ */
+export function stageNames(stage: { label: string; short_label?: string | null }): string[] {
+  const head = stage.label.trim().split(/\s+/);
+  const stem = head.length > 1 && head[0].length >= 5 ? head[0].replace(/(?:ing|s)$/i, '') : '';
+  return [...new Set([stage.label, stage.short_label ?? '', stem].map((x) => x.trim()).filter((x) => x.length >= 4))];
+}

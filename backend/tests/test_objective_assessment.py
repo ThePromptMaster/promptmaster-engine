@@ -777,3 +777,11 @@ def test_the_router_passes_the_comparisons():
         assert "COMPARED IN CODE WITH THE VERSION AN APPROVAL NAMES" in stub.generate_json.call_args.kwargs["prompt"]
     finally:
         app.dependency_overrides.pop(get_client, None)
+
+
+# L-505 (11 Dec, a client's Marsh Point): v5 was approved, the check called a coordination step nobody asked for
+# "unmet", and Go saved v6 with a condition the brief never gave. A suggestion goes under proposed_next.
+def test_a_step_nobody_asked_for_is_a_suggestion_not_unmet(basic_inputs):
+    system, _user = build_assessment_prompt(basic_inputs, "Final event plan", "Venue and caterer confirmed for 14 March.", [])
+    assert "Something is unmet only when the objective, the brief, the accepted facts or an approval on record asks for it" in system
+    assert "a coordination call, an extra review, a contingency) is a suggestion: name it under proposed_next" in system

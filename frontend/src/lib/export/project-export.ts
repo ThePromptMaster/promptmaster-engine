@@ -30,7 +30,9 @@ import { parseAssessment, sortByVerdict } from '@/lib/workflow/assess';
 import { isCutSection } from '@/lib/jobs/continuation';
 import { chosenLongFormVersion, deliverableDocument } from '@/lib/workflow/deliverable';
 import { recordStages } from '@/lib/workflow/record-set';
-import { approvalsGivenByUser, recordReady, recordStatus, upstreamAwaiting, upstreamWords, type RecordStatus } from '@/lib/workflow/record-status';
+import { approvalsGivenByUser, recordHolds, recordReady, recordStatus, upstreamAwaiting, upstreamWords, type RecordStatus } from '@/lib/workflow/record-status';
+import { pendingCorrections, type PendingCorrection } from '@/lib/workflow/pending-corrections';
+import { proposedChange } from '@/lib/workflow/offered-change';
 import { approvalCheckNotes } from '@/lib/workflow/approval-check';
 import { withRecordedDecision } from '@/lib/workflow/decision-status';
 import { versionHref, withVersionLinks } from '@/lib/workflow/version-refs';
@@ -376,6 +378,15 @@ function upstreamIn(bundle: Pick<ExportBundle, 'project' | 'template' | 'stages'
   return upstreamWords(upstreamAwaiting(bundle.template, stageId, bundle.stages, bundle.project, skipped));
 }
 
+/** What else holds a stage's record from being used (L-505): an accepted correction not applied, a change not taken up. */
+function holdsIn(bundle: Pick<ExportBundle, 'template' | 'stages'> & Partial<Pick<ExportBundle, 'events' | 'state'>>, stageId: string): string[] {
+  const skipped = new Set(Object.entries(bundle.state?.stages ?? {}).filter(([, st]) => st?.status === 'skipped').map(([id]) => id));
+  const corrections: Record<string, PendingCorrection[]> = {};
+  for (const c of pendingCorrections(bundle.template, bundle.stages, skipped)) (corrections[c.stageId] ??= []).push(c);
+  const offered = bundle.events?.length ? proposedChange(bundle.events) : null;
+  return recordHolds(stageId, corrections, offered ? { stageIds: offered.affected.map((a) => a.stage_id) } : null);
+}
+
 /** The stage waits for a recheck in the state the bundle carries (L-378): the reason it was reopened, or false. */
 function isStaleIn(bundle: Partial<Pick<ExportBundle, 'state'>>, stageId: string): string | false {
   const st = bundle.state?.stages?.[stageId];
@@ -386,7 +397,7 @@ function isStaleIn(bundle: Partial<Pick<ExportBundle, 'state'>>, stageId: string
 export function recordStatuses(bundle: Pick<ExportBundle, 'project' | 'template' | 'stages'> & Partial<Pick<ExportBundle, 'events' | 'state'>>): Record<string, RecordStatus> {
   const out: Record<string, RecordStatus> = {};
   const declines = declinesIn(bundle);
-  for (const stage of bundle.template.stages) out[stage.id] = recordStatus(stage, bundle.stages[stage.id]?.versions ?? [], bundle.project, declines, isStaleIn(bundle, stage.id), bundle.stages[stage.id]?.latest_version, byUserIn(bundle), checkNotesIn(bundle), throughIn(bundle, stage.id), upstreamIn(bundle, stage.id));
+  for (const stage of bundle.template.stages) out[stage.id] = recordStatus(stage, bundle.stages[stage.id]?.versions ?? [], bundle.project, declines, isStaleIn(bundle, stage.id), bundle.stages[stage.id]?.latest_version, byUserIn(bundle), checkNotesIn(bundle), throughIn(bundle, stage.id), upstreamIn(bundle, stage.id), holdsIn(bundle, stage.id));
   return out;
 }
 
@@ -395,6 +406,7 @@ export function readyWords(st: RecordStatus): string {
   if (recordReady(st)) return 'Ready';
   if (st.stale) return 'Not yet: outdated';
   if (st.upstream?.length && (st.kind === 'approved' || st.kind === 'none')) return `Not yet: ${st.upstream.join(', ')} awaiting approval`;
+  if (st.holds?.length && (st.kind === 'approved' || st.kind === 'none')) return `Not yet: ${st.holds.join('; ')}`;
   return 'Not yet: awaiting approval';
 }
 
@@ -458,7 +470,7 @@ export function chosenStageDocument(bundle: ExportBundle, stageId: string): stri
   const versions = stages[stageId]?.versions ?? [];
   const shown = head(versions);
   if (!shown?.content.trim()) return null;
-  const status = recordStatus(stage, versions, project, declinesIn(bundle), isStaleIn(bundle, stageId), stages[stageId]?.latest_version, byUserIn(bundle), checkNotesIn(bundle), throughIn(bundle, stageId), upstreamIn(bundle, stageId));
+  const status = recordStatus(stage, versions, project, declinesIn(bundle), isStaleIn(bundle, stageId), stages[stageId]?.latest_version, byUserIn(bundle), checkNotesIn(bundle), throughIn(bundle, stageId), upstreamIn(bundle, stageId), holdsIn(bundle, stageId));
   const body = rowsAsMarkdown(stage, shown.content) ?? assessmentAsMarkdown(stage, shown.content) ?? readerBody(project, decidedText(bundle, stage, shown, shown.content));
   return `# ${project.title || 'Untitled project'}\n\n## ${stage.label}\n\n${status.kind !== 'none' || status.stale ? `_${status.line}_\n\n` : ''}${body.trim()}\n`;
 }
@@ -482,7 +494,7 @@ export function toManuscriptMarkdown(bundle: ExportBundle): string {
   const cited = /^\s*[{[]/.test(raw) ? '' : sourcesSection(body, project.sources);
   // The approval the deliverable asks for, as saved, when it asks for one (L-355).
   // Every renderer: a table or a manuscript that is out of date says so too (L-429).
-  const status = recordStatus(doc.stage, stages[doc.stage.id]?.versions ?? [], project, declinesIn(bundle), isStaleIn(bundle, doc.stage.id), stages[doc.stage.id]?.latest_version, byUserIn(bundle), checkNotesIn(bundle), throughIn(bundle, doc.stage.id), upstreamIn(bundle, doc.stage.id));
+  const status = recordStatus(doc.stage, stages[doc.stage.id]?.versions ?? [], project, declinesIn(bundle), isStaleIn(bundle, doc.stage.id), stages[doc.stage.id]?.latest_version, byUserIn(bundle), checkNotesIn(bundle), throughIn(bundle, doc.stage.id), upstreamIn(bundle, doc.stage.id), holdsIn(bundle, doc.stage.id));
   const line = status && (status.kind !== 'none' || status.stale) ? `_${status.line}_\n\n` : '';
   // The records it was made from, by the version it read (L-493), beside its status line and only with it: a deliverable
   // that asks for no approval carries no record lines (9 Dec hand pass, Birch Hall: "Source: Review the plan v1" sat
@@ -677,7 +689,7 @@ export function toMarkdown(bundle: ExportBundle): string {
     ].filter(Boolean);
     lines.push(`_${provenance.join(' · ')}_`, '', `_${stampFor(stage.id, current)}_`, '');
     // The approval as saved, the line every export prints (L-355).
-    const approval = recordStatus(stage, versions, project, declinesIn(bundle), isStaleIn(bundle, stage.id), stages[stage.id]?.latest_version, byUserIn(bundle), checkNotesIn(bundle), throughIn(bundle, stage.id), upstreamIn(bundle, stage.id));
+    const approval = recordStatus(stage, versions, project, declinesIn(bundle), isStaleIn(bundle, stage.id), stages[stage.id]?.latest_version, byUserIn(bundle), checkNotesIn(bundle), throughIn(bundle, stage.id), upstreamIn(bundle, stage.id), holdsIn(bundle, stage.id));
     if (approval.kind !== 'none' || approval.stale) lines.push(`_Approval: ${approval.approval}_`, '');
     // A record's own words, not a review's table quoting them.
     if (stage.renderer === 'prose' || stage.renderer === 'list') lines.push(...flagLines(current.content, pending, project));
@@ -757,7 +769,7 @@ export function toJson(bundle: ExportBundle): string {
         renderer: s.renderer,
         status: stageStatus(state, s),
         skipped_reason: state.stages[s.id]?.skipped_reason ?? null,
-        approval_status: (({ kind, current, approvedOn, line }) => ({ kind, current, approved_on: approvedOn, line }))(recordStatus(s, stages[s.id]?.versions ?? [], project, declinesIn(bundle), isStaleIn(bundle, s.id), stages[s.id]?.latest_version, byUserIn(bundle), checkNotesIn(bundle), throughIn(bundle, s.id), upstreamIn(bundle, s.id))),
+        approval_status: (({ kind, current, approvedOn, line }) => ({ kind, current, approved_on: approvedOn, line }))(recordStatus(s, stages[s.id]?.versions ?? [], project, declinesIn(bundle), isStaleIn(bundle, s.id), stages[s.id]?.latest_version, byUserIn(bundle), checkNotesIn(bundle), throughIn(bundle, s.id), upstreamIn(bundle, s.id), holdsIn(bundle, s.id))),
         // Out of date: something it used changed after it was written (L-429).
         outdated: isStaleIn(bundle, s.id) !== false,
         stale_reason: isStaleIn(bundle, s.id) || null,

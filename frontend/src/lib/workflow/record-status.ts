@@ -18,6 +18,7 @@ import type { ArtifactVersion, Project } from '@/types/project';
 import { chosenFor } from './approvals';
 import { briefSendsNothing, isOutgoing, outsideParty } from './left-to-go-approvals';
 import type { Decline } from './declines';
+import { correctionWords, type PendingCorrection } from './pending-corrections';
 import type { StageDefinition, WorkflowTemplate } from './types';
 
 export type RecordStatusKind = 'approved' | 'reapprove' | 'pending' | 'none' | 'declined';
@@ -38,6 +39,8 @@ export interface RecordStatus {
   stale?: boolean;
   /** Earlier records it rests on still awaiting approval, as "Receiving procedure v6" (L-490). */
   upstream?: string[];
+  /** What else holds it from being used: a correction accepted and not applied, a change not taken up (L-505). */
+  holds?: string[];
 }
 
 /** A status-only version, saved before L-364 stopped writing them. */
@@ -95,7 +98,12 @@ export function recordStatus(
    * The earlier records this one rests on that still await approval on their current version (`upstreamAwaiting`,
    * L-490, a client's Maple and Alder Park: Final handoff read "Ready" while Receiving procedure v6 awaited approval).
    */
-  upstream: readonly string[] = []
+  upstream: readonly string[] = [],
+  /**
+   * What else holds the record from being used, in words (`recordHolds`, L-505): a correction a check accepted that
+   * its text does not have yet (Cedar Span), a change the user recorded that has not reached it (Oak Hall copy).
+   */
+  holds: readonly string[] = []
 ): RecordStatus {
   const base = recordStatusOnly(stage, versions, project, declines, byUser);
   const throughWords = through ? (through.version === base.current ? `approved through ${through.through}` : `v${through.version} approved through ${through.through}`) : '';
@@ -127,8 +135,28 @@ export function recordStatus(
   approval = withThrough(approval);
   if (stale) approval = `${approval ? `${approval} · ` : ''}Outdated: ${typeof stale === 'string' && stale.trim() ? stale.trim().replace(/\.$/, '') : 'something it used has changed'}`;
   if (upstream.length && base.current) approval = `${approval ? `${approval} · ` : ''}${listed(upstream)} still awaiting approval`;
+  if (holds.length && base.current) approval = [approval, ...holds].filter(Boolean).join(' · ');
   const here = base.current ? `v${base.current} current` : 'not written yet';
-  return { ...base, approval, line: [here, approval].filter(Boolean).join(' · '), ...(stale ? { stale: true } : {}), ...(upstream.length && base.current ? { upstream: [...upstream] } : {}) };
+  return {
+    ...base, approval, line: [here, approval].filter(Boolean).join(' · '), ...(stale ? { stale: true } : {}),
+    ...(upstream.length && base.current ? { upstream: [...upstream] } : {}), ...(holds.length && base.current ? { holds: [...holds] } : {}),
+  };
+}
+
+/**
+ * What holds a record from being used besides its own approval and the records before it (L-505), in the words its
+ * status line says: each check whose accepted correction its text does not have yet, and a change the user recorded
+ * with its impact shown first that names it and has not been taken up or left.
+ */
+export function recordHolds(
+  stageId: string,
+  corrections: Readonly<Record<string, readonly PendingCorrection[]>> | null | undefined,
+  changeWaiting: { stageIds: readonly string[] } | null | undefined
+): string[] {
+  return [
+    ...correctionWords(corrections?.[stageId] ?? []),
+    ...(changeWaiting?.stageIds.includes(stageId) ? ['your recorded change has not reached it yet'] : []),
+  ];
 }
 
 /** "A", "A and B", "A, B and C". */
@@ -203,7 +231,7 @@ const SENDING = /\b(?:send|sending|sent|release|publish|distribut\w*|issue|circu
 
 /** Whether a record is ready to use: approved where it asks for approval, and not awaiting a recheck. */
 export function recordReady(status: RecordStatus): boolean {
-  return !status.stale && !status.upstream?.length && (status.kind === 'approved' || status.kind === 'none');
+  return !status.stale && !status.upstream?.length && !status.holds?.length && (status.kind === 'approved' || status.kind === 'none');
 }
 
 function recordStatusOnly(

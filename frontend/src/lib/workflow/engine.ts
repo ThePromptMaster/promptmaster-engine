@@ -1030,7 +1030,14 @@ export type OutstandingItem =
    * A folder's rule and something said lower down disagree, and the user has
    * not chosen (24 Nov, L-280). It holds the finish, and the stages named in `held`.
    */
-  | { kind: 'inherited_mismatch'; label: string; conflictId: string; upper: MismatchLevel; rule: string; lower: MismatchLevel | null; note: string; held: string[] };
+  | { kind: 'inherited_mismatch'; label: string; conflictId: string; upper: MismatchLevel; rule: string; lower: MismatchLevel | null; note: string; held: string[] }
+  /**
+   * A correction a check accepted that the stage's text does not have yet (L-505, the client's Cedar Span). It holds
+   * the finish: the record is not ready until the correction is in it, or the row is decided otherwise.
+   */
+  | { kind: 'correction_pending'; stageId: string; label: string; from: string; rows: string[] }
+  /** A change the user recorded with its impact shown first, neither taken up nor left yet (L-505, Oak Hall copy). */
+  | { kind: 'change_waiting'; label: string; stages: string[] };
 
 /** Where one side of a mismatch was set: a folder by name and kind; null is the project itself. */
 export interface MismatchLevel {
@@ -1108,6 +1115,15 @@ export function outstandingWork(
       const items = ctx.carriedRows?.[stage.id];
       out.push({ kind: 'carried_forward', stageId: stage.id, label, rows: carried, ...(items?.length ? { items } : {}) });
     }
+    // An accepted correction still not in the text it corrects (L-505).
+    const corrections = ctx.pendingCorrections?.[stage.id] ?? [];
+    if (corrections.length) {
+      out.push({
+        kind: 'correction_pending', stageId: stage.id, label,
+        from: [...new Set(corrections.map((c) => `${c.fromLabel} v${c.fromVersion}`))].join(', '),
+        rows: corrections.map((c) => (c.replacement !== null ? `"${c.old}" → "${c.replacement}"` : `take out "${c.old}"`)),
+      });
+    }
 
     // Required work still unticked: on the stage the project is on, on any
     // stage moved past with something left open, and on an earlier stage the
@@ -1131,6 +1147,13 @@ export function outstandingWork(
       }
     }
   }
+  // A change still offered names the stages it would update, by label, skipped ones left out (L-505).
+  const waiting = (ctx.changeWaiting?.stageIds ?? [])
+    .filter((id) => state.stages[id]?.status !== 'skipped')
+    .map((id) => template.stages.find((st) => st.id === id))
+    .filter((st): st is StageDefinition => Boolean(st))
+    .map((st) => st.short_label || st.label);
+  if (waiting.length) out.push({ kind: 'change_waiting', label: 'Your change', stages: waiting });
   if (extras.checkSays) {
     const stage = template.stages.find((s) => s.id === extras.checkSays!.stageId);
     if (stage) out.push({ kind: 'check_says', stageId: stage.id, label: stage.short_label || stage.label, says: extras.checkSays.says });
@@ -1160,6 +1183,7 @@ export function openFindingsByStage(items: readonly OutstandingItem[]): Record<s
       : item.kind === 'carried_forward' ? item.rows.length
       : item.kind === 'unmet_blocking' ? item.criteria.length
       : item.kind === 'cut_sections' ? item.sections.length
+      : item.kind === 'correction_pending' ? item.rows.length
       : 0;
     if (n && 'stageId' in item) out[item.stageId] = (out[item.stageId] ?? 0) + n;
   }
@@ -1247,6 +1271,10 @@ export function shownOutstanding(raw: OutstandingItem, locale: Locale, show: Out
       return t('out.objNotRechecked');
     case 'approval_on_earlier_version':
       return t('out.approvalEarlier', { label: item.label, approval: item.approval, version: item.version, current: item.current });
+    case 'correction_pending':
+      return t('out.correctionPending', { label: item.label, from: item.from, rows: `${item.rows.slice(0, 3).join('; ')}${item.rows.length > 3 ? t('out.andMore', { n: item.rows.length - 3 }) : ''}` });
+    case 'change_waiting':
+      return t('out.changeWaiting', { stages: item.stages.join(', ') });
     case 'inherited_mismatch': {
       const level = (l: MismatchLevel | null) => (l ? t(`frules.lvl.${l.kind ?? 'folder'}`, { name: l.name }) : t('frules.thisProject'));
       const bare = (x: string) => x.replace(/[.\s]+$/, '');

@@ -314,41 +314,7 @@ export function previewFirst(before: string, facts: readonly ProjectFact[] | und
   return added.length > 0 && added.every((f) => (f.source_ref as { preview_impact?: unknown } | null | undefined)?.preview_impact === true);
 }
 
-/** What a recorded fact may affect, offered and not yet decided. */
-export interface ProposedChange {
-  /** When the change was recorded: what deciding it refers to. */
-  at: string;
-  stageId: string;
-  affected: ImpactEntry[];
-  /** The facts as they were, and as they are (L-483). */
-  was?: string[];
-  now?: string[];
-  /** Decisions that rested on the old value, set aside only for the stages the user chooses to update. */
-  setAside?: SetAsideDecision[];
-}
-
-const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
-
-/** The latest change offered and not yet decided. Null once it is taken, kept on record, or overtaken by a stage it names going stale. */
-export function proposedChange(events: readonly WorkflowEvent[]): ProposedChange | null {
-  for (let i = events.length - 1; i >= 0; i -= 1) {
-    const e = events[i];
-    if (e.type !== 'brief_changed' || !Array.isArray(e.payload?.proposed) || !(e.payload.proposed as unknown[]).length) continue;
-    const at = e.created_at ?? '';
-    const decided = events.slice(i + 1).some((later) =>
-      (later.type === 'brief_changed' && later.payload?.takes_up === at) ||
-      (later.type === 'brief_change_dismissed' && later.payload?.change_at === at));
-    if (decided) return null;
-    const was = strings(e.payload.changed_facts);
-    const now = strings(e.payload.now_facts);
-    const setAside = Array.isArray(e.payload.pending_set_aside) ? (e.payload.pending_set_aside as SetAsideDecision[]) : [];
-    return {
-      at, stageId: e.stage_id, affected: e.payload.proposed as ProposedChange['affected'],
-      ...(was.length ? { was } : {}), ...(now.length ? { now } : {}), ...(setAside.length ? { setAside } : {}),
-    };
-  }
-  return null;
-}
+export { proposedChange, type ProposedChange } from './offered-change';
 
 /** The judged stages without those an answer was given on (`answeredOnStages`), and which those were. */
 export function leftToGo<A extends { stage_id: string }>(affected: readonly A[], answeredOn: ReadonlySet<string> | null): { affected: A[]; left: string[] } {
