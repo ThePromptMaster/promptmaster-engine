@@ -349,6 +349,13 @@ export function refusalSetAside(
   return { ...outcome, status: 'failed', blockKind: null, stop: undefined, needs: undefined, params: {}, output: reason, setAside: reason };
 }
 
+/** Whether the user gave an approval on this version of the stage (an `approval_given` by the user naming it). */
+export function userApprovedHead(events: readonly WorkflowEvent[], stageId: string, headId: string | undefined): boolean {
+  if (!headId) return false;
+  return events.some((e) => e.type === 'approval_given' && e.actor === 'user' && e.stage_id === stageId
+    && (e.payload as { version_id?: string } | null)?.version_id === headId);
+}
+
 /**
  * Under "handle them for me", an objective check that names what is unmet on a
  * written document doesn't stop for a button: Go repairs it, up to the repair
@@ -1373,8 +1380,10 @@ export function useGoLoop(opts: Options) {
         const repair = reconsider?.withdrawn.includes('recheck_stage')
           ? null
           : staleRepair(o.template, o.state, recheckTried, context.measured ?? {}, drafted, carried, Object.fromEntries(Object.entries(context.sections ?? {}).filter(([, v]) => v.cut?.length).map(([id, v]) => [id, v.cut!])), outlineToo, fixes, new Set(heldByChoice.keys()),
-            // Accepted corrections not yet in the stage they correct (L-505): the user's under any policy, Go's under Handle.
-            Object.values(context.pendingCorrections ?? {}).flat().filter((c) => (c.byUser || (current.policy === 'autonomous' && routine === 'handle'))));
+            // Accepted corrections not yet in the stage they correct (L-505): the user's under any policy, Go's under Handle,
+            // and never Go's own over a version the user approved (L-320).
+            Object.values(context.pendingCorrections ?? {}).flat().filter((c) => c.byUser || (current.policy === 'autonomous' && routine === 'handle'
+              && !userApprovedHead(freshEvents, c.stageId, o.bundles[c.stageId]?.versions.at(-1)?.id))));
         if (repair) allowed.push('recheck_stage');
         // A reopened stage whose repairs are used up is the user's next
         // decision, said with what is unresolved (13 Oct, screenplay).

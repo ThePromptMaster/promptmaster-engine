@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { citesEarlierVersion, stageNames } from './recheck-first';
 import { answeredOnApproved, describeNeed, needHeading, needStillHolds, offeredChangeNeed } from './needs';
-import { unmetIsRoutine } from '@/components/workflow/use-go-loop';
+import { unmetIsRoutine, userApprovedHead } from '@/components/workflow/use-go-loop';
 import { approvalBlocker, approvalBlockLabel, changeHolds } from '@/lib/workflow/approval-on-screen';
 import { proposedChange } from '@/lib/workflow/offered-change';
 import { recordHolds, recordReady, recordStatus } from '@/lib/workflow/record-status';
@@ -218,5 +218,19 @@ describe('an unmet stop raised before the user approved the version (L-505, 11 D
     expect(needStillHolds(need as never, { currentStageId: 'final_handoff', state, approvalsNow: now({ 'final_handoff.approved': true }) } as never)).toBe(false);
     // Asked already as approved: it stands.
     expect(needStillHolds({ ...need, approvedOn: 20 } as never, { currentStageId: 'final_handoff', state, approvalsNow: now({ 'final_handoff.approved': true }) } as never)).toBe(true);
+  });
+});
+
+describe('Go does not carry its own accepted correction onto a version the user approved (L-505 with L-320)', () => {
+  // The Cedar rebuild, 11 Dec: the user approved Step dates v2 (seq 5).
+  const events = [
+    { type: 'approval_given', actor: 'user', stage_id: 'step_dates', payload: { version_id: 'v2-id', criterion_id: 'step_dates.approved' } },
+    { type: 'approval_given', actor: 'system', stage_id: 'check_dates', payload: { version_id: 'c3-id' } },
+  ] as unknown as WorkflowEvent[];
+  it('reads the user approval on that exact version only', () => {
+    expect(userApprovedHead(events, 'step_dates', 'v2-id')).toBe(true);
+    expect(userApprovedHead(events, 'step_dates', 'v3-id')).toBe(false);
+    expect(userApprovedHead(events, 'check_dates', 'c3-id')).toBe(false);
+    expect(userApprovedHead(events, 'step_dates', undefined)).toBe(false);
   });
 });
