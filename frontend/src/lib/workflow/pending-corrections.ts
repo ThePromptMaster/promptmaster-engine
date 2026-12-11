@@ -34,6 +34,12 @@ export interface PendingCorrection {
 
 /** Quoted passages, straight or curly quotes, at least eight characters. */
 const QUOTED = /["“”]([^"“”]{8,600})["“”]/g;
+/**
+ * Single-quoted passages: the quote opens after a space or the start and closes before a space or punctuation, so
+ * an apostrophe inside a word ("Step 2's") never opens or closes one. 11 Dec hand pass, Cedar rebuild: Check dates
+ * wrote "In the Step 2 sentence, replace 'starts on Thursday 3 June 2026' with 'starts on Wednesday 3 June 2026'."
+ */
+const SINGLE_QUOTED = /(?:^|[\s(:,;])['‘]([^'‘’\n]{8,600}?)['’](?=$|[\s.,;:)!?])/g;
 
 /** Text as compared: markdown emphasis off, curly quotes straight, one space between words. */
 export function normalised(text: string): string {
@@ -52,7 +58,8 @@ export function normalised(text: string): string {
 export function replacementIn(suggested: string | null | undefined): { old: string; replacement: string | null } | null {
   const text = (suggested ?? '').trim();
   if (!text) return null;
-  const quotes = [...text.matchAll(QUOTED)].map((m) => m[1].trim().replace(/[.,;:]$/, ''));
+  const double = [...text.matchAll(QUOTED)];
+  const quotes = (double.length ? double : [...text.matchAll(SINGLE_QUOTED)]).map((m) => m[1].trim().replace(/[.,;:]$/, ''));
   if (!quotes.length) return null;
   if (quotes.length >= 2 && /\b(?:replace|change|reword|rewrite|amend|correct)\b[\s\S]*\b(?:with|to|into|by)\b|→|->/i.test(text)) {
     return { old: quotes[0], replacement: quotes[1] };
