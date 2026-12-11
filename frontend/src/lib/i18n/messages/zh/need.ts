@@ -98,6 +98,7 @@ export const zh: Record<keyof typeof en, string> = {
   "need.unmetApproved": "你已批准{stage} v{n}。目标检查认为：{list}。我不会自行更改你已批准的版本。",
   "need.reviseApproved": "修改{stage} v{n}",
   "need.keepApproved": "保留已批准的 v{n}",
+  "need.unmetAnswered": "你已批准{stage} v{n}，并在我询问时回答“{answer}”。目标检查仍认为：{list}。我会保留你批准的 v{n}：可以将此记录在案后完成，或让我修改它。",
   'need.seeRecord': '请查看下方记录中的检查',
   'need.carryOn': '继续',
   'need.stopHere': '到此为止',

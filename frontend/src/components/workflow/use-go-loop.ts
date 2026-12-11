@@ -59,7 +59,7 @@ import { keptQuestions } from '@/lib/agent/account';
 import { approvalOnHead, contextWithFacts, readOutcomeProof, readStageFacts, type StageFacts } from '@/lib/agent/facts';
 import { serializeItems, stageDrafts } from '@/lib/workflow/stage-artifact';
 import { carryNewerFixes, describeCarried, fixesToMerge, reasksCarried, type NewerFixes } from '@/lib/agent/review-rounds';
-import { approvedAsItStands, delegableToCommit, earlierChoiceWaiting, refusalToRepair, refusedCommits, exhaustedRepair, withoutTriesBeforeInsertion, policyConfirmable, repairStuckNeed, repairTries, staleRepair, unrepairableStale, afterCleared, describeNeed, everyStageFinished, NEED_CLEARED, needAskedStage, needStillHolds, needsUser, offeredChangeNeed, needVersionMoved, questionAsks, questionOutdated, type ApprovalsNow, openRowsElsewhere, requiredWork, waitingOnTable, type NeedsUser, REPAIR_TRIES } from '@/lib/agent/needs';
+import { answeredOnApproved, approvedAsItStands, delegableToCommit, earlierChoiceWaiting, refusalToRepair, refusedCommits, exhaustedRepair, withoutTriesBeforeInsertion, policyConfirmable, repairStuckNeed, repairTries, staleRepair, unrepairableStale, afterCleared, describeNeed, everyStageFinished, NEED_CLEARED, needAskedStage, needStillHolds, needsUser, offeredChangeNeed, needVersionMoved, questionAsks, questionOutdated, type ApprovalsNow, openRowsElsewhere, requiredWork, waitingOnTable, type NeedsUser, REPAIR_TRIES } from '@/lib/agent/needs';
 import { proposedChange } from '@/lib/workflow/offered-change';
 import { assertHonestOutcome, verifyOutcome } from '@/lib/agent/outcome';
 import { outlineStageFor } from '@/lib/outline/actions';
@@ -360,13 +360,21 @@ export function unmetIsRoutine(
     policy: ExecutionPolicy; routine: string | null | undefined; template: Pick<WorkflowTemplate, 'stages'>; tried: readonly string[];
     /** The version of a stage the user approved, when its current one is (L-505): never repaired by Go by itself. */
     approvedOn?: (stageId: string) => number | null;
+    /** The user's answer to Go's question on the same wording since that version (`answeredOnApproved`). */
+    answered?: (stageId: string, items: readonly string[]) => string | null;
   }
 ): StepOutcome {
   const need = outcome.needs;
   if (need?.kind !== 'objective_check' || need.finding !== 'unmet') return outcome;
   // On a version the user approved, under any policy: the stop stays and says so (the client's Marsh Point).
   const approved = input.approvedOn?.(need.stageId) ?? null;
-  if (approved) return { ...outcome, needs: { ...need, approvedOn: approved } };
+  if (approved) {
+    const keptByAnswer = input.answered?.(need.stageId, need.items) ?? null;
+    const withNeed = { ...need, approvedOn: approved, ...(keptByAnswer ? { keptByAnswer } : {}) };
+    if (!keptByAnswer || !outcome.stop) return { ...outcome, needs: withNeed };
+    const message = describeNeed(withNeed, (id) => input.template.stages.find((x) => x.id === id)?.label ?? id).message;
+    return { ...outcome, needs: withNeed, stop: { ...outcome.stop, reason: message } };
+  }
   if (input.policy !== 'autonomous' || input.routine !== 'handle') return outcome;
   if (input.template.stages.find((s) => s.id === need.stageId)?.renderer !== 'prose') return outcome;
   if (input.tried.filter((id) => id === need.stageId).length >= REPAIR_TRIES) return outcome;
@@ -671,6 +679,9 @@ export function useGoLoop(opts: Options) {
       // the run's account, and it doesn't count toward the two-failure stop (8 Nov).
       outcome = refusalSetAside(outcome, { policy: current.policy, routine: o.project.routine_decisions, stageId: o.stage.id, steps: stepsRef.current });
       // …and what the final check found unmet is a routine repair: the next move makes it (8 Nov).
+      // An unmet check on a version the user approved: what they already answered about it, read fresh (L-505).
+      const unmetOnApproved = outcome.needs?.kind === 'objective_check' && outcome.needs.finding === 'unmet';
+      const answerFacts = unmetOnApproved ? await listProjectFacts(o.project.id).catch(() => o.project.facts ?? []) : [];
       outcome = unmetIsRoutine(outcome, {
         policy: current.policy, routine: o.project.routine_decisions, template: o.template,
         approvedOn: (id) => {
@@ -678,6 +689,7 @@ export function useGoLoop(opts: Options) {
           const st = o.template.stages.find((x) => x.id === id);
           return st && approvalOnHead(o.project, st, sv).approvedHead ? sv.at(-1)?.version_number ?? null : null;
         },
+        answered: (id, items) => answeredOnApproved(items, answerFacts, id, o.bundles[id]?.versions.at(-1)?.created_at ?? null),
         tried: repairTries(withoutTriesBeforeInsertion([...priorStepsRef.current, ...stepsRef.current], o.template, o.events), o.state, new Set(stepsRef.current.map((s) => s.id))),
       });
 

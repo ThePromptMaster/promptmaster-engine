@@ -18,7 +18,8 @@ import type { ExitCriterion, StageDefinition, StageEvaluation, WorkflowState, Wo
 import type { PendingCorrection } from '@/lib/workflow/pending-corrections';
 import { isDone, type StageStatus } from '@/lib/workflow/types';
 import { asksForDecision } from '@/lib/workflow/decision-options';
-import type { RoutineDecisions } from '@/types/project';
+import type { ProjectFact, RoutineDecisions } from '@/types/project';
+import { answerOf } from '@/lib/workflow/facts';
 import { USER_ANSWER_STEP } from './actions';
 import { asksForApproval } from './repeat-question';
 import type { StageFacts } from './facts';
@@ -197,6 +198,8 @@ type Need =
        * revise it by itself: the card offers revising it or keeping it as approved.
        */
       approvedOn?: number;
+      /** `approvedOn`: the user's answer to Go's question on the same wording, since that version (L-505). */
+      keptByAnswer?: string;
     };
 
 /** An undecided review row on some stage, by id and wording, for a request that names it. */
@@ -1878,6 +1881,37 @@ function describeRepairStuck(
   };
 }
 
+/** Quoted wording of at least three words, without emphasis marks, lower-cased. */
+function quotedPhrases(text: string): string[] {
+  return [...text.matchAll(/["\u201c]([^"\u201d]{12,})["\u201d]/g)]
+    .map((m) => m[1].replace(/[*_`]+/g, '').replace(/[.\s]+$/, '').trim().toLowerCase())
+    .filter((q) => q.split(/\s+/).length >= 3);
+}
+
+/**
+ * The user's answer to a question Go asked on a stage, recorded since `since`, when that question quotes wording an
+ * unmet objective check names (L-505). 11 Dec hand pass on the Oak Hall copy: Go asked whether to remove "Both
+ * labels are draft until approved." from the approved Final handoff v20, the user answered "No, keep v20 exactly as
+ * I approved it", and the objective check, run again on the same version, put the same point as a new question.
+ */
+export function answeredOnApproved(
+  items: readonly string[],
+  facts: readonly Pick<ProjectFact, 'statement' | 'source_ref' | 'created_at'>[],
+  stageId: string,
+  since: string | null
+): string | null {
+  const quotes = items.flatMap(quotedPhrases);
+  if (!quotes.length) return null;
+  for (const f of [...facts].reverse()) {
+    const ref = f.source_ref ?? {};
+    if (ref.via !== 'go answer' || ref.stage_id !== stageId || typeof ref.question !== 'string') continue;
+    if (since && f.created_at && f.created_at < since) continue;
+    const asked = ref.question.replace(/[*_`]+/g, '').toLowerCase();
+    if (quotes.some((q) => asked.includes(q))) return answerOf(f.statement);
+  }
+  return null;
+}
+
 /** The objective check's stop, with what it found and what each button does (11 Oct). */
 function describeObjectiveCheck(
   need: Extract<NeedsUser, { kind: 'objective_check' }>,
@@ -1892,6 +1926,14 @@ function describeObjectiveCheck(
       // On a version the user approved: revising it is theirs to ask for, and keeping it is a choice (L-505).
       if (need.approvedOn) {
         const n = need.approvedOn;
+        // Already answered on this version: not asked again as a new question; keeping it leads (11 Dec hand pass).
+        if (need.keptByAnswer) {
+          const options = [
+            { id: 'finish' as const, label: t('need.keepApproved', { n }) },
+            { id: 'fix' as const, label: t('need.reviseApproved', { stage, n }) },
+          ];
+          return { message: t('need.unmetAnswered', { stage, n, answer: need.keptByAnswer.replace(/[.\s]+$/, ''), list: list || t('need.seeRecord') }), action: options[0].label, options };
+        }
         const options = [
           { id: 'fix' as const, label: t('need.reviseApproved', { stage, n }) },
           { id: 'finish' as const, label: t('need.keepApproved', { n }) },
