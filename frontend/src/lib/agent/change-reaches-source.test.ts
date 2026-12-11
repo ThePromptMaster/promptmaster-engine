@@ -234,3 +234,13 @@ describe('Go does not carry its own accepted correction onto a version the user 
     expect(userApprovedHead(events, 'step_dates', undefined)).toBe(false);
   });
 });
+
+describe('a stop about finished work, raised before a change the user is still to decide (11 Dec hand pass, Oak Hall copy)', () => {
+  const need = { kind: 'objective_check', stageId: 'final_handoff', finding: 'unmet', items: ['x'], approvedOn: 20, raisedAt: '2026-12-11T22:56:49Z' } as const;
+  const base = { currentStageId: 'final_handoff', state } as never as Record<string, unknown>;
+  it('goes once a later change is offered, and stays for an earlier one', () => {
+    expect(needStillHolds(need as never, { ...base, offeredChangeAt: '2026-12-11T23:18:57Z' } as never)).toBe(false);
+    expect(needStillHolds(need as never, { ...base, offeredChangeAt: '2026-12-11T22:30:35Z' } as never)).toBe(true);
+    expect(needStillHolds(need as never, { ...base, offeredChangeAt: null } as never)).toBe(true);
+  });
+});

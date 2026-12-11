@@ -1444,6 +1444,11 @@ export function needStillHolds(
   if (need.kind === 'continue_budget') return true;
   if (need.onStage && need.onStage !== input.currentStageId) return false;
   if (overtakenByChange(need, input.state)) return false;
+  // A change the user recorded after a request about finished work was raised, offered and still undecided, makes it
+  // ask about work that change has not reached: Go's next move is the change (L-505, 11 Dec hand pass on the Oak Hall
+  // copy: an objective check of Final handoff v20 stayed on the card after OH-02's clearance was recorded).
+  if (ASKED_OF_FINISHED_WORK.has(need.kind) && need.raisedAt && input.offeredChangeAt
+    && Date.parse(input.offeredChangeAt) > Date.parse(need.raisedAt)) return false;
   switch (need.kind) {
     case 'set_objective':
       return !input.objective.trim();
