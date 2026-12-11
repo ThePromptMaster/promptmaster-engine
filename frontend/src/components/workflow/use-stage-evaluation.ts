@@ -31,7 +31,7 @@ import {
 } from '@/lib/errors/recovery';
 import type { StageArtifactBundle } from '@/lib/workflow/digest';
 import { evaluationRecord, evaluationRequest, withoutHandCounts } from '@/lib/workflow/stage-requests';
-import type { StageDefinition, WorkflowState, WorkflowTemplate } from '@/lib/workflow/types';
+import type { StageDefinition, WorkflowEvent, WorkflowState, WorkflowTemplate } from '@/lib/workflow/types';
 import type { NewEvaluation } from '@/lib/supabase/versions';
 import type { Evaluation, Project } from '@/types/project';
 import type { OutlineSection, StageRecommendation } from '@/types';
@@ -43,6 +43,7 @@ import { citedQuoteConflicts, citedQuoteFindings } from '@/lib/workflow/cited-qu
 import { decisionClaimFindings, pendingOn } from '@/lib/workflow/decision-claims';
 import { rendererHoldsItems } from '@/lib/workflow/stage-artifact';
 import { freshOrPage } from '@/lib/workflow/fresh-manuscript';
+import { claimRecord } from '@/lib/workflow/check-record';
 
 interface Options {
   project: Project;
@@ -54,6 +55,8 @@ interface Options {
   approvedOutline: OutlineSection[];
   /** Browsing an earlier stage must not let you spend a call on it. */
   enabled: boolean;
+  /** The event log, for the record the check is sent (L-505). */
+  events?: readonly WorkflowEvent[] | null;
   recordStageEvaluation?: (
     stageId: string,
     versionId: string,
@@ -72,6 +75,7 @@ export function useStageEvaluation({
   approvedOutline,
   enabled,
   recordStageEvaluation,
+  events,
 }: Options) {
   const [evaluating, setEvaluating] = useState(false);
   const [failure, setFailure] = useState<StageFailure | null>(null);
@@ -87,8 +91,8 @@ export function useStageEvaluation({
 
   const abortRef = useRef<AbortController | null>(null);
 
-  const latest = useRef({ project, template, state, bundles, approvedOutline, recordStageEvaluation });
-  latest.current = { project, template, state, bundles, approvedOutline, recordStageEvaluation };
+  const latest = useRef({ project, template, state, bundles, approvedOutline, recordStageEvaluation, events });
+  latest.current = { project, template, state, bundles, approvedOutline, recordStageEvaluation, events };
 
   const cancel = useCallback(() => {
     abortRef.current?.abort();
@@ -116,6 +120,7 @@ export function useStageEvaluation({
       bundles: b,
       approvedOutline: outline,
       recordStageEvaluation: record,
+      events: log,
     } = latest.current;
 
     if (!stage || !record) return;
@@ -146,7 +151,7 @@ export function useStageEvaluation({
 
     try {
       const request = {
-        ...evaluationRequest(p, t, s, await freshOrPage(t, stage, b, p.id), stage, version.content, outline),
+        ...evaluationRequest(p, t, s, await freshOrPage(t, stage, b, p.id), stage, version.content, outline, log ?? undefined),
         // A test account's simulated empty check (4 Nov); the server refuses anyone else.
         ...(opts?.simulate ? { simulate: opts.simulate } : {}),
       };
@@ -167,7 +172,7 @@ export function useStageEvaluation({
           ...(rendererHoldsItems(stage.renderer) ? [] : citedQuoteFindings(citedQuoteConflicts(t, b, stage.id, version.content))),
           // A decision this record still waits on, stated as made (L-346).
           ...(rendererHoldsItems(stage.renderer) ? [] : decisionClaimFindings(version.content, pendingOn(p, stage.label), [p.objective, p.constraints].filter(Boolean).join('\n'))),
-          ...(rendererHoldsItems(stage.renderer) ? [] : await writtenClaimFindings(p, stage.label, version.content)),
+          ...(rendererHoldsItems(stage.renderer) ? [] : await writtenClaimFindings(p, stage.label, version.content, undefined, log ? claimRecord(t, b, log, stage.id, version.content) : undefined)),
         ])
       );
 

@@ -41,6 +41,7 @@ from promptmaster.schemas import (
 )
 from promptmaster.dependent_claims import DependentClaimsRequest, DependentClaimsResponse, dependent_claims
 from promptmaster.claim_support import ClaimSupportRequest, ClaimSupportResponse, claim_support
+from promptmaster.record_history import MAX_HISTORY_ITEMS
 from promptmaster.figures import Figure, extract_figures
 from promptmaster.stage import generate_stage_artifact
 from routers._errors import llm_http_error
@@ -177,6 +178,8 @@ class EvaluateStageArtifactRequest(BaseModel):
     simulate: Literal["", "empty"] = ""
     #: What code counted on this text (4 Nov): the check reports these, never an estimate.
     measured: list[MeasuredLine] = Field(default_factory=list, max_length=MAX_MEASURED)
+    #: The stage's versions, the approvals and declines on record, and the earlier text it cites (L-505).
+    history: list[str] = Field(default_factory=list, max_length=MAX_HISTORY_ITEMS)
     model: str = ""
 
 
@@ -209,6 +212,7 @@ async def api_evaluate_stage_artifact(
             iterations=req.iterations,
             model=req.model or None,
             measured=req.measured,
+            history=req.history,
         )
     except OpenRouterError as e:
         raise llm_http_error(e, PRESERVED_EVALUATION)

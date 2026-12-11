@@ -354,6 +354,8 @@ class CheckCriterionRequest(BaseModel):
     measured: list[MeasuredLine] = Field(default_factory=list, max_length=MAX_MEASURED)
     #: The stage is a findings table whose accepted rows are carried out later (4 Nov).
     findings_table: bool = False
+    #: The stage's versions, the approvals and declines on record, and the earlier text it cites (L-505).
+    history: list[str] = Field(default_factory=list, max_length=12)
     model: str = ""
 
 
@@ -366,7 +368,7 @@ async def api_check_criterion(req: CheckCriterionRequest, client: OpenRouterClie
     """Whether a stage's text satisfies a routine approval, before Go commits it
     under the routine-decision policy (5 Oct). 1 small LLM call; commits nothing."""
     try:
-        result = await check_criterion(client, req.model or None, req.inputs, req.stage_label, req.criterion, req.content, req.measured, req.findings_table)
+        result = await check_criterion(client, req.model or None, req.inputs, req.stage_label, req.criterion, req.content, req.measured, req.findings_table, req.history)
     except OpenRouterError as e:
         raise llm_http_error(e, PRESERVED_NOTHING_WRITTEN)
     return CheckCriterionResponse(**result.model_dump(), model_used=_model_used(req.model, client))

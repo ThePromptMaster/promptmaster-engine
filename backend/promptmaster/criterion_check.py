@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
+from .record_history import history_block
 from .llm_client import OpenRouterClient
 from .project_context import CHECK_CONTEXT_MAX, context_block
 from .measured import MeasuredLine, measured_block
@@ -90,6 +91,7 @@ def setup_block(inputs: PMInput) -> str:
 def build_check_prompt(
     inputs: PMInput, stage_label: str, criterion: str, content: str,
     measured: list[MeasuredLine] | None = None, findings_table: bool = False,
+    history: list[str] | None = None,
 ) -> tuple[str, str]:
     text = content.strip()
     if len(text) > MAX_CHECK_CONTENT:
@@ -106,6 +108,7 @@ def build_check_prompt(
         + f"{APPROVER_RULE}\n"
         + (f"{FINDINGS_TABLE_RULE}\n" if findings_table else "")
         + (f"{measured_block(measured)}\n" if measured else "")
+        + (f"{history_block(history)}\n\n" if history_block(history) else "")
         + f"THE APPROVAL, as the user would state it: \"{criterion}\"\n\n"
         f"--- THE STAGE'S TEXT ---\n{text}\n--- END ---\n\n"
         'Return JSON: {"met": true|false, "reason": "one sentence — where the text shows it, or what is missing"}'
@@ -124,7 +127,8 @@ def parse_check(result: object) -> CriterionCheck:
 async def check_criterion(
     client: OpenRouterClient, model: str | None, inputs: PMInput, stage_label: str, criterion: str, content: str,
     measured: list[MeasuredLine] | None = None, findings_table: bool = False,
+    history: list[str] | None = None,
 ) -> CriterionCheck:
-    system, user = build_check_prompt(inputs, stage_label, criterion, content, measured, findings_table)
+    system, user = build_check_prompt(inputs, stage_label, criterion, content, measured, findings_table, history)
     result, _usage = await client.generate_json(prompt=user, system=system, temperature=0, max_tokens=300, model=model)
     return parse_check(result)

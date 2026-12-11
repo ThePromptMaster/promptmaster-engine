@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import { entryHoldsUp, resolvedFindings, type QueueEntry, type QueueItem } from '@/lib/agent/user-queue';
 import { useT } from '@/lib/i18n/i18n-provider';
@@ -33,8 +33,11 @@ export function QuestionQueue({
   offers = {},
   onAnswer,
   blockedFor,
+  refusedFor,
 }: {
   entries: readonly QueueEntry[];
+  /** Why an approval pressed here recorded nothing, beside it (L-506), by criterion and stage; or null. */
+  refusedFor?: (criterionId: string, stageId: string) => ReactNode;
   /**
    * An approval is given only with the version it is for on screen, and not while its stage waits for a
    * recheck (3 Dec second pass, L-410; L-437): what to press instead, by the approval's stage, or null.
@@ -167,6 +170,7 @@ export function QuestionQueue({
                   </button>
                 ))}
               </div>
+              {single && first.kind === 'approval' && first.criterionId ? refusedFor?.(first.criterionId, first.stageId) ?? null : null}
               {takesWords && (
                 <div className="mt-2 flex flex-wrap items-end gap-2">
                   <label className="min-w-0 flex-1">

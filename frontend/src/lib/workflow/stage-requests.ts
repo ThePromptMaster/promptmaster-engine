@@ -1,3 +1,4 @@
+import { checkRecord } from './check-record';
 import { holdsTheWork } from './deliverable';
 import { factsForRequest } from './facts';
 import { referencePayload } from './references';
@@ -27,7 +28,7 @@ import { webAccessOf } from '@/lib/workflow/web-found';
 import { measuredLines, type MeasuredLine } from '@/lib/workflow/context';
 import { countWords } from '@/lib/workflow/measurable';
 import type { AuditFinding } from '@/types';
-import type { StageDefinition, WorkflowState, WorkflowTemplate } from '@/lib/workflow/types';
+import type { StageDefinition, WorkflowEvent, WorkflowState, WorkflowTemplate } from '@/lib/workflow/types';
 import type { NewEvaluation } from '@/lib/supabase/versions';
 import type { Project } from '@/types/project';
 import type {
@@ -251,8 +252,11 @@ export function evaluationRequest(
   bundles: Record<string, StageArtifactBundle>,
   stage: StageDefinition,
   content: string,
-  approvedOutline: OutlineSection[]
+  approvedOutline: OutlineSection[],
+  /** The event log, for the record the check is sent (L-505); none, and the check reads the text alone. */
+  events?: readonly WorkflowEvent[]
 ): EvaluateStageArtifactRequest {
+  const history = events ? checkRecord(template, bundles, events, stage.id, content) : [];
   return {
     inputs: inputsFrom(project, content, { step: [stage.label, stage.entry_prompt_hint ?? ''].join('\n') }),
     stage: {
@@ -271,6 +275,7 @@ export function evaluationRequest(
     approved_outline: approvedOutline,
     // What code counted on this text: a check never estimates it (4 Nov).
     ...withMeasured(stage.renderer === 'review' ? checkedCounts(project, template, bundles, stage) : measuredLines(project, template, stage, content)),
+    ...(history.length ? { history } : {}),
     model: project.model,
   };
 }
