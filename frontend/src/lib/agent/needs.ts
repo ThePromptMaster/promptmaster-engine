@@ -1392,7 +1392,7 @@ export interface ApprovalsNow {
   given: Readonly<Record<string, boolean>>;
   head: (stageId: string) => string | null | undefined;
   /** Every approval, by stage, for a question asked before `asks` was recorded: found by its control's label. */
-  criteria?: readonly { id: string; stageId: string; label: string }[];
+  criteria?: readonly { id: string; stageId: string; label: string; /** The user's alone, not a routine one Go may give. */ reserved?: boolean }[];
 }
 
 /** The approvals a question asks for: as recorded, or, for one asked before 9 Dec, the control it named. */
@@ -1449,10 +1449,18 @@ export function needStillHolds(
       if (need.openChoice && input.facts.headVersionId && need.onStage === need.openChoice.stageId && need.openChoice.versionId !== input.facts.headVersionId) return false;
       if (input.approvalsNow && questionOutdated(need, input.approvalsNow)) return false;
       return true;
+    case 'objective_check':
+      // The user approved the version the stop would revise after it was raised (L-505, 11 Dec hand pass on the Oak
+      // Hall copy: "Have Go fix Final handoff" stayed on the card after v20 was approved). Asked again, it says the
+      // version is theirs and offers keeping it (`approvedOn`).
+      if ((need.finding === 'unmet' || need.finding === 'repair_limit') && !need.approvedOn && input.approvalsNow?.criteria) {
+        const now = input.approvalsNow;
+        if (now.criteria!.some((c) => c.stageId === need.stageId && c.reserved !== false && now.given[c.id])) return false;
+      }
+      return true;
     case 'skip_stage':
     case 'next_round':
     case 'add_stage':
-    case 'objective_check':
       return true;
     case 'offered_change':
       // Decided on the page (Update selected, Keep them as they are) or here: the card goes.

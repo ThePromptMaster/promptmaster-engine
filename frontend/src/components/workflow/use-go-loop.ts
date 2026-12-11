@@ -2767,7 +2767,7 @@ export function useGoLoop(opts: Options) {
         const approvalsNow: ApprovalsNow = {
           given: context.manualChecks ?? {},
           head: (id) => o.bundles[id]?.versions.at(-1)?.id ?? null,
-          criteria: o.template.stages.flatMap((st) => st.exit_criteria.filter((c) => c.check === 'manual').map((c) => ({ id: c.id, stageId: st.id, label: c.label }))),
+          criteria: o.template.stages.flatMap((st) => st.exit_criteria.filter((c) => c.check === 'manual').map((c) => ({ id: c.id, stageId: st.id, label: c.label, reserved: c.authority !== 'delegable' }))),
         };
         const holds = needStillHolds(need, {
           state: o.state, stage: o.stage, facts, stageEvaluation: evaluateStage(o.template, o.stage.id, context),

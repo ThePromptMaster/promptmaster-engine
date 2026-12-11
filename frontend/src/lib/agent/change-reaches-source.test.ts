@@ -167,3 +167,18 @@ describe('Go carries an accepted correction into the stage it corrects (L-505, C
     expect(staleRepair(cedar, done, [], {}, new Set(['step_dates']), null, {}, false, null, new Set(['step_dates']), [correction])).toBeNull();
   });
 });
+
+describe('an unmet stop raised before the user approved the version (L-505, 11 Dec hand pass)', () => {
+  const need = { kind: 'objective_check', stageId: 'final_handoff', finding: 'unmet', items: ['Final handoff contradicts itself'] } as const;
+  const now = (given: Record<string, boolean>) => ({
+    given, head: () => 'v20',
+    criteria: [{ id: 'final_handoff.approved', stageId: 'final_handoff', label: 'I approve this handoff', reserved: true }],
+  });
+
+  it('is asked again once the user approves that stage, saying the version is theirs', () => {
+    expect(needStillHolds(need as never, { currentStageId: 'final_handoff', state, approvalsNow: now({}) } as never)).toBe(true);
+    expect(needStillHolds(need as never, { currentStageId: 'final_handoff', state, approvalsNow: now({ 'final_handoff.approved': true }) } as never)).toBe(false);
+    // Asked already as approved: it stands.
+    expect(needStillHolds({ ...need, approvedOn: 20 } as never, { currentStageId: 'final_handoff', state, approvalsNow: now({ 'final_handoff.approved': true }) } as never)).toBe(true);
+  });
+});
