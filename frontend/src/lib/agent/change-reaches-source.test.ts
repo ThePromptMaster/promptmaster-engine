@@ -158,7 +158,7 @@ describe('Go carries an accepted correction into the stage it corrects (L-505, C
     const { staleRepair } = await import('./needs');
     const move = staleRepair(cedar, done, [], {}, new Set(['step_dates']), null, {}, false, null, new Set(), [correction]);
     expect(move).toMatchObject({ key: 'recheck_stage', params: { stage_id: 'step_dates', accepted_fixes: true } });
-    expect(move!.params.corrections).toEqual([{ key: 'check_dates:i1', old: correction.old, replacement: correction.replacement, from: 'Check dates v2' }]);
+    expect(move!.params?.corrections).toEqual([{ key: 'check_dates:i1', old: correction.old, replacement: correction.replacement, from: 'Check dates v2' }]);
     expect(move!.rationale).toContain('Check dates v2 accepted a correction that Step dates does not have yet');
   });
 
