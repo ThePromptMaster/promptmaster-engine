@@ -248,7 +248,7 @@ A project pins a **workflow template version** (`projects.workflow_template_id`)
 - **Review links.** Making one records nothing; copying it writes the record (status `review`). `review_open` returns the stage's current version, and an answer on an older one is `on_older`.
 - **Audiences.** They are presets (`user_presets.type = 'audience'`), one audience per line of `projects.audience`.
 
-**Changes to reviewed work reach their source; every check reads the record** (11–12 Dec, L-505–L-526):
+**Changes to reviewed work reach their source; every check reads the record** (11–12 Dec, L-505–L-527):
 - **Offered change.** A fact change offered and not taken up (`lib/workflow/offered-change.ts`) holds approvals from the first stage it names (`change_pending`). Go stops with Update these stages / Leave them as they are and never takes it up itself.
 - **Approved heads.** An objective check's unmet row on a user-approved head is a question (Revise vN / Keep vN as approved), never a repair.
 - **Citations.** `keptAfterCheck` never keeps a stage that cites the changed stage at an older version (`citesEarlierVersion`).
@@ -257,6 +257,7 @@ A project pins a **workflow template version** (`projects.workflow_template_id`)
 - **Runs.** Every request carries `PMInput.runs` (`lib/data/runs-for-request.ts`), and a listed run happened (`runDenials`). Writers and checks get `page_controls`.
 - **Long form.** A reopened long-form stage with nothing written revises its plan. One whose sections are all newer than the change closes.
 - **One document per version.** Share's Word download and message use `versionDocument`. Approval words are read from the record at display time (`decisionWritten`), and every approval names its check.
+- **Share the finished work.** On a stage that is neither the finished work nor a record the brief names, the share dialog names the finished work and offers it instead (`finishedWork`, L-527).
 - **Sending.** `sendingBlocked` / `sending_blocked` (shared fixture `backend/tests/fixtures/send_authority_cases.json`). A brief or fact saying not to send leaves no public link and no Send now, and `/api/share/send` refuses. There is no override.
 - **Reviewer hold.** `reviewerHold` (`lib/workflow/reviewer-hold.ts`): the original is checked, never revised, and Go waits on the reviewer stage until a comment is recorded after the original. A choice of changes given at Go's question goes through `decideApproval` (`choosesBeyondApproval`).
 - **All stages done.** `stages_done` ("All stages done · Finish to close", workspace and list) needs every stage done or skipped, with its approval on its newest version.

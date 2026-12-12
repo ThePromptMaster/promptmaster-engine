@@ -8480,7 +8480,9 @@ The header reads "Stage check: v3 · Objective check: v5 (Go)". Go runs the stag
   - Once it was attached, Go made ten runs.
   - Analysis, Drafting and the finished note cite X6–X11.
   - No run was denied, and the figures came from run output.
-- **Not seen by hand:** Validation's "Independently reproduced". The run cap was spent at Experiment, so Validation made no run of its own.
+- **Seen by hand on production (12 Dec, a second research project):**
+  - Go ran the code at Validation [X3]. Validation v1 marked each row Independently reproduced, with that run attached (`status_source: sandbox`).
+  - The Go log's run step showed all 67 lines the run printed, the same as the saved record.
 
 ### L-509 — A row id never reads as a version (2026-12-11)
 A model's row id `v10` reads as a version ("Validation v10"). It is renamed `R10` on a first draft (`promptmaster/stage.py`).
@@ -8492,13 +8494,17 @@ A model's row id `v10` reads as a version ("Validation v10"). It is renamed `R10
 - **The side chat.**
   - What the project holds includes Go's runs and steps.
   - "No external actions" in the brief turns account search off, and the chat says so.
-- **Seen by hand on production:** Go asked for the CSV, and the question was not set aside.
+- **Seen by hand on production:**
+  - Go asked for the CSV, and the question was not set aside.
+  - On a project whose brief says "No external actions", the chat was asked to search email and Drive. It said it couldn't, and quoted the brief.
 
 ### L-511 — A reopened draft with nothing written updates its plan (2026-12-12)
 A reopened long-form stage with no sections written used to fail twice with "no written sections to repair". It now updates its plan instead:
 - a derived plan is rebuilt in code;
 - a model plan is revised with the reason;
 - an unchanged plan is recorded as such, and nothing is saved.
+
+**Unit-only.** In a live run, the long-form stage with nothing written is the stage in progress. A change does not reopen that stage; its writer reads the change. On 12 Dec, a fact recorded while Drafting's outline awaited approval reopened nothing (`affected: []`).
 
 ### L-512 — A reopened draft whose sections are all newer closes as it is (2026-12-12)
 - **Unit-only:** not reachable by hand. Stop cancels the queued sections, and a reload resumes Go into the pending pass.
@@ -8608,3 +8614,10 @@ A finding that a required exact phrase is not exact, when the draft holds it wor
   - The chip shows on finished-but-open projects.
   - An Oak Hall copy awaiting an approval has no chip.
   - A quick answer with a ready draft reads only "0 done · 1 to go".
+
+### L-527 — Share names the finished work (2026-12-12)
+A finished project opens on its last stage, so Share or hand off used to offer that stage's version: on a review stage, its rows. Now the dialog says which version is the finished work and offers **Share Output vN instead**, keeping the purpose. Nothing is shown on the finished work itself, or on a record the brief names (`recordStages`).
+- **Seen by hand on production:**
+  - On a single-output copy resting on Summary v2, the note named Output v1.
+  - The press opened Output with its dialog, and the purpose stayed Deliver.
+  - Nothing was recorded and no link was made.
