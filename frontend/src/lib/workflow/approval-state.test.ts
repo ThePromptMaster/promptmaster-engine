@@ -100,6 +100,9 @@ describe('a model revision that changes nothing is not a version (L-365)', () =>
   it('identical text from Go over an approved version is no change; a user\'s save is theirs', () => {
     expect(unchangedRevision({ id: 'v3', content: 'handoff' }, 'handoff', 'agent_revise', ['v3'])).toBe(true);
     expect(unchangedRevision({ id: 'v3', content: 'handoff' }, 'handoff', 'agent_revise', [])).toBe(false);
+    // Go's apply that changed nothing saves nothing, approved or not (L-522, Cobalt Workshop v2/v3).
+    expect(unchangedRevision({ id: 'v3', content: 'handoff' }, 'handoff', 'agent_apply', [])).toBe(true);
+    expect(unchangedRevision({ id: 'v3', content: 'handoff' }, 'handoff v4', 'agent_apply', [])).toBe(false);
     expect(unchangedRevision({ id: 'v3', content: 'handoff' }, 'handoff', 'stage_edit', ['v3'])).toBe(false);
     expect(unchangedRevision({ id: 'v3', content: 'handoff' }, 'handoff v4', 'agent_revise', ['v3'])).toBe(false);
   });

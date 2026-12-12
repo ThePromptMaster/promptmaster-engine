@@ -51,6 +51,46 @@ beforeEach(() => {
 });
 
 describe('Share or hand off', () => {
+  it('offers no public link and no Send now when the brief forbids sending, and quotes it (L-521, Silver Alder)', async () => {
+    const constraints = 'Outreach Variant A is a saved internal-only simulation. Authorized to send stays No. Keep all records internal, do not send, share, or contact anyone.';
+    const { onCreateLink } = open({
+      project: { title: 'Silver Alder', objective: 'Recruiting drafts.', audience: '', constraints, model: '', manual_checks: {}, manual_check_versions: {} } as never,
+    });
+    expect(document.querySelector('[data-share-blocked]')!.textContent).toBe(
+      'Not to be sent or shared: the brief says "Authorized to send stays No." There is no public link and no Send now. To send it, change the brief first.'
+    );
+    expect((document.querySelector('[data-share-link]') as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(document.querySelector('[data-share-link]')!);
+    expect((document.querySelector('[data-share-anyone]') as HTMLInputElement).disabled).toBe(true);
+    fireEvent.change(document.querySelector('[data-share-email]')!, { target: { value: 'maya@example.com' } });
+    fireEvent.click(document.querySelector('[data-share-write]')!);
+    await screen.findByText('Copy the message');
+    // A link only the invited email can open, never a public one; and no Send now.
+    expect(onCreateLink).toHaveBeenCalledWith({ name: '', email: 'maya@example.com', openTo: 'invited' });
+    expect(screen.queryByText('Send now from me@example.com')).toBeNull();
+    expect(document.querySelector('[data-share-send-off]')!.textContent).toBe('Send now is off: this is not to be sent.');
+  });
+
+  it('a later fact that allows sending is the newest word, and the send carries the brief for the backend to read', async () => {
+    open({
+      project: { title: 'Silver Alder', objective: 'Recruiting drafts.', audience: '', constraints: 'Authorized to send stays No.', model: '', manual_checks: {}, manual_check_versions: {} } as never,
+      facts: ['Authorized to send: Yes'],
+    });
+    expect(document.querySelector('[data-share-blocked]')).toBeNull();
+    fireEvent.change(document.querySelector('[data-share-email]')!, { target: { value: 'maya@example.com' } });
+    fireEvent.click(document.querySelector('[data-share-write]')!);
+    fireEvent.click(await screen.findByText('Send now from me@example.com'));
+    fireEvent.click(document.querySelector('[data-share-send-confirm]')!);
+    await waitFor(() => expect(api.shareSend).toHaveBeenCalledWith(expect.objectContaining({
+      brief: ['Recruiting drafts.', 'Authorized to send stays No.'], facts: ['Authorized to send: Yes'],
+    })));
+  });
+
+  it('a version headed DO NOT SEND is not sent either', () => {
+    open({ version: { id: 'dn3', version_number: 3, content: '# DRAFT — DO NOT SEND\n\nHi Maya,' } });
+    expect(document.querySelector('[data-share-blocked]')!.textContent).toContain('this version is headed "DRAFT — DO NOT SEND"');
+  });
+
   it('states the approval on record through Human approval v3, apart from sending, and warns that the project is internal', () => {
     open();
     expect(screen.getByText(/Approved through Human approval v3: Draft notice v3/)).toBeInTheDocument();

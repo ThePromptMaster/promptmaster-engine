@@ -199,6 +199,10 @@ export function unchangedRevision(
   // (L-478, the client's Amber Compass: Drafting v13, v14 and v15 identical, and each "now v15" sent the
   // reviews back for a text that had not changed). The copy it would be is already saved.
   if (operation === 'manuscript_snapshot') return true;
+  // Go's apply of findings that changed nothing is not a new version either, approved or not (11 Dec, the client's
+  // Cobalt Workshop; L-522): Original reminder v2 and v3 were byte for byte v1, each labelled "Applied from the stage
+  // check", over an original the brief said to leave alone. The step says the findings stay open instead.
+  if (operation === 'agent_apply') return true;
   return Boolean(head.id && approvedVersionIds.includes(head.id));
 }
 

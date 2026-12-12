@@ -24,6 +24,7 @@ export const hi: Record<keyof typeof en, string> = {
   'status.repair_failed': 'एक सुधार विफल रहा: मार्गदर्शन चाहिए',
   'status.stale_dependency': 'पुराना: पहले का काम बदल गया है',
   'status.needs_decision': 'आपका निर्णय चाहिए',
+  'status.stages_done': "सभी चरण पूरे · बंद करने के लिए समाप्त करें",
   'status.complete': 'पूरा',
   'status.finished_actions_open': 'दस्तावेज़ पूरा; वास्तविक काम अभी बाकी हैं',
   'ready.label': 'डिलीवरेबल की स्थिति',

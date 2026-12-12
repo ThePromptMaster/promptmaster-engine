@@ -72,3 +72,47 @@ def disproved_missing(claim: str, saved_text: str) -> bool:
         return False
     haystack = _norm(saved_text)
     return all(_norm(q) in haystack for q in quotes)
+
+
+# ── The exact phrase the brief requires, judged in code (L-525) ─────────────────────────────────────────────
+# 11 Dec, the client's Juniper Room: the brief asked for the exact phrase “ask for the yellow binder.” and the draft
+# had "ask for the yellow binder," word for word. The check said the comma inside the quotation marks made it not the
+# exact phrase, and Go applied that twice. Punctuation at the end of a quoted phrase belongs to the sentence around
+# it, in the brief and in the draft alike.
+_EXACT = re.compile(
+    r"(?:exact\s+(?:phrase|words|wording|line|sentence|text)|word\s+for\s+word|verbatim)\s*[:,]?\s*[“\"‘']([^”\"’'\n]{3,200})[”\"’']",
+    re.I,
+)
+_ABOUT_EXACTNESS = re.compile(
+    r"\b(?:comma|period|full stop|punctuation|quotation marks?|quotes?|not (?:the )?exact(?:ly)?|exactly the|differs?|altered|changed)\b",
+    re.I,
+)
+_TRAILING = re.compile(r"[\s.,;:!?]+$")
+
+
+def _phrase_words(phrase: str) -> str:
+    return " ".join(_TRAILING.sub("", phrase.replace("’", "'")).lower().split())
+
+
+def exact_phrases(brief: str) -> list[str]:
+    """The phrases the brief asks for word for word, each without the punctuation that closes it."""
+    out: list[str] = []
+    for m in _EXACT.finditer(brief or ""):
+        words = _phrase_words(m.group(1))
+        if words and words not in out:
+            out.append(words)
+    return out
+
+
+def holds_phrase(text: str, phrase_words: str) -> bool:
+    """The text has the phrase's words in order, whatever punctuation closes it."""
+    pattern = r"\s+".join(re.escape(w) for w in phrase_words.split())
+    return bool(re.search(rf"(?<![\w]){pattern}(?![\w])", (text or "").replace("’", "'"), re.I))
+
+
+def disproved_phrase(claim: str, saved_text: str, brief: str) -> bool:
+    """A finding that a required exact phrase is wrong, about a phrase the saved text holds word for word."""
+    if not _ABOUT_EXACTNESS.search(claim):
+        return False
+    lowered = " ".join(claim.replace("’", "'").lower().split())
+    return any(p in lowered and holds_phrase(saved_text, p) for p in exact_phrases(brief))

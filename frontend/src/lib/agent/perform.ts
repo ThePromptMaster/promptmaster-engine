@@ -1648,6 +1648,14 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
       // Go's own apply, told apart from the user's Apply button in the history.
       const created = await ctx.appendStageVersion(ctx.stage.id, ctx.stage.label, { ...appliedFindingsVersion(rev, ctx.project), source_operation: 'agent_apply' });
       const versionId = (created as { id?: unknown } | null)?.id;
+      // The revision came back word for word: nothing was saved, and the findings stay open on the version they
+      // judged (L-522, Cobalt Workshop: v2 and v3 were saved identical to v1 as "Applied from the stage check").
+      if (versionId === head.id) {
+        return done(key, {
+          status: 'succeeded', toolsUsed: ['model'], changes: {},
+          output: `Go's fix left the findings open: the revision of ${ctx.stage.label} came back word for word the same as v${head.version_number}, so no new version was saved.`,
+        });
+      }
       const reconfirmed = typeof versionId === 'string' ? await reconfirmApprovals(ctx, ctx.stage, versionId, rev.after) : [];
       // What was applied and what it changed, worked out here, so neither the
       // planner nor the user has to guess (19 Oct, Research › Method).

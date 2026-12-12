@@ -52,7 +52,25 @@ export function ReplyActions({
   afterDone?: ReactNode;
 }) {
   const t = useT();
-  const [confirming, setConfirming] = useState<ReplyAction | null>(null);
+  const [confirming, setConfirmingRaw] = useState<ReplyAction | null>(null);
+  // Which changed rows are kept, and the new text the user wrote over a proposed one (L-523): one row may be saved
+  // of three, in the user's words.
+  const [left, setLeft] = useState<Set<string>>(() => new Set());
+  const [edits, setEdits] = useState<Record<string, Record<string, string>>>({});
+  const setConfirming = (a: ReplyAction | null) => {
+    setLeft(new Set());
+    setEdits({});
+    setConfirmingRaw(a);
+  };
+  const chosen = (a: ReplyAction): ReplyAction =>
+    a.kind !== 'row_updates'
+      ? a
+      : {
+          ...a,
+          updates: (a.updates ?? [])
+            .filter((u) => !left.has(u.id))
+            .map((u) => (edits[u.id] ? { ...u, fields: { ...(u.fields ?? {}), ...edits[u.id] } } : u)),
+        };
   const [working, setWorking] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
 
@@ -131,6 +149,9 @@ export function ReplyActions({
 
   if (confirming) {
     const changes = previewRows?.(confirming) ?? [];
+    const picking = confirming.kind === 'row_updates' && changes.length > 1;
+    const editing = confirming.kind === 'row_updates';
+    const count = editing ? (previewRows?.(chosen(confirming)) ?? []).length : changes.length;
     return (
       <section aria-label={t('ra.reviewLabel')} className="rounded-xl bg-[var(--surface-container-low)] px-4 py-3">
         <p className="text-title text-[var(--on-surface)]">{confirming.label}</p>
@@ -146,13 +167,38 @@ export function ReplyActions({
         ) : (
           <ul className="mt-2 space-y-2">
             {changes.map((c) => (
-              <li key={c.id} className="text-label text-[var(--on-surface)]">
-                <span className="font-semibold">{c.added ? t('ra.newRow') : c.title}</span>
-                <ul className="mt-0.5 space-y-0.5 text-[var(--on-surface-variant)]">
+              <li key={c.id} data-row-change={c.id} className="text-label text-[var(--on-surface)]">
+                <label className="flex items-start gap-2">
+                  {picking && (
+                    <input
+                      type="checkbox"
+                      data-row-pick={c.id}
+                      checked={!left.has(c.id)}
+                      onChange={(e) => setLeft((was) => { const next = new Set(was); if (e.target.checked) next.delete(c.id); else next.add(c.id); return next; })}
+                      disabled={working}
+                      className="mt-0.5"
+                    />
+                  )}
+                  <span className="font-semibold">{c.added ? t('ra.newRow') : c.title}</span>
+                </label>
+                <ul className={`mt-0.5 space-y-0.5 text-[var(--on-surface-variant)] ${picking ? 'ms-6' : ''}`}>
                   {c.lines.map((line) => (
                     <li key={line}>{line}</li>
                   ))}
                 </ul>
+                {editing && !left.has(c.id) && c.edits?.map((f) => (
+                  <label key={f.key} className={`mt-1 block text-[var(--on-surface-variant)] ${picking ? 'ms-6' : ''}`}>
+                    {t('ra.newText', { field: f.label })}
+                    <textarea
+                      data-row-field={`${c.id}:${f.key}`}
+                      value={edits[c.id]?.[f.key] ?? f.value}
+                      onChange={(e) => setEdits((was) => ({ ...was, [c.id]: { ...(was[c.id] ?? {}), [f.key]: e.target.value } }))}
+                      rows={2}
+                      disabled={working}
+                      className="mt-0.5 w-full rounded-lg bg-[var(--surface-container-lowest)] px-2 py-1 text-label text-[var(--on-surface)] outline-none focus:ring-2 focus:ring-[var(--pm-primary)]/40"
+                    />
+                  </label>
+                ))}
               </li>
             ))}
           </ul>
@@ -162,8 +208,8 @@ export function ReplyActions({
         )}
         <div className="mt-3 flex flex-wrap gap-2">
           {changes.length > 0 && (
-            <button onClick={() => void run(confirming)} disabled={working || busy} className={primary}>
-              {working ? t('ra.saving') : confirming.kind === 'add_rows_to' && confirming.stage ? t('ra.addTo', { count: changes.length, stage: confirming.stage }) : t('ra.saveRows', { count: changes.length })}
+            <button data-row-save onClick={() => void run(chosen(confirming))} disabled={working || busy || count === 0} className={primary}>
+              {working ? t('ra.saving') : confirming.kind === 'add_rows_to' && confirming.stage ? t('ra.addTo', { count: changes.length, stage: confirming.stage }) : t('ra.saveRows', { count })}
             </button>
           )}
           <button onClick={() => setConfirming(null)} disabled={working} className={quiet}>

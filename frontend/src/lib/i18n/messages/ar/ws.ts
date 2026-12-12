@@ -24,6 +24,7 @@ export const ar: Record<keyof typeof en, string> = {
   'status.repair_failed': 'فشل إصلاح: يحتاج إلى توجيه',
   'status.stale_dependency': 'غير محدّث: تغيّر عمل سابق',
   'status.needs_decision': 'يحتاج إلى قرارك',
+  'status.stages_done': "اكتملت كل المراحل · اضغط «إنهاء» للإغلاق",
   'status.complete': 'مكتمل',
   'status.finished_actions_open': 'اكتمل المستند؛ ولا تزال إجراءات واقعية مفتوحة',
   'ready.label': 'حالة المُخرَج',

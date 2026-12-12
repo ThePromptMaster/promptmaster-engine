@@ -7,7 +7,7 @@
 
 import { blocksCompletion, type OutstandingItem } from './engine';
 
-export type OverallStatus = 'in_progress' | 'repair_failed' | 'stale_dependency' | 'needs_decision' | 'complete' | 'finished_actions_open';
+export type OverallStatus = 'in_progress' | 'repair_failed' | 'stale_dependency' | 'needs_decision' | 'stages_done' | 'complete' | 'finished_actions_open';
 
 export function overallStatus(input: {
   outstanding: readonly OutstandingItem[];
@@ -27,7 +27,9 @@ export function overallStatus(input: {
   if (input.waitingOnUser) return 'needs_decision';
   // Not "Complete" while a check of the current version says it falls short (L-408, a client's one-stage
   // Cedar Span: v2 read "Complete" after its own check marked it incomplete).
-  if (input.allStagesDone && !input.outstanding.some(blocksCompletion) && !input.outstanding.some((i) => i.kind === 'check_says')) return finished();
+  // Every stage done is not the project finished: that is Finish's (L-526, 11 Dec, the client's Juniper Room: the
+  // project "displayed Complete while it was still listed under In progress", until Finish project moved it).
+  if (input.allStagesDone && !input.outstanding.some(blocksCompletion) && !input.outstanding.some((i) => i.kind === 'check_says')) return 'stages_done';
   return 'in_progress';
 }
 

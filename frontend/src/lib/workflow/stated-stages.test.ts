@@ -19,6 +19,9 @@ describe('statedStages (L-400)', () => {
     [MAPLE, ['Room facts', 'Setup plan', 'Readiness check', 'Final handoff']],
     [OAK, ['Inventory', 'Draft labels', 'Final handoff']],
     ['Stages discussed: Objective › Step dates › Schedule\nApprovals wanted: x', ['Objective', 'Step dates', 'Schedule']],
+    // L-524, the client's Silver Alder (11 Dec): a count, then the names after a comma.
+    ['Silver Alder recruiting. Use two stages, Screening Guide then Outreach Draft. Keep everything internal.', ['Screening Guide', 'Outreach Draft']],
+    ['Use three stages, Facts then Plan then Review.', ['Facts', 'Plan', 'Review']],
   ])('reads %s', (text, stages) => {
     expect(statedStages(text)).toEqual(stages);
   });
@@ -26,6 +29,8 @@ describe('statedStages (L-400)', () => {
   it('reads no stages where none are set out, or where the count disagrees', () => {
     expect(statedStages('Write a memo with two sections: background and recommendation.')).toEqual([]);
     expect(statedStages('Use three stages: Facts, Plan.')).toEqual([]);
+    expect(statedStages('Use two stages, Facts then Plan then Review.')).toEqual([]);
+    expect(statedStages('Use two stages, which keeps the project short.')).toEqual([]);
     expect(statedStages('The project has three stages: drafting the outline, then writing the full chapters for every reader of the book in detail, and editing.')).toEqual([]);
   });
 });

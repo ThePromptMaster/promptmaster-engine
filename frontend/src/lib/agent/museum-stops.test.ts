@@ -70,6 +70,20 @@ describe('an approved version is not polished; a re-approval is checked first (L
     expect(allowedActions(template, state, stage, true, undefined, { ...facts, approvedHead: false })).toEqual(expect.arrayContaining(['evaluate_stage', 'revise_stage', 'apply_findings']));
   });
 
+  it('the original kept for reviewer comments is checked and reported on, never revised (L-522, Cobalt Workshop)', () => {
+    const facts = { heldForReviewers: { role: 'original' as const, quote: 'q' }, draft: { checked: false } as never, evaluationFindings: { count: 3, aboutHead: true } };
+    const keys = allowedActions(template, state, stage, true, undefined, facts);
+    expect(keys).toContain('evaluate_stage');
+    expect(keys).not.toContain('revise_stage');
+    expect(keys).not.toContain('apply_findings');
+  });
+
+  it('nothing is drafted on the reviewer stage before a comment exists', () => {
+    const keys = allowedActions(template, state, stage, false, undefined, { heldForReviewers: { role: 'reviewers', quote: 'q' } });
+    expect(keys).not.toContain('draft_stage');
+    expect(allowedActions(template, state, stage, false, undefined, {})).toContain('draft_stage');
+  });
+
   it('checks a version before asking for its approval again, then applies what the check found', () => {
     const evaluation = { satisfied: [], unmet: [] } as never;
     const allowed = ['evaluate_stage', 'apply_findings', 'request_user_decision'];

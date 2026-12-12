@@ -4294,6 +4294,7 @@ export function WorkflowWorkspace({
                 stages={template.stages}
                 version={shared}
                 document={versionDocument(exportBase, stage.id, shared.id)}
+                facts={currentFacts(project.facts).map((f) => f.statement)}
                 versions={stageVersionList}
                 records={sharedByStage[stage.id] ?? []}
                 events={events ?? []}

@@ -24,6 +24,7 @@ export const zh: Record<keyof typeof en, string> = {
   'status.repair_failed': '一次修复失败：需要你的指引',
   'status.stale_dependency': '已过期：之前的工作有变动',
   'status.needs_decision': '需要你决定',
+  'status.stages_done': "所有阶段已完成 · 点“完成”以结束",
   'status.complete': '已完成',
   'status.finished_actions_open': '文档已完成；现实中的行动仍待完成',
   'ready.label': '交付物状态',

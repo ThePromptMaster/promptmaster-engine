@@ -16,7 +16,8 @@ describe('one status for the project (8 Nov)', () => {
 
   it('every stage done is not complete while earlier work is stale', () => {
     expect(overallStatus({ ...base, allStagesDone: true, outstanding: [stale] })).toBe('stale_dependency');
-    expect(overallStatus({ ...base, allStagesDone: true })).toBe('complete');
+    // Not "Complete" before Finish: the list still has it under In progress (L-526, Juniper Room).
+    expect(overallStatus({ ...base, allStagesDone: true })).toBe('stages_done');
   });
 
   it('a finished document with real-world actions open says so', () => {

@@ -745,6 +745,26 @@ describe('an Assess stage with nothing to judge (6 Nov, production)', () => {
   });
 });
 
+describe('the original waits for reviewer comments (L-522, Cobalt Workshop)', () => {
+  const stage = { ...BOOK_V1.stages[0], id: 'changes', label: 'Reviewer changes to accept', renderer: 'list' as const, exit_criteria: [] };
+  const input = {
+    state: initialState(BOOK_V1), stage, stageEvaluation: { canAdvance: false, unmet: [], criteria: [] } as unknown as StageEvaluation,
+    allowed: [] as string[], policy: 'autonomous' as const, outlineStageId: null,
+  };
+  const quote = 'You may check it and report any issues, but do not edit it until I provide reviewer comments.';
+
+  it('stops on the reviewer stage with the brief\'s words, before anything is drafted or asked there', () => {
+    const need = needsUser({ ...input, facts: { heldForReviewers: { role: 'reviewers', quote } } });
+    expect(need).toMatchObject({ kind: 'await_reviewers', stageId: 'changes', quote });
+    expect(describeNeed(need!, () => 'Reviewer changes to accept').message).toBe(
+      `Waiting for reviewer comments. Your brief says: "${quote}" Nothing is written on Reviewer changes to accept until they arrive. Write them on Reviewer changes to accept with Edit, or record them as a fact, then press Resume.`
+    );
+    const held = (facts: object) => needStillHolds(need!, { ...input, facts, objective: 'x', currentStageId: 'changes' });
+    expect(held({ heldForReviewers: { role: 'reviewers', quote } })).toBe(true);
+    expect(held({})).toBe(false);
+  });
+});
+
 describe('chapters cut off mid-sentence are finished before anything else (8 Nov, production)', () => {
   const tpl = {
     stages: [

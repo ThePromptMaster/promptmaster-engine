@@ -44,6 +44,14 @@ const ORDERED = new RegExp(
   String.raw`(?:^|[.!?:]\s+|\n)[ \t]*(?:(?:the|use|uses|with)\s+)?(?:exactly\s+|only\s+)?(${COUNT})\s+(?:${ADJ}\s+){0,4}stages\s+in\s+(?:this|the\s+following|that|the\s+same)\s+order\s*:\s*([^\n]+?)(?:\.(?=\s|$)|\n|$)`,
   'i'
 );
+/**
+ * "Use two stages, Screening Guide then Outreach Draft." (11 Dec, the client's Silver Alder; L-524): a count, then the
+ * names after a comma or dash. Read only when the count matches the names, so no other sentence is taken for stages.
+ */
+const COUNTED = new RegExp(
+  String.raw`\b(?:use|uses|using|with|has|have|create|needs?|keep|make)\s+(?:exactly\s+|only\s+|just\s+)?(${COUNT})\s+(?:${ADJ}\s+){0,4}stages\s*(?:,|—|–|-)\s*(?:in\s+(?:this|that)\s+order\s*,?\s*|namely\s+|first\s+)?([^\n]+?)(?:\.(?=\s|$)|\n|$)`,
+  'i'
+);
 /** "Use exactly one clickable stage called Final handoff." */
 const SINGLE = new RegExp(
   String.raw`\b(?:exactly\s+one|one|a\s+single|only\s+one)\s+(?:${ADJ}\s+){0,4}stage\s+(?:called|named|titled)\s+["“']?([A-Za-z][^"”'.,;:\n]{1,40}?)["”']?(?=[.,;:\n]|\s+(?:with|and|that|which|for)\b|$)`,
@@ -112,6 +120,12 @@ export function statedStages(text: string): string[] {
   if (ordered) {
     const count = NUM[ordered[1].toLowerCase()] ?? Number(ordered[1]);
     const labels = split(ordered[2], count);
+    if (labels.length >= 2 && labels.length <= 10 && labels.every(usable) && count === labels.length) return labels;
+  }
+  const counted = COUNTED.exec(source);
+  if (counted) {
+    const count = NUM[counted[1].toLowerCase()] ?? Number(counted[1]);
+    const labels = split(counted[2], count);
     if (labels.length >= 2 && labels.length <= 10 && labels.every(usable) && count === labels.length) return labels;
   }
   const headed = HEADED.exec(source);

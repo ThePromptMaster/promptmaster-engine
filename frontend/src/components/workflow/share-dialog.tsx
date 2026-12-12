@@ -22,6 +22,7 @@ import {
   approvalsOn, approvedEarlier, changesBetween, mailtoHref, oneAddress, pendingOn, receivedBefore, saysInternal,
   type SharePurpose,
 } from '@/lib/workflow/share-message';
+import { briefForSending, sendingBlocked } from '@/lib/workflow/send-authority';
 import type { SharedRecord, SharedStatus } from '@/lib/workflow/shared-versions';
 import type { StageDefinition, WorkflowEvent } from '@/lib/workflow/types';
 import type { ArtifactVersion, Project } from '@/types/project';
@@ -45,6 +46,8 @@ interface Props {
    * the record holds. What the download writes and what the message is written from; the saved text when absent.
    */
   document?: string | null;
+  /** The project's current facts, in the order recorded: a later one may forbid or allow sending (L-521). */
+  facts?: readonly string[];
   versions: readonly Pick<ArtifactVersion, 'id' | 'version_number' | 'change_summary' | 'content'>[];
   records: readonly SharedRecord[];
   events: readonly Pick<WorkflowEvent, 'type' | 'stage_id' | 'payload'>[];
@@ -70,6 +73,11 @@ export function ShareDialog(props: Props) {
   const canSend = Boolean(user && !user.is_anonymous);
   const label = `${stageLabel(stage.id)} v${version.version_number}`;
   const had = useMemo(() => receivedBefore(records, version.version_number), [records, version.version_number]);
+  // What the user said about sending, read in code (L-521): no public link and no Send now while it forbids it.
+  const blocked = useMemo(
+    () => sendingBlocked({ brief: briefForSending(project), facts: props.facts, content: version.content }),
+    [project, props.facts, version.content]
+  );
 
   const [purpose, setPurpose] = useState<SharePurpose>(props.initialPurpose ?? 'deliver');
   const [name, setName] = useState(had?.to && !had.to.includes('@') ? had.to : '');
@@ -77,8 +85,8 @@ export function ShareDialog(props: Props) {
   const [question, setQuestion] = useState('');
   const [withHistory, setWithHistory] = useState(false);
   const [excerpt, setExcerpt] = useState('');
-  const [includeLink, setIncludeLink] = useState(true);
-  const [openTo, setOpenTo] = useState<'link' | 'invited'>('link');
+  const [includeLink, setIncludeLink] = useState(() => !blocked);
+  const [openTo, setOpenTo] = useState<'link' | 'invited'>(() => (blocked ? 'invited' : 'link'));
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -125,9 +133,11 @@ export function ShareDialog(props: Props) {
     setError(null);
     try {
       let url = '';
-      const key = `${openTo}:${email.trim().toLowerCase()}`;
+      // Never a public link to what is not to be shared, whatever the radio says.
+      const open = blocked ? 'invited' : openTo;
+      const key = `${open}:${email.trim().toLowerCase()}`;
       if (includeLink) {
-        url = link && link.key === key ? link.url : await props.onCreateLink({ name, email: email.trim() || null, openTo });
+        url = link && link.key === key ? link.url : await props.onCreateLink({ name, email: email.trim() || null, openTo: open });
         setLink({ url, key });
       }
       const from = purpose === 'correct' || purpose === 'update' ? had?.versionNumber ?? (purpose === 'update' ? version.version_number - 1 : 0) : 0;
@@ -209,14 +219,17 @@ export function ShareDialog(props: Props) {
   };
   const send = async () => {
     // Read at the press, not from the render: a second press before the page redraws must not send twice.
-    if (!draft || !mailbox || sending.current) return;
+    if (!draft || !mailbox || sending.current || blocked) return;
     const to = oneAddress(draft.to);
     if (!to) return setError(t(/[,;\s]\S+@/.test(draft.to.trim()) ? 'sh.oneAtATime' : 'sh.needOneEmail'));
     sending.current = true;
     setBusy(true);
     setError(null);
     try {
-      const r = await api.shareSend({ to, subject: draft.subject, body: draft.body, confirmed: true });
+      const r = await api.shareSend({
+        to, subject: draft.subject, body: draft.body, confirmed: true,
+        brief: briefForSending(project), facts: [...(props.facts ?? [])], version_text: version.content.slice(0, 30_000),
+      });
       await record({ to, status: 'sent', how: `Gmail (${r.sent_as})`, messageId: r.message_id, ...(linkInBody ? { link: link!.url } : {}) });
       setThreadUrl(r.thread_url || null);
       setDone(t('sh.sent', { to, address: r.sent_as, n: version.version_number }));
@@ -260,7 +273,11 @@ export function ShareDialog(props: Props) {
             <p data-share-not-approved>{t('sh.notApproved', { n: version.version_number })}</p>
           )}
           {earlier && <p data-share-earlier className="text-[var(--pm-tertiary)]">{t('sh.approvedEarlier', { old: earlier, n: version.version_number })}</p>}
-          {internal && <p data-share-internal className="text-[var(--pm-tertiary)]">{t('sh.internal')}</p>}
+          {blocked ? (
+            <p data-share-blocked className="font-medium text-[var(--pm-tertiary)]">{t(`sh.blocked.${blocked.source}` as const, { quote: blocked.quote })}</p>
+          ) : (
+            internal && <p data-share-internal className="text-[var(--pm-tertiary)]">{t('sh.internal')}</p>
+          )}
           <p className="text-[var(--on-surface-variant)]">{t('sh.sendIsYours')}</p>
         </div>
 
@@ -322,8 +339,8 @@ export function ShareDialog(props: Props) {
                 <fieldset className="ms-6 mt-1">
                   <legend className="text-[var(--on-surface-variant)]">{t('sh.openTo')}</legend>
                   <label className="mt-1 flex items-center gap-2">
-                    <input type="radio" name="share-open" checked={openTo === 'link'} onChange={() => setOpenTo('link')} disabled={busy} />
-                    {t('sh.open.link')}
+                    <input type="radio" name="share-open" data-share-anyone checked={openTo === 'link' && !blocked} onChange={() => setOpenTo('link')} disabled={busy || Boolean(blocked)} />
+                    {blocked ? t('sh.open.linkOff') : t('sh.open.link')}
                   </label>
                   <label className="mt-1 flex items-center gap-2">
                     <input type="radio" name="share-open" data-share-invited checked={openTo === 'invited'} onChange={() => setOpenTo('invited')} disabled={busy || !oneAddress(email)} />
@@ -392,7 +409,7 @@ export function ShareDialog(props: Props) {
                     {anotherButton}
                   </div>
                 )}
-                {confirming && mailbox ? (
+                {confirming && mailbox && !blocked ? (
                   <div data-share-confirm className="rounded-xl bg-[var(--surface-container-low)] px-4 py-3 text-label text-[var(--on-surface)]">
                     <p className="font-semibold">{t('sh.confirm', { to: oneAddress(draft.to) ?? draft.to, address: mailbox })}</p>
                     {internal && <p className="mt-1 text-[var(--pm-tertiary)]">{t('sh.internal')}</p>}
@@ -410,7 +427,9 @@ export function ShareDialog(props: Props) {
                       {t('sh.openEmail')}
                     </a>
                     <button type="button" onClick={() => void download()} className={quiet}>{t('sh.download', { n: version.version_number })}</button>
-                    {mailbox ? (
+                    {mailbox && blocked ? (
+                      <span data-share-send-off className="text-label text-[var(--on-surface-variant)]">{t('sh.sendOff')}</span>
+                    ) : mailbox ? (
                       <button
                         type="button"
                         data-share-send
