@@ -757,10 +757,21 @@ CHAT_ACCOUNTS_ON = (
 )
 
 
-def chat_accounts_line(account_search: str | None, use: AccountUse) -> str:
+#: 12 Dec production pass (L-510): with the brief saying "No external actions", the chat told the person to ask again
+#: and "the search should run". It will not: the brief rules it out.
+CHAT_ACCOUNTS_RULED_OUT = (
+    "THEIR ACCOUNTS ARE NOT SEARCHED FOR THIS PROJECT: its brief rules out external actions. If they ask you to look in "
+    "their email, calendar, files or CRM, say that the brief says no external actions, so PromptMaster does not search "
+    "them here; never suggest asking again. They can change the brief if they want it to."
+)
+
+
+def chat_accounts_line(account_search: str | None, use: AccountUse, inputs: PMInput | None = None) -> str:
     """The chat's reach into the person's accounts, and what a search just did, as prompt lines."""
     if account_search != "on":
         return ""
+    if inputs is not None and brief_forbids_external(inputs):
+        return CHAT_ACCOUNTS_RULED_OUT
     if use.account_items:
         done = (
             f'THEIR ACCOUNTS WERE JUST SEARCHED for "{use.account_query}". What was opened is in the block of other '

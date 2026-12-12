@@ -983,20 +983,25 @@ export function producibleBy(item: StageItem, schema: StageItemSchema): Producer
  * Go tries it before the table counts as settled. A run that was tried, or a
  * status the user set, settles it as before.
  */
-export function awaitsAttempt(item: StageItem, schema: StageItemSchema): boolean {
+export function awaitsAttempt(item: StageItem, schema: StageItemSchema, hasData = false): boolean {
   const execution = schema.execution;
-  if (!execution?.producibleField || producibleBy(item, schema) !== 'promptmaster') return false;
+  if (!execution?.producibleField) return false;
+  const by = producibleBy(item, schema);
+  // A row the draft left "not run" for want of data is PromptMaster's once the project holds a data file (L-508,
+  // 12 Dec pass: Go asked for the queue log, the user attached it, and Go moved past the table with no run, saying
+  // none of its moves ran code, because the "Needs data" rows already counted as decided).
+  if (by !== 'promptmaster' && !(hasData && by === 'needs_data')) return false;
   return !item.status || (item.status === execution.blocked && item.status_source === 'model');
 }
 
-export function isTriaged(item: StageItem, schema: StageItemSchema): boolean {
+export function isTriaged(item: StageItem, schema: StageItemSchema, hasData = false): boolean {
   // A row set aside as no longer applying, with the words that show it, is history: nothing is left to decide
   // (L-479, a test book on 8 Dec: a major finding about a passage the user's answer had cut stayed open, and Go
   // asked the user whether it "counts as resolved" until its repeat guard stopped the run).
   if (item.superseded_by?.trim()) return true;
   // PromptMaster's proposal is not the user's decision until they confirm it.
   if (isProposed(item)) return false;
-  if (awaitsAttempt(item, schema)) return false;
+  if (awaitsAttempt(item, schema, hasData)) return false;
   const option = statusOption(schema, item.status);
   if (!option) return false;
   if (option.decided === false) return false;

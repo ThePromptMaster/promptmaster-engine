@@ -223,7 +223,7 @@ async def api_chat_message(
             iterations=req.iteration_history,
             context=req.context,
             found=found,
-            web="\n\n".join(b for b in (chat_web_line(web_access), chat_accounts_line(req.account_search, accounts)) if b),
+            web="\n\n".join(b for b in (chat_web_line(web_access), chat_accounts_line(req.account_search, accounts, req.inputs)) if b),
             attached=attached_block(req.attachments),
         )
         reply = await generate(

@@ -24,7 +24,7 @@ import { USER_ANSWER_STEP } from './actions';
 import { asksForApproval } from './repeat-question';
 import type { StageFacts } from './facts';
 import type { InputsChange } from '@/lib/workflow/stage-inputs';
-import { awaitsAttempt, confirmableProposals } from '@/lib/workflow/stage-artifact';
+import { awaitsAttempt, confirmableProposals, producibleBy } from '@/lib/workflow/stage-artifact';
 import { outstandingWork, rowsRequired, type OutstandingItem } from '@/lib/workflow/engine';
 import { translate, type Vars } from '@/lib/i18n/translate';
 import { itemPlural, templateWord } from '@/lib/i18n/templates';
@@ -390,14 +390,17 @@ const REASONING_MOVES = new Set([
 ]);
 
 /** The first row awaiting an attempt, as the planner would name it (1-based), with what it is to compute. */
-export function nextRunToAttempt(facts: StageFacts): { row: number; goal: string; why: string } | null {
+export function nextRunToAttempt(facts: StageFacts, hasData = false): { row: number; goal: string; why: string } | null {
   const review = facts.review;
   if (!review?.schema.execution) return null;
-  const i = review.items.findIndex((item) => awaitsAttempt(item, review.schema));
+  const i = review.items.findIndex((item) => awaitsAttempt(item, review.schema, hasData));
   if (i < 0) return null;
   const item = review.items[i];
   const field = review.schema.execution.producibleField ?? '';
-  const why = (item[field] ?? '').replace(/^promptmaster\s*[—–:-]*\s*/i, '').trim() || 'no dataset is needed';
+  // A row the draft left for want of data is run on the file the project now holds (L-508).
+  const why = producibleBy(item, review.schema) === 'needs_data'
+    ? 'the data file it needed is attached now'
+    : (item[field] ?? '').replace(/^promptmaster\s*[—–:-]*\s*/i, '').trim() || 'no dataset is needed';
   const goal = (item[review.schema.fields[0]?.key ?? ''] ?? '').trim().slice(0, 1500) || `Row ${i + 1}`;
   return { row: i + 1, goal, why: why.slice(0, 160) };
 }
@@ -944,6 +947,8 @@ export function requiredWork(input: {
   round?: { staleDraft: boolean };
   /** Computations the run may still try against this table (`runAttemptsFor`). */
   runAttemptsLeft?: number;
+  /** The project holds a data file (L-508): a row left for want of data is run on it. */
+  hasData?: boolean;
   /** The user said to approve the current version as it stands (`approvedAsItStands`). */
   asItStands?: boolean;
 }): RequiredMove | null {
@@ -1031,7 +1036,7 @@ export function requiredWork(input: {
 
   // A row PromptMaster can carry out from what the project states is
   // carried out, not handed to the user as "not run" (Q1a; Sean, 9 Oct).
-  const attempt = (input.runAttemptsLeft ?? 0) > 0 && can('run_computation') ? nextRunToAttempt(facts) : null;
+  const attempt = (input.runAttemptsLeft ?? 0) > 0 && can('run_computation') ? nextRunToAttempt(facts, input.hasData) : null;
   if (attempt) {
     return {
       key: 'run_computation',
@@ -1193,6 +1198,8 @@ export function needsUser(input: {
    * out, the project holds data, and the run has not yet tried once per row.
    */
   runAttemptsLeft?: number;
+  /** The project holds a data file (L-508). */
+  hasData?: boolean;
   /** The user said to approve the current version as it stands (`approvedAsItStands`). */
   asItStands?: boolean;
   /** Undecided findings on other stages that block finishing (`openRowsOf`). */
@@ -1294,7 +1301,7 @@ export function needsUser(input: {
     allowed.includes('return_to_stage') ||
     // An optional automatic item still open is something a lookup or a run may settle.
     (!onlyApprovalLeft(stageEvaluation) && allowed.some((k) => REASONING_MOVES.has(k))) ||
-    requiredWork({ stage, facts, stageEvaluation, allowed, routine: input.routine, commitTried: input.commitTried, commitRefused: input.commitRefused, asItStands: input.asItStands }) !== null;
+    requiredWork({ stage, facts, stageEvaluation, allowed, routine: input.routine, commitTried: input.commitTried, commitRefused: input.commitRefused, asItStands: input.asItStands, runAttemptsLeft: input.runAttemptsLeft, hasData: input.hasData }) !== null;
   // A routine approval whose check failed is repaired, not asked about: Go
   // revises toward it and checks again (Sean, 5 Oct: "'Ask the user' should
   // not be the default response to every failed check").

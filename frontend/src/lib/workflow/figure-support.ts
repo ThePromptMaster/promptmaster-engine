@@ -212,7 +212,7 @@ export function workedResults(text: string, supported: (n: string) => boolean): 
 
 /** Everything a stage's figures may legitimately come from: the project, its data and the other stages. */
 export function figureSources(
-  project: Pick<Project, 'objective' | 'constraints' | 'audience' | 'output_format' | 'context' | 'data_files' | 'facts'> & Partial<Pick<Project, 'references'>>,
+  project: Pick<Project, 'objective' | 'constraints' | 'audience' | 'output_format' | 'context' | 'data_files' | 'facts'> & Partial<Pick<Project, 'references' | 'runs'>>,
   bundles: Record<string, StageArtifactBundle>,
   stageId: string
 ): string[] {
@@ -223,6 +223,9 @@ export function figureSources(
   for (const f of project.data_files ?? []) sources.push(JSON.stringify(f.preview ?? {}));
   // A figure quoted from a project this one draws on is sourced (client, 21 Oct, email 5).
   sources.push(...referenceText(project.references));
+  // What code Go ran printed is the project's own result (12 Dec production pass: a figure X5 printed was called
+  // "no source in the project"; L-508).
+  for (const r of project.runs ?? []) if (r.exit_code === 0) sources.push(r.stdout);
   for (const [id, bundle] of Object.entries(bundles)) {
     if (id === stageId) continue;
     sources.push(bundle?.versions.at(-1)?.content ?? '');
