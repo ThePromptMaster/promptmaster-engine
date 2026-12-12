@@ -183,7 +183,10 @@ export function buildChatContext(input: {
     : formatManuscript(sectionsOf(template, bundles), CHAT_MANUSCRIPT_MAX);
   // Which saved version the chapters are (L-515, the client's Copper Lantern on 10 Dec: the chat spoke of "the
   // manuscript" while the page showed Drafting v2 and v3, and could not say which one it had read).
-  const manuscriptLabel = manuscript ? chaptersLabel(template, bundles, nameOf) : '';
+  // Sent on the chapter stage itself too (12 Dec hand pass: on Drafting with nothing saved yet the chat said
+  // "I'm reading version #1 of the Drafting stage, the only saved version so far").
+  const anyChapterWritten = sectionsOf(template, bundles).some((s) => (s.content ?? '').trim());
+  const manuscriptLabel = anyChapterWritten ? chaptersLabel(template, bundles, nameOf) : '';
   return {
     stage_label: nameOf(stage),
     stage_instruction: (stage.entry_prompt_hint ?? '').slice(0, 4_000),

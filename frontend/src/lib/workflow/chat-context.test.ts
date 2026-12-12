@@ -67,6 +67,8 @@ describe('the side chat sees the project (3 Oct call)', () => {
   it('does not send the chapters twice on a chapter stage', () => {
     const ctx = buildChatContext({ template: BOOK_V1, state, project: PROJECT, stage: drafting, bundles, controls: [] });
     expect(ctx.manuscript).toBe('');
+    // …but says which version they are, or that none is saved (12 Dec hand pass).
+    expect(ctx.manuscript_label).toBe(`${drafting.label} as written now, not yet saved as a version`);
     expect(ctx.buttons).toEqual([]);
   });
 

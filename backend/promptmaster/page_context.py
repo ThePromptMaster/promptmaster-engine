@@ -411,6 +411,15 @@ def format_chat_context(ctx: ChatContext | None) -> str:
             ctx.manuscript.strip(),
             "--- END MANUSCRIPT ---",
         ]
+    elif ctx.manuscript_label.strip():
+        # The chapters are the stage on screen (12 Dec hand pass: on Drafting with nothing saved the chat called them
+        # "version #1 of the Drafting stage, the only saved version so far").
+        label = ctx.manuscript_label.strip()
+        lines += [
+            "",
+            f"THE CHAPTERS ON SCREEN ARE: {label}. When you refer to them, name them as {label}; "
+            "never call them a saved version they are not.",
+        ]
     versions = format_versions(ctx.versions)
     if versions:
         lines += ["", versions]

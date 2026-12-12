@@ -245,3 +245,8 @@ def test_the_chapters_carry_the_version_they_are():
     plain = format_chat_context(ChatContext(stage_label="Final review", manuscript="## 1. A\n\nText."))
     assert "THE CHAPTERS AS DRAFTED:" in plain
     assert "name them as" not in plain
+    # On the chapter stage itself the chapters are the stage's text, and the label still goes (12 Dec hand pass).
+    own = format_chat_context(ChatContext(stage_label="Drafting", manuscript_label="Drafting as written now, not yet saved as a version"))
+    assert "THE CHAPTERS ON SCREEN ARE: Drafting as written now, not yet saved as a version." in own
+    assert "never call them a saved version they are not" in own
+    assert "BEGIN MANUSCRIPT" not in own
