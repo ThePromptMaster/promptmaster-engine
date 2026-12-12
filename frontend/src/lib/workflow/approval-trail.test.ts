@@ -121,6 +121,9 @@ describe('an approval names what it covers (W4)', () => {
     const through = approvedThrough(events, willow.stages, 'draft_notice', { 'human_approval.approved': true });
     expect(through).toEqual({ version: 3, versionId: 'a6ac0a12', through: 'Human approval v3' });
     expect(approvedThrough(events, willow.stages, 'draft_notice', { 'human_approval.approved': false })).toBeNull();
+    // Only while the approval stands on the version it was given on (L-520).
+    expect(approvedThrough(events, willow.stages, 'draft_notice', { 'human_approval.approved': true }, { 'human_approval.approved': 'h3' })?.version).toBe(3);
+    expect(approvedThrough(events, willow.stages, 'draft_notice', { 'human_approval.approved': true }, { 'human_approval.approved': 'h4' })).toBeNull();
     const status = recordStatus(willow.stages[0], [v('a6ac0a12', 3, notice('11:45 a.m.'))] as never, {}, {}, false, undefined, new Set(), {}, through);
     expect(status.line).toBe('v3 current · approved through Human approval v3');
     const line = stageStatusSummary({

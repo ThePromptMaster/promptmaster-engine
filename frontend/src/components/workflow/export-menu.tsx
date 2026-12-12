@@ -43,7 +43,7 @@ async function withEveryCheck(b: ExportBundle): Promise<ExportBundle> {
     const all = await listEvaluations(b.project.id);
     const latest: Record<string, (typeof all)[number]> = {};
     for (const e of all) if (e.version_id && !latest[e.version_id]) latest[e.version_id] = e;
-    return { ...b, evaluations: { ...latest, ...b.evaluations } };
+    return { ...b, evaluations: { ...latest, ...b.evaluations }, allEvaluations: all };
   } catch {
     return b;
   }

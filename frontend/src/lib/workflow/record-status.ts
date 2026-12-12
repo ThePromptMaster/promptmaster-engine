@@ -103,9 +103,15 @@ export function recordStatus(
    * What else holds the record from being used, in words (`recordHolds`, L-505): a correction a check accepted that
    * its text does not have yet (Cedar Span), a change the user recorded that has not reached it (Oak Hall copy).
    */
-  holds: readonly string[] = []
+  holds: readonly string[] = [],
+  /**
+   * The earlier version the user approved of each criterion whose standing approval Go gave since (`earlierUserApprovals`,
+   * L-520, the client's Cedar Span, 9 Dec: the Timeline kept "you approved Step dates v1" apart from Go's routine
+   * approval of v3, and the handoff folded both into one line).
+   */
+  earlierByUser: Readonly<Record<string, number>> = {}
 ): RecordStatus {
-  const base = recordStatusOnly(stage, versions, project, declines, byUser);
+  const base = recordStatusOnly(stage, versions, project, declines, byUser, earlierByUser);
   const throughWords = through ? (through.version === base.current ? `approved through ${through.through}` : `v${through.version} approved through ${through.through}`) : '';
   // A record that asks no approval of its own is approved through the later one ("no approval asked" would deny it).
   const withThrough = (a: string) => (throughWords ? [a === 'no approval asked' ? '' : a, throughWords].filter(Boolean).join(' · ') : a);
@@ -239,7 +245,8 @@ function recordStatusOnly(
   versions: readonly Pick<ArtifactVersion, 'id' | 'version_number' | 'content' | 'source_operation'>[],
   project: Partial<Pick<Project, 'manual_checks' | 'manual_check_versions' | 'routine_decisions' | 'facts'>>,
   declines: Readonly<Record<string, Decline>> = {},
-  byUser: ReadonlySet<string> = new Set()
+  byUser: ReadonlySet<string> = new Set(),
+  earlierByUser: Readonly<Record<string, number>> = {}
 ): RecordStatus {
   const head = versions.at(-1);
   const current = head?.version_number ?? 0;
@@ -257,7 +264,13 @@ function recordStatusOnly(
     if (!routine.length || !current) return status('none', current ? 'no approval asked' : '');
     const byGo = routine.map((c) => versions.find((v) => v.id === project.manual_check_versions?.[c.id] && project.manual_checks?.[c.id]));
     if (byGo.every((v) => v && approvalStandsOn(versions, v.id, head))) {
-      return routine.every((c) => byUser.has(c.id)) ? status('approved', 'approved by you') : status('approved', 'approved by Go (a routine approval left to it)');
+      if (routine.every((c) => byUser.has(c.id))) return status('approved', 'approved by you');
+      // Go's approval of this version and the user's of an earlier one, each said as itself (L-520).
+      const goOn = byGo.map((v) => v!.version_number);
+      const yours = routine.map((c) => earlierByUser[c.id]).filter((n): n is number => typeof n === 'number' && !goOn.includes(n));
+      return yours.length
+        ? status('approved', `approved by Go on v${Math.min(...goOn)} (routine) · you approved v${Math.max(...yours)}`)
+        : status('approved', 'approved by Go (a routine approval left to it)');
     }
     const on = byGo.filter((v): v is NonNullable<typeof v> => Boolean(v)).map((v) => v.version_number);
     return on.length
@@ -324,4 +337,24 @@ function recordStatusOnly(
   }
   const part = onHead.length ? ` (${onHead.length} of ${criteria.length} approvals given)` : '';
   return status('pending', `pending approval${part}`);
+}
+
+/**
+ * For each criterion whose standing approval is Go's, the latest earlier version the user approved themselves (L-520).
+ * Read from `approval_given` events by the user, by version id, numbered from the stage's versions.
+ */
+export function earlierUserApprovals(
+  events: readonly { type: string; actor?: string | null; payload?: unknown }[],
+  versions: readonly Pick<ArtifactVersion, 'id' | 'version_number'>[],
+  byUser: ReadonlySet<string>
+): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const e of events) {
+    if (e.type !== 'approval_given' || e.actor !== 'user') continue;
+    const p = (e.payload ?? {}) as { criterion_id?: unknown; version_id?: unknown };
+    if (typeof p.criterion_id !== 'string' || byUser.has(p.criterion_id)) continue;
+    const n = versions.find((v) => v.id === p.version_id)?.version_number;
+    if (n) out[p.criterion_id] = n;
+  }
+  return out;
 }

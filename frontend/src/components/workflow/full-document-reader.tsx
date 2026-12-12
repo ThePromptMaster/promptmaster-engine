@@ -38,7 +38,7 @@ export function FullDocumentReader({
   const chosenStageId = selected?.stageId;
   const markdown = useMemo(() => (chosenStageId && chosenStageDocument(bundle, chosenStageId)) || toManuscriptMarkdown(bundle), [bundle, chosenStageId]);
   const noun = nounText(locale, deliverableNouns(bundle.template, bundle.project).deliverable);
-  const lag = useMemo(() => readerLag(bundle.template, bundle.stages), [bundle]);
+  const lag = useMemo(() => readerLag(bundle.template, bundle.stages, bundle.events), [bundle]);
   const words = useMemo(() => markdown.replace(/^# .*\n+/, '').split(/\s+/).filter(Boolean).length, [markdown]);
 
   useEffect(() => {

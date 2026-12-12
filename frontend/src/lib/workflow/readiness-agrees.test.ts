@@ -103,7 +103,8 @@ describe('the delivered version names the records it was made from (L-493)', () 
   it('Source: Draft manuscript v4, and the toManuscriptMarkdown handoff carries it', () => {
     expect(sourceLine({ template: ticket, stages, reads } as never, 'fact_check', 'f5')).toBe('Source: Draft manuscript v4');
     const md = toManuscriptMarkdown({ project: { id: 'p', title: 'Ticket Stamp', facts: [], sources: [], manual_checks: {}, manual_check_versions: {} }, template: ticket, state: { stages: {} }, events: [], stages, evaluations: {}, reads } as never);
-    expect(md).toContain('_Source: Draft manuscript v4_');
+    // The record read, a link to that exact version (L-520).
+    expect(md).toContain('_Source: [Draft manuscript v4](/projects/p?stage=draft_manuscript&v=4)_');
   });
   it('says when the record has moved on since', () => {
     const later = { ...stages, draft_manuscript: { artifact: null, versions: [...stages.draft_manuscript.versions, v('d5', 5)] } };

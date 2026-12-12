@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { approvalCheckNotes, approvalCheckRecord, checkHoldsApproval, evaluationStillHolds, heldByItsCheck, inputsChangedAt, needsCheckBeforeApproval } from './approval-check';
+import { approvalCheckNotes, approvalCheckRecord, resolvedApprovalChecks, checkHoldsApproval, evaluationStillHolds, heldByItsCheck, inputsChangedAt, needsCheckBeforeApproval } from './approval-check';
 import type { StageDefinition } from './types';
 
 const stage = { id: 'crew_handoff', label: 'Crew handoff', group: 'final_review', renderer: 'prose', exit_criteria: [] } as unknown as StageDefinition;
@@ -132,5 +132,22 @@ describe('a version checked already, with findings, is approved only on purpose,
     expect(heldByItsCheck(ev({ version_id: 'v7', findings: [{ id: 'f', category: 'accuracy', summary: 'Wrong time.' }] }), handoff, v8)).toBeNull();
     expect(heldByItsCheck(undefined, handoff, v8)).toBeNull();
     expect(heldByItsCheck(found, { ...handoff, renderer: 'review' } as StageDefinition, v8)).toBeNull();
+  });
+});
+
+/** L-519 (10 Dec, a client's Maple and Oak Hall): each approval with the check it rests on. */
+describe('resolvedApprovalChecks', () => {
+  const evals = [
+    { id: 'e-old', version_id: 'v10', created_at: '2026-12-01T10:00:00Z', completeness_status: 'complete' },
+    { id: 'e-after', version_id: 'v10', created_at: '2026-12-01T12:00:00Z', completeness_status: 'complete' },
+  ];
+  it('names a recorded check, infers one given before the rule, and says when there is none', () => {
+    const out = resolvedApprovalChecks([
+      { type: 'approval_given', actor: 'user', stage_id: 'final', created_at: '2026-12-01T11:00:00Z', payload: { criterion_id: 'final.ok', version_id: 'v10' } },
+      { type: 'approval_given', actor: 'user', stage_id: 'final', created_at: '2026-12-02T11:00:00Z', payload: { criterion_id: 'final.ok', version_id: 'v10', check_id: 'e-after' } },
+      { type: 'approval_given', actor: 'user', stage_id: 'final', created_at: '2026-12-01T09:00:00Z', payload: { criterion_id: 'final.ok', version_id: 'v10' } },
+      { type: 'approval_given', actor: 'user', stage_id: 'notes', created_at: '2026-12-02T11:00:00Z', payload: { criterion_id: 'notes.ok', version_id: 'n1', exception: 'prepared' } },
+    ], evals);
+    expect(out.map((a) => [a.how, a.check_id])).toEqual([['inferred', 'e-old'], ['recorded', 'e-after'], ['none', null], ['exception', null]]);
   });
 });

@@ -195,3 +195,52 @@ export function heldByItsCheck(
   if (!evaluation || isFailedEvaluation(evaluation)) return null;
   return checkHoldsApproval(evaluation, stage, version.id);
 }
+
+/** The check an approval rests on, as the record shows it (L-519). */
+export interface ResolvedApprovalCheck {
+  criterion_id: string;
+  stage_id: string | null;
+  version_id: string;
+  actor: string;
+  given_at: string | null;
+  /**
+   * `recorded`: the approval names its check. `inferred`: given before approvals named one (7 Dec), so the newest check
+   * of that version made before it. `exception`: given with a stated exception. `none`: no check of that version
+   * before it.
+   */
+  how: 'recorded' | 'inferred' | 'exception' | 'none';
+  check_id: string | null;
+  exception: string | null;
+}
+
+/**
+ * Each approval on record with the check it rests on (L-519, a client's Maple and Oak Hall, 10 Dec: the JSON gave no
+ * evaluation ids, so "check_id" pointed at nothing, and an approval from before the rule read "given without a check"
+ * in print although its version had a passing check made before it).
+ */
+export function resolvedApprovalChecks(
+  events: readonly { type: string; actor?: string | null; stage_id?: string | null; created_at?: string | null; payload?: unknown }[],
+  evaluations: readonly Pick<Evaluation, 'id' | 'version_id' | 'created_at' | 'completeness_status'>[]
+): ResolvedApprovalCheck[] {
+  const out: ResolvedApprovalCheck[] = [];
+  for (const e of events) {
+    if (e.type !== 'approval_given') continue;
+    const p = (e.payload ?? {}) as Record<string, unknown>;
+    if (typeof p.criterion_id !== 'string' || typeof p.version_id !== 'string') continue;
+    const base = { criterion_id: p.criterion_id, stage_id: e.stage_id ?? null, version_id: p.version_id, actor: e.actor ?? 'user', given_at: e.created_at ?? null };
+    if (typeof p.check_id === 'string') {
+      out.push({ ...base, how: 'recorded', check_id: p.check_id, exception: typeof p.exception === 'string' ? p.exception : null });
+      continue;
+    }
+    if (typeof p.exception === 'string') {
+      out.push({ ...base, how: 'exception', check_id: null, exception: p.exception });
+      continue;
+    }
+    const at = e.created_at ? Date.parse(e.created_at) : Number.POSITIVE_INFINITY;
+    const before = evaluations
+      .filter((x) => x.version_id === p.version_id && (!x.created_at || Date.parse(x.created_at) <= at))
+      .sort((a, b) => Date.parse(b.created_at ?? '') - Date.parse(a.created_at ?? ''))[0];
+    out.push({ ...base, how: before ? 'inferred' : 'none', check_id: before?.id ?? null, exception: null });
+  }
+  return out;
+}

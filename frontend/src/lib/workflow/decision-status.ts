@@ -62,19 +62,68 @@ export function decisionWritten(
     ? new RegExp(`(?<![\\p{L}\\p{N}])${esc(name)}\\s+decision\\s+pending\\b\\.?`, 'giu')
     : /(?<![\p{L}\p{N}])(?:approval|decision)\s+pending\b\.?/giu;
   const plain = name ? `${name} ${outcome} v${version}${date ? ` (${date})` : ''}.` : `${outcome === 'approved' ? 'Approved' : 'Declined'} on v${version}${date ? ` (${date})` : ''}.`;
+  const made = `${outcome === 'approved' ? 'Approved' : 'Declined'} on v${version}${date ? ` (${date})` : ''}`;
   let changed = false;
   const next = content
     .split('\n')
-    .map((line) =>
-      line.replace(said, (m) => {
+    .map((line) => {
+      let out = line.replace(said, (m) => {
         if (!name && /^decision/i.test(m) && !ABOUT_APPROVAL.test(line.replace(m, ''))) return m;
         if (!name && about && aboutAnother(line, m, about)) return m;
         changed = true;
         return plain;
-      })
-    )
+      });
+      // "Approval status: Pending" and "**Approval:** awaiting approval" (L-518, a client's Birch Dock, 10 Dec: the memo
+      // said "Approval status: Pending" under the approval it had).
+      out = out.replace(LABEL_PENDING, (m, label: string, value: string, close: string) => {
+        if (/^(?:\*\*|__)?status/i.test(label) && !/approv/i.test(value)) return m;
+        if (about && aboutAnother(out, m, about)) return m;
+        changed = true;
+        return `${label}${made}${close}.`;
+      });
+      // "It has not been approved, sent or shared." (L-518, a client's Maple v6, approved on that very text).
+      out = out.replace(NOT_APPROVED, (m, subject: string, rest: string) => {
+        if (about && aboutAnother(out, m, about)) return m;
+        changed = true;
+        const others = rest.replace(/^(?:,\s*(?:or|and)?|\s+(?:or|and))\s*/i, '').trim();
+        return `${subject} was ${outcome} on v${version}${date ? ` (${date})` : ''}${others ? `; it has not been ${others}` : ''}`;
+      });
+      return out;
+    })
     .join('\n');
   return { content: next, changed };
+}
+
+/** A label saying the approval is still to come: "Approval status: Pending", "**Sign-off:** awaiting approval". */
+const LABEL_PENDING =
+  /((?:\*\*|__)?(?:approval(?:\s+status)?|sign[- ]?off(?:\s+status)?|status)(?:(?:\*\*|__)?\s*:|:(?:\*\*|__))\s*(?:\*\*|__)?)(pending(?:\s+approval)?|awaiting(?:\s+(?:your\s+)?approval)?|not\s+(?:yet\s+)?(?:given|approved))((?:\*\*|__)?)\.?/giu;
+
+/** "It has not been approved", "This memo has not yet been approved, sent or shared". */
+const NOT_APPROVED =
+  /\b(it|this\s+(?:record|document|draft|memo|note|plan|handoff|version|report|summary|packet|procedure|guide))\s+has\s+not\s+(?:yet\s+)?been\s+approved\b((?:(?:,\s*(?:or\s+|and\s+)?|\s+or\s+|\s+and\s+)(?:sent|shared|signed|issued|released|published|distributed))*)/giu;
+
+/** Words saying an approval is missing or still to come, on a line about another record. */
+const OTHER_PENDING = /not\s+given(?:\s+for\s+v\d+)?|approval\s+pending|pending\s+approval|awaiting\s+(?:your\s+)?approval|not\s+(?:yet\s+)?approved|(?:still\s+)?(?:needs|needed|requires|required)\s+(?:your\s+)?approval/giu;
+
+/**
+ * Lines naming another record whose approval stands, with that approval written as made (L-518, a client's Silver
+ * Alder, 10 Dec: the handoff said of Outreach "Not given for v3" while Outreach v3 was approved). Only a line that
+ * names that record and no other, at the approved version or at none.
+ */
+export function otherApprovalWritten(content: string, names: readonly string[], others: readonly string[], version: number): string {
+  if (!names.length) return content;
+  return content
+    .split('\n')
+    .map((line) => {
+      if (!names.some((n) => nameIn(line, n))) return line;
+      if (others.some((n) => nameIn(line, n) && !names.some((own) => own.toLowerCase().includes(n.toLowerCase())))) return line;
+      const numbers = [...line.matchAll(/\bv(\d+)\b/gi)].map((m) => Number(m[1]));
+      if (numbers.some((n) => n !== version)) return line;
+      return line.replace(OTHER_PENDING, (m) =>
+        /^(?:still|needs|needed|requires|required)/i.test(m) ? 'was approved on v' + version : `${/^[A-Z]/.test(m) ? 'Approved' : 'approved'} on v${version}`
+      );
+    })
+    .join('\n');
 }
 
 /** The record a text is, and the workflow's other records, by name (L-491). */
@@ -126,6 +175,8 @@ export interface RecordedDecisionInput {
   declines?: Readonly<Record<string, Pick<Decline, 'versionId' | 'versionNumber' | 'at'>>>;
   /** The workflow, so a bare "Approval pending." about another record is left alone (L-491). */
   template?: Pick<WorkflowTemplate, 'stages'>;
+  /** Every stage's versions, so a line about another record's standing approval says it (L-518). */
+  stages?: Readonly<Record<string, { versions: readonly Pick<ArtifactVersion, 'id' | 'version_number' | 'content'>[] } | undefined>>;
 }
 
 /**
@@ -153,6 +204,49 @@ export function withRecordedDecision(content: string, input: RecordedDecisionInp
     if (!project.manual_checks?.[c.id]) continue;
     const on = versions.find((v) => v.id === project.manual_check_versions?.[c.id]);
     if (on && approvalStandsOn(versions, on.id, shown)) out = decisionWritten(out, approver, 'approved', on.version_number, '', about).content;
+  }
+  if (input.template && input.stages) {
+    for (const other of input.template.stages) {
+      if (other.label === stage.label) continue;
+      const vs = input.stages[other.id]?.versions ?? [];
+      const head = vs.at(-1);
+      if (!head) continue;
+      const names = recordNamesOf(input.template, other.id);
+      for (const c of other.exit_criteria) {
+        if (c.check !== 'manual' || !project.manual_checks?.[c.id]) continue;
+        const on = vs.find((v) => v.id === project.manual_check_versions?.[c.id]);
+        if (on && approvalStandsOn(vs, on.id, head)) out = otherApprovalWritten(out, names.own, names.others, on.version_number);
+      }
+    }
+  }
+  return out;
+}
+
+/** A record whose approval stands on its current version, by the names a text may call it (L-518). */
+export interface StandingApproval {
+  stageId: string;
+  label: string;
+  names: readonly string[];
+  version: number;
+}
+
+/** Every record whose approval stands on its current version. */
+export function standingApprovals(
+  template: Pick<WorkflowTemplate, 'stages'>,
+  stages: Readonly<Record<string, { versions: readonly Pick<ArtifactVersion, 'id' | 'version_number' | 'content'>[] } | undefined>>,
+  project: Partial<Pick<Project, 'manual_checks' | 'manual_check_versions'>>
+): StandingApproval[] {
+  const out: StandingApproval[] = [];
+  for (const stage of template.stages) {
+    const vs = stages[stage.id]?.versions ?? [];
+    const head = vs.at(-1);
+    if (!head) continue;
+    const manual = stage.exit_criteria.filter((c) => c.check === 'manual');
+    if (!manual.length) continue;
+    const given = manual.map((c) => (project.manual_checks?.[c.id] ? vs.find((v) => v.id === project.manual_check_versions?.[c.id]) : undefined));
+    // Every approval the record asks for stands on its current text.
+    if (given.some((on) => !on || !approvalStandsOn(vs, on.id, head))) continue;
+    out.push({ stageId: stage.id, label: stage.label, names: recordNamesOf(template, stage.id).own, version: head.version_number });
   }
   return out;
 }

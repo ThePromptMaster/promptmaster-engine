@@ -30,13 +30,13 @@ import { parseAssessment, sortByVerdict } from '@/lib/workflow/assess';
 import { isCutSection } from '@/lib/jobs/continuation';
 import { chosenLongFormVersion, deliverableDocument } from '@/lib/workflow/deliverable';
 import { recordStages } from '@/lib/workflow/record-set';
-import { approvalsGivenByUser, recordHolds, recordReady, recordStatus, upstreamAwaiting, upstreamWords, type RecordStatus } from '@/lib/workflow/record-status';
+import { approvalsGivenByUser, earlierUserApprovals, recordHolds, recordReady, recordStatus, upstreamAwaiting, upstreamWords, type RecordStatus } from '@/lib/workflow/record-status';
 import { pendingCorrections, type PendingCorrection } from '@/lib/workflow/pending-corrections';
 import { proposedChange } from '@/lib/workflow/offered-change';
-import { approvalCheckNotes } from '@/lib/workflow/approval-check';
-import { withRecordedDecision } from '@/lib/workflow/decision-status';
+import { approvalCheckNotes, resolvedApprovalChecks } from '@/lib/workflow/approval-check';
+import { standingApprovals, withRecordedDecision, type StandingApproval } from '@/lib/workflow/decision-status';
 import { versionHref, withVersionLinks } from '@/lib/workflow/version-refs';
-import { recordFlags } from '@/lib/workflow/record-flags';
+import { missingApprovalFlags, recordFlags } from '@/lib/workflow/record-flags';
 import { factValues } from '@/lib/workflow/fact-values';
 import { replacedClause } from '@/lib/workflow/facts';
 import { decisionsPending, routineAwaiting, type PendingDecision } from '@/lib/workflow/pending-decisions';
@@ -59,6 +59,8 @@ export interface ExportBundle {
   stages: Record<string, { artifact: Artifact | null; versions: ArtifactVersion[]; latest_version?: number }>;
   /** Stored evaluations, keyed by the version they scored. */
   evaluations: Record<string, Evaluation>;
+  /** Every saved check of the project, newest first, where the full record loaded them (L-519). */
+  allEvaluations?: Evaluation[];
   /** The app's address ("https://…"): version links are full addresses a copy or a file opens from (L-449). */
   origin?: string;
   /** What each version read of the earlier stages, by version id (`readVersionsOf`, L-493); loaded where it is needed. */
@@ -254,12 +256,17 @@ function byUserIn(bundle: { events?: ExportBundle['events']; project?: ExportBun
 
 /** A later stage's standing approval that approves a version of this record (L-480). */
 function throughIn(bundle: Pick<ExportBundle, 'project' | 'template'> & { events?: ExportBundle['events'] }, stageId: string) {
-  return approvedThrough(bundle.events ?? [], bundle.template.stages, stageId, bundle.project.manual_checks);
+  return approvedThrough(bundle.events ?? [], bundle.template.stages, stageId, bundle.project.manual_checks, bundle.project.manual_check_versions);
 }
 
 function checkNotesIn(bundle: Pick<ExportBundle, 'template' | 'stages'> & Partial<Pick<ExportBundle, 'events' | 'evaluations' | 'project'>>) {
   const versions = Object.fromEntries(Object.entries(bundle.stages ?? {}).map(([id, s]) => [id, (s?.versions ?? []) as { id: string; source_operation?: string | null }[]]));
   return approvalCheckNotes(bundle.template.stages, bundle.events ?? [], bundle.evaluations ?? {}, bundle.project?.manual_check_versions, bundle.project?.manual_checks, versions);
+}
+
+/** The earlier versions the user approved where Go's approval stands now, for the status line (L-520). */
+function earlierIn(bundle: { stages: ExportBundle['stages']; events?: ExportBundle['events']; project?: ExportBundle['project'] }, stageId: string) {
+  return earlierUserApprovals(bundle.events ?? [], bundle.stages[stageId]?.versions ?? [], byUserIn(bundle));
 }
 
 /** The declines that stand, read from the bundle's events (L-347). */
@@ -303,7 +310,7 @@ export function awaitingElsewhere(bundle: ExportBundle): string {
  * first stage (the setup) and a review are not sources: Birch Hall's one-line output read both and prints no line.
  * "(now v5)" when the record has moved on since. Empty when nothing is known or nothing qualifies.
  */
-export function sourceLine(bundle: Pick<ExportBundle, 'template' | 'stages' | 'reads'>, stageId: string, versionId: string | undefined): string {
+export function sourceLine(bundle: Pick<ExportBundle, 'template' | 'stages' | 'reads'> & Partial<Pick<ExportBundle, 'project' | 'origin'>>, stageId: string, versionId: string | undefined): string {
   const read = versionId ? bundle.reads?.[versionId] : undefined;
   if (!read?.length) return '';
   const first = bundle.template.stages[0]?.id;
@@ -314,7 +321,9 @@ export function sourceLine(bundle: Pick<ExportBundle, 'template' | 'stages' | 'r
     .map((s) => {
       const n = latest.get(s.id)!;
       const now = bundle.stages[s.id]?.latest_version ?? bundle.stages[s.id]?.versions.at(-1)?.version_number;
-      return `${s.label} v${n}${now && now > n ? ` (now v${now})` : ''}`;
+      // Each a link to the exact version read, where the project is known (L-520).
+      const label = bundle.project?.id ? `[${s.label} v${n}](${versionHref(bundle.project.id, s.id, n, bundle.origin)})` : `${s.label} v${n}`;
+      return `${label}${now && now > n ? ` (now v${now})` : ''}`;
     });
   return named.length ? `Source: ${named.join(', ')}` : '';
 }
@@ -337,9 +346,14 @@ export function objectiveCheckNote(bundle: Pick<ExportBundle, 'template' | 'stag
 }
 
 /** A record's flags as lines under its status (L-361): what it says of a decision the record does not hold. */
-function flagLines(text: string, pending: ReturnType<typeof pendingIn>, project: Pick<Project, 'objective' | 'constraints'>): string[] {
+function flagLines(text: string, pending: ReturnType<typeof pendingIn>, project: Pick<Project, 'objective' | 'constraints'>, standing: readonly StandingApproval[] = []): string[] {
   const brief = [project.objective, project.constraints].filter(Boolean).join('\n');
-  return recordFlags(text, pending, brief).flatMap((f) => [`**${f.slice(0, 5)}**${f.slice(5)}`, '']);
+  return [...recordFlags(text, pending, brief), ...missingApprovalFlags(text, standing)].flatMap((f) => [`**${f.slice(0, 5)}**${f.slice(5)}`, '']);
+}
+
+/** The records whose approval stands on their current version, for `missingApprovalFlags` (L-518). */
+function standingIn(bundle: Pick<ExportBundle, 'project' | 'template' | 'stages'>): StandingApproval[] {
+  return standingApprovals(bundle.template, bundle.stages, bundle.project);
 }
 
 /**
@@ -360,7 +374,7 @@ export function pendingElsewhereLine(pending: readonly PendingDecision[], printe
 
 /** The shown text with its "… decision pending." read as the decision on record, when made on it (L-364). */
 function decidedText(bundle: Pick<ExportBundle, 'project' | 'stages'> & Partial<Pick<ExportBundle, 'events' | 'template'>>, stage: StageDefinition, shown: ArtifactVersion | null | undefined, content: string): string {
-  return withRecordedDecision(content, { stage, versions: bundle.stages[stage.id]?.versions ?? [], shown, project: bundle.project, declines: declinesIn(bundle), template: bundle.template });
+  return withRecordedDecision(content, { stage, versions: bundle.stages[stage.id]?.versions ?? [], shown, project: bundle.project, declines: declinesIn(bundle), template: bundle.template, stages: bundle.stages });
 }
 
 /** The text with each other record's "vN" a link to that saved version, and "(now vM)" when newer (L-381). */
@@ -397,7 +411,7 @@ function isStaleIn(bundle: Partial<Pick<ExportBundle, 'state'>>, stageId: string
 export function recordStatuses(bundle: Pick<ExportBundle, 'project' | 'template' | 'stages'> & Partial<Pick<ExportBundle, 'events' | 'state'>>): Record<string, RecordStatus> {
   const out: Record<string, RecordStatus> = {};
   const declines = declinesIn(bundle);
-  for (const stage of bundle.template.stages) out[stage.id] = recordStatus(stage, bundle.stages[stage.id]?.versions ?? [], bundle.project, declines, isStaleIn(bundle, stage.id), bundle.stages[stage.id]?.latest_version, byUserIn(bundle), checkNotesIn(bundle), throughIn(bundle, stage.id), upstreamIn(bundle, stage.id), holdsIn(bundle, stage.id));
+  for (const stage of bundle.template.stages) out[stage.id] = recordStatus(stage, bundle.stages[stage.id]?.versions ?? [], bundle.project, declines, isStaleIn(bundle, stage.id), bundle.stages[stage.id]?.latest_version, byUserIn(bundle), checkNotesIn(bundle), throughIn(bundle, stage.id), upstreamIn(bundle, stage.id), holdsIn(bundle, stage.id), earlierIn(bundle, stage.id));
   return out;
 }
 
@@ -428,7 +442,7 @@ function recordSetMarkdown(bundle: ExportBundle, records: readonly StageDefiniti
     const rows = rowsAsMarkdown(stage, shown?.content) ?? assessmentAsMarkdown(stage, shown?.content);
     const body = rows ?? readerBody(project, linkedText(bundle, stage.id, decidedText(bundle, stage, shown, shown?.content ?? ''))).trim();
     if (body) written += 1;
-    parts.push(`## ${stage.label}`, '', `_${status.line}_`, '', ...flagLines(body, pending, project), body ? nestHeadings(body) : '_Not written yet._', '');
+    parts.push(`## ${stage.label}`, '', `_${status.line}_`, '', ...flagLines(body, pending, project, standingIn(bundle)), body ? nestHeadings(body) : '_Not written yet._', '');
   }
   if (!written) return '';
   // Ready to use, or what holds it (L-378): approved where approval is asked, and not awaiting a recheck.
@@ -470,9 +484,52 @@ export function chosenStageDocument(bundle: ExportBundle, stageId: string): stri
   const versions = stages[stageId]?.versions ?? [];
   const shown = head(versions);
   if (!shown?.content.trim()) return null;
-  const status = recordStatus(stage, versions, project, declinesIn(bundle), isStaleIn(bundle, stageId), stages[stageId]?.latest_version, byUserIn(bundle), checkNotesIn(bundle), throughIn(bundle, stageId), upstreamIn(bundle, stageId), holdsIn(bundle, stageId));
-  const body = rowsAsMarkdown(stage, shown.content) ?? assessmentAsMarkdown(stage, shown.content) ?? readerBody(project, decidedText(bundle, stage, shown, shown.content));
-  return `# ${project.title || 'Untitled project'}\n\n## ${stage.label}\n\n${status.kind !== 'none' || status.stale ? `_${status.line}_\n\n` : ''}${body.trim()}\n`;
+  const status = recordStatus(stage, versions, project, declinesIn(bundle), isStaleIn(bundle, stageId), stages[stageId]?.latest_version, byUserIn(bundle), checkNotesIn(bundle), throughIn(bundle, stageId), upstreamIn(bundle, stageId), holdsIn(bundle, stageId), earlierIn(bundle, stageId));
+  return `# ${project.title || 'Untitled project'}\n\n## ${stage.label}\n\n${status.kind !== 'none' || status.stale ? `_${status.line}_\n\n` : ''}${versionBody(bundle, stage, shown).trim()}\n`;
+}
+
+/**
+ * A version's text as a reader gets it: a review or list stage's rows as a table, never their JSON; a
+ * decision the record holds in place of the text's "… pending"; and each other record's "vN" a full link.
+ */
+function versionBody(bundle: ExportBundle, stage: StageDefinition, shown: ArtifactVersion): string {
+  return (
+    rowsAsMarkdown(stage, shown.content) ??
+    assessmentAsMarkdown(stage, shown.content) ??
+    readerBody(bundle.project, linkedText(bundle, stage.id, decidedText(bundle, stage, shown, shown.content)))
+  );
+}
+
+/**
+ * One saved version of one stage, as a document (L-517, the client's Birch Hall and Pine Dock, 10 Dec: Share's
+ * "Download (Word)" wrote the version's saved text, so a review went out as `{"kind":"stage_items"…}` with no
+ * approval line, and the share message was written from that same text and contradicted it). The same document
+ * whatever sends it: Share's download, the share message's text and every export of a chosen version. Null when
+ * the version is not this stage's or holds nothing.
+ */
+export function versionDocument(bundle: ExportBundle, stageId: string, versionId: string): string | null {
+  const { project, template, stages } = bundle;
+  const stage = template.stages.find((s) => s.id === stageId);
+  const all = stages[stageId]?.versions ?? [];
+  const at = all.findIndex((v) => v.id === versionId);
+  if (!stage || at < 0) return null;
+  const shown = all[at];
+  if (!shown.content.trim()) return null;
+  const head = all.at(-1)!;
+  const latest = stages[stageId]?.latest_version ?? head.version_number;
+  // An earlier version is read with the approvals as they stood on it, and says which version is current.
+  const status = recordStatus(stage, all.slice(0, at + 1), project, declinesIn(bundle), shown.id === head.id && isStaleIn(bundle, stageId), latest, byUserIn(bundle), checkNotesIn(bundle), throughIn(bundle, stageId), upstreamIn(bundle, stageId), holdsIn(bundle, stageId), earlierIn(bundle, stageId));
+  const body = versionBody(bundle, stage, shown).trim();
+  const rows = /^\s*[{[]/.test(shown.content);
+  const cited = rows ? '' : sourcesSection(body, project.sources);
+  const flags = rows ? [] : flagLines(body, pendingIn(bundle), project, standingIn(bundle));
+  const link = versionHref(project.id, stageId, shown.version_number, bundle.origin);
+  return `# ${stage.label} v${shown.version_number}
+
+_${project.title || 'Untitled project'} · [open v${shown.version_number}](${link})_
+
+${status.kind !== 'none' || status.stale ? `_${status.line}_\n\n` : ''}${flags.length ? `${flags.join('\n')}\n` : ''}${body}
+${cited ? `\n${cited}` : ''}`;
 }
 
 /**
@@ -488,20 +545,20 @@ export function toManuscriptMarkdown(bundle: ExportBundle): string {
   const doc = deliverableDocument(template, stages as Parameters<typeof deliverableDocument>[1]);
   if (!doc) return '';
   const raw = doc.text;
-  const body = rowsAsMarkdown(doc.stage, raw) ?? readerBody(project, doc.version ? decidedText(bundle, doc.stage, doc.version as ArtifactVersion, raw) : raw);
+  const body = rowsAsMarkdown(doc.stage, raw) ?? readerBody(project, linkedText(bundle, doc.stage.id, doc.version ? decidedText(bundle, doc.stage, doc.version as ArtifactVersion, raw) : raw));
   if (!body.trim()) return '';
   // The sources the work cites, listed once at the end (31 Oct).
   const cited = /^\s*[{[]/.test(raw) ? '' : sourcesSection(body, project.sources);
   // The approval the deliverable asks for, as saved, when it asks for one (L-355).
   // Every renderer: a table or a manuscript that is out of date says so too (L-429).
-  const status = recordStatus(doc.stage, stages[doc.stage.id]?.versions ?? [], project, declinesIn(bundle), isStaleIn(bundle, doc.stage.id), stages[doc.stage.id]?.latest_version, byUserIn(bundle), checkNotesIn(bundle), throughIn(bundle, doc.stage.id), upstreamIn(bundle, doc.stage.id), holdsIn(bundle, doc.stage.id));
+  const status = recordStatus(doc.stage, stages[doc.stage.id]?.versions ?? [], project, declinesIn(bundle), isStaleIn(bundle, doc.stage.id), stages[doc.stage.id]?.latest_version, byUserIn(bundle), checkNotesIn(bundle), throughIn(bundle, doc.stage.id), upstreamIn(bundle, doc.stage.id), holdsIn(bundle, doc.stage.id), earlierIn(bundle, doc.stage.id));
   const line = status && (status.kind !== 'none' || status.stale) ? `_${status.line}_\n\n` : '';
   // The records it was made from, by the version it read (L-493), beside its status line and only with it: a deliverable
   // that asks for no approval carries no record lines (9 Dec hand pass, Birch Hall: "Source: Review the plan v1" sat
   // above the one line the note was to be).
   const source = line ? sourceLine(bundle, doc.stage.id, doc.version?.id) : '';
   const pending = pendingIn(bundle);
-  const flags = /^\s*[{[]/.test(raw) ? [] : flagLines(body, pending, project);
+  const flags = /^\s*[{[]/.test(raw) ? [] : flagLines(body, pending, project, standingIn(bundle));
   // What still waits on other stages is said beside the document, never in it (L-492): `awaitingElsewhere`.
   return `# ${project.title || 'Untitled project'}
 
@@ -671,7 +728,7 @@ export function toMarkdown(bundle: ExportBundle): string {
     if (assessed) {
       lines.push(assessed, '');
     } else {
-      lines.push(rowsAsMarkdown(stage, current.content) ?? decidedText(bundle, stage, current, current.content).trim(), '');
+      lines.push(rowsAsMarkdown(stage, current.content) ?? linkedText(bundle, stage.id, decidedText(bundle, stage, current, current.content)).trim(), '');
     }
 
     // Provenance sits under the content, not above it: the reader came for the
@@ -680,19 +737,21 @@ export function toMarkdown(bundle: ExportBundle): string {
       // The stage's own count, not the chosen cut (L-415, a client's Cedar Span: "version 2 of 2" while v3 existed).
       (() => {
         const latest = stages[stage.id]?.latest_version ?? versions.at(-1)?.version_number ?? current.version_number;
+        // The version itself a full link, which Markdown and Word both keep (L-520, the client's Cedar Span).
+        const at = `[version ${current.version_number}](${versionHref(project.id, stage.id, current.version_number, bundle.origin)})`;
         return latest !== current.version_number
-          ? `version ${current.version_number} of ${latest} — an earlier version, chosen; v${latest} is current`
-          : `version ${current.version_number} of ${latest}, current`;
+          ? `${at} of ${latest} — an earlier version, chosen; v${latest} is current`
+          : `${at} of ${latest}, current`;
       })(),
       current.model && `model ${current.model}`,
       current.source_operation,
     ].filter(Boolean);
     lines.push(`_${provenance.join(' · ')}_`, '', `_${stampFor(stage.id, current)}_`, '');
     // The approval as saved, the line every export prints (L-355).
-    const approval = recordStatus(stage, versions, project, declinesIn(bundle), isStaleIn(bundle, stage.id), stages[stage.id]?.latest_version, byUserIn(bundle), checkNotesIn(bundle), throughIn(bundle, stage.id), upstreamIn(bundle, stage.id), holdsIn(bundle, stage.id));
+    const approval = recordStatus(stage, versions, project, declinesIn(bundle), isStaleIn(bundle, stage.id), stages[stage.id]?.latest_version, byUserIn(bundle), checkNotesIn(bundle), throughIn(bundle, stage.id), upstreamIn(bundle, stage.id), holdsIn(bundle, stage.id), earlierIn(bundle, stage.id));
     if (approval.kind !== 'none' || approval.stale) lines.push(`_Approval: ${approval.approval}_`, '');
     // A record's own words, not a review's table quoting them.
-    if (stage.renderer === 'prose' || stage.renderer === 'list') lines.push(...flagLines(current.content, pending, project));
+    if (stage.renderer === 'prose' || stage.renderer === 'list') lines.push(...flagLines(current.content, pending, project, standingIn(bundle)));
 
     const evaluation = evaluations[current.id];
     if (evaluation) {
@@ -769,12 +828,15 @@ export function toJson(bundle: ExportBundle): string {
         renderer: s.renderer,
         status: stageStatus(state, s),
         skipped_reason: state.stages[s.id]?.skipped_reason ?? null,
-        approval_status: (({ kind, current, approvedOn, line }) => ({ kind, current, approved_on: approvedOn, line }))(recordStatus(s, stages[s.id]?.versions ?? [], project, declinesIn(bundle), isStaleIn(bundle, s.id), stages[s.id]?.latest_version, byUserIn(bundle), checkNotesIn(bundle), throughIn(bundle, s.id), upstreamIn(bundle, s.id), holdsIn(bundle, s.id))),
+        approval_status: (({ kind, current, approvedOn, line }) => ({ kind, current, approved_on: approvedOn, line }))(recordStatus(s, stages[s.id]?.versions ?? [], project, declinesIn(bundle), isStaleIn(bundle, s.id), stages[s.id]?.latest_version, byUserIn(bundle), checkNotesIn(bundle), throughIn(bundle, s.id), upstreamIn(bundle, s.id), holdsIn(bundle, s.id), earlierIn(bundle, s.id))),
         // Out of date: something it used changed after it was written (L-429).
         outdated: isStaleIn(bundle, s.id) !== false,
         stale_reason: isStaleIn(bundle, s.id) || null,
       })),
     },
+    // Each approval with the check it rests on: named by the approval, or for one given before approvals named their
+    // check, the newest check of that version made before it (L-519).
+    approvals: resolvedApprovalChecks(events, bundle.allEvaluations ?? Object.values(evaluations)),
     // The record itself. `projects.stage` is a denormalised cursor; this is
     // what it was derived from.
     workflow_events: events,
@@ -825,8 +887,17 @@ export function toJson(bundle: ExportBundle): string {
             user_rating: v.user_rating,
             content: v.content,
             created_at: v.created_at,
+            // Every saved check of this version, newest first, each by its id (L-519).
+            checks: (bundle.allEvaluations ?? []).filter((e) => e.version_id === v.id).map((e) => ({
+              id: e.id,
+              created_at: e.created_at,
+              completeness: e.completeness_status,
+              findings: (e.findings ?? []).length,
+              source: e.source ?? null,
+            })),
             evaluation: evaluations[v.id]
               ? {
+                  id: evaluations[v.id].id,
                   alignment: {
                     score: evaluations[v.id].alignment_score,
                     explanation: evaluations[v.id].alignment_explanation,

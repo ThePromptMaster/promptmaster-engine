@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { approverName, decisionWritten, pendingWords } from './decision-status';
+import { approverName, decisionWritten, otherApprovalWritten, pendingWords } from './decision-status';
 
 /**
  * 28 Nov (L-346 follow-up, a peer's production pass on a Northline rebuild): the user approved
@@ -43,3 +43,31 @@ describe('a bare pending line is the approval’s only where it says so', () => 
   });
 });
 
+
+/**
+ * L-518 (10 Dec): approval words the writers wrote in other forms. A client's Birch Dock memo said "Approval status:
+ * Pending" under its approval; Maple v6 said "It has not been approved, sent or shared" on the text approved; Silver
+ * Alder's handoff said of Outreach "Not given for v3" while Outreach v3 stood approved.
+ */
+describe('approval words in other forms', () => {
+  it('a label form reads as the approval on record, bold or not', () => {
+    expect(decisionWritten('Approval status: Pending', '', 'approved', 2, '').content).toBe('Approval status: Approved on v2.');
+    expect(decisionWritten('**Approval status:** Pending.', '', 'approved', 2, '').content).toBe('**Approval status:** Approved on v2.');
+    expect(decisionWritten('Sign-off: awaiting approval', '', 'declined', 4, '').content).toBe('Sign-off: Declined on v4.');
+  });
+  it('a bare "Status: pending" is not about approval and stays', () => {
+    expect(decisionWritten('Status: pending', '', 'approved', 2, '').changed).toBe(false);
+    expect(decisionWritten('Status: pending approval', '', 'approved', 2, '').content).toBe('Status: Approved on v2.');
+  });
+  it('"has not been approved" about this record says it was, and keeps what was not done', () => {
+    expect(decisionWritten('It has not been approved, sent or shared.', '', 'approved', 6, '').content).toBe('It was approved on v6; it has not been sent or shared.');
+    expect(decisionWritten('This memo has not yet been approved.', '', 'approved', 6, '').content).toBe('This memo was approved on v6.');
+  });
+  it('a line about another record says its standing approval, at that version only', () => {
+    const text = 'Outreach v3: approval Not given for v3.\nScreening guide v2: approval pending.';
+    const out = otherApprovalWritten(text, ['Outreach'], ['Screening guide'], 3);
+    expect(out).toContain('Outreach v3: approval Approved on v3.');
+    expect(out).toContain('Screening guide v2: approval pending.');
+    expect(otherApprovalWritten('Outreach v2: not yet approved.', ['Outreach'], [], 3)).toBe('Outreach v2: not yet approved.');
+  });
+});

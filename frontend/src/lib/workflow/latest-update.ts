@@ -50,6 +50,12 @@ export interface LatestRecord {
   version?: number | null;
   /** Its sections against the last version before the change, when it had one and has sections (L-343). */
   parts?: { name: string; state: 'revised' | 'unchanged' | 'new' | 'removed' }[];
+  /**
+   * The version `parts` compares with: the one the user approved when there is one, else the last before the change
+   * (L-520, the client's Cedar Span: "Basis for the count — unchanged, still usable" was against a manual v2 while the
+   * text had changed from the approved v1).
+   */
+  against?: { version: number; approved: boolean };
   /** A re-approval: what to approve, and what stands as approved (L-342). */
   approve?: { since: number; changed: string[]; unchanged: string[] };
   /** Waiting for its update: the newest decision recorded since its version, to open in Facts (L-340). */
@@ -101,6 +107,8 @@ export function latestUpdate(input: {
   outdated?: (stageId: string) => OutdatedRecord | null;
   /** Standing declines (`declinedNow`): "someone who missed the update should … see Declined" (L-347). */
   declines?: readonly { stageId: string; versionNumber: number; by: string; at: string }[];
+  /** The version of a stage the user last approved, by number, or null (L-520). */
+  approvedVersion?: (stageId: string) => number | null;
 }): LatestUpdate | null {
   const group = latestChangeGroup(input.events);
   if (!group) return null;
@@ -148,9 +156,15 @@ export function latestUpdate(input: {
     const record: LatestRecord = { stageId: r.stageId, state, ...(version !== undefined ? { version } : {}) };
     // Which parts changed since the version before the change (Sean, 28 Nov: "open the revised schedule
     // and handoff, see that the notice is waiting on approval, and see that the stock checklist is still usable").
-    if (fresh && before?.content && head?.content) {
-      const parts = sectionChanges(before.content, head.content).map((p) => ({ name: p.name, state: p.state === 'same' ? ('unchanged' as const) : p.state === 'changed' ? ('revised' as const) : p.state === 'added' ? ('new' as const) : ('removed' as const) }));
-      if (parts.length) record.parts = parts;
+    const approvedN = input.approvedVersion?.(r.stageId) ?? null;
+    const approvedV = approvedN !== null && head && approvedN < head.version_number ? versions.find((v) => v.version_number === approvedN) : undefined;
+    const base = fresh ? (approvedV?.content ? approvedV : before) : undefined;
+    if (base?.content && head?.content) {
+      const parts = sectionChanges(base.content, head.content).map((p) => ({ name: p.name, state: p.state === 'same' ? ('unchanged' as const) : p.state === 'changed' ? ('revised' as const) : p.state === 'added' ? ('new' as const) : ('removed' as const) }));
+      if (parts.length) {
+        record.parts = parts;
+        record.against = { version: base.version_number, approved: base === approvedV };
+      }
     }
     const approve = approvals.get(r.stageId);
     if (approve) record.approve = approve;

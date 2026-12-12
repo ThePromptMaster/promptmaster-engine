@@ -22,6 +22,14 @@ describe('readerLag — the full-work reader says what it shows (14 Oct call)', 
     expect(readerLagNote(lag!)).toMatch(/own stage/);
   });
 
+  it('is quiet once Go checked the deliverable against the change and kept it (L-519)', () => {
+    const stages = { input: v('2026-10-14T12:00:00Z'), output: v('2026-10-14T11:00:00Z') };
+    const kept = [{ type: 'stage_marked_complete', stage_id: 'output', created_at: '2026-10-14T12:05:00Z', payload: { checked_unchanged: true } }];
+    expect(readerLag(SINGLE_OUTPUT_V1, stages, kept)).toBeNull();
+    const before = [{ ...kept[0], created_at: '2026-10-14T11:30:00Z' }];
+    expect(readerLag(SINGLE_OUTPUT_V1, stages, before)?.changed).toBe('Objective and setup');
+  });
+
   it('is quiet before anything is written', () => {
     expect(readerLag(SINGLE_OUTPUT_V1, { input: v('2026-10-14T12:00:00Z') })).toBeNull();
   });
