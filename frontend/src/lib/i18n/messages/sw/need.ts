@@ -62,6 +62,7 @@ export const sw: Record<keyof typeof en, string> = {
   'need.decideRows_other': '{items} {count} zinahitaji uamuzi wako: weka hali kwa kila moja kwenye jedwali hapa chini.',
   'need.showTable': 'Nenda kwenye jedwali',
   'need.pasteBatch': 'Hatua hii hutathmini unachoipa, na bado haina chochote. Bandika {items} kwenye kisanduku cha hatua hii kisha ubonyeze {button}. Nitaendelea kutoka hapo.',
+  'need.awaitReviewers': "Inasubiri maoni ya wakaguzi. Maelezo yako yanasema: \"{quote}\" Hakuna kinachoandikwa kwenye {stage} hadi yafike. Yaandike kwenye {stage} kwa Hariri, au yaandike kama ukweli, kisha ubonyeze Endelea.",
   'need.pasteItems': 'vipengee',
   'need.showBox': 'Nenda kwenye kisanduku',
   'need.importContacts': 'Hatua hii inahitaji orodha yako ya watu wa kuwasiliana nao, na bado haina. Ibandike, au chagua faili ya CSV au Excel (kutoka Clay au popote), kwenye kisanduku cha hatua hii kisha ubonyeze {button}. Nitaendelea kutoka hapo.',

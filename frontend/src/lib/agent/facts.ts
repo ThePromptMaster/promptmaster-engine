@@ -41,6 +41,7 @@ import { actionFor } from './actions';
 import type { OutcomeProof } from './outcome';
 import type { StepOutcome } from './perform';
 import { isFailedEvaluation } from '@/lib/workflow/evaluation-failure';
+import { reviewerHold } from '@/lib/workflow/reviewer-hold';
 import { checkVerdict as sharedCheckVerdict, formatOnly, signOffOnly, WORDING_ONLY } from '@/lib/workflow/check-verdict';
 
 export interface OutlineFacts {
@@ -215,6 +216,11 @@ export interface StageFacts {
   /** The stage's current version: what a stop raised on it asks about (L-320). */
   headVersionId?: string;
   /**
+   * The brief keeps the original as it is until reviewer comments arrive, and none have (L-522, Cobalt Workshop):
+   * on the original Go only checks and reports; on the reviewer stage it writes nothing and waits.
+   */
+  heldForReviewers?: { role: 'original' | 'reviewers'; quote: string };
+  /**
    * A stage that closes a round, in a round with nothing new since it began: no change the user made to
    * the brief or facts (L-323, 27 Nov: on "maintain the records and wait for the next update" projects,
    * Go started round after round with nothing to take in, redoing every stage each time).
@@ -364,6 +370,13 @@ export async function readStageFacts(input: {
   if (stage.transitions.loop_to) facts.roundNothingNew = !newSinceRoundBegan(events, bundles[stage.id]?.versions.at(-1)?.created_at);
   const headNow = bundles[stage.id]?.versions.at(-1);
   if (headNow) facts.headVersionId = headNow.id;
+  const hold = reviewerHold({
+    brief: [project.objective, project.constraints], template, events,
+    versions: (id) => bundles[id]?.versions ?? [], facts: project.facts ?? [],
+  });
+  if (hold?.waiting && (hold.originalStageId === stage.id || hold.reviewerStageIds.includes(stage.id))) {
+    facts.heldForReviewers = { role: hold.originalStageId === stage.id ? 'original' : 'reviewers', quote: hold.quote };
+  }
   const approval = approvalOnHead(project, stage, bundles[stage.id]?.versions ?? []);
   if (approval.approvedHead) facts.approvedHead = true;
   if (approval.reapprovalDue) facts.reapprovalDue = true;

@@ -760,7 +760,7 @@ export const api = {
   },
 
   /** One email through the person's own connected Gmail, on their confirmed press (L-484). Go never calls it. */
-  shareSend(req: { to: string; subject: string; body: string; confirmed: true }): Promise<{ message_id: string; thread_url: string; sent_as: string }> {
+  shareSend(req: { to: string; subject: string; body: string; confirmed: true; brief: string[]; facts: string[]; version_text: string }): Promise<{ message_id: string; thread_url: string; sent_as: string }> {
     return apiFetch('/api/share/send', { method: 'POST', body: JSON.stringify(req) });
   },
 

@@ -58,7 +58,7 @@ from .project_context import context_block
 from .schemas import format_data_files
 from .work_form import FICTION_CHECK_RULE, form_of
 from .saved_documents import format_prior_documents
-from .saved_text_checks import VERIFY_RULE, disproved_missing
+from .saved_text_checks import VERIFY_RULE, disproved_missing, disproved_phrase
 
 logger = logging.getLogger(__name__)
 
@@ -418,7 +418,7 @@ def _dimension(raw: object, fallback: str) -> DimensionScore:
     return DimensionScore(score="Medium", explanation=fallback)
 
 
-def parse_stage_evaluation(result: dict, saved_text: str = "") -> StageEvaluationResponse:
+def parse_stage_evaluation(result: dict, saved_text: str = "", brief: str = "", draft: str = "") -> StageEvaluationResponse:
     """Turn one raw JSON response into the typed result. Pure.
 
     Separated from the call for the same reason the prompt builder is: the
@@ -451,6 +451,8 @@ def parse_stage_evaluation(result: dict, saved_text: str = "") -> StageEvaluatio
             f for f in _parse_findings(result.get("findings"))
             # A "missing" finding whose quoted words the saved text holds is wrong (A1).
             if not disproved_missing(f"{f.summary} {f.suggested_change or ''}", saved_text)
+            # Nor is one that a required exact phrase is not exact, when the draft holds it word for word (L-525).
+            and not disproved_phrase(f"{f.summary} {f.suggested_change or ''}", draft or saved_text, brief)
         ],
     )
 
@@ -577,7 +579,7 @@ async def evaluate_stage_artifact(
 
     # What the check could see: the draft and the saved documents before it.
     saved = "\n".join([content, digest.manuscript, *(e.text or e.summary for e in digest.prior_stages)])
-    parsed = parse_stage_evaluation(result, saved)
+    parsed = parse_stage_evaluation(result, saved, brief="\n".join([inputs.objective or "", inputs.constraints or ""]), draft=content)
     # The intensity's cap is a promise to the user; a model that raises more
     # has its extras dropped rather than shown.
     parsed.evaluation.findings = parsed.evaluation.findings[: MAX_FINDINGS[intensity_of(inputs.critique_intensity)]]

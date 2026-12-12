@@ -20,6 +20,7 @@
 
 import { isDelegatedAnswer } from './answers';
 import type { ExitCriterion, StageDefinition, WorkflowEvent, WorkflowTemplate } from './types';
+import { sendingBlocked } from './send-authority';
 
 export const LEFT_TO_GO = 'approval_left_to_go' as const;
 
@@ -119,6 +120,8 @@ function passiveParty(label: string, brief?: string | null): string | null {
  */
 export function briefSendsNothing(brief: string | null | undefined): boolean {
   if (!brief) return false;
+  // Also what blocks sharing altogether ("do not send, share, or contact anyone", "Authorized to send stays No"; L-521).
+  if (sendingBlocked({ brief: [brief] })) return true;
   return /\b(?:do not|don'?t|never|must not|should not)\b[^.\n]{0,80}?\bsend(?:ing)?\s+(?:anything|any\b|it\b|this\b|them\b|out\b)|\bnothing\s+(?:is|will be|gets|may be)\s+sent\b|\bsend\s+nothing\b|\bno\s+(?:sending|send step|distribution|recipient)\b/i.test(brief);
 }
 

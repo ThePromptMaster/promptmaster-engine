@@ -22,6 +22,8 @@ describe('previewRowAction: a chat action as row changes (1 Oct, item 15)', () =
     expect(changes).toEqual([{
       id: 'r1', title: 'Cohort extract', added: false,
       lines: ['What actually happened: (empty) → Nothing was run.', 'Status: Not looked at → Not run', 'Why: The CRM extract was never provided.'],
+      // The new text, for the user to change before saving (L-523).
+      edits: [{ key: 'observed', label: 'What actually happened', value: 'Nothing was run.' }],
     }]);
   });
 

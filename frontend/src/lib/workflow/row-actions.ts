@@ -20,6 +20,11 @@ export interface RowChange {
   added: boolean;
   /** "Status: Not looked at → Not run", "Why: …", "What actually happened: … → …". */
   lines: string[];
+  /**
+   * A changed row's new text, field by field, for the user to edit before saving (L-523, 11 Dec, the client's
+   * Copper Lantern: the card showed every row read-only with one "Save 3 rows", when one row was wanted).
+   */
+  edits?: { key: string; label: string; value: string }[];
 }
 
 export interface RowActionPreview {
@@ -85,11 +90,13 @@ export function previewRowAction(items: readonly StageItem[], action: ReplyActio
     if (!update) return item;
     const row: StageItem = { ...item };
     const lines: string[] = [];
+    const edits: NonNullable<RowChange['edits']> = [];
 
     for (const [key, value] of Object.entries(update.fields ?? {})) {
       const text = fit(key, value.trim());
       if (!keys.has(key) || !text || text === (item[key] ?? '')) continue;
       lines.push(`${label.get(key)}: ${clip(item[key] ?? '') || '(empty)'} → ${clip(text)}`);
+      edits.push({ key, label: label.get(key) ?? key, value: text });
       row[key] = text;
     }
 
@@ -108,7 +115,7 @@ export function previewRowAction(items: readonly StageItem[], action: ReplyActio
     }
 
     if (!lines.length) return item;
-    changes.push({ id: item.id, title: titleOf(item, schema), added: false, lines });
+    changes.push({ id: item.id, title: titleOf(item, schema), added: false, lines, ...(edits.length ? { edits } : {}) });
     return row;
   });
   return { items: next, changes };

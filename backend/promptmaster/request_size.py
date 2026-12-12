@@ -221,6 +221,13 @@ _HEADED = re.compile(
 )
 # "Four stages in this order: Object list, Draft labels, Lender clearance, Final handoff." (`stated-stages.ts` ORDERED,
 # L-494: the client's Oak Hall brief as "Change it" rewrote it, with no verb before the count).
+# "Use two stages, Screening Guide then Outreach Draft." (11 Dec, Silver Alder; L-524): read only when the count matches.
+_COUNTED = re.compile(
+    r"\b(?:use|uses|using|with|has|have|create|needs?|keep|make)\s+(?:exactly\s+|only\s+|just\s+)?"
+    rf"({_COUNT})\s+(?:{_ADJ}\s+){{0,4}}stages\s*(?:,|—|–|-)\s*(?:in\s+(?:this|that)\s+order\s*,?\s*|namely\s+|first\s+)?"
+    r"([^\n]+?)(?:\.(?=\s|$)|\n|$)",
+    re.I,
+)
 _ORDERED = re.compile(
     r"(?:^|[.!?:]\s+|\n)[ \t]*(?:(?:the|use|uses|with)\s+)?(?:exactly\s+|only\s+)?"
     rf"({_COUNT})\s+(?:{_ADJ}\s+){{0,4}}stages\s+in\s+(?:this|the\s+following|that|the\s+same)\s+order\s*:\s*"
@@ -280,6 +287,13 @@ def stated_stages(text: str) -> list[str]:
         word = ordered.group(1).lower()
         count = _NUM.get(word) or int(word)
         labels = _split_labels(ordered.group(2), count)
+        if 2 <= len(labels) <= 10 and all(_usable(x) for x in labels) and count == len(labels):
+            return labels
+    counted = _COUNTED.search(source)
+    if counted:
+        word = counted.group(1).lower()
+        count = _NUM.get(word) or int(word)
+        labels = _split_labels(counted.group(2), count)
         if 2 <= len(labels) <= 10 and all(_usable(x) for x in labels) and count == len(labels):
             return labels
     headed = _HEADED.search(source)

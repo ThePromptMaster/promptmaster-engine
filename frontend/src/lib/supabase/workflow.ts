@@ -232,7 +232,7 @@ export async function setTemplateRemoved(key: string, removed: boolean): Promise
 
 // --- events -----------------------------------------------------------------
 
-interface EventRow {
+export interface EventRow {
   seq: number;
   type: WorkflowEvent['type'];
   stage_id: string;
@@ -262,7 +262,12 @@ export async function listAllWorkflowEvents(projectId: string): Promise<Workflow
     .order('seq', { ascending: true });
 
   if (error) throw dbError(error, status);
-  return ((data ?? []) as unknown as EventRow[]).map((r) => ({
+  return toEvents((data ?? []) as unknown as EventRow[]);
+}
+
+/** Rows of `workflow_events` as the engine reads them. */
+export function toEvents(rows: readonly EventRow[]): WorkflowEvent[] {
+  return rows.map((r) => ({
     type: r.type,
     stage_id: r.stage_id,
     to_stage_id: r.to_stage_id ?? undefined,

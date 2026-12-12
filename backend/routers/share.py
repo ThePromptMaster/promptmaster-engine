@@ -25,6 +25,7 @@ from promptmaster.composio_client import Composio
 from promptmaster.errors import PRESERVED_NOTHING_WRITTEN
 from promptmaster.llm_client import OpenRouterClient, OpenRouterError
 from promptmaster.outreach_mail import SendError, create_draft, mailbox_address, send_draft
+from promptmaster.send_authority import sending_blocked
 from promptmaster.share_message import MAX_VERSION_CHARS, Approval, Purpose, build_share_prompt, draft_share
 from routers._errors import llm_http_error
 from routers.connections import connecting_user
@@ -91,6 +92,11 @@ class SendRequest(BaseModel):
     body: str = Field(min_length=1, max_length=10_000)
     #: The person's own press on "Send now", after the preview: a request without it is refused.
     confirmed: Literal[True]
+    #: The project's brief (objective, constraints, audience, output format), its current facts in the order
+    #: recorded, and the version's text: read again here, so what they forbid is never sent (L-521).
+    brief: list[str] = Field(max_length=10)
+    facts: list[str] = Field(default_factory=list, max_length=500)
+    version_text: str = Field(default="", max_length=MAX_VERSION_CHARS)
 
 
 class SendResponse(BaseModel):
@@ -104,6 +110,10 @@ async def api_share_send(req: SendRequest, user: AuthUser = Depends(connecting_u
     """One email, through the caller's own connected Gmail. No model call."""
     if os.getenv("OUTREACH_SENDING", "on").strip().lower() == "off":
         raise HTTPException(status_code=503, detail="Sending is switched off for now. Copy the message or open it in your email instead.")
+    block = sending_blocked(req.brief, req.facts, req.version_text)
+    if block:
+        where = {"brief": "The brief says", "fact": "A fact you recorded says", "version": "This version is headed"}[block.source]
+        raise HTTPException(status_code=403, detail=f'Not sent. {where} "{block.quote}" To send it, change that first.')
     to = req.to.strip().lower()
     if not EMAIL.match(to):
         raise HTTPException(status_code=422, detail="That is not one email address.")

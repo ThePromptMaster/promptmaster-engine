@@ -23,6 +23,7 @@ export const sw: Record<keyof typeof en, string> = {
   'status.repair_failed': 'Ukarabati umeshindwa: unahitaji mwongozo',
   'status.stale_dependency': 'Imepitwa: kazi ya awali imebadilika',
   'status.needs_decision': 'Inahitaji uamuzi wako',
+  'status.stages_done': "Hatua zote zimekamilika · Maliza ili kufunga",
   'status.complete': 'Imekamilika',
   'status.finished_actions_open': 'Hati imekamilika; hatua za ulimwengu halisi bado ziko wazi',
   'ready.label': 'Hali ya kazi inayowasilishwa',

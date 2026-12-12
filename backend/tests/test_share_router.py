@@ -100,7 +100,10 @@ def _back():
     app.dependency_overrides[require_user] = lambda: SIGNED_IN
 
 
-SEND = {"to": "maya@example.com", "subject": "Willow Room notice v4", "body": "Hi Maya,\nThe notice: https://www.promptmasterv1.com/review/abc", "confirmed": True}
+SEND = {
+    "to": "maya@example.com", "subject": "Willow Room notice v4", "body": "Hi Maya,\nThe notice: https://www.promptmasterv1.com/review/abc", "confirmed": True,
+    "brief": ["Write the Willow Room opening notice."], "facts": [], "version_text": NOTICE,
+}
 
 
 class TestSendRoute:
@@ -137,6 +140,25 @@ class TestSendRoute:
         r = client.post("/api/share/send", json=SEND)
         assert r.status_code == 409
         assert "Connect Gmail" in r.json()["detail"]
+
+    def test_what_the_brief_forbids_is_refused_before_any_mailbox_is_touched(self, fake):
+        """L-521, Silver Alder: "Authorized to send stays No … do not send, share, or contact anyone"."""
+        fake.add("acct_gmail", "gmail")
+        brief = ["Keep all records internal, do not send, share, or contact anyone. Authorized to send stays No."]
+        r = client.post("/api/share/send", json={**SEND, "brief": brief})
+        assert r.status_code == 403
+        assert "do not send, share, or contact anyone" in r.json()["detail"]
+        r = client.post("/api/share/send", json={**SEND, "version_text": "# DRAFT — DO NOT SEND\n\nHi"})
+        assert r.status_code == 403 and "DRAFT — DO NOT SEND" in r.json()["detail"]
+        assert not [c for c in fake.calls if c[0] == "execute"]
+        # A later fact that allows it is the newest word.
+        r = client.post("/api/share/send", json={**SEND, "brief": brief, "facts": ["Authorized to send: Yes"]})
+        assert r.status_code == 200, r.text
+
+    def test_a_request_without_the_brief_is_refused(self, fake):
+        fake.add("acct_gmail", "gmail")
+        assert client.post("/api/share/send", json={k: v for k, v in SEND.items() if k != "brief"}).status_code == 422
+        assert not [c for c in fake.calls if c[0] == "execute"]
 
     def test_one_address_only_and_the_kill_switch(self, fake, monkeypatch):
         fake.add("acct_gmail", "gmail")

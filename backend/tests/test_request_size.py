@@ -317,6 +317,11 @@ from promptmaster.request_size import SizeResponse, requires_approval, stated_st
     # A sentence of its own inside a paragraph (9 Dec hand pass).
     ("Keep actual release blocked. Stages: Draft release packet, Final release packet. I approve each stage myself.", ["Draft release packet", "Final release packet"]),
     ("Three outputs: summary, notice. The stages: none named here", []),
+    # L-524, the client's Silver Alder (11 Dec): a count, then the names after a comma.
+    ("Silver Alder recruiting. Use two stages, Screening Guide then Outreach Draft. Keep everything internal.", ["Screening Guide", "Outreach Draft"]),
+    ("Use three stages, Facts then Plan then Review.", ["Facts", "Plan", "Review"]),
+    ("Use two stages, Facts then Plan then Review.", []),
+    ("Use two stages, which keeps the project short.", []),
 ])
 def test_stated_stages(text, stages):
     assert stated_stages(text) == stages

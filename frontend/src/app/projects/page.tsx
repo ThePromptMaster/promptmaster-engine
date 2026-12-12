@@ -18,6 +18,7 @@ import { foldersHolding } from '@/lib/projects/folder-totals';
 import { UseInProjectMenu } from '@/components/projects/use-in-project-menu';
 import { ProjectCardMenu } from '@/components/projects/project-card-menu';
 import { pausedProjectIds, projectAttention, templateNamesById } from '@/lib/supabase/workflow';
+import { stagesDoneProjectIds } from '@/lib/supabase/stages-done';
 import { useProjectStore } from '@/stores/project-store';
 import type { FolderKind, ProjectFolder, ProjectSummary, WorkspaceLayout } from '@/types/project';
 import { accentVariables } from '@/lib/appearance/colours';
@@ -95,6 +96,8 @@ export default function ProjectsPage() {
 
   const [listFailed, setListFailed] = useState(false);
   const [paused, setPaused] = useState<Set<string>>(new Set());
+  // Every stage done and not yet finished (L-526): "All stages done · Finish to close", not the stage's name.
+  const [stagesDone, setStagesDone] = useState<Set<string>>(new Set());
   const [attention, setAttention] = useState<Map<string, { kind: 'closed_pending' | 'needs_attention'; why: string }>>(new Map());
 
   // Folders (client, 21 Oct, email 5): the tree beside the list, and which one is shown.
@@ -143,7 +146,10 @@ export default function ProjectsPage() {
           .catch(() => undefined);
         projectAttention(rows.map((p) => p.id)).then(setAttention).catch(() => undefined);
         templateNamesById(rows.flatMap((p) => (p.workflow_template_id ? [p.workflow_template_id] : [])))
-          .then(setTemplateNames)
+          .then((names) => {
+            setTemplateNames(names);
+            return stagesDoneProjectIds(rows, (id) => Object.keys(names.get(id)?.stages ?? {}).at(-1)).then(setStagesDone);
+          })
           .catch(() => undefined);
       })
       .catch((e) => {
@@ -614,8 +620,8 @@ export default function ProjectsPage() {
                           </span>
                         )}
                         {p.status !== 'finalized' && p.stage && (
-                          <span className="rounded-md bg-[var(--surface-container-high)] px-2 py-1">
-                            {stageLabel(p)}
+                          <span data-stages-done={stagesDone.has(p.id) || undefined} className="rounded-md bg-[var(--surface-container-high)] px-2 py-1">
+                            {stagesDone.has(p.id) ? t('status.stages_done') : stageLabel(p)}
                           </span>
                         )}
                         <span className="w-[64px] text-end tabular-nums">

@@ -1,0 +1,57 @@
+{
+  "sentences": [
+    ["Authorized to send stays No.", "blocks"],
+    ["Authorized to send: No", "blocks"],
+    ["Keep all records internal, do not send, share, or contact anyone, and use only these facts.", "blocks"],
+    ["Do not contact anyone, send anything, or approve on my behalf.", "blocks"],
+    ["Nothing is sent.", "blocks"],
+    ["Send nothing.", "blocks"],
+    ["We are not authorized to send this.", "blocks"],
+    ["Do not share the draft with the vendor.", "blocks"],
+    ["Authorized to send: Yes", "allows"],
+    ["Sending is now authorised.", "allows"],
+    ["Do not send the draft until the director approves it.", null],
+    ["Do not share it before legal signs off.", null],
+    ["Do not share personal data in the handoff.", null],
+    ["Send the memo to the board on Friday.", null],
+    ["Keep the records internal.", null],
+    ["Never publish salary figures externally without HR approval.", null]
+  ],
+  "projects": [
+    {
+      "name": "the brief forbids sending",
+      "brief": ["Outreach Variant A is a saved internal-only simulation. Authorized to send stays No. Keep all records internal, do not send, share, or contact anyone."],
+      "facts": [],
+      "content": "# Outreach",
+      "quote": "Authorized to send stays No."
+    },
+    {
+      "name": "a later fact allows it",
+      "brief": ["Authorized to send stays No."],
+      "facts": ["The director approved release.", "Authorized to send: Yes"],
+      "content": "",
+      "quote": null
+    },
+    {
+      "name": "a later fact forbids it again",
+      "brief": ["Send the memo on Friday."],
+      "facts": ["Authorized to send: Yes", "Do not send anything this week."],
+      "content": "",
+      "quote": "Do not send anything this week."
+    },
+    {
+      "name": "the version's own heading",
+      "brief": ["Write an outreach email for the VP Operations role."],
+      "facts": [],
+      "content": "# DRAFT — DO NOT SEND\n\nHi there,",
+      "quote": "DRAFT — DO NOT SEND"
+    },
+    {
+      "name": "nothing says so",
+      "brief": ["Write an outreach email for the VP Operations role. Keep it internal."],
+      "facts": ["Base range is $240,000–$280,000."],
+      "content": "Hi there,",
+      "quote": null
+    }
+  ]
+}

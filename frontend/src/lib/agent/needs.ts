@@ -128,6 +128,8 @@ type Need =
   | { kind: 'large_job'; stageId: string; sections: number }
   /** An Assess stage with nothing to judge: only the user can paste what it judges (6 Nov). */
   | { kind: 'paste_batch'; stageId: string; noun: string | null }
+  /** The brief keeps the original until reviewer comments arrive, and none have (L-522): the brief's sentence. */
+  | { kind: 'await_reviewers'; stageId: string; quote: string }
   /** An outreach list with no contacts: only the user can bring the list (27 Nov). */
   | { kind: 'import_contacts'; stageId: string }
   | { kind: 'triage_findings'; stageId: string; count: number; changesFacts?: number }
@@ -584,6 +586,7 @@ export function needHeading(need: NeedsUser): 'suggestion' | 'repair' | 'decisio
     case 'continue_budget':
     case 'unblock_stage':
     case 'paste_batch':
+    case 'await_reviewers':
     case 'import_contacts':
     case 'set_objective':
       return 'waiting';
@@ -1246,6 +1249,9 @@ export function needsUser(input: {
   // contacts stood while the brief before it was reopened, and Go never went back to it.
   const otherStale = Object.entries(state.stages).some(([id, s]) => id !== stage.id && s?.status === 'stale');
   if (!otherStale && facts.batch && !facts.batch.offered) return { kind: 'paste_batch', stageId: stage.id, noun: facts.batch.noun };
+  // Reviewer comments are the user's to bring: nothing is drafted here, and no choice among changes is asked, before
+  // one exists (L-522, Cobalt Replay: "I choose which reviewer changes to accept" was asked of rows Go wrote itself).
+  if (!otherStale && facts.heldForReviewers?.role === 'reviewers') return { kind: 'await_reviewers', stageId: stage.id, quote: facts.heldForReviewers.quote };
   // The same for an outreach list with no contacts: left to the planner, it sent the user to the Data panel (26 Nov).
   if (!otherStale && facts.outreach?.part === 'contacts' && facts.outreach.empty && !facts.outreach.running) return { kind: 'import_contacts', stageId: stage.id };
 
@@ -1366,7 +1372,7 @@ const ASKED_OF_FINISHED_WORK: ReadonlySet<Need['kind']> = new Set(['tick_criteri
  * reopens another stage is worked first (28 Nov, Sean, Helix Alder; L-336: Go stopped for a
  * contact list 28 seconds before the brief was reopened, and never came back to recheck it).
  */
-const ASKED_FOR_MATERIAL: ReadonlySet<Need['kind']> = new Set(['import_contacts', 'paste_batch']);
+const ASKED_FOR_MATERIAL: ReadonlySet<Need['kind']> = new Set(['import_contacts', 'paste_batch', 'await_reviewers']);
 
 /**
  * A request raised before a change reopened stages is outdated: the stages are
@@ -1484,6 +1490,8 @@ export function needStillHolds(
       return input.state.stages[need.stageId]?.status === 'blocked';
     case 'paste_batch':
       return Boolean(input.facts.batch);
+    case 'await_reviewers':
+      return input.facts.heldForReviewers?.role === 'reviewers';
     case 'import_contacts':
       return Boolean(input.facts.outreach?.empty);
     case 'wait_for_jobs':
@@ -1802,6 +1810,8 @@ export function describeNeed(
     }
     case 'large_job':
       return { message: t('need.large', { n: need.sections }), action: t('need.largeAnyway', { n: need.sections }) };
+    case 'await_reviewers':
+      return { message: t('need.awaitReviewers', { stage: stageLabel(need.stageId), quote: need.quote }), action: null };
     case 'paste_batch':
       return {
         message: t('need.pasteBatch', { items: need.noun ? word(need.noun) : t('need.pasteItems'), button: t('assess.run') }),

@@ -40,7 +40,7 @@ describe('Willow Room: a blocked plan is not put up for approval (L-413)', () =>
 describe('Cedar Span one-stage: never "Complete" while the check of the current version falls short (L-408)', () => {
   it('reads in progress', () => {
     const base = { finalized: false, repairFailed: false, waitingOnUser: false, openActions: 0, allStagesDone: true };
-    expect(overallStatus({ ...base, outstanding: [] })).toBe('complete');
+    expect(overallStatus({ ...base, outstanding: [] })).toBe('stages_done');
     expect(overallStatus({ ...base, outstanding: [{ kind: 'check_says', stageId: 'answer', label: 'Answer', says: 'it is incomplete' }] as never })).toBe('in_progress');
   });
 });
