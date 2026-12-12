@@ -8462,12 +8462,18 @@ On Silver Alder, "Approve and resume" returned without a word when the approval 
 - **Seen by hand on production:**
   - A card press from a stale tab: the database said "no longer current", and the card showed the note.
   - A hypotheses approval held by its check: "Not approved: Hypothesis v1" with the finding, and "Approve anyway, over the check" recorded the approval with that reason.
-- **Unit-only:** the variant held by earlier work, and the queue and dock note.
+- **Seen by hand on production (12 Dec, a Cedar copy and a research project):**
+  - Held by earlier work, from the dock, Go's card and the queue: "Not approved: Schedule v11. v11 rests on work still awaiting approval: Step dates v6", with "Approve anyway, with that still open". Nothing was recorded.
+  - Held by its check, from the queue and Go's card: "Approve anyway, over the check" recorded the approval with the check's reason as its note.
+- **Fixed in that pass:**
+  - The queue still named Step dates v6 after Go had saved v7. A refusal is now retired by a newer version of any stage, or by any approval given, moved or taken back (`refusalStands`, `headsKey`; #1028, #1029).
+  - After a refused "Approve and resume", Go's account read "Recorded. 1 more thing waits on you below", though nothing was recorded. It now reads "Ready to carry on." in every language (#1028).
+- **Unit-only:** retirement by an approval given upstream. On production the held item left the queue when the upstream stage was approved, so the note could not be seen either way.
 
 ### L-507 — Both checks are named (2026-12-12)
 The header reads "Stage check: v3 · Objective check: v5 (Go)". Go runs the stage check on the deliverable before judging the objective (`stageCheckFirst`).
 - **Seen by hand:** on the Cedar rebuild, the header read v1/v1 through v8/v8.
-- **Unit-only:** `stageCheckFirst`, because Go had always already checked in the runs seen.
+- **Forced locally (12 Dec, `e2e/stage-check-first.spec.ts`, scripted model):** Output v1 had no check, and the scripted plan went straight to the objective with no check step of Go's own. After completion Output v1 had a stage check saved, and after a reload the header read "Stage check: v1 · Objective check: v1 (Go)". Not reached on production: Go had always checked first in the runs seen.
 
 ### L-508 — What Go ran is on record for every writer and check (2026-12-12)
 - **Every request carries the runs.** `lib/data/runs-for-request.ts` reads `sandbox_runs`, and every request carries the newest six as `PMInput.runs`. They appear as the RUNS block, [X n], under the rule "a run listed here happened".
@@ -8486,7 +8492,7 @@ The header reads "Stage check: v3 · Objective check: v5 (Go)". Go runs the stag
 
 ### L-509 — A row id never reads as a version (2026-12-11)
 A model's row id `v10` reads as a version ("Validation v10"). It is renamed `R10` on a first draft (`promptmaster/stage.py`).
-- **Unit-only:** no first draft by hand used such ids.
+- **Seen by hand on production (12 Dec):** a research brief asked for row ids "v1, v2, v3". Go's model-written Hypothesis v1 has rows R1–R5, and no `v` row id appears anywhere in its text. (Literature's rows came from OpenAlex with ids made in code, so they were not renamed.)
 
 ### L-510 — Go asks for data, and every writer knows the page's buttons (2026-12-11)
 - **Questions that are kept.** `auditStop` never sets aside a request for a file, or a question on a stage the brief says to pause at.
@@ -8507,7 +8513,8 @@ A reopened long-form stage with no sections written used to fail twice with "no 
 **Unit-only.** In a live run, the long-form stage with nothing written is the stage in progress. A change does not reopen that stage; its writer reads the change. On 12 Dec, a fact recorded while Drafting's outline awaited approval reopened nothing (`affected: []`).
 
 ### L-512 — A reopened draft whose sections are all newer closes as it is (2026-12-12)
-- **Unit-only:** not reachable by hand. Stop cancels the queued sections, and a reload resumes Go into the pending pass.
+- **Seen by hand on production (12 Dec, a Book):** after a fact change, Drafting's sections were rewritten for an outline bump, and the next recheck closed Revision as "Every written section of Revision (3) was written after the change … nothing was rewritten".
+- That close came before the L-516 check, so a reason no rewrite can meet was closed with the numbers still in the text. The L-516 check now runs first (#1029).
 
 ### L-513 — The section count follows any tab's drain (2026-12-12)
 - **Seen by hand on production:** the count updated while another tab drained the queue.
@@ -8521,7 +8528,11 @@ A reopened long-form stage with no sections written used to fail twice with "no 
 
 ### L-516 — Numbered headings come from joining the sections (2026-12-12)
 Go's "already made" verdict on numbered headings is checked against the saved text. When the numbers come from joining the sections, Go says so instead of claiming the change is made.
-- **Unit-only:** no run by hand asked Go to change numbered headings.
+- **Seen by hand on production (12 Dec, a Book), with three defects found and fixed:**
+  - The requirement "the section headings carry no numbers" reopened Drafting. The model chose all three sections, each came back word for word the same, and Go said Drafting "was repaired … and marked complete again". The check only followed an "already made" verdict; it now runs before any section is chosen, and a pass whose sections all come back unchanged says so (#1028).
+  - Asked again, Revision closed through L-512's "written after the change" before this check ran. The check now comes first (#1029).
+  - The reason then quoted only `"1."`, `"2."`, `"3."`. A bare number quoted about the headings now names the joined text's heading with that number (#1030).
+  - After the fixes: "The saved text of Revision still has "## 1. The Last Climb Up the Stairs" and … Nothing was rewritten: whether the numbering stays is yours to decide". No model call was made. After two such attempts Go stops as "repair stuck", offering try again, keep it as it is, or change it yourself.
 
 ### L-517 — One document per version (2026-12-12)
 The share dialog's Word download and the share message come from `versionDocument`:
@@ -8549,7 +8560,7 @@ A sentence saying a standing approval is missing is flagged.
   - The JSON gives each check an id and lists every check of a version.
   - Each approval names its check: recorded, inferred, exception or none.
 - **Seen by hand on production:** the Markdown and JSON links and check ids, and inferred checks on an older project.
-- **Unit-only:** the reader's note for a stage Go checked and kept.
+- **Seen by hand on production (12 Dec, a Cedar copy):** a Step dates edit made the reader say Schedule had not yet taken in the change. Apply and continue kept Schedule as it was (`checked_unchanged`), and after a reload the note was gone.
 
 ### L-520 — Who approved what, in the status line (2026-12-12)
 - **The changes:**
@@ -8630,4 +8641,8 @@ A sentence or heading that calls another stage's record approved, when no approv
 - **Seen by hand on production:**
   - On a Cobalt rebuild, "Original reminder (as approved, unchanged)" was not flagged. Go had committed the original's routine approval, so the heading was true; this case prompted the follow-up that counts Go's commits.
   - On a finished research project, a hand edit added "Mechanism (approved) …" for a skipped stage. The check flagged it as "Approval not on record", and the edit was then undone.
+
+### L-529 — Go does not look up an approved works table again (2026-12-12)
+On a research project, Literature v2 was approved over its check. Go then looked the works up again, which saved v3, and asked for the same approval a third time. Go no longer offers the lookup on a stage with a works table whose current version the user approved; from any other stage, a lookup only reports and saves nothing (L-320 for the lookup; `allowedActions`, #1028).
+- **Seen by hand on production:** after Literature v3 was approved, Go searched the web twice and asked one question. It ran no lookup and saved no new version.
 
