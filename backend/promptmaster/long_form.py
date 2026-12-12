@@ -140,6 +140,7 @@ def build_outline_prompt(
     later_stages: list[str] | None = None,
     existing: list[OutlineItem] | None = None,
     governing: str = "",
+    min_sections: int = 0,
 ) -> tuple[str, str]:
     """Build (system, user) prompts for outline generation."""
     user = (
@@ -155,7 +156,8 @@ def build_outline_prompt(
         # minimum, 3, and the model took it: "Chapter 3 … and Chapter 4 …".
         "The brief wins over the target: when it names chapters or parts (\"a six-chapter book\"), each one is its "
         "own section, and anything else it asks to be written (a short outline, an appendix) is its own section too. "
-        "Never put two chapters in one section.\n\n"
+        "Never put two chapters in one section.\n"
+        f"{_min_sections_rule(min_sections)}\n"
         f"{_later_stages_rule(later_stages)}"
         f"{_existing_chapters_rule(existing)}"
         "Return JSON with one field:\n"
@@ -215,33 +217,19 @@ async def revise_outline(
     return revised, str(result.get("restructure") or "").strip()[:400]
 
 
-async def generate_outline(
-    client: OpenRouterClient,
-    model: str | None,
-    inputs: PMInput,
-    suggested_section_count: int,
-    later_stages: list[str] | None = None,
-    existing: list[OutlineItem] | None = None,
-    governing: str = "",
-) -> list[OutlineSection]:
-    """Generate an outline. Returns OutlineSection[] with auto-assigned ids and default fields.
-
-    With `existing`, a chapter the model kept comes back with its id, so what is
-    written under it stays attached. An id it invented or repeated is replaced.
-    With `governing`, the earlier stages' text, the plan follows the parts they set out.
-    """
-    system, user = build_outline_prompt(inputs, suggested_section_count, later_stages, existing, governing)
-    result, _usage = await client.generate_json(
-        prompt=user,
-        system=system,
-        temperature=0.4,
-        max_tokens=2048,
-        model=model,
+def _min_sections_rule(min_sections: int) -> str:
+    """The stage's own minimum (12 Dec, the client's one-chapter book: the plan came back as one section, which the
+    stage's "at least two named sections" could never accept, and Go failed with nothing to approve)."""
+    if min_sections < 2:
+        return ""
+    return (
+        f"The plan needs at least {min_sections} sections. When the brief asks for one chapter, story or piece, "
+        "split it into its own parts (its scenes, sections or movements, in order), each its own section, so the "
+        "plan has at least that many. Add nothing the brief does not ask for.\n"
     )
-    raw_outline = result.get("outline")
-    if not isinstance(raw_outline, list):
-        raise ValueError(f"generate_outline expected list, got {type(raw_outline).__name__}")
 
+
+def _outline_items(raw_outline: list, existing: list[OutlineItem] | None) -> list[OutlineSection]:
     known = {i.id for i in existing or []}
     used: set[str] = set()
     sections: list[OutlineSection] = []
@@ -257,6 +245,58 @@ async def generate_outline(
             title=str(raw.get("title", "Untitled")),
             abstract=str(raw.get("abstract", "")),
         ))
+    return sections
+
+
+async def generate_outline(
+    client: OpenRouterClient,
+    model: str | None,
+    inputs: PMInput,
+    suggested_section_count: int,
+    later_stages: list[str] | None = None,
+    existing: list[OutlineItem] | None = None,
+    governing: str = "",
+    min_sections: int = 0,
+) -> list[OutlineSection]:
+    """Generate an outline. Returns OutlineSection[] with auto-assigned ids and default fields.
+
+    With `existing`, a chapter the model kept comes back with its id, so what is
+    written under it stays attached. An id it invented or repeated is replaced.
+    With `governing`, the earlier stages' text, the plan follows the parts they set out.
+    """
+    system, user = build_outline_prompt(
+        inputs, max(suggested_section_count, min_sections), later_stages, existing, governing, min_sections
+    )
+    result, _usage = await client.generate_json(
+        prompt=user,
+        system=system,
+        temperature=0.4,
+        max_tokens=2048,
+        model=model,
+    )
+    raw_outline = result.get("outline")
+    if not isinstance(raw_outline, list):
+        raise ValueError(f"generate_outline expected list, got {type(raw_outline).__name__}")
+    sections = _outline_items(raw_outline, existing)
+    named = [s for s in sections if s.title.strip()]
+    if min_sections >= 2 and len(named) < min_sections:
+        # One more call, told what came back and what the stage needs; whatever it returns is the plan.
+        retry, _usage = await client.generate_json(
+            prompt=(
+                f"{user}\n\nYour plan had {len(named)} section(s): "
+                f"{'; '.join(s.title for s in named) or '(none)'}. It needs at least {min_sections}. "
+                "Split the work into its own parts, in order, each its own section."
+            ),
+            system=system,
+            temperature=0.4,
+            max_tokens=2048,
+            model=model,
+        )
+        again = retry.get("outline")
+        if isinstance(again, list):
+            more = _outline_items(again, existing)
+            if len([s for s in more if s.title.strip()]) > len(named):
+                return more
     return sections
 
 

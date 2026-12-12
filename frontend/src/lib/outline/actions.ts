@@ -106,6 +106,9 @@ export async function generateOutlineDraft(args: GenerateOutlineArgs): Promise<O
   const keep = drafts.filter((d) => d.word_count > 0).map((d) => d.item_id);
   if (derive) return mergeRegeneratedOutline(doc, derive(), keep);
   const planStage = args.template?.stages.find((s) => s.id === args.stageId) ?? null;
+  // The plan stage's own "at least N sections" (12 Dec, the client's one-chapter book: one section came back, the
+  // stage could never accept it, and Go failed with nothing to approve).
+  const minSections = (planStage?.exit_criteria ?? []).reduce((n, c) => (c.rule?.type === 'min_items' && typeof c.rule.n === 'number' ? Math.max(n, c.rule.n) : n), 0);
   const res = await api.generateOutline({
     // A chapter plan is worked in its stage's mode (26 Nov).
     inputs: inputsForStage(project, planStage),
@@ -114,6 +117,7 @@ export async function generateOutlineDraft(args: GenerateOutlineArgs): Promise<O
     web_access: webAccessOf(project),
     later_stages: stagesAfterPlan(args.template, args.stageId),
     ...(args.governing?.trim() ? { governing: args.governing } : {}),
+    ...(minSections >= 2 ? { min_sections: minSections } : {}),
     // What is written stays attached (7 Nov, production: a regenerate detached all eight documents).
     ...(doc.items.some((i) => i.title.trim()) ? { existing: doc.items.map((i) => ({ id: i.id, title: i.title, abstract: i.abstract })) } : {}),
   });

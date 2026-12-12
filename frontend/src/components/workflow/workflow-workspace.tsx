@@ -5037,7 +5037,9 @@ export function WorkflowWorkspace({
               <StageTransitionBar
                 stage={stage}
                 evaluation={evaluation}
-                nothingSaved={!(headVersion?.content ?? '').trim()}
+                // A long-form stage's text is its written sections, not a stage version (L-514, the client's Aster
+                // Queue on 11 Dec: "Nothing is saved on this stage yet" beside seven written chapters).
+                nothingSaved={stage.renderer === 'long_form' ? !(context.sections[stage.id]?.complete ?? 0) : !(headVersion?.content ?? '').trim()}
                 options={transitions}
                 onTransition={(option, note) => {
                   // PM-14: finishing shows what is being finished, first.

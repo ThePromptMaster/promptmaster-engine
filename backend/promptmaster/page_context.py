@@ -139,6 +139,8 @@ class ChatContext(BaseModel):
     outline: str = Field(default="", max_length=40_000)
     #: The drafted chapters, bounded by the client (digest.ts, MANUSCRIPT_MAX).
     manuscript: str = Field(default="", max_length=200_000)
+    #: Which saved version they are ("Drafting v2"), or that they are newer than any (L-515).
+    manuscript_label: str = Field(default="", max_length=300)
     #: None when the client did not say; [] when the page has none.
     buttons: list[PageButton] | None = Field(default=None, max_length=40)
     #: The latest Go run on this project; None when there has been none.
@@ -400,9 +402,11 @@ def format_chat_context(ctx: ChatContext | None) -> str:
     if ctx.outline.strip():
         lines += ["", "THE OUTLINE:", ctx.outline.strip()]
     if ctx.manuscript.strip():
+        label = ctx.manuscript_label.strip()
         lines += [
             "",
-            "THE CHAPTERS AS DRAFTED:",
+            f"THE CHAPTERS AS DRAFTED{f' ({label})' if label else ''}:",
+            *([f"When you refer to these chapters, name them as {label}."] if label else []),
             "--- BEGIN MANUSCRIPT ---",
             ctx.manuscript.strip(),
             "--- END MANUSCRIPT ---",

@@ -34,7 +34,7 @@ import { jobsSpent } from '@/lib/supabase/project-cost';
 import { addStepCost } from '@/lib/supabase/model-usage';
 import { MAX_OBJECTIVE_FIXES, objectiveFixes } from './objective-fixes';
 import { generateOutlineDraft } from '@/lib/outline/actions';
-import { countNamedSections, parseOutlineDocument, coerceOutlineDocument } from '@/lib/outline/model';
+import { countNamedSections, parseOutlineDocument, coerceOutlineDocument, mergeRegeneratedOutline } from '@/lib/outline/model';
 import { approvedOutlineVersionId, carryOutlineApproval, commitOutlineVersion } from '@/lib/supabase/outline';
 import { materialiseOutlineInto } from '@/lib/outline/actions';
 import { appendWorkflowEvent, listWorkflowEvents } from '@/lib/supabase/workflow';
@@ -1829,7 +1829,7 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
             : st?.stale?.reason ?? 'something it relied on changed');
       // L-64 (9 Oct): a manuscript is repaired by revising its sections with
       // the reason, each against its current saved record (C9).
-      if (target.renderer === 'long_form') return recheckManuscript(ctx, key, target, why, superseded);
+      if (target.renderer === 'long_form') return recheckManuscript(ctx, key, target, why, superseded, st?.status === 'stale' ? st.stale?.since : undefined);
       // 17 Nov: a stage reopened only because an earlier stage was saved again
       // is checked before it is rewritten. If nothing in it relied on what
       // changed, it is kept as it is.
@@ -3823,14 +3823,14 @@ async function recheckManuscript(
   key: string,
   target: StageDefinition,
   why: string,
-  superseded: readonly SupersededValue[]
+  superseded: readonly SupersededValue[],
+  /** When the change that reopened it was recorded: sections all written after it need nothing (L-512). */
+  since?: string
 ): Promise<StepOutcome> {
   const holder = manuscriptArtifactFor(ctx.template, target, ctx.bundles);
   const fresh = holder ? await getArtifact(holder.id) : null;
   const outline = fresh?.long_form?.outline ?? [];
-  if (!fresh || !writtenSections(outline).length) {
-    return done(key, { status: 'failed', output: `${target.label} has no written sections to repair.`, toolsUsed: [], changes: {} });
-  }
+  if (!fresh || !writtenSections(outline).length) return refreshUnwrittenPlan(ctx, key, target, why);
   if (!ctx.appendStageVersion) throw new Error('This view cannot save versions.');
   const append = ctx.appendStageVersion;
   const holderStageId = fresh.stage_id ?? target.id;
@@ -3839,6 +3839,19 @@ async function recheckManuscript(
   const running = pendingJobs(jobs.filter((j) => j.payload?.artifact_id === fresh.id))
     .map((j) => String(j.payload?.section_id ?? ''))
     .filter(Boolean);
+
+  // Every written section was written after the change that reopened the stage (L-512, the client's Aster Queue on
+  // 11 Dec: the chapters were drafted from the corrected evidence, and Drafting still read "reopened"). None of them
+  // was written against the old text, so none is rewritten; the stage closes when its own requirements hold.
+  const written = writtenSections(outline);
+  const sinceAt = since ? Date.parse(since) : NaN;
+  if (Number.isFinite(sinceAt) && !running.length && written.every(({ section }) => Date.parse(section.generated_at ?? '') > sinceAt)) {
+    return closeRepairedManuscript(ctx, key, target, why, {
+      status: 'succeeded', toolsUsed: [],
+      changes: { checked_unchanged: true, rewritten_after: true, sections_written: [] },
+      output: `Every written section of ${target.label} (${written.length}) was written after the change, so none was written against the old text and nothing was rewritten.`,
+    });
+  }
 
   let wrote: StepOutcome;
   let rewritten: string[];
@@ -3853,6 +3866,19 @@ async function recheckManuscript(
         status: 'failed', toolsUsed: ['model'], changes: {},
         output: `Could not tell which sections of ${target.label} the change concerns, so nothing was rewritten (${why}).`,
       });
+    }
+    if (pick.kind === 'already') {
+      // "Already made" is read against the saved text, not the section titles (L-516, the client's Copper Lantern on
+      // 10 Dec: Go said the headings "already appear without the '1.' and '2.' numbering" while the saved text read
+      // "## 1. The night watch"). PromptMaster numbers the headings itself when it joins the sections, so a quoted
+      // numbered heading no section holds is said plainly: no rewrite of a section can remove it.
+      const numbered = numberedHeadingsQuoted(why, outline);
+      if (numbered.length) {
+        return done(key, {
+          status: 'failed', toolsUsed: ['model'], changes: {},
+          output: `The saved text of ${target.label} still has ${numbered.map((q) => `"${q}"`).join(' and ')}. PromptMaster numbers the section headings itself when it joins the sections; the sections' own titles carry no numbers, so rewriting them cannot change this. Nothing was rewritten: whether the numbering stays is yours to decide (${why}).`,
+        });
+      }
     }
     if (pick.kind === 'already') {
       return closeRepairedManuscript(ctx, key, target, why, {
@@ -4035,6 +4061,24 @@ async function repairTargets(
   return { kind: 'unknown' };
 }
 
+/**
+ * Numbered headings a repair's reason quotes ("## 1. The night watch") that the saved manuscript holds only because
+ * PromptMaster numbers the headings when it joins the sections (L-516): no section's own text has them.
+ */
+export function numberedHeadingsQuoted(why: string, outline: readonly OutlineSection[]): string[] {
+  // Each quote mark with its own closing mark, so a 'single' quote inside a "double" one is read too.
+  const quotes = [/"([^"]{6,200})"/g, /\u201c([^\u201c\u201d]{6,200})\u201d/g, /'([^']{6,200})'/g, /\u2018([^\u2018\u2019]{6,200})\u2019/g]
+    .flatMap((re) => [...why.matchAll(re)].map((m) => m[1].trim()))
+    .filter((q) => /^(#{1,6}\s*)?\d+\.\s+\S/.test(q));
+  const joined = formatManuscript([...outline], Number.POSITIVE_INFINITY);
+  const out: string[] = [];
+  for (const q of quotes) {
+    if (!joined.includes(q) || outline.some((s) => (s.content ?? '').includes(q)) || out.includes(q)) continue;
+    out.push(q);
+  }
+  return out;
+}
+
 /** A repaired (or checked) manuscript's stage, closed again when its own requirements hold. */
 async function closeRepairedManuscript(ctx: PerformContext, key: string, target: StageDefinition, why: string, wrote: Omit<StepOutcome, 'label'>): Promise<StepOutcome> {
   const evaluation = evaluateStage(ctx.template, target.id, ctx.context);
@@ -4174,6 +4218,83 @@ async function chaptersNotLanded(
     // A check that could not run concludes nothing, here as everywhere.
     return null;
   }
+}
+
+/**
+ * A reopened long-form stage with nothing written yet (L-511, the client's Aster Queue on 9 Dec: Validation changed
+ * before drafting, and Go's repair of Drafting failed twice with "no written sections to repair", then stopped). There
+ * is no text to rewrite: the chapter plan the stage holds is brought up to date with the change and saved, which
+ * answers the reopening. A plan built from the stages (Research) is built again from them, in code; one a model wrote
+ * is revised with the reason, every chapter kept. An approval of the old plan carries only under "handle them for me"
+ * and only when the chapters are the same; otherwise the new plan is the user's to approve.
+ */
+async function refreshUnwrittenPlan(ctx: PerformContext, key: string, target: StageDefinition, why: string): Promise<StepOutcome> {
+  const bundle = ctx.bundles[target.id];
+  const head = bundle?.versions.at(-1);
+  const doc = head ? parseOutlineDocument(head.content) : null;
+  if (!bundle?.artifact || !head || !doc?.items.length) {
+    return done(key, { status: 'failed', output: `${target.label} has no written sections and no plan of its own to update: there is nothing in it the change could have made wrong. Drafting it starts from the current plan.`, toolsUsed: [], changes: {} });
+  }
+  const derived = ctx.template.outline_stage === 'derived';
+  let next: typeof doc;
+  if (derived) {
+    next = mergeRegeneratedOutline(doc, deriveOutlineItems(ctx.template, ctx.state, ctx.bundles, { form: defaultOutlineForm(ctx.template, ctx.project) }), []);
+  } else {
+    const governing = governingText(ctx.template.stages, target.id, headContents(ctx.bundles));
+    const res = await api.reviseOutline({ inputs: inputsFrom(ctx.project), items: doc.items.map(({ id, title, abstract }) => ({ id, title, abstract })), reason: why, ...(governing ? { governing } : {}), model: ctx.project.model || undefined }, ctx.signal);
+    if (res.restructure) {
+      return done(key, { status: 'failed', toolsUsed: ['model'], changes: {}, output: `${target.label}'s plan needs a change Go leaves to you: ${res.restructure} Nothing was saved.` });
+    }
+    const byId = new Map(res.items.map((i) => [i.id, i]));
+    next = { ...doc, items: doc.items.map((i) => ({ ...i, title: byId.get(i.id)?.title ?? i.title, abstract: byId.get(i.id)?.abstract ?? i.abstract })) };
+  }
+  const toolsUsed = derived ? [] : ['model'];
+  const same = (a: typeof doc, b: typeof doc) => a.items.length === b.items.length && a.items.every((i, n) => i.id === b.items[n].id && i.title === b.items[n].title && i.abstract === b.items[n].abstract);
+  if (!countNamedSections(next)) {
+    return done(key, { status: 'failed', toolsUsed, changes: {}, output: `Rebuilding ${target.label}'s plan after the change left no named section, so the current plan was kept and nothing was saved.` });
+  }
+  if (same(doc, next)) {
+    // The plan already reflects the change: the reopening is answered by saying so on the record, and nothing is saved.
+    await appendWorkflowEvent(ctx.project.id, ctx.project.user_id, {
+      type: 'stage_version_saved', stage_id: target.id, actor: 'system', agent_run_id: ctx.run.id,
+      reason: `Nothing written yet, and the plan already reflects the change: ${why}`.slice(0, 1_000),
+      payload: { version_id: head.id, prior_version_id: head.id, affected: [], plan_unchanged: true },
+    });
+    await ctx.refresh?.();
+    await ctx.afterStageEvent();
+    return done(key, {
+      status: 'succeeded', toolsUsed, changes: { checked_unchanged: true, event_types: ['stage_version_saved'] },
+      output: `${target.label} has nothing written yet, and its plan (version ${head.version_number}) already reflects the change, so nothing was rewritten or saved (${why}).`,
+    });
+  }
+  const created = await commitOutlineVersion(bundle.artifact, next, {
+    sourceOperation: 'agent_revise',
+    instruction: `Update the plan before anything is written: ${why}`.slice(0, 1_000),
+    changeSummary: `Plan updated after a change, before any section was written: ${why}`.slice(0, 500),
+    model: ctx.project.model,
+    mode: modeForStage(ctx.project, target),
+  });
+  await appendWorkflowEvent(ctx.project.id, ctx.project.user_id, {
+    type: 'stage_version_saved', stage_id: target.id, actor: 'system', agent_run_id: ctx.run.id,
+    payload: { version_id: created.id, version_number: created.version_number, prior_version_id: head.id, affected: [] },
+  });
+  const events = await listWorkflowEvents(ctx.project.id);
+  const approved = approvedOutlineVersionId(events);
+  const handled = ctx.run.policy === 'autonomous' && ctx.project.routine_decisions === 'handle';
+  const sameChapters = doc.items.length === next.items.length && doc.items.every((i, n) => i.id === next.items[n].id);
+  let carried = false;
+  if (approved && handled && sameChapters) {
+    carried = await carryOutlineApproval({ projectId: ctx.project.id, userId: ctx.project.user_id, stageId: target.id, runId: ctx.run.id, version: created, carriedFrom: approved }).then(() => true, () => false);
+    const holder = manuscriptArtifactFor(ctx.template, target, ctx.bundles);
+    if (carried && holder) await materialiseOutlineInto(next, holder);
+  }
+  await ctx.refresh?.();
+  await ctx.afterStageEvent();
+  const titles = next.items.map((i, n) => `${n + 1}. ${i.title}`).join('; ');
+  return done(key, {
+    status: 'succeeded', toolsUsed, changes: { version_ids: [created.id], event_types: ['stage_version_saved', ...(carried ? ['outline_approved'] : [])] },
+    output: `${target.label} had nothing written yet, so nothing was rewritten: its plan was ${derived ? 'built again from the stages before it' : 'updated'} after the change and saved as version ${created.version_number} (${titles}).${approved ? (carried ? ' Your approval of the plan carries to it: the chapters are the same.' : ' Approve the updated plan to draft against it.') : ''} (${why})`,
+  });
 }
 
 /**

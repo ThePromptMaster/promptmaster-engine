@@ -132,14 +132,22 @@ function Drafting({ ctx, readOnly }: DraftingProps) {
   const pendingJobs = useMemo(() => pendingOf(jobs), [jobs]);
   const jobBySection = useMemo(() => latestJobBySection(jobs), [jobs]);
 
+  // The sections a job of this list was writing, so the count can follow it whoever drains the queue (L-513, the
+  // client's Aster Queue on 11 Dec: "0 of 7 written" while the drain ran in another tab, until a reload).
+  const pendingSeen = useRef<Set<string>>(new Set());
   const refreshJobs = useCallback(async () => {
     try {
-      setJobs(await listProjectJobs(project.id));
+      const next = await listProjectJobs(project.id);
+      setJobs(next);
+      const pending = new Set(pendingOf(next).map((j) => j.id));
+      const finished = [...pendingSeen.current].some((id) => !pending.has(id));
+      pendingSeen.current = pending;
+      if (finished) onRefresh();
     } catch {
       // A failed status poll is not worth showing: the section list below is
       // still accurate, because it comes from the artifact rather than the queue.
     }
-  }, [project.id]);
+  }, [project.id, onRefresh]);
 
   // Poll rather than subscribe. Realtime is not used anywhere else in the app,
   // and the drain hook is already on a 1-3s loop, so a poll on the same order

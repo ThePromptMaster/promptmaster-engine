@@ -54,6 +54,16 @@ describe('the side chat sees the project (3 Oct call)', () => {
     expect(ctx.buttons).toBeNull();
   });
 
+  it('names the saved version the chapters are, or says they are newer (L-515, the client\'s Copper Lantern)', () => {
+    const chapters = '## 1. The pride\n\nLions live in prides of up to thirty.\n\n## 2. The hunt\n\nLionesses do most of the hunting.';
+    const v = (n: number, content: string) => ({ id: `v${n}`, version_number: n, content, created_at: `2026-12-1${n}T10:00:00Z` }) as unknown as ArtifactVersion;
+    const saved = { ...bundles, [drafting.id]: { ...bundles[drafting.id], versions: [v(1, 'older text'), v(2, chapters)] } };
+    expect(buildChatContext({ template: BOOK_V1, state, project: PROJECT, stage: stage('continuity'), bundles: saved, controls: null }).manuscript_label).toBe(`${drafting.label} v2`);
+    const newer = { ...bundles, [drafting.id]: { ...bundles[drafting.id], versions: [v(1, 'older text')] } };
+    expect(buildChatContext({ template: BOOK_V1, state, project: PROJECT, stage: stage('continuity'), bundles: newer, controls: null }).manuscript_label).toBe(`${drafting.label} as written now, changed since its last saved version, v1`);
+    expect(buildChatContext({ template: BOOK_V1, state, project: PROJECT, stage: stage('continuity'), bundles, controls: null }).manuscript_label).toBe(`${drafting.label} as written now, not yet saved as a version`);
+  });
+
   it('does not send the chapters twice on a chapter stage', () => {
     const ctx = buildChatContext({ template: BOOK_V1, state, project: PROJECT, stage: drafting, bundles, controls: [] });
     expect(ctx.manuscript).toBe('');
