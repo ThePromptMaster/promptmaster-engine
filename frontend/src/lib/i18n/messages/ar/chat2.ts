@@ -71,6 +71,7 @@ export const ar: Record<keyof typeof en, string> = {
   "sh.title": "مشاركة أو تسليم {label}",
   "sh.close": "إغلاق",
   "sh.you": "أنت",
+  "sh.go": "Go (موافقة روتينية تركتها له)",
   "sh.notYet": "لم تُمنح بعد",
   "sh.through": "عبر {through}",
   "sh.approved": "تمت الموافقة: {record} (\"{approval}\")، من {by}",

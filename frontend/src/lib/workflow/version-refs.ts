@@ -244,7 +244,10 @@ export function withVersionLinks(
     const n = Number(num);
     const now = input.current[target.id];
     if (!now || n > now) return whole;
-    const link = `[${name}${gap}${prefix}${num}](${versionHref(input.projectId, target.id, n, input.origin)})`;
+    // In a table row ("Step dates | v3") only the version cell is the link: a link across the cell's bar breaks the
+    // row (12 Dec hand pass, L-520: the print showed "[Step dates v3](…" as one broken cell).
+    const href = versionHref(input.projectId, target.id, n, input.origin);
+    const link = gap.includes('|') ? `${name}${gap}[${prefix}${num}](${href})` : `[${name}${gap}${prefix}${num}](${href})`;
     return n < now ? `${link} (now [v${now}](${versionHref(input.projectId, target.id, now, input.origin)}))` : link;
   });
 }

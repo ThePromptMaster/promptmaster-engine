@@ -39,6 +39,12 @@ describe('a record links to the saved versions it names (L-381, Cedar Ridge)', (
     expect(out).toContain(`[Risk Summary v4](${versionHref('p', 'risk', 4)}) (now [v5](${versionHref('p', 'risk', 5)}))`);
     expect(out).toContain(`[Investment Memo v1](${versionHref('p', 'memo', 1)}) (now [v4](`);
   });
+  it('in a table row only the version cell is a link, so the row stays a row (12 Dec hand pass)', () => {
+    const row = '| Risk Summary | v5 | Approved |';
+    const out = withVersionLinks(row, { projectId: 'p', template, current: { risk: 5 }, ownStageId: 'brief' });
+    expect(out).toBe(`| Risk Summary | [v5](${versionHref('p', 'risk', 5)}) | Approved |`);
+    expect(out.split('|')).toHaveLength(row.split('|').length);
+  });
   it('a record\'s own version label and LaTeX are left alone', () => {
     expect(withVersionLinks('Handoff brief v8', { projectId: 'p', template, current: { brief: 8 }, ownStageId: 'brief' })).toBe('Handoff brief v8');
     const tex = '\\begin{document} Risk Summary v4';

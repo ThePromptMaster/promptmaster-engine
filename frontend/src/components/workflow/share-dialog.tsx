@@ -105,7 +105,7 @@ export function ShareDialog(props: Props) {
   }, [canSend]);
 
   const approvals = useMemo(
-    () => approvalsOn({ stage, version, project, events, stages: props.stages, versionNumber: props.versionNumber, stageLabel, you: t('sh.you') }),
+    () => approvalsOn({ stage, version, project, events, stages: props.stages, versionNumber: props.versionNumber, stageLabel, you: t('sh.you'), go: t('sh.go') }),
     [stage, version, project, events, props.stages, props.versionNumber, stageLabel, t]
   );
   const pending = useMemo(() => pendingOn({ stage, version, project, stageLabel, notYet: t('sh.notYet') }), [stage, version, project, stageLabel, t]);
