@@ -2358,6 +2358,7 @@ export function WorkflowWorkspace({
   const declineRef = useRef<((criterionId: string, stageId: string, by: string, note: string) => Promise<void>) | null>(null);
   // And an approval given there, as the checklist's Approve gives it (Cobalt hand pass, 29 Nov).
   const approveRef = useRef<((criterionId: string, stageId: string, note: string, versionId?: string) => Promise<void>) | null>(null);
+  const decideRef = useRef<((criterionId: string, stageId: string, choice: string) => Promise<void>) | null>(null);
   // What the page says instead of approving from Go's question (L-437/L-438), read before the answer is recorded.
   const refusalRef = useRef<((criterionId: string, stageId: string, versionId?: string) => string | null) | null>(null);
   /** The last answer refused for the version on screen: it no longer says so once another version is open (L-458). */
@@ -2369,6 +2370,7 @@ export function WorkflowWorkspace({
     changeJudging: judgingChange,
     declineApproval: (criterionId, onStageId, by, note) => declineRef.current?.(criterionId, onStageId, by, note) ?? Promise.resolve(),
     approveApproval: (criterionId, onStageId, note, versionId) => approveRef.current?.(criterionId, onStageId, note, versionId) ?? Promise.resolve(),
+    decideApproval: (criterionId, onStageId, choice) => decideRef.current?.(criterionId, onStageId, choice) ?? Promise.resolve(),
     approvalRefusal: (criterionId, onStageId, versionId) => refusalRef.current?.(criterionId, onStageId, versionId) ?? null,
     // Go works the stage the project is on, never one the user is browsing.
     stage: getStage(template, state.current_stage_id),
@@ -2852,6 +2854,9 @@ export function WorkflowWorkspace({
     },
     [template, stageBundles, project, goRunId, handleToggleManual, appendEvent, onReload, declineApproval, approvalBlockFor, approvalBlockText]
   );
+  useEffect(() => {
+    decideRef.current = decideApproval;
+  }, [decideApproval]);
   // Read for Go's waiting approval, and for a decision-worded approval on the
   // stage in view; a plain sign-off costs no call.
   const waitingApproval = go.needs?.kind === 'tick_criterion' ? go.needs : null;

@@ -206,6 +206,26 @@ export function answerNamesOtherRecord(answer: string, asked: { id: string }, st
   return named.length > 0 && !named.some((s) => s.id === asked.id);
 }
 
+/**
+ * Whether an answer to an approval worded as a choice says what was chosen, beyond giving the approval
+ * (12 Dec hand pass, a Cobalt rebuild: "Accept only the "Thank you for helping." ending", chosen at Go's
+ * question on "I choose which reviewer changes to accept", was kept as the approval's note alone, and the
+ * revision took both reviewer changes). Such an answer is the decision of record, as a choice made on the
+ * stage is (`decideApproval`); "I approve", the approval's own words or a version number say nothing more.
+ */
+export function choosesBeyondApproval(text: string, label = ''): boolean {
+  const said = words(text);
+  if (!said || said === words(label)) return false;
+  const own = new Set(words(label).split(' '));
+  const rest = said
+    .split(' ')
+    .filter((w) => w && !own.has(w) && !APPROVAL_FILLER.has(w) && !/^v\d+$/.test(w));
+  return rest.length >= 2;
+}
+const APPROVAL_FILLER = new Set(
+  'i we yes ok okay approve approves approved approving accept accepts accepted agree agreed give given confirm confirmed sign signed off it this that the a an my our as is shown here now current version draft record stage and please go ahead fine good'.split(' ')
+);
+
 export function approvesApproval(text: string, label = ''): boolean {
   const t = text.trim();
   if (!t || declinesApproval(t)) return false;
