@@ -8521,6 +8521,7 @@ A reopened long-form stage with no sections written used to fail twice with "no 
 
 ### L-516 — Numbered headings come from joining the sections (2026-12-12)
 Go's "already made" verdict on numbered headings is checked against the saved text. When the numbers come from joining the sections, Go says so instead of claiming the change is made.
+- **Unit-only:** no run by hand asked Go to change numbered headings.
 
 ### L-517 — One document per version (2026-12-12)
 The share dialog's Word download and the share message come from `versionDocument`:
