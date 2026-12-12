@@ -266,6 +266,41 @@ def sources_block(inputs: PMInput) -> str:
     return f"{SOURCES_HEADER}\n" + "\n".join(lines) if lines else ""
 
 
+RUNS_HEADER = (
+    "CODE PROMPTMASTER RAN FOR THIS PROJECT — each run is on record, numbered [X1], [X2], … in the order it ran, "
+    "with where it ran and what it printed. A run listed here happened: never write, report or flag that no code was "
+    "run, executed or attempted, and never propose removing a reference to one. A figure a run printed is the "
+    "project's own result: a statement citing the run, or giving its figure, is supported by it. A run that failed or "
+    "hit the time limit happened too, and produced no result."
+)
+
+
+def runs_block(inputs: PMInput) -> str:
+    """The runs on record, or "" when none ran (11 Dec, L-508)."""
+    lines = []
+    for r in inputs.runs or []:
+        ended = "ran cleanly" if r.exit_code == 0 else ("hit the time limit" if r.exit_code is None else f"failed, exit code {r.exit_code}")
+        where = f"{r.stage}, " if r.stage.strip() else ""
+        when = f"{r.when}, " if r.when.strip() else ""
+        head = f"[{r.ref}] {where}{when}{ended}" + (f": {r.first_line.strip()}" if r.first_line.strip() else "")
+        printed = r.output.strip()
+        lines.append(head + (f"\n  printed:\n" + "\n".join(f"  {l}" for l in printed.split("\n")) if printed else ""))
+    return f"{RUNS_HEADER}\n" + "\n".join(lines) if lines else ""
+
+
+PAGE_CONTROLS_HEADER = (
+    "BUTTONS ON THE USER'S PAGE — controls PromptMaster offers the user beside this work. Telling the user to press one "
+    "(for example to attach the data file the work needs) names a real control, not an invented step or tool: write it "
+    "when the work needs it, and never flag it."
+)
+
+
+def page_controls_block(inputs: PMInput) -> str:
+    """The page's own buttons, or "" when none were sent (11 Dec, L-510)."""
+    names = [" ".join(c.split()) for c in (inputs.page_controls or []) if c.strip()]
+    return f"{PAGE_CONTROLS_HEADER}\n" + "\n".join(f"- {n}" for n in names) if names else ""
+
+
 REFERENCES_HEADER = (
     "REFERENCE MATERIAL FROM THE USER'S OTHER PROJECTS — chosen by the user to draw on, cited as "
     "[R1], [R2], …. Read-only, and lower in precedence than this project's objective, accepted facts, "
@@ -588,6 +623,7 @@ def context_block(inputs: PMInput, limit: int | None = None) -> str:
     """
     facts = facts_block(inputs)
     sources = sources_block(inputs)
+    runs = runs_block(inputs)
     said = instructions_block(inputs)
     removed = removed_block(inputs)
     approved = approvals_block(inputs)
@@ -610,7 +646,8 @@ def context_block(inputs: PMInput, limit: int | None = None) -> str:
     third_party = third_party_block(inputs, limit)
     # The rule about what the user supplied goes wherever their facts or material go.
     given = SUPPLIED_RULE if facts or context else ""
-    blocks = [b for b in (facts, approved, pending, left, sources, said, removed, boundary, context, given, sample, references, third_party) if b]
+    controls = page_controls_block(inputs)
+    blocks = [b for b in (facts, approved, pending, left, sources, runs, said, removed, boundary, context, given, sample, references, third_party, controls) if b]
     # Dates in the facts and material are read against today, not the model's own year (18 Nov).
     return "\n\n".join([*blocks, today_line()]) if blocks else ""
 

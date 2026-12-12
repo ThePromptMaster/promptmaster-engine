@@ -469,11 +469,14 @@ export const ITEM_SCHEMAS: Record<string, StageItemSchema> = {
       'For each result: how was it checked, and do you accept it as sufficiently supported to move forward? Pick the status that says what was actually done.',
     // Not attempted is honest; unexamined is not. There is no status that lets
     // "we did not check" read as "it held" — and, since 2 Oct, none that lets
-    // "it agrees with earlier studies" read as "we reproduced it".
+    // "it agrees with earlier studies" read as "we reproduced it". A run on record that re-ran a result sets it
+    // (`execution`, L-508): the client's Aster Exact Threshold said "independently reproduced" in its narrative while
+    // every row read "Supported by prior evidence", because nothing could set the row.
+    execution: { status: 'independently_reproduced', field: 'notes', blocked: 'not_attempted' },
     statuses: [
       {
         value: 'independently_reproduced', label: 'Independently reproduced', tone: 'done', requiresExecution: true,
-        explain: 'The result was recalculated or re-run from the data and came out the same. Only you can say this — PromptMaster never sets it.',
+        explain: 'The result was recalculated or re-run from the data and came out the same. Set by you, or by a run on record that re-ran it; PromptMaster\'s own judgement never sets it.',
       },
       {
         value: 'supported_by_prior', label: 'Supported by prior evidence', tone: 'done', modelMayPropose: true,

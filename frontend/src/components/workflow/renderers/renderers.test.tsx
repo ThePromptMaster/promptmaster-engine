@@ -582,7 +582,7 @@ describe('ReviewRenderer', () => {
 
     const legend = screen.getByLabelText('What the statuses mean');
     expect(within(legend).getByText('It agrees with earlier studies or records. Nothing was recalculated.')).toBeInTheDocument();
-    expect(within(legend).getByText(/Only you can say this — PromptMaster never sets it\./)).toBeInTheDocument();
+    expect(within(legend).getByText(/Set by you, or by a run on record that re-ran it/)).toBeInTheDocument();
   });
 
   it('reports what is still outstanding', () => {

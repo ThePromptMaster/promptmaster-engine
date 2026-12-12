@@ -213,6 +213,30 @@ export async function listCleanRunIds(projectId: string): Promise<string[]> {
 }
 
 /**
+ * The project's runs that executed, numbered oldest first, the newest forty (L-508): what every writer and check is
+ * told Go ran. The opening of each script and up to 6,000 characters of what it printed.
+ */
+export async function listRunRecords(projectId: string, limit = 40): Promise<import('@/lib/data/runs-for-request').RunRecord[]> {
+  const { data, error, count } = await createClient()
+    .from('sandbox_runs')
+    .select('id, created_at, exit_code, status, timed_out, code, stdout, agent_steps(stage_id)', { count: 'exact' })
+    .eq('project_id', projectId)
+    .or('exit_code.not.is.null,timed_out.eq.true')
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  if (error) throw error;
+  const rows = (data ?? []) as unknown as { id: string; created_at: string; exit_code: number | null; status: string; timed_out: boolean; code: string; stdout: string; agent_steps: { stage_id: string } | { stage_id: string }[] | null }[];
+  const total = count ?? rows.length;
+  return rows.map((r, i) => {
+    const step = Array.isArray(r.agent_steps) ? r.agent_steps[0] : r.agent_steps;
+    return {
+      id: r.id, number: total - i, stage_id: step?.stage_id ?? '', created_at: r.created_at, exit_code: r.exit_code,
+      status: r.status, timed_out: r.timed_out, code: (r.code ?? '').slice(0, 600), stdout: (r.stdout ?? '').slice(0, 6_000),
+    };
+  }).reverse();
+}
+
+/**
  * What the project's latest clean runs printed, newest first, for the next
  * script to build on: a script sees only /data, so a value an earlier run
  * printed read as missing data (26 Oct, connective constant). Ten, as many

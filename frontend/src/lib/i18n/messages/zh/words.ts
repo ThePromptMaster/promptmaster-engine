@@ -203,7 +203,7 @@ export const zh: Record<keyof typeof en, string> = {
   'tw:Say exactly which: recalculated from the data, compared with earlier studies or records, or only checked for consistency. If nothing was done, say so': '请准确说明：根据数据重新计算、与早期研究或记录比较，还是仅做了一致性检查。如果什么都没做，也请说明',
   'tw:What came back': '返回了什么',
   'tw:Independently reproduced': '已独立复现',
-  'tw:The result was recalculated or re-run from the data and came out the same. Only you can say this — PromptMaster never sets it.': '根据数据重新计算或重新运行后得到了相同的结果。只有你能这样认定——PromptMaster 从不设置此状态。',
+  'tw:The result was recalculated or re-run from the data and came out the same. Set by you, or by a run on record that re-ran it; PromptMaster\'s own judgement never sets it.': '根据数据重新计算或重新运行后得到了相同的结果。由你设置，或由一次有记录的重新运行设置；PromptMaster 自己的判断从不设置此状态。',
   'tw:Supported by prior evidence': '有既往证据支持',
   'tw:It agrees with earlier studies or records. Nothing was recalculated.': '它与早期研究或记录一致。未进行重新计算。',
   'tw:Consistency check only': '仅一致性检查',

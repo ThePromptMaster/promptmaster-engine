@@ -161,6 +161,7 @@ import { holdPendingChange, pendingChanges, settlePendingChange, type PendingCha
 import { keptConflictsOf } from '@/lib/workflow/routine-conflicts';
 import { FactsNextStep } from './facts-next-step';
 import { ChangeImpactPanel } from './change-impact-panel';
+import { withRunStages } from '@/lib/data/runs-for-request';
 import { changeImpact, leftAsTheyAre, shownQuote, withLeftAsIs, type ImpactStage } from '@/lib/workflow/change-impact';
 import type { SetAsideDecision } from '@/lib/workflow/approvals';
 import { FactReconcileNotice } from './fact-change-list';
@@ -367,7 +368,7 @@ export function WorkflowWorkspace({
   // …and the approvals they gave (25 Oct), so no stage or check calls them unresolved.
   // With the stages the user left as they were when they took up a change, so no writer or check undoes it (L-483).
   const project = useMemo(
-    () => withLeftAsIs(withApprovals(withAppliedInstructions(projectProp, template, bundles, storeEvents ?? undefined), template, bundles, storeEvents), template, bundles, storeEvents),
+    () => withRunStages(withLeftAsIs(withApprovals(withAppliedInstructions(projectProp, template, bundles, storeEvents ?? undefined), template, bundles, storeEvents), template, bundles, storeEvents), template),
     [projectProp, template, bundles, storeEvents]
   );
   // The interface's language (client, 21 Oct); the work's own language is the project's.

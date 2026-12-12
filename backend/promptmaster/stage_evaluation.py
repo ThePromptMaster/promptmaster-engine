@@ -55,6 +55,7 @@ from .schemas import (
     WhyThisWorks,
 )
 from .project_context import context_block
+from .schemas import format_data_files
 from .work_form import FICTION_CHECK_RULE, form_of
 from .saved_documents import format_prior_documents
 from .saved_text_checks import VERIFY_RULE, disproved_missing
@@ -255,6 +256,17 @@ def build_stage_evaluation_prompt(
         *([context_block(inputs), ""] if context_block(inputs) else []),
         f"WHAT THE EARLIER STAGES ESTABLISHED:\n{_format_prior_stages(digest)}",
         "",
+        # 11 Dec (L-508, the client's Aster Queue): Analysis v1 used the attached CSV, and its check, which was never
+        # told the files existed, called the data invented. A file listed here is the user's.
+        *(
+            [
+                "THE PROJECT'S DATA FILES — attached by the user and read by code at /data/<name>. A text that uses "
+                "one, or names it, is using supplied data, not inventing it:\n" + format_data_files(digest.data_files),
+                "",
+            ]
+            if digest.data_files
+            else []
+        ),
         # 18 Oct (Theory of Everything): a row naming "Check targets" and the
         # other later stages was called unsupported — the evaluator was never
         # shown the workflow the drafter was shown.

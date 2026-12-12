@@ -203,7 +203,7 @@ export const hi: Record<keyof typeof en, string> = {
   "tw:Say exactly which: recalculated from the data, compared with earlier studies or records, or only checked for consistency. If nothing was done, say so": "ठीक-ठीक बताएँ कौन-सा: डेटा से दोबारा गणना की गई, पहले के अध्ययनों या रिकॉर्ड से तुलना की गई, या केवल संगति की जाँच हुई। अगर कुछ नहीं किया गया, तो यही बताएँ",
   "tw:What came back": "क्या निकला",
   "tw:Independently reproduced": "स्वतंत्र रूप से पुनरुत्पादित",
-  "tw:The result was recalculated or re-run from the data and came out the same. Only you can say this — PromptMaster never sets it.": "परिणाम की डेटा से दोबारा गणना की गई या दोबारा चलाया गया और वही निकला। यह केवल आप कह सकते हैं — PromptMaster इसे कभी सेट नहीं करता।",
+  "tw:The result was recalculated or re-run from the data and came out the same. Set by you, or by a run on record that re-ran it; PromptMaster's own judgement never sets it.": "डेटा से परिणाम दोबारा गणना या दोबारा चलाया गया और वही निकला। इसे आप तय करते हैं, या कोई दर्ज रन जिसने इसे दोबारा चलाया; PromptMaster का अपना आकलन इसे कभी तय नहीं करता।",
   "tw:Supported by prior evidence": "पहले के प्रमाण से समर्थित",
   "tw:It agrees with earlier studies or records. Nothing was recalculated.": "यह पहले के अध्ययनों या रिकॉर्ड से मेल खाता है। कुछ भी दोबारा गणना नहीं किया गया।",
   "tw:Consistency check only": "केवल संगति जाँच",

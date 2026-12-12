@@ -134,7 +134,7 @@ def _format_item_schema(schema: StageItemSchema) -> str:
     if not schema.fields:
         return "Each item is an object with an 'id' and a 'text' field."
     lines = [
-        "Each item is an object with these fields (plus an 'id' — a short unique string):"
+        "Each item is an object with these fields (plus an 'id' — a short unique string such as 'r1'; never 'v1', which reads as a version number):"
     ]
     for field in schema.fields:
         label = field.label or field.key
@@ -718,7 +718,12 @@ def _model_status(row: dict, schema: StageItemSchema) -> dict:
     return {"status": default.value, "status_source": "model"} if default else {}
 
 
-def _parse_items(raw_result: dict, schema: StageItemSchema | None) -> list[StageItem]:
+#: A model's row id that reads as a version number ("v10"), renamed on a first draft (11 Dec, L-509): the client's
+#: Aster Queue had Validation rows v1…v11, and "Validation v10" read as a version of the stage.
+_VERSION_LIKE_ID = re.compile(r"^[vV](\d{1,4})$")
+
+
+def _parse_items(raw_result: dict, schema: StageItemSchema | None, first_draft: bool = False) -> list[StageItem]:
     """Defensive parse, matching generate_audit_findings.
 
     A malformed row is skipped, not fatal: half a claim table is useful and
@@ -737,6 +742,9 @@ def _parse_items(raw_result: dict, schema: StageItemSchema | None) -> list[Stage
         row = dict(raw)
         if not row.get("id"):
             row["id"] = f"i{uuid.uuid4().hex[:6]}"
+        elif first_draft and (m := _VERSION_LIKE_ID.match(str(row["id"]).strip())):
+            # Only on a first draft: a later version's ids are what decisions and findings point at.
+            row["id"] = f"R{m.group(1)}"
         # Coerce scalars to strings: a model that answers `true` for a text
         # field should not cost the user the whole row.
         for key, value in list(row.items()):
@@ -831,7 +839,7 @@ async def generate_stage_artifact(
             ):
                 raise
             return GenerateStageArtifactResponse(items=[], finish_reason="error")
-        items = _parse_items(result, item_schema)
+        items = _parse_items(result, item_schema, first_draft=not (existing_content or "").strip())
         # 12 Nov: a check row estimated "roughly 560-600 words, by hand reading only" beside a
         # text code had counted, and asked the memo to state its word count. The count is on
         # the page; an estimate beside it can only disagree with it.

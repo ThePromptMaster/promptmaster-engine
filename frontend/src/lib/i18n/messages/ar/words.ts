@@ -203,7 +203,7 @@ export const ar: Record<keyof typeof en, string> = {
   'tw:Say exactly which: recalculated from the data, compared with earlier studies or records, or only checked for consistency. If nothing was done, say so': 'اذكر بالضبط: أُعيد حسابها من البيانات، أو قورنت بدراسات أو سجلات سابقة، أو فُحص اتساقها فقط. إن لم يُنجز شيء، فاذكر ذلك',
   'tw:What came back': 'ما الذي ظهر',
   'tw:Independently reproduced': 'أُعيد إنتاجها باستقلال',
-  'tw:The result was recalculated or re-run from the data and came out the same. Only you can say this — PromptMaster never sets it.': 'أُعيد حساب النتيجة أو تشغيلها من البيانات وجاءت مطابقة. أنت وحدك من يستطيع قول هذا — لا يعيّنه PromptMaster أبدًا.',
+  'tw:The result was recalculated or re-run from the data and came out the same. Set by you, or by a run on record that re-ran it; PromptMaster\'s own judgement never sets it.': 'أُعيد حساب النتيجة أو تشغيلها من البيانات وجاءت كما هي. تحدده أنت، أو تشغيلٌ مسجَّل أعاد حسابها؛ ولا يحدده تقدير PromptMaster نفسه أبدًا.',
   'tw:Supported by prior evidence': 'تدعمها أدلة سابقة',
   'tw:It agrees with earlier studies or records. Nothing was recalculated.': 'تتفق مع دراسات أو سجلات سابقة. لم يُعَد حساب شيء.',
   'tw:Consistency check only': 'فحص اتساق فقط',

@@ -20,6 +20,8 @@
  *   pollute every history view from then on.
  */
 
+import { runDenialFindings, runDenials } from '@/lib/workflow/run-denials';
+import { reproducedClaimFindings } from '@/lib/workflow/reproduced-claims';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { api } from '@/lib/api/client';
@@ -173,7 +175,11 @@ export function useStageEvaluation({
           // A decision this record still waits on, stated as made (L-346).
           ...(rendererHoldsItems(stage.renderer) ? [] : decisionClaimFindings(version.content, pendingOn(p, stage.label), [p.objective, p.constraints].filter(Boolean).join('\n'))),
           ...(rendererHoldsItems(stage.renderer) ? [] : await writtenClaimFindings(p, stage.label, version.content, undefined, log ? claimRecord(t, b, log, stage.id, version.content) : undefined)),
-        ])
+          // A sentence saying no code ran, when a run is on record (L-508).
+          ...runDenialFindings(runDenials(version.content, p.runs), p.runs),
+          // "Independently reproduced" where the validation rows say otherwise (L-508).
+          ...reproducedClaimFindings(t, b, stage.id, version.content),
+        ], p.runs)
       );
 
       setRecommendation(response.recommendation);

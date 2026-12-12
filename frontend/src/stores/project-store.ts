@@ -13,7 +13,8 @@ import { knownPresets, presetsInUse } from '@/lib/presets/presets';
 import { listMyPresets } from '@/lib/supabase/my-presets';
 import { stageRoleRecord } from '@/lib/workflow/stage-mode';
 import { listProjectSources } from '@/lib/supabase/sources';
-import { listCleanRunIds } from '@/lib/supabase/agent';
+import { listCleanRunIds, listRunRecords } from '@/lib/supabase/agent';
+import type { RunRecord } from '@/lib/data/runs-for-request';
 import { listReferences, loadReferenceMaterial } from '@/lib/supabase/references';
 import type { ReferenceMaterial } from '@/lib/workflow/references';
 import type { WebFound } from '@/lib/workflow/web-found';
@@ -158,6 +159,8 @@ interface ProjectState {
   sources: ProjectSource[];
   /** The project's sandbox runs that exited cleanly, by id (L-118). */
   codeRuns: string[];
+  /** The runs that executed, numbered, for every writer and check (L-508). */
+  runRecords: RunRecord[];
   /** The user's other projects this one draws on, and what was read of them (client, 21 Oct, email 5). */
   references: ProjectReference[];
   referenceMaterial: ReferenceMaterial[];
@@ -261,6 +264,7 @@ interface ProjectState {
   addSources: (rows: readonly ProjectSource[], search?: WebFound | null) => void;
   /** Reflect a sandbox run that just exited cleanly (L-118). */
   noteCodeRun: (runId: string) => void;
+  noteRunRecord: (run: Omit<RunRecord, 'number'>) => void;
 
   /**
    * Attach an evaluation to a stage version that already exists.
@@ -418,6 +422,7 @@ export const useProjectStore = create<ProjectState>()((set, get) => ({
   facts: [],
   sources: [],
   codeRuns: [],
+  runRecords: [],
   references: [],
   referenceMaterial: [],
   inheritedSource: null,
@@ -464,7 +469,7 @@ export const useProjectStore = create<ProjectState>()((set, get) => ({
       // down: the derived half of the panel still works. Events do not fail to
       // an empty log — that reads as a reset project (4 Oct). They stay null,
       // or keep the log already on hand on a background reload, and say so.
-      const [artifacts, loadedEvents, recommendations, tasks, files, facts, sources, referenced, codeRuns, inheritedSource] = await Promise.all([
+      const [artifacts, loadedEvents, recommendations, tasks, files, facts, sources, referenced, codeRuns, inheritedSource, runRecords] = await Promise.all([
         listArtifacts(id),
         listWorkflowEvents(id).catch(() => null),
         listRecommendations(id).catch(() => [] as Recommendation[]),
@@ -482,6 +487,8 @@ export const useProjectStore = create<ProjectState>()((set, get) => ({
         listCleanRunIds(id).catch(() => (get().projectId === id ? get().codeRuns : [])),
         // Like facts: a failed read keeps what was last read, never "no folder rules".
         readInherited(project.folder_id, true, project.id).catch(() => (get().projectId === id ? get().inheritedSource : null)),
+        // Like facts: a failed read keeps the runs last read (L-508).
+        listRunRecords(id).catch(() => (get().projectId === id ? get().runRecords : [])),
       ]);
 
       // A Book project has thirteen artifacts, not one. Load them all and index
@@ -581,6 +588,7 @@ export const useProjectStore = create<ProjectState>()((set, get) => ({
         facts,
         sources,
         codeRuns,
+        runRecords,
         ...referenced,
         inheritedSource,
         activeVersionId: head?.id ?? null,
@@ -614,6 +622,7 @@ export const useProjectStore = create<ProjectState>()((set, get) => ({
       facts: [],
   sources: [],
       codeRuns: [],
+      runRecords: [],
       references: [],
       referenceMaterial: [],
       inheritedSource: null,
@@ -717,6 +726,12 @@ export const useProjectStore = create<ProjectState>()((set, get) => ({
 
   noteCodeRun(runId) {
     set((s) => (s.codeRuns.includes(runId) ? {} : { codeRuns: [...s.codeRuns, runId] }));
+  },
+
+  noteRunRecord(run) {
+    set((s) => (s.runRecords.some((r) => r.id === run.id)
+      ? {}
+      : { runRecords: [...s.runRecords, { ...run, number: (s.runRecords.at(-1)?.number ?? 0) + 1 }] }));
   },
 
   upsertTask(task) {
