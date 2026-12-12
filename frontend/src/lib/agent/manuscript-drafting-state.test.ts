@@ -3,26 +3,27 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const appendWorkflowEvent = vi.fn(async () => undefined);
 const commitOutlineVersion = vi.fn(async () => ({ id: 'plan2', version_number: 2, artifact_id: 'a1', content: '' }));
 const derived = vi.fn();
+const sectionsToRepair = vi.fn();
 const getArtifact = vi.fn(async () => ({ id: 'a1', stage_id: 'drafting', long_form: { outline: [] as unknown[] } }));
-vi.mock('@/lib/api/client', () => ({ api: {} }));
+vi.mock('@/lib/api/client', () => ({ api: { agentSectionsToRepair: (...a: unknown[]) => sectionsToRepair(...a) } }));
 vi.mock('@/lib/supabase/workflow', () => ({ appendWorkflowEvent: (...a: unknown[]) => appendWorkflowEvent(...(a as [])), listWorkflowEvents: vi.fn(async () => []) }));
 vi.mock('@/lib/supabase/outline', async (importActual) => ({ ...(await importActual<object>()), commitOutlineVersion: (...a: unknown[]) => commitOutlineVersion(...(a as [])) }));
 vi.mock('@/lib/supabase/versions', async (importActual) => ({ ...(await importActual<object>()), getArtifact: (...a: unknown[]) => getArtifact(...(a as [])) }));
 vi.mock('@/lib/supabase/jobs', async (importActual) => ({ ...(await importActual<object>()), listProjectJobs: vi.fn(async () => []) }));
 vi.mock('@/lib/workflow/derived-outline', async (importActual) => ({ ...(await importActual<object>()), deriveOutlineItems: (...a: unknown[]) => derived(...a) }));
 
-import { numberedHeadingsQuoted, performStep, type PerformContext } from './perform';
+import { numberedHeadingsQuoted, performStep, rewroteNothing, type PerformContext } from './perform';
 import { RESEARCH_V1 } from '@/lib/workflow';
 import { serializeOutlineDocument } from '@/lib/outline/model';
 import type { OutlineSection } from '@/types';
 
 const plan = (items: { id: string; title: string; abstract: string }[]) => serializeOutlineDocument({ schema: 1, items: items.map((i) => ({ ...i, notes: '' })), orphans: [], forked_from_version_id: null } as never);
 
-function ctx(head: string) {
+function ctx(head: string, reason = 'Validation was changed (now v5) after this stage used it.') {
   return {
     project: { id: 'p', user_id: 'u', objective: 'Queue threshold', facts: [], data_files: [], sources: [], routine_decisions: 'handle', mode: 'analyst' },
     template: RESEARCH_V1,
-    state: { current_stage_id: 'generality', stages: { drafting: { status: 'stale', stale: { reason: 'Validation was changed (now v5) after this stage used it.', since: '2026-12-09T11:54:09Z', was: 'in_progress' } } } },
+    state: { current_stage_id: 'generality', stages: { drafting: { status: 'stale', stale: { reason, since: '2026-12-09T11:54:09Z', was: 'in_progress' } } } },
     stage: RESEARCH_V1.stages.find((s) => s.id === 'generality'),
     bundles: { drafting: { artifact: { id: 'a1', stage_id: 'drafting', kind: 'outline', long_form: { outline: [] } }, versions: [{ id: 'plan1', version_number: 1, content: head, created_at: '2026-12-09T11:38:00Z' }] } },
     context: { fields: {}, itemCounts: {}, itemsMissingStatus: {}, artifactNonEmpty: {}, outlineApproved: false, sections: {}, findings: {}, manualChecks: {} },
@@ -41,6 +42,7 @@ beforeEach(() => {
   appendWorkflowEvent.mockClear();
   commitOutlineVersion.mockClear();
   derived.mockReset();
+  sectionsToRepair.mockReset();
 });
 
 describe('a reopened draft with nothing written updates its plan (L-511, the client\'s Aster Queue)', () => {
@@ -82,6 +84,20 @@ describe('an "already made" verdict is read against the saved text (L-516, the c
     expect(numberedHeadingsQuoted(why, outline)).toEqual(['## 1. The night watch', '## 2. The gallery label']);
   });
 
+  it('says so before choosing any section, whatever the model would pick (12 Dec production pass on a Book)', async () => {
+    const at = '2026-12-09T11:40:00Z';
+    getArtifact.mockImplementation(async () => ({ id: 'a1', stage_id: 'drafting', long_form: { outline: outline.map((s) => ({ ...s, generated_at: at })) } }));
+    sectionsToRepair.mockResolvedValue({ section_ids: ['s1', 's2'], checked: false });
+    const reason = 'The drafted chapter has numbered section headings such as "## 1. The night watch", and the new requirement says the headings must carry no numbers.';
+    const out = await performStep(ctx(plan([{ id: 's1', title: 'The night watch', abstract: '' }]), reason));
+    expect(out.status).toBe('failed');
+    expect(out.output).toContain('The saved text of Drafting still has "## 1. The night watch"');
+    expect(out.output).toContain('PromptMaster numbers the section headings itself when it joins the sections');
+    expect(out.output).toContain('Nothing was rewritten');
+    expect(out.output).not.toContain('was repaired');
+    expect(sectionsToRepair).not.toHaveBeenCalled();
+  });
+
   it('leaves alone a quote of plain wording, old or new, and a numbered line a section holds', () => {
     expect(numberedHeadingsQuoted('the new title "The gallery label" already heads it', outline)).toEqual([]);
     const listed = [section('s1', 'Steps', '1. Light the lamp first.')];
@@ -104,5 +120,23 @@ describe('a reopened draft whose every section was written after the change is n
     getArtifact.mockImplementation(async () => ({ id: 'a1', stage_id: 'drafting', long_form: { outline: [written('introduction', '2026-12-09T11:40:00Z'), written('results', '2026-12-09T12:04:56Z')] } }));
     const out = await performStep(ctx(plan([{ id: 'introduction', title: 'Introduction', abstract: '' }])));
     expect(out.output).not.toContain('was written after the change');
+  });
+});
+
+describe('a pass whose sections all came back the same says so (12 Dec production pass on a Book)', () => {
+  const now = (content: Record<string, string>) => getArtifact.mockImplementation(async () => ({ id: 'a1', stage_id: 'drafting', long_form: { outline: Object.entries(content).map(([id, c]) => ({ id, title: id, content: c })) } }));
+  const before = new Map([['s1', 'The lamp burned low.'], ['s2', 'Brass, 1891.']]);
+
+  it('every rewritten section word for word the same: nothing changed', async () => {
+    now({ s1: 'The lamp burned low.\n', s2: 'Brass, 1891.' });
+    expect(await rewroteNothing('a1', before, ['s1', 's2'])).toBe(true);
+  });
+
+  it('one section changed, or a section not read before: a rewrite', async () => {
+    now({ s1: 'The lamp burned low.', s2: 'Brass, 1892.' });
+    expect(await rewroteNothing('a1', before, ['s1', 's2'])).toBe(false);
+    now({ s1: 'The lamp burned low.', s3: 'New.' });
+    expect(await rewroteNothing('a1', before, ['s1', 's3'])).toBe(false);
+    expect(await rewroteNothing('a1', before, [])).toBe(false);
   });
 });

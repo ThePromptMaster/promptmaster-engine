@@ -501,12 +501,15 @@ export function allowedActions(
     // A move the run cannot perform is not offered: every Research run used to
     // be able to walk into "no search tool is connected" and stop there
     // (Sean, 28 Sep, Research note).
-    if (tools.literature) keys.push('check_literature');
+    // Nor on the works table the user approved as it stands: a lookup saves a new version over it, and the approval
+    // is asked again (12 Dec production pass, a research project: Literature v2 approved, Go looked the works up
+    // into v3 and asked for the approval a third time). L-320, for the lookup.
+    if (tools.literature && !(facts.approvedHead && itemSchemaFor(stage).lookup)) keys.push('check_literature');
   } else if (facts.code) {
     // M3 (8 Oct): code the objective asks to have checked is run, in any
     // workflow; until then only research could run code (email 3).
     keys.push('run_computation');
-  } else if (tools.literature && itemSchemaFor(stage).lookup && facts.review?.items.length) {
+  } else if (tools.literature && itemSchemaFor(stage).lookup && facts.review?.items.length && !facts.approvedHead) {
     // 5 Oct: on any stage whose rows name sources (Book's Fact-check), Go looks
     // them up and reads their abstracts before handing the table to the user.
     keys.push('check_literature');

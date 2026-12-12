@@ -57,7 +57,11 @@ beforeEach(() => {
   for (const f of [getArtifact, sectionsToRepair, enqueueRevisionJobs, awaitSectionJobs, listProjectJobs, appendWorkflowEvent]) f.mockReset();
   getArtifact.mockResolvedValue(artifact);
   listProjectJobs.mockResolvedValue([]);
-  awaitSectionJobs.mockImplementation(async (a: { sectionIds: string[] }) => ({ outcome: 'done', written: a.sectionIds, complete: 3, total: 3, failed: [], pending: [] }));
+  // A pass rewrites what it was given: the sections read differently afterwards.
+  awaitSectionJobs.mockImplementation(async (a: { sectionIds: string[] }) => {
+    getArtifact.mockResolvedValue({ ...artifact, long_form: { ...artifact.long_form, outline: BOOK.map((s) => (a.sectionIds.includes(s.id) ? { ...s, content: `${s.content} Rewritten.` } : s)) } });
+    return { outcome: 'done', written: a.sectionIds, complete: 3, total: 3, failed: [], pending: [] };
+  });
   enqueueRevisionJobs.mockImplementation(async (a: { targets: { section: { id: string } }[] }) => a.targets.map((t) => t.section.id));
 });
 
@@ -92,6 +96,15 @@ describe('a manuscript repair rewrites only what the change concerns (17 Nov)', 
     expect(enqueueRevisionJobs.mock.calls[0][0].targets.map((t: { section: { id: string } }) => t.section.id)).toEqual(['s5']);
     expect(awaitSectionJobs.mock.calls[0][0].timeoutMs).toBe(repairWaitMs(1));
     expect(out.output).toContain('The other 2 sections were left as they are');
+  });
+
+  it('a pass whose sections all came back word for word the same says nothing changed, not "Repaired" (12 Dec production pass)', async () => {
+    sectionsToRepair.mockResolvedValue({ checked: true, already_done: false, sections: [{ id: 's5' }] });
+    awaitSectionJobs.mockImplementation(async (a: { sectionIds: string[] }) => ({ outcome: 'done', written: a.sectionIds, complete: 3, total: 3, failed: [], pending: [] }));
+    const out = await performStep(ctx());
+    expect(out.output).toContain('Rewrote the section the change concerns; it came back word for word the same, so nothing in Drafting changed.');
+    expect(out.output).not.toContain('Repaired');
+    expect(out.changes).toMatchObject({ checked_unchanged: true, sections_written: [] });
   });
 
   it('a pass still running is waited for, and nothing is queued again', async () => {
