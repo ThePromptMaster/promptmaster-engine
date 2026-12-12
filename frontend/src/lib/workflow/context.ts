@@ -14,6 +14,7 @@
  * anyStageId, context)` is right for any stage, whoever asks.
  */
 
+import { keptOriginal } from '@/lib/workflow/reviewer-hold';
 import { declinedNow } from './declines';
 import { effectiveManualChecks } from './approvals';
 import { cutSections } from '@/lib/jobs/continuation';
@@ -246,7 +247,8 @@ export function buildStageContext(input: BuildContextInput): StageContext {
 
   // Accepted corrections still not in the text they correct, and a change still offered (L-505).
   const corrections: Record<string, PendingCorrection[]> = {};
-  for (const c of pendingCorrections(template, bundles)) (corrections[c.stageId] ??= []).push(c);
+  const kept = keptOriginal({ brief: [project.objective, project.constraints], template, versions: (id) => bundles[id]?.versions ?? [], facts: project.facts ?? [] });
+  for (const c of pendingCorrections(template, bundles, new Set(), kept)) (corrections[c.stageId] ??= []).push(c);
   const offered = proposedChange(events);
   const changeWaiting = offered
     ? { at: offered.at, stageIds: offered.affected.map((a) => a.stage_id).filter((id) => template.stages.some((s) => s.id === id)), now: offered.now ?? [] }

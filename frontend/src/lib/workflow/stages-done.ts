@@ -27,7 +27,7 @@ export function allStagesDone(pinned: WorkflowTemplate, events: WorkflowEvent[],
   if (state.project_status === 'finalized' || !template.stages.length) return false;
   return template.stages.every((s) => {
     const st = state.stages[s.id];
-    if (st?.status === 'skipped' || (st?.status === 'in_progress' && st.left_open)) return true;
+    if (st?.status === 'skipped') return true;
     if (!isDone(st?.status)) return false;
     if (!approvals) return true;
     const head = approvals.heads[s.id];

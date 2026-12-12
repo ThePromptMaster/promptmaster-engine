@@ -3524,7 +3524,9 @@ export function WorkflowWorkspace({
     repairFailed: !go.active && go.run?.needs?.kind === 'repair_stuck',
     waitingOnUser: !go.active && !go.run?.ended_at && go.run?.status === 'awaiting_decision',
     openActions: openSystemTasks(recommendations.tasks, state).length,
-    allStagesDone: completion.notStarted === 0 && completion.leftOpen === 0 && completion.blocked === 0,
+    // Every stage done or skipped, as the rail counts them: never beside "0 done · 1 to go" (12 Dec production pass: a
+    // quick answer with its draft ready read "All stages done · Finish to close", and before that "Complete").
+    allStagesDone: completion.notStarted === 0 && completion.leftOpen === 0 && completion.blocked === 0 && progress.remaining === 0 && progress.awaiting === 0 && progress.reapprove === 0,
   });
   const overallLine = overall === 'in_progress' ? null : (
     <div data-overall-status={overall} className="mt-0.5 text-label font-semibold text-[var(--on-surface)]">{t(`status.${overall}` as const)}</div>

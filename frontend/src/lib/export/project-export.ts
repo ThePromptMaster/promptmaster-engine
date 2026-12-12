@@ -24,6 +24,7 @@
  * source of truth, and nothing that can fail halfway and leave a partial file.
  */
 
+import { keptOriginal } from '@/lib/workflow/reviewer-hold';
 import { approvedThrough } from '@/lib/workflow/approval-covers';
 import { declinedNow } from '@/lib/workflow/declines';
 import { parseAssessment, sortByVerdict } from '@/lib/workflow/assess';
@@ -393,10 +394,13 @@ function upstreamIn(bundle: Pick<ExportBundle, 'project' | 'template' | 'stages'
 }
 
 /** What else holds a stage's record from being used (L-505): an accepted correction not applied, a change not taken up. */
-function holdsIn(bundle: Pick<ExportBundle, 'template' | 'stages'> & Partial<Pick<ExportBundle, 'events' | 'state'>>, stageId: string): string[] {
+function holdsIn(bundle: Pick<ExportBundle, 'template' | 'stages'> & Partial<Pick<ExportBundle, 'events' | 'state' | 'project'>>, stageId: string): string[] {
   const skipped = new Set(Object.entries(bundle.state?.stages ?? {}).filter(([, st]) => st?.status === 'skipped').map(([id]) => id));
+  const kept = bundle.project
+    ? keptOriginal({ brief: [bundle.project.objective, bundle.project.constraints], template: bundle.template, versions: (id) => bundle.stages[id]?.versions ?? [], facts: bundle.project.facts ?? [] })
+    : new Set<string>();
   const corrections: Record<string, PendingCorrection[]> = {};
-  for (const c of pendingCorrections(bundle.template, bundle.stages, skipped)) (corrections[c.stageId] ??= []).push(c);
+  for (const c of pendingCorrections(bundle.template, bundle.stages, skipped, kept)) (corrections[c.stageId] ??= []).push(c);
   const offered = bundle.events?.length ? proposedChange(bundle.events) : null;
   return recordHolds(stageId, corrections, offered ? { stageIds: offered.affected.map((a) => a.stage_id) } : null);
 }
