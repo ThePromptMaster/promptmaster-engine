@@ -350,6 +350,17 @@ def _clip(value: object, n: int) -> str:
     return re.sub(r"\s+", " ", str(value or "")).strip()[:n]
 
 
+def short_of(label: str, n: int = 24) -> str:
+    """A rail name for a longer label, cut at a word with an ellipsis: never "Reviewer changes to acce" (12 Dec)."""
+    label = re.sub(r"\s+", " ", label).strip()
+    if len(label) <= n:
+        return label
+    cut = label[: n - 1]
+    if " " in cut and not label[n - 1].isspace():
+        cut = cut[: cut.rindex(" ")]
+    return cut.rstrip(" ,;:-") + "…"
+
+
 #: An act that happens outside the work: authorising, or buying. PromptMaster performs
 #: neither, so a sign-off that names one would record it without anything happening.
 _OUTSIDE_ACT = re.compile(r"\bauthori[sz](?:e|es|ed|ing|ation)\b|\bpurchas(?:e|es|ed|ing)\b|\bbuy(?:s|ing)?\b", re.I)
@@ -395,7 +406,7 @@ def keep_stated(stages: list[DesignedStage], stated: list[str], approvals: list[
         raise ValueError("The design did not keep the stages you set.")
     for stage, label in zip(stages, stated):
         stage.label = label
-        stage.short_label = label if len(label) <= 24 else label[:24]
+        stage.short_label = short_of(label)
     for approval in approvals:
         stage = stages[stage_for_approval(approval, stated)]
         if not stage.approval:
@@ -421,7 +432,7 @@ def parse_workflow(result: object, stated: list[str] | None = None, approvals: l
         stages.append(
             DesignedStage(
                 label=label,
-                short_label=_unversioned(_clip(raw.get("short_label"), 24)) or label[:24],
+                short_label=_unversioned(_clip(raw.get("short_label"), 24)) or short_of(label),
                 kind=kind,
                 purpose=_clip(raw.get("purpose"), 240),
                 instruction=_clip(raw.get("instruction"), 1_200) or f"Produce the {label.lower()}.",

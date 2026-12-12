@@ -77,6 +77,7 @@ import { buildStageDigest, dataFileBriefs, formatManuscript, summariseStageConte
 import { parseAssessment, scaleForRequest, scaleFromSpec, serializeAssessment } from '@/lib/workflow/assess';
 import { stageContentForSummary, stageEvidence } from '@/lib/workflow/evidence';
 import { blocksCompletion, deliverableStage, describeOutstanding, evaluateStage, outstandingWork, projectState, remainingStages, reopenedStages, type OutstandingItem } from '@/lib/workflow/engine';
+import { reviewerHold } from '@/lib/workflow/reviewer-hold';
 import { describeBasis, executableNext, openWithNextLine, pausedLine, stillMet, type ObjectiveAssessment, type ObjectiveBasis } from '@/lib/workflow/objective';
 import { addedByRun, designAddedStage, mayAddStages, MAX_ADDED_PER_RUN, startsNow, type AddedStage } from '@/lib/workflow/added-stages';
 import { creditStop, OUT_OF_CREDITS } from './credit-stop';
@@ -1837,6 +1838,9 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
             : st?.stale?.reason ?? 'something it relied on changed');
       // L-64 (9 Oct): a manuscript is repaired by revising its sections with
       // the reason, each against its current saved record (C9).
+      // The original the brief keeps unchanged beside the reviewed version (L-522): closed as written, never rewritten.
+      const keptOriginal = await keptAsOriginal(ctx, key, target);
+      if (keptOriginal) return keptOriginal;
       if (target.renderer === 'long_form') return recheckManuscript(ctx, key, target, why, superseded, st?.status === 'stale' ? st.stale?.since : undefined);
       // 17 Nov: a stage reopened only because an earlier stage was saved again
       // is checked before it is rewritten. If nothing in it relied on what
@@ -3928,6 +3932,38 @@ async function recheckManuscript(
   const notLanded = await chaptersNotLanded(ctx, fresh.id, target.label, why, superseded, rewritten);
   if (notLanded) return done(key, { ...wrote, status: 'failed', output: `${wrote.output} ${notLanded}` });
   return closeRepairedManuscript(ctx, key, target, why, wrote);
+}
+
+/**
+ * The original a brief keeps unchanged for reviewer comments, reopened by a change (12 Dec production pass, a Cobalt
+ * rebuild: recording the reviewer's comments as a fact reopened "Original reminder" to be rewritten, when the brief
+ * says to "save the revised note alongside the unchanged original"). It is closed again on the version it has, with
+ * no model call: what changed goes into the stages after it.
+ */
+async function keptAsOriginal(ctx: PerformContext, key: string, target: StageDefinition): Promise<StepOutcome | null> {
+  const head = ctx.bundles[target.id]?.versions.at(-1);
+  if (!head?.content?.trim()) return null;
+  const hold = reviewerHold({
+    brief: [ctx.project.objective, ctx.project.constraints],
+    template: ctx.template,
+    versions: (id) => ctx.bundles[id]?.versions ?? [],
+    facts: ctx.project.facts ?? [],
+  });
+  if (!hold || hold.originalStageId !== target.id) return null;
+  const evaluation = evaluateStage(ctx.template, target.id, ctx.context);
+  const onlyApprovalLeft = !evaluation.canAdvance && evaluation.unmet.filter((c) => c.blocking).every((c) => c.manual);
+  const actor = stageMoveActor(ctx.run.policy, ctx.approvedByUser);
+  const reason = `Kept as written: your brief says "${hold.quote.slice(0, 300)}" v${head.version_number} stays the original; what changed goes into the stages after it.`;
+  await appendWorkflowEvent(ctx.project.id, ctx.project.user_id, onlyApprovalLeft
+    ? { type: 'stage_advanced', stage_id: target.id, actor, agent_run_id: actor === 'system' ? ctx.run.id : null, reason, payload: { left_version_id: head.id, awaiting_approval: true, checked_unchanged: true, kept_original: true } }
+    : { type: 'stage_marked_complete', stage_id: target.id, actor, agent_run_id: actor === 'system' ? ctx.run.id : null, reason, payload: { evidence_version_id: head.id, checked_unchanged: true, kept_original: true } });
+  await ctx.afterStageEvent();
+  return done(key, {
+    status: 'succeeded',
+    toolsUsed: [],
+    changes: { checked_unchanged: true, stage_closed: true, event_types: [onlyApprovalLeft ? 'stage_advanced' : 'stage_marked_complete'] },
+    output: `${target.label} v${head.version_number} was kept as the original, unchanged: your brief keeps it as written beside the revised version.`,
+  });
 }
 
 /**

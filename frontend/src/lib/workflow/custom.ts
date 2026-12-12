@@ -12,6 +12,7 @@ import { restatesTriage } from './triage-approval';
 import type { AssessSpec, ExitCriterion, RecommendedMode, StageDefinition, StageGroup, WorkflowExecution, WorkflowTemplate } from './types';
 import type { ModeType } from '@/types';
 import { presetScale, toneAt } from './assess';
+import { shortLabel } from './stated-stages';
 
 /**
  * `chapters` (31 Oct): book-length work, planned as chapters and then written
@@ -150,7 +151,7 @@ export function templateFromDesign(design: DesignedWorkflow, suffix: string): Wo
     const stage: StageDefinition = {
       id: ids[i],
       label: s.label,
-      short_label: s.short_label || s.label.slice(0, 20),
+      short_label: s.short_label || shortLabel(s.label),
       group: groupFor(i, count, s.kind),
       required: i === 0 || i === count - 1 || s.kind === 'chapters' ? true : s.required,
       renderer: RENDERER[s.kind],

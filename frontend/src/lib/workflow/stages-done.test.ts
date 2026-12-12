@@ -25,6 +25,14 @@ describe('every stage done is not finished (L-526)', () => {
     expect(allStagesDone(template, [...done, { type: 'project_finalized', stage_id: 'both', actor: 'user', created_at: at(5) } as WorkflowEvent])).toBe(false);
   });
 
+  it('a stage awaiting its approval on the newest version is not done (Oak Hall copy, 12 Dec)', () => {
+    const approving = { ...template, stages: template.stages.map((s) => (s.id === 'both' ? { ...s, exit_criteria: [{ id: 'both.approved', label: 'I approve it', check: 'manual', blocking: true }] } : s)) } as WorkflowTemplate;
+    const heads = { both: 'v2' };
+    expect(allStagesDone(approving, done, { ticked: {}, given: {}, heads })).toBe(false);
+    expect(allStagesDone(approving, done, { ticked: { 'both.approved': true }, given: { 'both.approved': 'v1' }, heads })).toBe(false);
+    expect(allStagesDone(approving, done, { ticked: { 'both.approved': true }, given: { 'both.approved': 'v2' }, heads })).toBe(true);
+  });
+
   it('a stage still open is not all done', () => {
     expect(allStagesDone(template, done.slice(0, 4))).toBe(false);
   });

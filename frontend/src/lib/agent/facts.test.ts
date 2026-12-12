@@ -53,3 +53,28 @@ describe('Go and the page never judge one paste at once (26 Nov, L-284)', () => 
     }
   });
 });
+
+describe('the original kept for reviewer comments stays as written once they arrive (L-522, 12 Dec production pass)', () => {
+  const st = (id: string, label: string, renderer = 'prose') => ({
+    id, label, short_label: label, group: 'drafting', required: true, renderer,
+    entry_guidance: '', exit_criteria: [], expected_artifacts: [], recommended_modes: [], skip_reasons: [],
+    transitions: { default_next: null, allow_skip: false, allow_return_to: [] },
+  });
+  const original = st('original_reminder', 'Original reminder');
+  const reviewers = st('reviewer_changes_to_accept', 'Reviewer changes to accept', 'list');
+  const template = { key: 't', stages: [original, st('check_of_the_original', 'Check of the original', 'review'), reviewers, st('revised_reminder', 'Revised reminder')] } as unknown as import('@/lib/workflow/types').WorkflowTemplate;
+  const brief = 'Save the first written version as my original. You may check it and report any issues, but do not edit, rewrite, apply findings to it, or create a replacement version until I provide reviewer comments in a later session.';
+  const v1 = { id: 'v1', version_number: 1, content: 'Bring the equipment to the west desk by Tuesday at 4:00 p.m.', source_operation: 'stage_draft', created_at: '2026-12-12T10:00:00Z' };
+  const bundles = { original_reminder: { artifact: null, versions: [v1] } } as never;
+  const comment = { id: 'f1', statement: 'Reviewer comments from the volunteer lead: say "bring your equipment back".', kind: 'fact', status: 'accepted', created_at: '2026-12-12T11:00:00Z' };
+
+  it('before and after the comments, the original is the original; the reviewer stage waits only before', async () => {
+    const { readStageFacts } = await import('./facts');
+    const before = { id: 'p-cobalt', user_id: 'u1', objective: brief, constraints: '', facts: [] } as unknown as import('@/types/project').Project;
+    const after = { ...before, facts: [comment] } as unknown as import('@/types/project').Project;
+    expect((await readStageFacts({ project: before, template, stage: original as never, bundles, events: [] })).heldForReviewers?.role).toBe('original');
+    expect((await readStageFacts({ project: before, template, stage: reviewers as never, bundles, events: [] })).heldForReviewers?.role).toBe('reviewers');
+    expect((await readStageFacts({ project: after, template, stage: original as never, bundles, events: [] })).heldForReviewers?.role).toBe('original');
+    expect((await readStageFacts({ project: after, template, stage: reviewers as never, bundles, events: [] })).heldForReviewers).toBeUndefined();
+  });
+});

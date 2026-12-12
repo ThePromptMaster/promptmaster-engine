@@ -180,7 +180,7 @@ export function designFromStages(stages: readonly string[], approvals: readonly 
   const goal = objective.replace(/\s+/g, ' ').trim();
   const designed: DesignedStage[] = stages.map((label, i) => ({
     label,
-    short_label: label.length > 20 ? `${label.slice(0, 19).trimEnd()}…` : label,
+    short_label: shortLabel(label),
     kind: 'write',
     purpose: i === 0 && stages.length > 1 ? `The first of the stages you set: ${label}.` : `${label}, as you set it.`,
     instruction: `Produce the ${label} for this work${goal ? `: ${goal}` : ''}. Keep to what this stage is for, as its name says; the other stages you set (${stages.join(', ')}) do their own parts.`,
@@ -230,4 +230,13 @@ export function missingStatedStage(text: string, template: Pick<WorkflowTemplate
   if (missing.length !== 1) return null;
   const at = missing[0];
   return { title: stages[at], after: at > 0 ? ids[at - 1] : null };
+}
+
+/** A rail name for a longer label, cut at a word with an ellipsis: never "Reviewer changes to acce" (12 Dec). */
+export function shortLabel(label: string, n = 20): string {
+  const text = label.replace(/\s+/g, ' ').trim();
+  if (text.length <= n) return text;
+  let cut = text.slice(0, n - 1);
+  if (cut.includes(' ') && !/\s/.test(text[n - 1])) cut = cut.slice(0, cut.lastIndexOf(' '));
+  return `${cut.replace(/[\s,;:-]+$/, '')}…`;
 }
