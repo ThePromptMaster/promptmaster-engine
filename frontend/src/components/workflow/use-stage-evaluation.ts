@@ -43,6 +43,7 @@ import { writtenClaimFindings } from '@/lib/workflow/claim-support';
 import { versionConflicts, versionRefFindings } from '@/lib/workflow/version-refs';
 import { citedQuoteConflicts, citedQuoteFindings } from '@/lib/workflow/cited-quotes';
 import { decisionClaimFindings, pendingOn } from '@/lib/workflow/decision-claims';
+import { approvalClaimFindings } from '@/lib/workflow/approval-claims';
 import { rendererHoldsItems } from '@/lib/workflow/stage-artifact';
 import { freshOrPage } from '@/lib/workflow/fresh-manuscript';
 import { claimRecord } from '@/lib/workflow/check-record';
@@ -174,6 +175,8 @@ export function useStageEvaluation({
           ...(rendererHoldsItems(stage.renderer) ? [] : citedQuoteFindings(citedQuoteConflicts(t, b, stage.id, version.content))),
           // A decision this record still waits on, stated as made (L-346).
           ...(rendererHoldsItems(stage.renderer) ? [] : decisionClaimFindings(version.content, pendingOn(p, stage.label), [p.objective, p.constraints].filter(Boolean).join('\n'))),
+          // Another record called approved with no approval of it on record (L-528).
+          ...(rendererHoldsItems(stage.renderer) ? [] : approvalClaimFindings(version.content, t.stages, stage.id, log ?? undefined, p.manual_checks ?? {})),
           ...(rendererHoldsItems(stage.renderer) ? [] : await writtenClaimFindings(p, stage.label, version.content, undefined, log ? claimRecord(t, b, log, stage.id, version.content) : undefined)),
           // A sentence saying no code ran, when a run is on record (L-508).
           ...runDenialFindings(runDenials(version.content, p.runs), p.runs),

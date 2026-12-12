@@ -50,6 +50,7 @@ import { approvalsLeftBehind, approvalsOnEarlierVersion, type ApprovalOnEarlierV
 import { applyEdits, integrityLoss, PATCH_FROM_CHARS } from '@/lib/workflow/integrity';
 import { reservedApprovalAsked } from '@/lib/workflow/left-to-go-approvals';
 import { decisionClaimFindings, pendingOn } from '@/lib/workflow/decision-claims';
+import { approvalClaimFindings } from '@/lib/workflow/approval-claims';
 import { deliverableDocument, manuscriptNaming, reviewCurrency, versionsHolding, type DeliverableDocument, type ReviewCurrency } from '@/lib/workflow/deliverable';
 import { appliedFindingsVersion, carryUserFields, findingsInstruction, reviseWithFindings } from '@/lib/workflow/apply-findings';
 import { findInstructionConflicts, recordConflictChoice } from '@/lib/workflow/conflict-trail';
@@ -411,6 +412,8 @@ async function checkVersion(
     ...(rendererHoldsItems(stage.renderer) ? [] : citedQuoteFindings(citedQuoteConflicts(ctx.template, ctx.bundles, stage.id, version.content))),
     // A decision this record still waits on, stated as made (28 Nov, Northline; L-346).
     ...(rendererHoldsItems(stage.renderer) ? [] : decisionClaimFindings(version.content, pendingOn(ctx.project, stage.label), [ctx.project.objective, ctx.project.constraints].filter(Boolean).join('\n'))),
+    // Another record called approved with no approval of it on record (12 Dec, Cobalt rebuild 2; L-528).
+    ...(rendererHoldsItems(stage.renderer) ? [] : approvalClaimFindings(version.content, ctx.template.stages, stage.id, events, ctx.project.manual_checks ?? {})),
     // 18 Oct (Summit): a conclusion the corrected facts no longer support is a finding, not a pass.
     ...(rendererHoldsItems(stage.renderer) ? [] : await writtenClaimFindings(project, stage.label, version.content, ctx.signal, claimRecord(ctx.template, recordBundles, events, stage.id, version.content))),
     // A sentence saying no code ran, when a run is on record (L-508).
