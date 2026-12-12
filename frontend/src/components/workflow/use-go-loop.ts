@@ -1222,6 +1222,8 @@ export function useGoLoop(opts: Options) {
         // which was refused twice, and the run failed).
         const checkFailed = Boolean(checkVerdictOf(o.latestEvaluation, o.bundles[o.stage.id]?.versions.at(-1)?.id, o.stage));
         const canRevise = checkFailed && !polishCapped(polishedHere, false, isSetupStage(o.stage));
+        // A row the draft left for want of data is still to run once a file is attached (L-508).
+        const hasData = dataFileBriefs(o.project).length > 0;
         const allowed = withoutSettledRuns(withoutEndlessPolish(
           // Asked once: if the user stayed, the stage is to be done.
           offered.filter((k) => (k !== 'propose_skip' || !proposedSkipHere) && (k !== 'propose_statuses' || !proposedStatusesHere) && !(canRevise && k === 'advance_stage')),
@@ -1231,7 +1233,7 @@ export function useGoLoop(opts: Options) {
           isSetupStage(o.stage),
           Boolean(facts.draft && !facts.draft.checked),
           Boolean(facts.evaluationFindings?.quoteDiffers)
-        ), facts.review);
+        ), facts.review, hasData);
 
         // Runs the data could carry out are tried before the table is handed
         // to the user: at most once per row, so a row no code can settle
@@ -1242,7 +1244,7 @@ export function useGoLoop(opts: Options) {
         ).length;
         // A sandbox that is not available now is not tried again for the next row in this window.
         const sandboxDown = stepsRef.current.some((s) => s.action_key === 'run_computation' && s.block_kind === 'tool_missing');
-        const runAttemptsLeft = sandboxDown ? 0 : runAttemptsFor(facts.review, allowed, dataFileBriefs(o.project).length > 0, runsTried);
+        const runAttemptsLeft = sandboxDown ? 0 : runAttemptsFor(facts.review, allowed, hasData, runsTried);
 
         // On a review table whose rows name sources (Fact-check), they are
         // looked up and read once per stage per run before the table is handed
@@ -1468,7 +1470,7 @@ export function useGoLoop(opts: Options) {
         const needInput = {
           state: o.state, stage: o.stage, facts, stageEvaluation, allowed, policy: current.policy,
           outlineStageId: outlineStageFor(o.template)?.id ?? null, largeJobAcknowledged: largeJobOkRef.current,
-          runAttemptsLeft, lookupDue, routine, commitTried, commitRefused, asItStands, ...(openElsewhere.length ? { openElsewhere } : {}),
+          runAttemptsLeft, hasData, lookupDue, routine, commitTried, commitRefused, asItStands, ...(openElsewhere.length ? { openElsewhere } : {}),
           earlierChoice: earlierChoiceWaiting(o.template, o.state, o.project.manual_checks, o.stage.id),
           ...(holdApprovals ? { holdApprovals: true } : {}),
         };
@@ -1599,7 +1601,7 @@ export function useGoLoop(opts: Options) {
               },
             }
           : null) ?? (justLeftToGo ? null : requiredWork({
-          stage: o.stage, facts, stageEvaluation, allowed, lookupDue, routine, commitTried, commitRefused, runAttemptsLeft, asItStands,
+          stage: o.stage, facts, stageEvaluation, allowed, lookupDue, routine, commitTried, commitRefused, runAttemptsLeft, hasData, asItStands,
           ...(loops ? { round: { staleDraft: stageDrafts(o.stage) && !hasDraft } } : {}),
         })) ?? (judgeFirst
           // After required work (a failed check's fixes are applied first), before the planner (L-489).

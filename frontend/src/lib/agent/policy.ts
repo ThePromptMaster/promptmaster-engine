@@ -81,10 +81,12 @@ const STEP_WORDS: Record<string, string> = { [INTERPRET_STEP]: 'Interpret the re
  */
 export function withoutSettledRuns(
   allowed: readonly string[],
-  review: { items: StageItem[]; schema: StageItemSchema } | undefined
+  review: { items: StageItem[]; schema: StageItemSchema } | undefined,
+  /** The project holds a data file: a row left for want of data is still to run (L-508). */
+  hasData = false
 ): string[] {
   if (!review?.schema.execution) return [...allowed];
-  const open = review.items.filter((i) => !isTriaged(i, review.schema)).length;
+  const open = review.items.filter((i) => !isTriaged(i, review.schema, hasData)).length;
   return open > 0 ? [...allowed] : allowed.filter((k) => k !== 'run_computation');
 }
 
@@ -104,7 +106,7 @@ export function runAttemptsFor(
   if (!review?.schema.execution || !allowed.includes('run_computation')) return 0;
   // Never more tries than rows, however the tries landed.
   const left = Math.max(0, review.items.length - tried);
-  return hasData ? left : Math.min(left, review.items.filter((i) => awaitsAttempt(i, review.schema)).length);
+  return hasData ? left : Math.min(left, review.items.filter((i) => awaitsAttempt(i, review.schema, hasData)).length);
 }
 
 /**
