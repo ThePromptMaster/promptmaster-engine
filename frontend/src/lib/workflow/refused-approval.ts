@@ -21,22 +21,27 @@ export interface RefusedApproval {
 }
 
 type Stages = Readonly<Record<string, { versions: readonly { id: string }[] } | undefined>>;
+type Approvals = { manual_checks?: Readonly<Record<string, boolean>> | null; manual_check_versions?: Readonly<Record<string, string | null | undefined>> | null };
 
-/** Every stage's current version, as one key. */
-export function headsKey(stages: Stages): string {
-  return Object.keys(stages).sort().map((id) => `${id}:${stages[id]?.versions.at(-1)?.id ?? ''}`).join('|');
+/** Every stage's current version, and every approval with the version it was given on, as one key. */
+export function headsKey(stages: Stages, approvals?: Approvals): string {
+  const heads = Object.keys(stages).sort().map((id) => `${id}:${stages[id]?.versions.at(-1)?.id ?? ''}`).join('|');
+  if (!approvals) return heads;
+  const ticked = Object.keys(approvals.manual_checks ?? {}).filter((id) => approvals.manual_checks?.[id]).sort();
+  return `${heads}#${ticked.map((id) => `${id}@${approvals.manual_check_versions?.[id] ?? ''}`).join(',')}`;
 }
 
 /**
  * The refusal, while every stage still holds the version it was refused against. A newer version anywhere retires
  * it, since what held it may be on another stage (12 Dec production pass, a Cedar copy: the queue still said Schedule
  * v11 "rests on work still awaiting approval: Step dates v6" after Go had saved Step dates v7). Pressed again, the
- * reason is read afresh.
+ * reason is read afresh. So does an approval given or taken back anywhere: "rests on work still awaiting approval:
+ * Step dates v7" is no longer true once Step dates v7 is approved, and that saves no version.
  */
-export function refusalStands(refused: RefusedApproval | null | undefined, stages: Stages): RefusedApproval | null {
+export function refusalStands(refused: RefusedApproval | null | undefined, stages: Stages, approvals?: Approvals): RefusedApproval | null {
   if (!refused) return null;
   if (refused.versionId && stages[refused.stageId]?.versions.at(-1)?.id !== refused.versionId) return null;
-  if (refused.heads !== undefined && refused.heads !== headsKey(stages)) return null;
+  if (refused.heads !== undefined && refused.heads !== headsKey(stages, approvals)) return null;
   return refused;
 }
 

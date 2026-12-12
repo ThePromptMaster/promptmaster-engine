@@ -116,6 +116,16 @@ describe('a reopened draft whose every section was written after the change is n
     expect(out.changes).toMatchObject({ checked_unchanged: true, rewritten_after: true, sections_written: [] });
   });
 
+  it('a reason no rewrite can meet is said, not closed as written after the change (12 Dec production pass)', async () => {
+    getArtifact.mockImplementation(async () => ({ id: 'a1', stage_id: 'drafting', long_form: { outline: [{ ...written('s1', '2026-12-09T12:03:51Z'), title: 'The night watch' }] } }));
+    const reason = 'The revised text keeps the numbered section headings such as "## 1. The night watch", which the new requirement forbids.';
+    const out = await performStep(ctx(plan([{ id: 's1', title: 'The night watch', abstract: '' }]), reason));
+    expect(out.status).toBe('failed');
+    expect(out.output).toContain('The saved text of Drafting still has "## 1. The night watch"');
+    expect(out.output).not.toContain('was written after the change');
+    expect(out.changes).not.toMatchObject({ rewritten_after: true });
+  });
+
   it('one section from before the change is not closed this way', async () => {
     getArtifact.mockImplementation(async () => ({ id: 'a1', stage_id: 'drafting', long_form: { outline: [written('introduction', '2026-12-09T11:40:00Z'), written('results', '2026-12-09T12:04:56Z')] } }));
     const out = await performStep(ctx(plan([{ id: 'introduction', title: 'Introduction', abstract: '' }])));
