@@ -8621,3 +8621,12 @@ A finished project opens on its last stage, so Share or hand off used to offer t
   - On a single-output copy resting on Summary v2, the note named Output v1.
   - The press opened Output with its dialog, and the purpose stayed Deliver.
   - Nothing was recorded and no link was made.
+
+### L-528 — Another record called approved with no approval on record (2026-12-12)
+A sentence or heading that calls another stage's record approved, when no approval of that stage is on record, is a finding on the stage check and on Go's check. Go's repair then rewrites it like any other finding (`approvalClaimFindings`, `lib/workflow/approval-claims.ts`).
+- **What counts as on record:** the user's approval (`approval_given`), Go's routine approval under "Handle them for me" (`criterion_committed`), or a stored tick.
+- **What is left alone:** negations ("not approved", "unapproved"), conditions ("once X is approved"), and the stage's own approval words (L-518).
+- **Seen by hand on production:**
+  - On a Cobalt rebuild, "Original reminder (as approved, unchanged)" was not flagged. Go had committed the original's routine approval, so the heading was true; this case prompted the follow-up that counts Go's commits.
+  - On a finished research project, a hand edit added "Mechanism (approved) …" for a skipped stage. The check flagged it as "Approval not on record", and the edit was then undone.
+
