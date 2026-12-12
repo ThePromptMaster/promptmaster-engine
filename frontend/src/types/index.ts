@@ -288,6 +288,8 @@ export interface ChatContext {
   prior_stages: StageDigestEntry[];
   outline: string;
   manuscript: string;
+  /** Which saved version the manuscript is ("Drafting v2"), or that it is newer than any (L-515). */
+  manuscript_label?: string;
   /** null when not known; [] when the page has none. */
   buttons: { label: string; where: string; does?: string }[] | null;
   /** The latest Go run as recorded; null when there has been none (7 Oct). */

@@ -580,6 +580,8 @@ export const api = {
     existing?: { id: string; title: string; abstract: string }[];
     /** The earlier stages' current text: the plan follows the parts they set out (1 Dec second pass). */
     governing?: string;
+    /** The plan stage's own minimum number of sections: a one-chapter brief is split into its parts (12 Dec). */
+    min_sections?: number;
   }): Promise<GenerateOutlineResponse> {
     return apiFetch('/api/generate-outline', {
       method: 'POST',

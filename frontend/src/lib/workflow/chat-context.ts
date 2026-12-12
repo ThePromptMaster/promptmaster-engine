@@ -12,6 +12,7 @@ import { describePreview } from '@/lib/data/preview';
 import { buildStageDigest, formatManuscript, type StageArtifactBundle } from './digest';
 import { measuredLines } from './context';
 import { draftingStageId } from './derived-outline';
+import { versionsHolding } from './deliverable';
 import { stageContentForChat, itemSchemaFor } from './stage-artifact';
 import { parseOutlineDocument } from '@/lib/outline/model';
 import { PLACE_WORDS, type StageControl } from './stage-controls';
@@ -39,6 +40,19 @@ export function outlineLines(items: readonly { title: string; abstract?: string 
 function sectionsOf(template: WorkflowTemplate, bundles: Record<string, StageArtifactBundle>): OutlineSection[] {
   const drafting = draftingStageId(template);
   return (drafting ? bundles[drafting]?.artifact?.long_form?.outline : undefined) ?? [];
+}
+
+/** "Drafting v2" when a saved version holds exactly the chapters as they stand; else that they are newer than it. */
+function chaptersLabel(template: WorkflowTemplate, bundles: Record<string, StageArtifactBundle>, nameOf: (s: StageDefinition) => string): string {
+  const chapters = formatManuscript(sectionsOf(template, bundles), Number.POSITIVE_INFINITY);
+  const held = versionsHolding(template, bundles, chapters)[0];
+  if (held) return `${nameOf(held.stage)} v${held.version.version_number}`;
+  const drafting = template.stages.find((s) => s.id === draftingStageId(template));
+  if (!drafting) return '';
+  const last = (bundles[drafting.id]?.versions ?? []).filter((v) => !(v.content ?? '').trim().startsWith('{')).at(-1);
+  return last
+    ? `${nameOf(drafting)} as written now, changed since its last saved version, v${last.version_number}`
+    : `${nameOf(drafting)} as written now, not yet saved as a version`;
 }
 
 /** The outline: the approved one drafting works to, else the Outline stage's latest version. */
@@ -167,6 +181,9 @@ export function buildChatContext(input: {
   const manuscript = stage.renderer === 'long_form'
     ? ''
     : formatManuscript(sectionsOf(template, bundles), CHAT_MANUSCRIPT_MAX);
+  // Which saved version the chapters are (L-515, the client's Copper Lantern on 10 Dec: the chat spoke of "the
+  // manuscript" while the page showed Drafting v2 and v3, and could not say which one it had read).
+  const manuscriptLabel = manuscript ? chaptersLabel(template, bundles, nameOf) : '';
   return {
     stage_label: nameOf(stage),
     stage_instruction: (stage.entry_prompt_hint ?? '').slice(0, 4_000),
@@ -178,6 +195,7 @@ export function buildChatContext(input: {
     prior_stages: digest.prior_stages,
     outline: stage.renderer === 'outline' ? '' : outlineOf(template, bundles),
     manuscript,
+    ...(manuscriptLabel ? { manuscript_label: manuscriptLabel } : {}),
     buttons: controls
       // What each does, so the chat picks a button by its effect (17 Nov: "Realign" for a retitle).
       ? controls.slice(0, BUTTONS_MAX).map((c) => ({ label: c.label, where: PLACE_WORDS[c.place], ...(c.does ? { does: c.does.slice(0, 300) } : {}) }))

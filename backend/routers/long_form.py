@@ -108,6 +108,8 @@ class GenerateOutlineRequest(BaseModel):
     later_stages: list[str] = Field(default_factory=list, max_length=40)
     #: The earlier stages' current text (1 Dec second pass, a book retest): the plan follows them.
     governing: str = Field(default="", max_length=20_000)
+    #: The stage's own minimum number of sections (12 Dec): a one-chapter brief is split into its parts.
+    min_sections: int = Field(default=0, ge=0, le=MAX_SECTION_COUNT)
 
 
 class GenerateSectionRequest(BaseModel):
@@ -230,6 +232,7 @@ async def api_generate_outline(
             later_stages=req.later_stages,
             existing=req.existing,
             governing=req.governing,
+            min_sections=req.min_sections,
         )
         return GenerateOutlineResponse(outline=outline, **dict(web))
     except (OpenRouterError, ValueError) as e:

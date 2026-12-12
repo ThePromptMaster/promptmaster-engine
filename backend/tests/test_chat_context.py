@@ -233,3 +233,15 @@ def test_chat_may_offer_entries_for_another_stage_and_never_sends_the_user_there
     assert "an action that adds them to that stage may be offered" in block
     assert "never tell the user they must go to that stage first" in block
     assert "cannot change the project brief, its context, or Go's run" in block
+
+
+def test_the_chapters_carry_the_version_they_are():
+    """L-515 (the client's Copper Lantern, 10 Dec): the chat could not say which saved version of the chapters it read."""
+    from promptmaster.page_context import ChatContext, format_chat_context
+
+    text = format_chat_context(ChatContext(stage_label="Final review", manuscript="## 1. A\n\nText.", manuscript_label="Drafting v2"))
+    assert "THE CHAPTERS AS DRAFTED (Drafting v2):" in text
+    assert "When you refer to these chapters, name them as Drafting v2." in text
+    plain = format_chat_context(ChatContext(stage_label="Final review", manuscript="## 1. A\n\nText."))
+    assert "THE CHAPTERS AS DRAFTED:" in plain
+    assert "name them as" not in plain
