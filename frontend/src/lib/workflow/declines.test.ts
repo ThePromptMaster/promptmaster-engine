@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { answerNamesOtherRecord, approvesApproval, declinedNow, declineFact, declinePayload, declinesApproval, declinesOf, declineLine } from './declines';
+import { answerNamesOtherRecord, choosesBeyondApproval, approvesApproval, declinedNow, declineFact, declinePayload, declinesApproval, declinesOf, declineLine } from './declines';
 import { decisionsPending } from './pending-decisions';
 import { evaluateStage } from './engine';
 import { recordStatus } from './record-status';
@@ -133,5 +133,18 @@ describe('what reads a decline', () => {
     const change = { type: 'brief_changed', actor: 'user', stage_id: STAGE.id, created_at: '2026-11-28T14:04:00Z', payload: { field: 'facts', kind: 'fact', before: '', after: '- Investment committee declined Committee Recommendation v3.', affected: [] } } as unknown as WorkflowEvent;
     const update = latestUpdate({ events: [change], state: { stages: {} }, summary: null, steps: [], tasks: [], onHold: 0, declines: Object.values(declined) });
     expect(update?.records).toContainEqual(expect.objectContaining({ stageId: STAGE.id, state: 'declined', declined: { version: 3, by: 'Investment committee' } }));
+  });
+});
+
+describe('an answer that chooses, on an approval worded as a choice (12 Dec hand pass)', () => {
+  const label = 'I choose which reviewer changes to accept';
+  it('reads the choice of one change as more than the approval', () => {
+    expect(choosesBeyondApproval('Accept only the "Thank you for helping." ending', label)).toBe(true);
+    expect(choosesBeyondApproval('Accept neither change', label)).toBe(true);
+  });
+  it('reads bare approval words, the label or a version as the approval alone', () => {
+    expect(choosesBeyondApproval('I approve', label)).toBe(false);
+    expect(choosesBeyondApproval(label, label)).toBe(false);
+    expect(choosesBeyondApproval('Yes, I approve v3 as shown', label)).toBe(false);
   });
 });

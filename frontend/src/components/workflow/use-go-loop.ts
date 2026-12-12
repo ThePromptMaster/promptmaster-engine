@@ -79,7 +79,7 @@ import { needsExpert, packageMarkdown, recordDocuments } from '@/lib/agent/exper
 import { creditStop, isOutOfCredits } from '@/lib/agent/credit-stop';
 import { findingAsQuestion, MAX_FINDINGS_SCREENED, planFromScreen, shouldScreen, type ScreenPlan } from '@/lib/agent/question-screen';
 import { approvalTheQuestionIsAbout, LEFT_TO_GO, namedVersion, namedVersionOf, reservedApprovalAsked, reservedApprovalLabels } from '@/lib/workflow/left-to-go-approvals';
-import { answerNamesOtherRecord, approvesApproval, declinesApproval } from '@/lib/workflow/declines';
+import { answerNamesOtherRecord, approvesApproval, choosesBeyondApproval, declinesApproval } from '@/lib/workflow/declines';
 import { approverFor } from '@/lib/workflow/pending-decisions';
 import { createTask, listTasks } from '@/lib/supabase/tasks';
 import { hasSameTask, taskWords } from '@/lib/workflow/task-reconcile';
@@ -123,7 +123,7 @@ import type { OutlineSection } from '@/types';
 import type { Evaluation, Project } from '@/types/project';
 import { repeatedQuestion, repeatPause } from '@/lib/agent/repeat-question';
 import { answeredOpenChoice, cachedOpenChoice, choiceMadeOn, mayAskOpenChoice, openChoiceAsFact, openChoiceNeed, openChoiceOn, openChoiceReason } from '@/lib/agent/open-choice';
-import { failingChoice, unstopped } from '@/lib/workflow/decision-options';
+import { asksForDecision, failingChoice, unstopped } from '@/lib/workflow/decision-options';
 import { drivingHere, onePress } from '@/lib/agent/one-press';
 
 export const HEARTBEAT_MS = 10_000;
@@ -243,6 +243,8 @@ interface Options {
   declineApproval?: (criterionId: string, stageId: string, by: string, note: string) => Promise<void>;
   /** Record the user's approval given at Go's question, on the stage's current version, as the checklist's Approve does. */
   approveApproval?: (criterionId: string, stageId: string, note: string, versionId?: string) => Promise<void>;
+  /** Record what the user chose for an approval worded as a choice, as the stage's own decision box does (`decideApproval`). */
+  decideApproval?: (criterionId: string, stageId: string, choice: string) => Promise<void>;
   /**
    * Why an approval cannot be given or declined from what is on screen now (L-437), in the page's words, or null.
    * An answer that would give or decline it records nothing, not even the answer.
@@ -2479,7 +2481,19 @@ export function useGoLoop(opts: Options) {
             ?? (checkedId ? askedVersions.find((v) => v.id === checkedId) : undefined)
             ?? askedHead;
           const givenOnHead = approvalAsked ? Boolean(o.context.manualChecks?.[approvalAsked.criterion.id]) && o.project.manual_check_versions?.[approvalAsked.criterion.id] === askedHead?.id : false;
-          if (approvalAsked && !declined && !opts?.decided && !givenOnHead && approvesApproval(text, approvalAsked.criterion.label) && !answerNamesOtherRecord(text, approvalAsked.stage, o.template.stages, approvalAsked.criterion.label) && o.approveApproval) {
+          // An approval worded as a choice ("I choose which reviewer changes to accept") answered with what was
+          // chosen ("Accept only the … ending") is that decision, recorded as the stage's decision box records
+          // one: the choice is a fact every writer reads, and the approval is given with it (12 Dec hand pass, a
+          // Cobalt rebuild: kept as the approval's note alone, the revision took both reviewer changes).
+          const choosing = Boolean(
+            approvalAsked && !declined && !opts?.decided && o.decideApproval && asksForDecision(approvalAsked.criterion.label)
+            && approvesApproval(text, approvalAsked.criterion.label) && choosesBeyondApproval(text, approvalAsked.criterion.label)
+            && !answerNamesOtherRecord(text, approvalAsked.stage, o.template.stages, approvalAsked.criterion.label)
+          );
+          if (choosing && approvalAsked && o.decideApproval) {
+            await o.decideApproval(approvalAsked.criterion.id, approvalAsked.stage.id, text.trim());
+            approved = true;
+          } else if (approvalAsked && !declined && !opts?.decided && !givenOnHead && approvesApproval(text, approvalAsked.criterion.label) && !answerNamesOtherRecord(text, approvalAsked.stage, o.template.stages, approvalAsked.criterion.label) && o.approveApproval) {
             await o.approveApproval(approvalAsked.criterion.id, approvalAsked.stage.id, text.trim(), askedVersion?.id);
             approved = true;
           }
