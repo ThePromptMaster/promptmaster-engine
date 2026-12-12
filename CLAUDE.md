@@ -248,6 +248,19 @@ A project pins a **workflow template version** (`projects.workflow_template_id`)
 - **Review links.** Making one records nothing; copying it writes the record (status `review`). `review_open` returns the stage's current version, and an answer on an older one is `on_older`.
 - **Audiences.** They are presets (`user_presets.type = 'audience'`), one audience per line of `projects.audience`.
 
+**Changes to reviewed work reach their source; every check reads the record** (11–12 Dec, L-505–L-526):
+- **Offered change.** A fact change offered and not taken up (`lib/workflow/offered-change.ts`) holds approvals from the first stage it names (`change_pending`). Go stops with Update these stages / Leave them as they are and never takes it up itself.
+- **Approved heads.** An objective check's unmet row on a user-approved head is a question (Revise vN / Keep vN as approved), never a repair.
+- **Citations.** `keptAfterCheck` never keeps a stage that cites the changed stage at an older version (`citesEarlierVersion`).
+- **Accepted corrections.** `pendingCorrections` finds an accepted check row whose wording an earlier stage still holds, and Go makes it in code, word for word. Never into an original a reviewer hold keeps (`keptOriginal`).
+- **THE RECORD.** The stage, claim and routine-approval checks get `checkRecord`: versions, approvals and declines, and the text of the versions the work cites (`record_history.py`). A new check gets it too.
+- **Runs.** Every request carries `PMInput.runs` (`lib/data/runs-for-request.ts`), and a listed run happened (`runDenials`). Writers and checks get `page_controls`.
+- **Long form.** A reopened long-form stage with nothing written revises its plan. One whose sections are all newer than the change closes.
+- **One document per version.** Share's Word download and message use `versionDocument`. Approval words are read from the record at display time (`decisionWritten`), and every approval names its check.
+- **Sending.** `sendingBlocked` / `sending_blocked` (shared fixture `backend/tests/fixtures/send_authority_cases.json`). A brief or fact saying not to send leaves no public link and no Send now, and `/api/share/send` refuses. There is no override.
+- **Reviewer hold.** `reviewerHold` (`lib/workflow/reviewer-hold.ts`): the original is checked, never revised, and Go waits on the reviewer stage until a comment is recorded after the original. A choice of changes given at Go's question goes through `decideApproval` (`choosesBeyondApproval`).
+- **All stages done.** `stages_done` ("All stages done · Finish to close", workspace and list) needs every stage done or skipped, with its approval on its newest version.
+
 **Linked projects reach every check, and Go makes a separate deliverable the user chose** (L-367–L-369): claim support, approver and dependent-claims checks read `references`, and `lib/agent/linked-project.ts` creates and links the project. **Go drafts record sets past held approvals** (L-379): a change judges left-open records (L-387), and a check's refused routine approval goes back to its records, never to a user-approved head (L-388).
 
 **What PromptMaster can verify is a rule; what is left is the user's approval, worded in the first person** ("I approve this analysis plan for execution"). The checklist groups them as "PromptMaster verified" and "You approve".

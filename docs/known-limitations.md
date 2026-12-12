@@ -8416,3 +8416,195 @@ Found in the 10 Dec hand pass on Oak Hall (f356d2ad). While Go applied findings 
 - **Fix.** While Go's running step writes the stage on screen, the box's line reads "Go is revising Final handoff now; approve v16 or the version it writes once it stops". A check alone still reads "Checking vN…".
 - **Seen:** component test in `exit-criteria-checklist.test.tsx`; production re-run on Oak Hall after deploy.
 
+
+### L-505 — A change reaches its source first, and checks read the record (2026-12-11)
+The client, 9–11 Dec: an Oak Hall final handoff passed while Lender clearance, which it read, still said "pending for both". On Silver Alder, a true approval history read as unsupported. It was not one defect but one kind of gap: a check read a narrower slice of the record than the decision it guards.
+- **A change offered and not taken up holds the work** (`lib/workflow/offered-change.ts`).
+  - Go stops with **Update these stages** / **Leave them as they are**, and never takes the change up itself, even under Handle.
+  - `change_pending` holds approvals from the first stage it names onwards.
+  - The status line, exports and Ready say "not ready: your recorded change has not reached it yet", and Finish asks about it.
+  - A stop about finished work that was raised before the change goes once the change is offered.
+- **Go never revises a version the user approved.**
+  - Unmet objective findings on an approved head:
+    - They become a question: **Revise vN** / **Keep vN as approved**.
+    - The carried repair skips that head.
+    - Once the head is approved after an unmet stop, the stop is asked again, naming the approved version.
+    - If the user has already answered about the same wording on that version, the stop leads with keeping it (`answeredOnApproved`).
+  - The objective check reports a step nobody asked for as a suggestion (`proposed_next`), never as unmet.
+- **A review that cites the old version is rewritten, not kept** (`citesEarlierVersion` in `keptAfterCheck`).
+- **An accepted correction reaches the stage it corrects** (`pendingCorrections`).
+  - It is shown on the stage, with **Make the accepted wording**, and in the status line, outstanding work and the rail.
+  - Go makes it in code, word for word: the user's corrections under any policy, Go's own only under Handle and never over a version the user approved.
+  - Wording in single quotes is read as well.
+- **Checks read the record** (`lib/workflow/check-record.ts`, `promptmaster/record_history.py`).
+  - The stage check, the claim check and the routine-approval check get THE RECORD:
+    - the stage's versions;
+    - every approval and decline, with who gave it, the version and the time;
+    - the text of the versions the work cites.
+  - THE RECORD is built with the version being checked.
+  - A fact that names a stage says which version it was said of.
+- **Seen by hand on production:**
+  - An Oak Hall copy:
+    - the offered-change stop and hold;
+    - Update, after which Lender clearance was repaired before the final handoff;
+    - Leave, which recorded a dismissal;
+    - approved v20, which gave Revise/Keep and no new version.
+  - A Copper Lantern copy: a check citing Draft v1 was rewritten in code.
+  - A Cedar rebuild:
+    - the correction note, rail, status, reader and Finish, and Go's carry;
+    - in two tabs: THE RECORD in the requests, the approval history accepted, and a fact "said of Schedule v3".
+- **Unit-only:**
+  - Go's own correction is never carried over an approved version. No run reached that case.
+  - The objective check's suggestion rule is a prompt rule.
+
+### L-506 — A refused approval says why, where it was pressed (2026-12-12)
+On Silver Alder, "Approve and resume" returned without a word when the approval was refused. A refused press now shows why on Go's card, on its pinned copy and in the queue, with Open and Approve anyway.
+- **Seen by hand on production:**
+  - A card press from a stale tab: the database said "no longer current", and the card showed the note.
+  - A hypotheses approval held by its check: "Not approved: Hypothesis v1" with the finding, and "Approve anyway, over the check" recorded the approval with that reason.
+- **Unit-only:** the variant held by earlier work, and the queue and dock note.
+
+### L-507 — Both checks are named (2026-12-12)
+The header reads "Stage check: v3 · Objective check: v5 (Go)". Go runs the stage check on the deliverable before judging the objective (`stageCheckFirst`).
+- **Seen by hand:** on the Cedar rebuild, the header read v1/v1 through v8/v8.
+- **Unit-only:** `stageCheckFirst`, because Go had always already checked in the runs seen.
+
+### L-508 — What Go ran is on record for every writer and check (2026-12-12)
+- **Every request carries the runs.** `lib/data/runs-for-request.ts` reads `sandbox_runs`, and every request carries the newest six as `PMInput.runs`. They appear as the RUNS block, [X n], under the rule "a run listed here happened".
+- **A denied run is flagged.** `runDenials` flags "no code was run" when a clean run exists. A model finding that would delete or doubt a recorded run is dropped.
+- **Validation has an execution column.** `validation_table` has `execution`, and "independently reproduced" with no row recording it is flagged.
+- **The Go log shows the full output.** A run step there has "What the run printed, in full".
+- **Rows waiting for data run once data comes.** A row left for want of data is run once the data is attached, and a figure a run printed is sourced.
+- **Seen by hand on production:** a research copy.
+  - Go asked for the CSV.
+  - Once it was attached, Go made ten runs.
+  - Analysis, Drafting and the finished note cite X6–X11.
+  - No run was denied, and the figures came from run output.
+- **Not seen by hand:** Validation's "Independently reproduced". The run cap was spent at Experiment, so Validation made no run of its own.
+
+### L-509 — A row id never reads as a version (2026-12-11)
+A model's row id `v10` reads as a version ("Validation v10"). It is renamed `R10` on a first draft (`promptmaster/stage.py`).
+- **Unit-only:** no first draft by hand used such ids.
+
+### L-510 — Go asks for data, and every writer knows the page's buttons (2026-12-11)
+- **Questions that are kept.** `auditStop` never sets aside a request for a file, or a question on a stage the brief says to pause at.
+- **The page's buttons.** `page_controls` names them to every writer and check, so "Attach a data file" is not an invented step.
+- **The side chat.**
+  - What the project holds includes Go's runs and steps.
+  - "No external actions" in the brief turns account search off, and the chat says so.
+- **Seen by hand on production:** Go asked for the CSV, and the question was not set aside.
+
+### L-511 — A reopened draft with nothing written updates its plan (2026-12-12)
+A reopened long-form stage with no sections written used to fail twice with "no written sections to repair". It now updates its plan instead:
+- a derived plan is rebuilt in code;
+- a model plan is revised with the reason;
+- an unchanged plan is recorded as such, and nothing is saved.
+
+### L-512 — A reopened draft whose sections are all newer closes as it is (2026-12-12)
+- **Unit-only:** not reachable by hand. Stop cancels the queued sections, and a reload resumes Go into the pending pass.
+
+### L-513 — The section count follows any tab's drain (2026-12-12)
+- **Seen by hand on production:** the count updated while another tab drained the queue.
+
+### L-514 — A long-form stage's text is its written sections (2026-12-12)
+- **Two fixes.** "Nothing is saved on this stage yet" now reads the written sections. `generate-outline` takes the plan stage's `min_items` as `min_sections`, splits one piece into its parts, and retries once when the plan is short.
+- **Seen by hand on production:** a one-chapter Book outline had three sections. A reload on Drafting did not show "Nothing is saved".
+
+### L-515 — The side chat names the chapters' version (2026-12-12)
+- **Seen by hand on production:** the chat said "Drafting v1", on the chapter stage itself as well.
+
+### L-516 — Numbered headings come from joining the sections (2026-12-12)
+Go's "already made" verdict on numbered headings is checked against the saved text. When the numbers come from joining the sections, Go says so instead of claiming the change is made.
+
+### L-517 — One document per version (2026-12-12)
+The share dialog's Word download and the share message come from `versionDocument`:
+- rows as a table;
+- the decision on record and the approval line;
+- full links to each version.
+
+The message names Go for an approval Go gave.
+- **Seen by hand on production:** the share dialog's Word download for a list stage and a review stage gave a table, with no JSON, links and a status line. The drafted message matched the document.
+
+### L-518 — Approval words read from the record (2026-12-12)
+The following are shown as the decision on record, at display time only:
+- "Approval status: Pending";
+- "has not been approved" about this record;
+- a line about another record whose approval now stands.
+
+A sentence saying a standing approval is missing is flagged.
+- **Seen by hand on production:**
+  - Both forms read as approved on v9 in Word, print and the reader.
+  - Another record's "Not given for v3" read as approved, and "no approval on record" was flagged.
+
+### L-519 — Each approval names the check it rests on (2026-12-12)
+- **What the record gives:**
+  - Print loads the checks.
+  - The JSON gives each check an id and lists every check of a version.
+  - Each approval names its check: recorded, inferred, exception or none.
+- **Seen by hand on production:** the Markdown and JSON links and check ids, and inferred checks on an older project.
+- **Unit-only:** the reader's note for a stage Go checked and kept.
+
+### L-520 — Who approved what, in the status line (2026-12-12)
+- **The changes:**
+  - The status line reads "approved by Go on v3 (routine) · you approved v1".
+  - "Approved through" counts only an approval still on its version.
+  - Latest update says which version it compares with.
+  - Markdown and Word link every version in full.
+- **Seen by hand on production:** "Compared with v20 (approved)" on an Oak Hall copy, and the Cedar links.
+
+### L-521 — Not to be sent means not sent (2026-12-11)
+When a brief, fact or version heading says not to send or share, sending is blocked:
+- the share dialog offers no public link and no Send now, and quotes why;
+- `/api/share/send` takes the brief and refuses with the same reason.
+
+There is no override. To send, record that it may be sent (the user's decision, 11 Dec).
+- **Seen by hand on production:** on a Marsh Point copy:
+  - the quoted reason;
+  - the link checkbox unchecked;
+  - the public option disabled;
+  - "Send now is off" and no button.
+- **Unit-only:** the backend refusal. It was not fired live by choice, since a failed check would send real mail. The deployed schema requires `brief`.
+
+### L-522 — The original stays as written while reviewers comment (2026-12-11)
+- **While waiting for comments.** A brief that says to wait for reviewer comments keeps the original as it is:
+  - Go checks the original and reports findings, but does not revise it.
+  - It stops with "Waiting for reviewer comments" on the reviewer stage.
+  - An identical apply saves nothing and says the findings stayed open.
+- **After comments arrive.** A comment counts once it is recorded after the original was written, including when typed into the Facts panel; "I will provide…" does not count.
+  - A reopened original is closed as written, with no model call.
+  - A check's findings on it are reported, never pending on it.
+- **The choice of changes.** An answer at Go's question that says which changes are accepted is recorded as that decision (`decideApproval`), a fact every writer reads, not as the approval's note alone (12 Dec).
+- **Seen by hand on production:** on a Cobalt rebuild:
+  - the waiting stop;
+  - a comment typed as a fact;
+  - the original kept at v1 and its check rewritten;
+  - Go asking which changes to accept, with options;
+  - Revised reminder v1 beside original v1.
+- **After the fix, on a second rebuild:** typed at Go's question, "Accept only Card 2 …" was recorded as the decision. Revised reminder v1 and v2 took only the closing line and listed Card 1 as not adopted.
+- **Found and fixed in the pass:** three issues.
+  - Typed comments did not release the hold.
+  - The check's correction was carried into the original four times.
+  - The choice was kept as a note only, so the revision took both comments.
+
+### L-523 — Change it, one row at a time (2026-12-11)
+Row updates have a tick box and editable replacement text per row, and "Save as a new version (N rows)".
+- **Seen by hand on production:** a Critique stage on a Book copy.
+  - An action touched r1 and r5. I unticked r5, edited r1 and saved one row.
+  - v2 (`chat_rows`) changed r1 only.
+
+### L-524 — "Use two stages, A then B" (2026-12-11)
+- **The change.** The count form is read as the stated stages. A stated label longer than the rail is cut at a word.
+- **Seen by hand on production:** "Use two stages, Screening Guide then Outreach Draft." gave exactly those two stages.
+
+### L-525 — A required exact phrase is judged in code (2026-12-11)
+A finding that a required exact phrase is not exact, when the draft holds it word for word with punctuation just outside the quotes, is dropped (`promptmaster/saved_text_checks.py`).
+- **Unit-only by nature:**
+  - A hand-edited Juniper version with the comma inside the quotes got no comma finding.
+  - Whether the model never raised one or the code dropped it cannot be seen.
+
+### L-526 — All stages done, not yet finished (2026-12-11)
+- **What counts.** "All stages done · Finish to close" shows in the workspace and on the projects list. It needs every stage done or skipped, each with its required approval on the stage's newest version.
+- **Seen by hand on production:**
+  - The chip shows on finished-but-open projects.
+  - An Oak Hall copy awaiting an approval has no chip.
+  - A quick answer with a ready draft reads only "0 done · 1 to go".
