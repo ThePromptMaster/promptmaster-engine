@@ -51,6 +51,21 @@ beforeEach(() => {
 });
 
 describe('Share or hand off', () => {
+  it("names the finished work when the stage shared is not it, and offers it instead (12 Dec, the client's Birch Hall)", () => {
+    const onShare = vi.fn();
+    open({ finishedWork: { label: 'Output v3', onShare } });
+    expect(document.querySelector('[data-share-not-work]')!.textContent).toContain(
+      'This shares Draft notice v3, not the finished work. The finished work is Output v3.'
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Share Output v3 instead' }));
+    expect(onShare).toHaveBeenCalledTimes(1);
+  });
+
+  it('says nothing about the finished work on the finished work itself', () => {
+    open();
+    expect(document.querySelector('[data-share-not-work]')).toBeNull();
+  });
+
   it('offers no public link and no Send now when the brief forbids sending, and quotes it (L-521, Silver Alder)', async () => {
     const constraints = 'Outreach Variant A is a saved internal-only simulation. Authorized to send stays No. Keep all records internal, do not send, share, or contact anyone.';
     const { onCreateLink } = open({

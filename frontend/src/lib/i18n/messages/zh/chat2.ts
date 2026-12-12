@@ -69,6 +69,8 @@ export const zh: Record<keyof typeof en, string> = {
   "sh.button": "分享或交付",
   "sh.correctButton": "用 v{n} 起草更正",
   "sh.title": "分享或交付 {label}",
+  "sh.notWork": "这里分享的是 {stage}，不是完成的成果。完成的成果是 {work}。",
+  "sh.shareWork": "改为分享 {work}",
   "sh.close": "关闭",
   "sh.you": "你",
   "sh.go": "Go（你交给它的例行批准）",

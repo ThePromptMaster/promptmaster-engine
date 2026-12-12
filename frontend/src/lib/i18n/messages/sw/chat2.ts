@@ -69,6 +69,8 @@ export const sw: Record<keyof typeof en, string> = {
   "sh.button": "Shiriki au kabidhi",
   "sh.correctButton": "Andaa marekebisho kwa v{n}",
   "sh.title": "Shiriki au kabidhi {label}",
+  "sh.notWork": "Hii inashiriki {stage}, si kazi iliyokamilika. Kazi iliyokamilika ni {work}.",
+  "sh.shareWork": "Shiriki {work} badala yake",
   "sh.close": "Funga",
   "sh.you": "wewe",
   "sh.go": "Go (idhini ya kawaida uliyomwachia)",

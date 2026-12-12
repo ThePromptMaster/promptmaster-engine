@@ -69,6 +69,8 @@ export const ar: Record<keyof typeof en, string> = {
   "sh.button": "مشاركة أو تسليم",
   "sh.correctButton": "صياغة تصحيح بالإصدار v{n}",
   "sh.title": "مشاركة أو تسليم {label}",
+  "sh.notWork": "هذا يشارك {stage}، وليس العمل النهائي. العمل النهائي هو {work}.",
+  "sh.shareWork": "مشاركة {work} بدلًا من ذلك",
   "sh.close": "إغلاق",
   "sh.you": "أنت",
   "sh.go": "Go (موافقة روتينية تركتها له)",
