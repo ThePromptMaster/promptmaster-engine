@@ -8,6 +8,9 @@
  * a workflow event the database checks like any other.
  */
 
+import { runDenialFindings, runDenials } from '@/lib/workflow/run-denials';
+import { reproducedClaimFindings } from '@/lib/workflow/reproduced-claims';
+import type { RunRecord } from '@/lib/data/runs-for-request';
 import { attributedRationale } from './step-reason';
 import { mismatchOutstanding } from '@/lib/folders/holds';
 import { assessPaste } from '@/lib/workflow/assess-run';
@@ -409,7 +412,11 @@ async function checkVersion(
     ...(rendererHoldsItems(stage.renderer) ? [] : decisionClaimFindings(version.content, pendingOn(ctx.project, stage.label), [ctx.project.objective, ctx.project.constraints].filter(Boolean).join('\n'))),
     // 18 Oct (Summit): a conclusion the corrected facts no longer support is a finding, not a pass.
     ...(rendererHoldsItems(stage.renderer) ? [] : await writtenClaimFindings(project, stage.label, version.content, ctx.signal, claimRecord(ctx.template, recordBundles, events, stage.id, version.content))),
-  ]);
+    // A sentence saying no code ran, when a run is on record (L-508).
+    ...runDenialFindings(runDenials(version.content, liveRuns(ctx.project)), liveRuns(ctx.project)),
+    // "Independently reproduced" where the validation rows say otherwise (L-508).
+    ...reproducedClaimFindings(ctx.template, ctx.bundles, stage.id, version.content),
+  ], liveRuns(ctx.project));
   await ctx.recordStageEvaluation(stage.id, version.id, record);
   const says = sharedCheckVerdict({ version_id: version.id, completeness_status: record.completeness_status, completeness_reason: record.completeness_reason, needs_realignment: record.alignment_score === 'Low' || record.drift_score === 'High' }, version.id, stage);
   return { res, says };
@@ -442,6 +449,13 @@ async function addStage(
 }
 
 /** The bundles with the chapters re-read for a stage that reads them; null when none has text. */
+/** The runs on record: the project's, with any made since it was handed over (L-508). */
+function liveRuns(project: { runs?: RunRecord[] }): RunRecord[] {
+  const stored = useProjectStore.getState().runRecords ?? [];
+  const own = project.runs ?? [];
+  return stored.length > own.length ? stored : own;
+}
+
 async function readManuscript(ctx: PerformContext, target: StageDefinition): Promise<Record<string, StageArtifactBundle> | null> {
   try {
     return await withFreshManuscript(ctx.template, target, ctx.bundles, ctx.project.id);
@@ -1115,9 +1129,10 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
         read.length
           ? `Data available to the code: ${read.map((f) => `${f.name} (${f.bytes.toLocaleString()} bytes)`).join(', ')}.`
           : 'No data files are attached to this project, so the code had none to read.',
-        '```python\n' + written.code + '\n```',
+        // What it printed before the script, so a cut at the step's limit takes the script, never the output (L-508).
         run.stdout ? 'Output:\n```\n' + run.stdout + '\n```' : '',
         run.stderr ? 'Errors:\n```\n' + run.stderr.slice(-1500) + '\n```' : '',
+        '```python\n' + written.code + '\n```',
       ].filter(Boolean).join('\n\n');
       // A run that executed cleanly is execution truth, recorded without a
       // model: on the row it carried out, and as the figures it printed.
@@ -1137,6 +1152,13 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
         : null;
       // A clean run is evidence a later "calculated" can stand on (L-118).
       if (ran && run.status === 'ok' && run.exit_code === 0 && !timedOut) useProjectStore.getState().noteCodeRun(run.id);
+      // On record for every writer and check from now on, cited [X n] (L-508).
+      if (ran || timedOut) {
+        useProjectStore.getState().noteRunRecord({
+          id: run.id, stage_id: ctx.stage.id, stage_label: ctx.stage.short_label || ctx.stage.label, created_at: run.created_at,
+          exit_code: run.exit_code, status: run.status, timed_out: timedOut, code: written.code.slice(0, 600), stdout: run.stdout.slice(0, 6_000),
+        });
+      }
       const recorded = ran && classification.stepStatus === 'succeeded' && run.exit_code === 0
         ? await recordRun(ctx, params.row, { id: run.id, stdout: run.stdout })
         : blockedWhy
@@ -1355,7 +1377,7 @@ async function performStepOnce(raw: PerformContext): Promise<StepOutcome> {
         ctx.signal
       );
       await keepWeb(ctx, res, ctx.stage);
-      const generated = generationContent(ctx.stage, res);
+      const generated = generationContent(ctx.stage, res, revising ? undefined : liveRuns(ctx.project));
       // A revised table keeps what a lookup, a run or the user established on
       // its rows: the model may not claim "Retrieved", so without this every
       // found work went back to "Suggested" (4 Oct, production).

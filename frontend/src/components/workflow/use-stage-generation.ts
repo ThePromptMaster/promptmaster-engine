@@ -168,7 +168,7 @@ export function useStageGeneration({
         // And what a search of the person's accounts read (8 Nov, L-203).
         const accounts = await keepAccountItems(p.id, response);
 
-        const content = generationContent(target, response);
+        const content = generationContent(target, response, p.runs);
 
         if (!content) {
           // Not a provider failure, so it must not be dressed as one — but it

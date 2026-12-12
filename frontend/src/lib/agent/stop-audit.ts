@@ -44,6 +44,8 @@ export interface AuditInput {
   setAsideBefore: boolean;
   /** The question is about the objective itself, or overturns something the user decided. */
   touchesObjective: boolean;
+  /** The brief, to read whether it says to pause on this stage (L-510). */
+  brief?: string;
 }
 
 export interface AuditResult {
@@ -76,6 +78,25 @@ export function proposedDefault(question: string): string | null {
   return value.length >= 3 ? value.slice(0, 600) : null;
 }
 
+/**
+ * A question asking the user for a data file or an attachment (L-510). The client, 9–11 Dec (Aster Queue): "Please
+ * attach the queue CSV…" at Experiment was set aside as routine because the stage's "not run" rows met its
+ * requirement, and Go moved on to Analysis with no data. Only the user can attach a file: it is always asked.
+ */
+const ASKS_FOR_DATA = /\b(?:attach|upload|provide|send|share|supply|add)\b[^.?\n]{0,60}\b(?:data(?:set)?|files?|csv|spreadsheet|export|log|logs|records?|attachment|xlsx?|json)\b|\b(?:data(?:set)?|csv|file)\b[^.?\n]{0,40}\b(?:is|are)\s+(?:missing|needed|required|not attached)\b/i;
+
+export function asksForData(question: string): boolean {
+  return ASKS_FOR_DATA.test(question);
+}
+
+/** Whether the brief says to pause, stop or wait on this stage (L-510): its question is then always asked. */
+export function briefPausesAt(brief: string | undefined, stageLabel: string): boolean {
+  const label = stageLabel.trim();
+  if (!brief || label.length < 3) return false;
+  const name = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(String.raw`\b(?:pause|stop|wait|hold|check with me|ask me)\b[^.\n]{0,40}\b(?:at|on|after|before|in)\s+(?:the\s+)?${name}\b`, 'i').test(brief);
+}
+
 export function auditStop(input: AuditInput): AuditResult {
   const blocker = input.question.trim() || 'A question for you.';
   const checked: string[] = [
@@ -92,8 +113,12 @@ export function auditStop(input: AuditInput): AuditResult {
   if (!delegated) checked.push('Routine decisions are not handed to Go in this run, so the question is asked now.');
   if (input.touchesObjective) checked.push('The question is about the objective or a decision of yours, which is yours alone.');
   if (input.setAsideBefore) checked.push('A question on this stage was already set aside in this run; this one is asked.');
+  const forData = asksForData(input.question);
+  if (forData) checked.push('It asks you for a file or data, which only you can attach, so it is asked now.');
+  const pause = briefPausesAt(input.brief, input.stageLabel);
+  if (pause) checked.push(`Your brief says to pause at ${input.stageLabel}, so it is asked now.`);
 
-  if (canMoveOn && delegated && !input.touchesObjective && !input.setAsideBefore) {
+  if (canMoveOn && delegated && !input.touchesObjective && !input.setAsideBefore && !forData && !pause) {
     return {
       audit: { blocker, checked, proceedWith: `Moving on to ${input.nextStageLabel}; the question is kept for you in the run's account.` },
       instead: {

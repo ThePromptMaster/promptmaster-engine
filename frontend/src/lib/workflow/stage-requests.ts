@@ -30,6 +30,10 @@ import { countWords } from '@/lib/workflow/measurable';
 import type { AuditFinding } from '@/types';
 import type { StageDefinition, WorkflowEvent, WorkflowState, WorkflowTemplate } from '@/lib/workflow/types';
 import type { NewEvaluation } from '@/lib/supabase/versions';
+import { runsForRequest, type RunRecord } from '@/lib/data/runs-for-request';
+import { ADD_IMAGES_LABEL, ATTACH_DATA_LABEL } from '@/lib/workflow/stage-controls';
+import { withoutRunRemovals } from '@/lib/workflow/run-denials';
+import { attachCitedRuns } from '@/lib/workflow/run-result';
 import type { Project } from '@/types/project';
 import type {
   EvaluateStageArtifactRequest,
@@ -56,6 +60,13 @@ import type {
  * passages that match the focus, the objective and the text being worked on
  * (15 Nov: a 417,000-character manuscript; `context-for-request.ts`).
  */
+/**
+ * Buttons every stage page offers, by their English labels (L-510). The client's Aster Queue: a check flagged "Attach a
+ * data file" as an instruction to a step that does not exist, and the writer then refused to name the button the user
+ * needed, round after round.
+ */
+export const PAGE_CONTROLS = [`${ATTACH_DATA_LABEL} (in the Data panel: gives the code a file to read)`, `${ADD_IMAGES_LABEL} (in the Data panel)`] as const;
+
 export function inputsFrom(project: Project, citing = '', focus: { user?: string; step?: string } = {}): PMInput {
   return {
     objective: project.objective,
@@ -82,6 +93,10 @@ export function inputsFrom(project: Project, citing = '', focus: { user?: string
     ...(project.left_as_is?.length ? { left_as_is: project.left_as_is } : {}),
     // The user's other projects this one draws on (client, 21 Oct, email 5).
     ...(project.references?.some((r) => !r.deleted) ? { references: referencePayload(project.references) } : {}),
+    // What code Go ran, so no writer or check says nothing ran (L-508).
+    ...(project.runs?.length ? { runs: runsForRequest(project.runs) } : {}),
+    // The page's own buttons, so "Attach a data file" is never read as an invented step (L-510).
+    page_controls: [...PAGE_CONTROLS],
     mode: project.mode,
     custom_name: project.custom_name,
     custom_preamble: project.custom_preamble,
@@ -236,12 +251,17 @@ export function withinLimits(items: readonly StageItem[], target: StageDefinitio
   });
 }
 
-export function generationContent(target: StageDefinition, response: GenerateStageArtifactResponse): string {
+export function generationContent(
+  target: StageDefinition,
+  response: GenerateStageArtifactResponse,
+  /** The runs on record: a row citing one takes it as its execution (L-508). */
+  runs?: readonly RunRecord[]
+): string {
   // The model's own Sources list is dropped: PromptMaster lists what a text
   // cites beneath it (31 Oct, Sean: a 40-row table, more than once).
   if (!rendererHoldsItems(target.renderer)) return response.content.trim() ? withoutSourcesList(response.content) : '';
   if (response.items.length === 0) return itemSchemaFor(target).minItems === 0 ? serializeItems([]) : '';
-  const content = serializeItems(withinLimits(response.items as unknown as StageItem[], target));
+  const content = serializeItems(attachCitedRuns(withinLimits(response.items as unknown as StageItem[], target), itemSchemaFor(target), runs));
   return content.trim() ? content : '';
 }
 
@@ -285,7 +305,9 @@ export function evaluationRecord(
   fallbackModel: string,
   source: NewEvaluation['source'] = 'manual',
   /** Findings code found (figures with no source, 4 Oct), recorded beside the model's. */
-  checked: AuditFinding[] = []
+  checked: AuditFinding[] = [],
+  /** The runs on record: a model finding that would delete or doubt one is not kept (L-508). */
+  runs?: readonly RunRecord[]
 ): NewEvaluation {
   const { evaluation } = response;
   return {
@@ -298,7 +320,7 @@ export function evaluationRecord(
     completeness_status: evaluation.completeness?.status ?? null,
     completeness_reason: evaluation.completeness?.reason ?? null,
     interpretation: evaluation.interpretation ?? null,
-    findings: [...(evaluation.findings ?? []), ...checked],
+    findings: [...withoutRunRemovals(evaluation.findings ?? [], runs), ...checked],
     further_pass_needed: evaluation.further_pass_needed ?? null,
     further_pass_reason: evaluation.further_pass_reason || null,
     evaluator_model: response.model_used || fallbackModel,

@@ -32,6 +32,7 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
   const facts = useProjectStore((s) => s.facts);
   const sources = useProjectStore((s) => s.sources);
   const codeRuns = useProjectStore((s) => s.codeRuns);
+  const runRecords = useProjectStore((s) => s.runRecords);
   const references = useProjectStore((s) => s.referenceMaterial);
   const inheritedSource = useProjectStore((s) => s.inheritedSource);
   // What the project's folders hand down, resolved with its own facts, so a
@@ -47,8 +48,8 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
   // handed on, so every prompt built from it knows what data exists and reads
   // the same current facts.
   const project = useMemo(
-    () => (storedProject ? { ...storedProject, data_files: files, facts, sources, references, code_runs: codeRuns, inherited } : null),
-    [storedProject, files, facts, sources, references, codeRuns, inherited]
+    () => (storedProject ? { ...storedProject, data_files: files, facts, sources, references, code_runs: codeRuns, runs: runRecords, inherited } : null),
+    [storedProject, files, facts, sources, references, codeRuns, runRecords, inherited]
   );
   const artifact = useProjectStore((s) => s.artifact);
   const versions = useProjectStore((s) => s.versions);

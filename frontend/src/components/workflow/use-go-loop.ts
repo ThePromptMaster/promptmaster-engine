@@ -1766,6 +1766,7 @@ export function useGoLoop(opts: Options) {
             allowed, canAdvance: stageEvaluation.canAdvance, policy: current.policy, routine,
             setAsideBefore: stepsRef.current.some((s) => s.stage_id === o.stage!.id && typeof s.params?.set_aside_question === 'string'),
             touchesObjective: touchesObjective(question),
+            brief: [o.project.objective, o.project.constraints, o.project.output_format].filter(Boolean).join('\n'),
           });
           if (instead) {
             Object.assign(choice, {

@@ -9,6 +9,7 @@ import { shownStepLabel as stepLabel } from '@/lib/i18n/go';
 import { collapseSteps } from '@/lib/agent/labels';
 import { createClient } from '@/lib/supabase/client';
 import { getSandboxRun } from '@/lib/supabase/agent';
+import { useProjectStore } from '@/stores/project-store';
 import { keptConflictsOf } from '@/lib/workflow/routine-conflicts';
 import type { AgentStep } from '@/types/agent';
 import { ExecutionBadge } from './execution-badge';
@@ -23,13 +24,20 @@ const STATUS_ICON: Record<AgentStep['status'], string> = {
   interrupted: 'report',
 };
 
-/** Plots and files a computation wrote to /out, from the owner-only bucket. */
+/**
+ * A run's record: what it printed, in full, read from `sandbox_runs` (L-508; the client asked to see the raw output,
+ * which the step's own text cut at 6,000 characters), and the plots and files it wrote to /out, from the owner-only
+ * bucket.
+ */
 function SandboxFiles({ runId }: { runId: string }) {
   const [files, setFiles] = useState<{ name: string; url: string }[]>([]);
+  const [printed, setPrinted] = useState<{ stdout: string; stderr: string } | null>(null);
+  const runNumber = useProjectStore((st) => st.runRecords.find((r) => r.id === runId)?.number ?? null);
   useEffect(() => {
     let live = true;
     void (async () => {
       const run = await getSandboxRun(runId).catch(() => null);
+      if (live && run) setPrinted({ stdout: run.stdout ?? '', stderr: run.stderr ?? '' });
       const artifacts = (run?.artifacts ?? []) as { name: string; path?: string }[];
       const out: { name: string; url: string }[] = [];
       for (const a of artifacts) {
@@ -43,20 +51,42 @@ function SandboxFiles({ runId }: { runId: string }) {
       live = false;
     };
   }, [runId]);
-  if (!files.length) return null;
+  const stdout = printed?.stdout.trimEnd() ?? '';
+  const stderr = printed?.stderr.trimEnd() ?? '';
   return (
-    <div className="mt-2 grid gap-2 sm:grid-cols-2">
-      {files.map((f) =>
-        f.name.endsWith('.png') ? (
-          // eslint-disable-next-line @next/next/no-img-element -- a signed, short-lived URL; next/image cannot optimise it
-          <img key={f.name} src={f.url} alt={tr('tl.output', { name: f.name })} className="w-full rounded-lg bg-white" />
-        ) : (
-          <a key={f.name} href={f.url} className="text-label text-[var(--pm-primary)] underline">
-            {f.name}
-          </a>
-        )
+    <>
+      {(stdout || stderr) && (
+        <details className="mt-2" data-run-output={runId}>
+          <summary className="cursor-pointer text-label text-[var(--pm-primary)]">
+            {tr('tl.fullOutput', { lines: stdout ? stdout.split('\n').length : 0 })}
+          </summary>
+          {runNumber !== null && <p className="mt-1 text-label text-[var(--on-surface-variant)]">{tr('tl.runRef', { n: runNumber })}</p>}
+          {stdout && (
+            <pre className="mt-1 max-h-96 overflow-auto whitespace-pre-wrap rounded-lg bg-[var(--surface-container-low)] p-3 text-xs">{stdout}</pre>
+          )}
+          {stderr && (
+            <>
+              <p className="mt-2 text-label text-[var(--on-surface-variant)]">{tr('tl.runErrors')}</p>
+              <pre className="mt-1 max-h-60 overflow-auto whitespace-pre-wrap rounded-lg bg-[var(--surface-container-low)] p-3 text-xs">{stderr}</pre>
+            </>
+          )}
+        </details>
       )}
-    </div>
+      {files.length > 0 && (
+        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+          {files.map((f) =>
+            f.name.endsWith('.png') ? (
+              // eslint-disable-next-line @next/next/no-img-element -- a signed, short-lived URL; next/image cannot optimise it
+              <img key={f.name} src={f.url} alt={tr('tl.output', { name: f.name })} className="w-full rounded-lg bg-white" />
+            ) : (
+              <a key={f.name} href={f.url} className="text-label text-[var(--pm-primary)] underline">
+                {f.name}
+              </a>
+            )
+          )}
+        </div>
+      )}
+    </>
   );
 }
 

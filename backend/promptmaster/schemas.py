@@ -1,6 +1,6 @@
 """Data contracts for PromptMaster Engine."""
 
-from typing import Literal
+from typing import Annotated, Literal
 from datetime import datetime, timezone
 from uuid import uuid4
 from pydantic import BaseModel, Field, field_validator
@@ -70,6 +70,21 @@ class WebUse(BaseModel):
     web_sources: list[WebSource] = Field(default_factory=list)
     #: Set when a search was wanted but failed: the work was done without it.
     web_note: str = ""
+
+
+class RunBrief(BaseModel):
+    """One run of code PromptMaster made for the project (11 Dec, L-508), cited as [X1], [X2], ….
+
+    Read by the browser from `sandbox_runs`: where it ran, when, how it ended, the script's first line and what it
+    printed (the figure lines of a long output). A writer or check told of it never says no code ran.
+    """
+    ref: str = Field(..., min_length=2, max_length=12)
+    stage: str = Field(default="", max_length=200)
+    when: str = Field(default="", max_length=40)
+    #: 0 is a clean exit; None means it hit the time limit.
+    exit_code: int | None = None
+    first_line: str = Field(default="", max_length=200)
+    output: str = Field(default="", max_length=1_800)
 
 
 class SavedSource(BaseModel):
@@ -225,6 +240,10 @@ class PMInput(BaseModel):
     # 20 Oct (Sean: "citations and saved sources"): the web sources the
     # project saved, numbered [S1]… in this order.
     sources: list[SavedSource] = Field(default_factory=list, max_length=40)
+    # 11 Dec (L-508): the code PromptMaster ran for the project, newest six, cited [X1]….
+    runs: list[RunBrief] = Field(default_factory=list, max_length=8)
+    # 11 Dec (L-510): buttons the page offers the user, so telling them to press one is not an invented step.
+    page_controls: list[Annotated[str, Field(max_length=200)]] = Field(default_factory=list, max_length=12)
     # 12 Oct (Sean, Atlas and Meridian): the instructions the user applied with
     # "Change it", oldest first. Saved only on their versions, they reached no
     # later prompt, so a review held the work to the brief they had changed.

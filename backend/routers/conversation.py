@@ -187,7 +187,11 @@ async def api_chat_message(
             client, composio, owner, req.inputs, req.account_search,
             task=req.user_message, turns=users_own_turns(req.chat_history),
             # What the project already holds, so a question it answers is not searched for (L-417).
-            holds=project_holds([f.statement for f in req.inputs.facts], req.active_iteration.output),
+            holds=project_holds(
+                [f.statement for f in req.inputs.facts], req.active_iteration.output,
+                runs=[f"[{r.ref}] {r.stage}: {r.first_line}\n{r.output}" for r in req.inputs.runs],
+                steps=[f"{s.stage}: {s.action} — {s.output[:300]}" for s in (req.context.go_run.steps if req.context and req.context.go_run else [])],
+            ),
         )
         web_query, new_sources, web_note, found = "", [], "", ""
         web_access = req.web_access

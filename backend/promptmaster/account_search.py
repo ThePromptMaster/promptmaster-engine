@@ -172,10 +172,35 @@ HOLDS_RULE = (
 )
 
 
-def project_holds(facts: Sequence[str], draft: str) -> str:
-    """The project's facts and its saved draft, cut to `HOLDS_MAX`, for deciding whether a search is needed (L-417)."""
-    parts = [*(f"- {f.strip()}" for f in facts if f and f.strip()), *([f"SAVED DRAFT:\n{draft.strip()}"] if draft and draft.strip() else [])]
+def project_holds(facts: Sequence[str], draft: str, runs: Sequence[str] = (), steps: Sequence[str] = ()) -> str:
+    """The project's facts, the code Go ran and what it printed, Go's latest steps and the saved draft, cut to
+    `HOLDS_MAX`, for deciding whether a search is needed (L-417).
+
+    11 Dec (L-510, the client's Aster Queue): "quote what the run printed" searched the person's email, because the
+    runs and Go's steps were not part of what the project was shown to hold.
+    """
+    parts = [
+        *(f"- {f.strip()}" for f in facts if f and f.strip()),
+        *([f"CODE GO RAN, AND WHAT IT PRINTED:\n" + "\n".join(r.strip() for r in runs if r.strip())] if any(r.strip() for r in runs) else []),
+        *([f"GO'S LATEST STEPS:\n" + "\n".join(s.strip() for s in steps if s.strip())] if any(s.strip() for s in steps) else []),
+        *([f"SAVED DRAFT:\n{draft.strip()}"] if draft and draft.strip() else []),
+    ]
     return "\n".join(parts)[:HOLDS_MAX]
+
+
+#: A brief that rules out acting outside the project (11 Dec, L-510): "No external actions." The chat searched the
+#: person's accounts anyway.
+_NO_EXTERNAL = re.compile(
+    r"\bno\s+external\s+(?:actions?|systems?|tools?|searches|search|sources?|access|lookups?|contact)\b"
+    r"|\b(?:do not|don't|never)\s+(?:use|access|search|contact|query)\s+(?:any\s+)?(?:external|outside)\b"
+    r"|\bwithout\s+(?:any\s+)?external\s+(?:actions?|systems?|tools?|sources?|access)\b",
+    re.IGNORECASE,
+)
+
+
+def brief_forbids_external(inputs: PMInput) -> bool:
+    """Whether the brief says to take no action outside the project, which an account search would be."""
+    return bool(_NO_EXTERNAL.search(" ".join(x or "" for x in (inputs.objective, inputs.constraints, inputs.output_format))))
 
 
 def build_decide_prompt(
@@ -698,7 +723,7 @@ async def with_accounts(
     words (L-200). A failure never costs the work: it is done from the project, and
     `account_note` says so.
     """
-    if account_search != "on" or composio is None or not user_id:
+    if account_search != "on" or composio is None or not user_id or brief_forbids_external(inputs):
         return inputs, AccountUse()
     try:
         # What the project holds is shown only while it holds nothing other people wrote (L-200, L-417).

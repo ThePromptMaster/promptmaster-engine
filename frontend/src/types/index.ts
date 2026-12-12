@@ -31,6 +31,10 @@ export interface PMInput {
    */
   facts?: { statement: string; subject: string; kind: 'fact' | 'requirement'; source: string; replaces?: string; origin?: string; scope?: string; required?: boolean; replaces_default?: string; exception?: string; unresolved_with?: string }[];
   /** Saved web sources, cited as [S1]… in this order (20 Oct). */
+  /** What code PromptMaster ran for the project, cited [X n] (L-508). */
+  runs?: import('@/lib/data/runs-for-request').RunBrief[];
+  /** Buttons the page offers the user, by label (L-510). */
+  page_controls?: string[];
   sources?: { url: string; title: string; excerpt: string; retrieved: string }[];
   /** Instructions the user applied with "Change it", oldest first (12 Oct): their later word. */
   user_instructions?: { stage: string; version: number; instruction: string }[];

@@ -126,6 +126,8 @@ export interface Project {
    * against a run that happened (L-118).
    */
   code_runs?: string[];
+  /** The runs that executed, numbered [X n], for every writer and check (L-508). Not a column. */
+  runs?: import('@/lib/data/runs-for-request').RunRecord[];
   /**
    * The project's data files. Not a column: joined on in the browser when
    * the project is opened, so everything that is handed the project — stage

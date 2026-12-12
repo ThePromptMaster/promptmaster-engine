@@ -87,7 +87,7 @@ describe('a run that could not be made settles its row as not run, with the reas
     expect(applyRunBlocked(rows, undefined, runs, blocked)).toBeNull();
     expect(applyRunBlocked(rows, 9, runs, blocked)).toBeNull();
     expect(applyRunBlocked(rows, 3, runs, { runId: null, reason: '  ' })).toBeNull();
-    expect(applyRunBlocked(rows, 3, ITEM_SCHEMAS.validation_table, blocked)).toBeNull();
+    expect(applyRunBlocked(rows, 3, { ...ITEM_SCHEMAS.validation_table, execution: undefined }, blocked)).toBeNull();
   });
 
   it('survives the table being regenerated', () => {

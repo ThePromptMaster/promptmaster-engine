@@ -203,7 +203,7 @@ export const sw: Record<keyof typeof en, string> = {
   'tw:Say exactly which: recalculated from the data, compared with earlier studies or records, or only checked for consistency. If nothing was done, say so': 'Eleza hasa ni kipi: lilikokotolewa upya kutoka kwenye data, lililinganishwa na tafiti au rekodi za awali, au lilikaguliwa uthabiti tu. Ikiwa hakuna kilichofanywa, sema hivyo',
   'tw:What came back': 'Kilichorudi',
   'tw:Independently reproduced': 'Limerudiwa kwa kujitegemea',
-  'tw:The result was recalculated or re-run from the data and came out the same. Only you can say this — PromptMaster never sets it.': 'Tokeo lilikokotolewa upya au kuendeshwa upya kutoka kwenye data na likatoka vilevile. Ni wewe tu unayeweza kusema hivi — PromptMaster haiweki hali hii kamwe.',
+  'tw:The result was recalculated or re-run from the data and came out the same. Set by you, or by a run on record that re-ran it; PromptMaster\'s own judgement never sets it.': 'Matokeo yalikokotolewa upya au kuendeshwa tena kutoka kwenye data na yakatoka sawa. Huwekwa na wewe, au na uendeshaji uliorekodiwa ulioyarudia; uamuzi wa PromptMaster wenyewe hauweki kamwe.',
   'tw:Supported by prior evidence': 'Linaungwa mkono na ushahidi wa awali',
   'tw:It agrees with earlier studies or records. Nothing was recalculated.': 'Linakubaliana na tafiti au rekodi za awali. Hakuna kilichokokotolewa upya.',
   'tw:Consistency check only': 'Ukaguzi wa uthabiti tu',

@@ -10,6 +10,7 @@
  * still change it, and a row the user decided themselves is left alone.
  */
 
+import { ranCleanly, type RunRecord } from '@/lib/data/runs-for-request';
 import type { StageItem, StageItemSchema } from './stage-artifact';
 
 export interface ExecutedRun {
@@ -108,4 +109,28 @@ export function reasonFromRow(item: StageItem, schema: StageItemSchema): string 
     if (text) return text;
   }
   return '';
+}
+
+/**
+ * Rows of a draft that cite a clean run on record, [X n], in what they say was done, take that run as their execution
+ * (L-508). The client's Aster Exact Threshold: Go ran the threshold script before Validation had a draft, so no row
+ * could carry it, and every row read "Supported by prior evidence" beside a narrative saying "independently
+ * reproduced". Never over the user's own status, never on a row that already has a run, and never from the row's
+ * first field (the result itself, which may quote a run it does not re-run).
+ */
+export function attachCitedRuns(items: readonly StageItem[], schema: StageItemSchema, runs: readonly RunRecord[] | undefined): StageItem[] {
+  const execution = schema.execution;
+  const clean = new Map((runs ?? []).filter(ranCleanly).map((r) => [r.number, r]));
+  if (!execution || !clean.size) return [...items];
+  const said = schema.fields.slice(1).map((f) => f.key);
+  return items.map((item) => {
+    if (item.sandbox_run_id) return item;
+    if (item.status && item.status_source !== 'model' && item.status_source !== 'proposed') return item;
+    const text = said.map((k) => item[k] ?? '').join(' ');
+    const run = [...text.matchAll(/\[X(\d+)\]/g)].map((m) => clean.get(Number(m[1]))).find(Boolean);
+    if (!run) return item;
+    const row: StageItem = { ...item, status: execution.status, status_source: 'sandbox', sandbox_run_id: run.id };
+    delete row.reason;
+    return row;
+  });
 }

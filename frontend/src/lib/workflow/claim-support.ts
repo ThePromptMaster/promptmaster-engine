@@ -11,6 +11,7 @@
  * the project has supplied material, and returns each claim as a verbatim
  * quote — held in code there against the text and the supplied passage.
  */
+import { runsForRequest, runsText } from '@/lib/data/runs-for-request';
 import type { AuditFinding } from '@/types';
 import type { Project, ProjectFact } from '@/types/project';
 import { api } from '@/lib/api/client';
@@ -25,7 +26,7 @@ export interface UnsupportedClaim {
 }
 
 /** What the check is given of the project: the brief and what was supplied with it. */
-export type SuppliedProject = Pick<Project, 'context' | 'facts' | 'approvals' | 'inherited'> & Partial<Pick<Project, 'objective' | 'audience' | 'constraints' | 'output_format' | 'references' | 'decisions_pending'>>;
+export type SuppliedProject = Pick<Project, 'context' | 'facts' | 'approvals' | 'inherited'> & Partial<Pick<Project, 'objective' | 'audience' | 'constraints' | 'output_format' | 'references' | 'decisions_pending' | 'runs'>>;
 
 /** Each linked project's text and facts, at most this much, as the check reads them. */
 const LINKED_MAX = 12_000;
@@ -122,6 +123,8 @@ export function suppliedMaterial(project: SuppliedProject, saidOf?: CheckRecordI
     facts.length ? `ACCEPTED FACTS:\n${facts.join('\n')}` : '',
     approvals.length ? `APPROVED BY THE USER:\n${approvals.join('\n')}` : '',
     pending.length ? `THE WORKFLOW'S APPROVALS NOT YET GIVEN (a record may say each is pending):\n${pending.join('\n')}` : '',
+    // What code Go ran and what it printed: a statement citing a run is supported by it (L-508).
+    runsText(runsForRequest(project.runs)),
     linkedMaterial(project.references),
   ]
     .filter(Boolean)
