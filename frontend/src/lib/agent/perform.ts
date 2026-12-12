@@ -392,7 +392,11 @@ async function checkVersion(
   // The record the check's decision rests on, with the version checked as its stage's latest (L-505).
   const events = ctx.loadEvents ? await ctx.loadEvents().catch(() => [] as readonly WorkflowEvent[]) : [];
   const recordBundles = withHead(ctx.bundles, stage.id, ctx.bundles[stage.id]?.versions.find((v) => v.id === version.id) ?? ({ ...version, created_at: new Date().toISOString(), source_operation: 'agent_revise' } as never)) as Record<string, StageArtifactBundle>;
-  const request = evaluationRequest(project, ctx.template, ctx.state, (await readManuscript(ctx, stage)) ?? recordBundles, stage, version.content, ctx.approvedOutline, events);
+  const read = evaluationRequest(project, ctx.template, ctx.state, (await readManuscript(ctx, stage)) ?? recordBundles, stage, version.content, ctx.approvedOutline);
+  // The record lists the version checked even before the page's stages hold it (12 Dec pass: Objective v2 was checked
+  // with a record of one saved version).
+  const history = checkRecord(ctx.template, recordBundles, events, stage.id, version.content);
+  const request = history.length ? { ...read, history } : read;
   const res = withoutHandCounts(await api.evaluateStageArtifact(request, ctx.signal), request.measured ?? []);
   const record = evaluationRecord(res, ctx.project.model, 'manual', [
     ...figureFindings(version.content, figureSources(ctx.project, ctx.bundles, stage.id)),
@@ -3627,7 +3631,12 @@ export async function checkRoutineApproval(
   if (decided) return { met: true, reason: `Every finding on ${stage.label} has a decision (${decided} of ${decided}), each recorded on its row with its reason.`, counted: true };
   // The record the approval rests on (L-505): the stage's versions, the approvals on record and the text it cites.
   const events = ctx.loadEvents ? await ctx.loadEvents().catch(() => [] as readonly WorkflowEvent[]) : [];
-  const history = ctx.template && ctx.bundles ? checkRecord(ctx.template, ctx.bundles, events, stage.id, text) : [];
+  // A version Go has just saved may not be in the page's stages yet: listed as the one this check reads.
+  const head = ctx.bundles?.[stage.id]?.versions.at(-1);
+  const reading = ctx.bundles && head && stage.renderer !== 'long_form' && head.content !== text
+    ? withHead(ctx.bundles, stage.id, { ...head, id: `${head.id}:checking`, version_number: head.version_number + 1, created_at: new Date().toISOString(), source_operation: 'agent_revise', content: text })
+    : ctx.bundles;
+  const history = ctx.template && reading ? checkRecord(ctx.template, reading as Record<string, StageArtifactBundle>, events, stage.id, text) : [];
   return api.agentCheckCriterion(
     {
       inputs: inputsFrom(ctx.project), stage_label: stage.label, criterion: criterion.label, content: text,
