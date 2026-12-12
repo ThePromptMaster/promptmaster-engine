@@ -9,7 +9,7 @@ const template = {
   stages: ['brief', 'first_draft', 'comments', 'both'].map((id) => ({ id, label: id, renderer: 'prose', exit_criteria: [] })),
 } as unknown as WorkflowTemplate;
 const at = (n: number) => `2026-12-10T19:${String(n).padStart(2, '0')}:00Z`;
-const advanced = (from: string, to: string, n: number) => ({ type: 'stage_advanced', stage_id: from, to_stage_id: to, actor: 'user', created_at: at(n) }) as WorkflowEvent;
+const advanced = (from: string, to: string, n: number) => ({ type: 'stage_marked_complete', stage_id: from, to_stage_id: to, actor: 'user', created_at: at(n) }) as WorkflowEvent;
 
 describe('every stage done is not finished (L-526)', () => {
   const done: WorkflowEvent[] = [
@@ -31,6 +31,11 @@ describe('every stage done is not finished (L-526)', () => {
     expect(allStagesDone(approving, done, { ticked: {}, given: {}, heads })).toBe(false);
     expect(allStagesDone(approving, done, { ticked: { 'both.approved': true }, given: { 'both.approved': 'v1' }, heads })).toBe(false);
     expect(allStagesDone(approving, done, { ticked: { 'both.approved': true }, given: { 'both.approved': 'v2' }, heads })).toBe(true);
+  });
+
+  it('a stage Go left open for its approval is not done (12 Dec production pass, an Oak Hall copy)', () => {
+    const left = [...done.slice(0, 4), { type: 'stage_advanced', stage_id: 'both', actor: 'system', payload: { awaiting_approval: true }, created_at: at(4) } as WorkflowEvent];
+    expect(allStagesDone(template, left)).toBe(false);
   });
 
   it('a stage still open is not all done', () => {

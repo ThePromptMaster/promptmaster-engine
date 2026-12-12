@@ -86,7 +86,9 @@ function candidates(template: Pick<WorkflowTemplate, 'stages'>, check: StageDefi
 export function pendingCorrections(
   template: Pick<WorkflowTemplate, 'stages'>,
   bundles: Readonly<Record<string, { versions: readonly { content: string; version_number: number }[] } | undefined>>,
-  skipped: ReadonlySet<string> = new Set()
+  skipped: ReadonlySet<string> = new Set(),
+  /** Stages kept as written (an original held for reviewer comments): a check's findings on them are reported only. */
+  kept: ReadonlySet<string> = new Set()
 ): PendingCorrection[] {
   const out: PendingCorrection[] = [];
   for (const check of template.stages) {
@@ -99,7 +101,7 @@ export function pendingCorrections(
       if (!change) continue;
       const old = normalised(change.old);
       const target = candidates(template, check).find((s) => !skipped.has(s.id) && normalised(bundles[s.id]?.versions.at(-1)?.content ?? '').includes(old));
-      if (!target) continue;
+      if (!target || kept.has(target.id)) continue;
       out.push({
         stageId: target.id,
         fromStageId: check.id,
