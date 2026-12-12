@@ -9,6 +9,7 @@
  * Approval and permission to send are kept apart: an approval says the version is right, never that the user
  * said to send it, and the dialog shows the two on separate lines.
  */
+import { approvalsGivenByUser } from './record-status';
 import type { ArtifactVersion, Project } from '@/types/project';
 import { changeLine, lastSent, type SharedRecord } from './shared-versions';
 import { versionChange } from './version-change';
@@ -36,7 +37,7 @@ export function approvalsOn(input: {
   stage: Pick<StageDefinition, 'id' | 'label' | 'exit_criteria'>;
   version: Pick<ArtifactVersion, 'id' | 'version_number'>;
   project: Pick<Project, 'manual_checks' | 'manual_check_versions'>;
-  events: readonly Pick<WorkflowEvent, 'type' | 'stage_id' | 'payload'>[];
+  events: readonly (Pick<WorkflowEvent, 'type' | 'stage_id' | 'payload'> & { actor?: string | null })[];
   /** Every stage, for a covering approval's own words. */
   stages: readonly Pick<StageDefinition, 'id' | 'exit_criteria'>[];
   /** A stage's version number by id, for "through Human approval v3". */
@@ -44,14 +45,34 @@ export function approvalsOn(input: {
   stageLabel: (id: string) => string;
   /** Who gave it, as the page says it ("you"). */
   you: string;
+  /**
+   * A routine approval Go gave under "Handle them for me", as the page says it (12 Dec hand pass, L-517: the message
+   * said "given by me" of Check dates v4, which Go approved and whose own status line said so).
+   */
+  go?: string;
 }): ShareApproval[] {
   const { stage, version, project, events } = input;
+  const byUser = approvalsGivenByUser(events, project.manual_check_versions);
+  // Go's only where the last record of that approval is Go's own commit on the version it stands on: a tick from
+  // before approvals were events stays the user's.
+  const lastBy = new Map<string, { go: boolean; version: unknown }>();
+  for (const e of events) {
+    const p = (e.payload ?? {}) as { criterion_id?: unknown; version_id?: unknown; evidence_version_id?: unknown };
+    if (typeof p.criterion_id !== 'string') continue;
+    if (e.type === 'approval_given') lastBy.set(p.criterion_id, { go: Boolean(e.actor) && e.actor !== 'user', version: p.version_id });
+    else if (e.type === 'criterion_committed') lastBy.set(p.criterion_id, { go: true, version: p.evidence_version_id });
+  }
+  const who = (criterionId: string) => {
+    const last = lastBy.get(criterionId);
+    const goGave = !byUser.has(criterionId) && last?.go && last.version === project.manual_check_versions?.[criterionId];
+    return goGave && input.go ? input.go : input.you;
+  };
   const record = `${input.stageLabel(stage.id)} v${version.version_number}`;
   const standing = (criterionId: string, versionId: unknown) =>
     Boolean(project.manual_checks?.[criterionId]) && project.manual_check_versions?.[criterionId] === versionId;
   const out: ShareApproval[] = [];
   for (const c of stage.exit_criteria) {
-    if (c.check === 'manual' && standing(c.id, version.id)) out.push({ record, approval: c.label, by: input.you });
+    if (c.check === 'manual' && standing(c.id, version.id)) out.push({ record, approval: c.label, by: who(c.id) });
   }
   const seen = new Set<string>();
   for (const e of events) {
@@ -64,7 +85,7 @@ export function approvalsOn(input: {
     seen.add(p.criterion_id);
     const label = input.stages.find((s) => s.id === e.stage_id)?.exit_criteria.find((c) => c.id === p.criterion_id)?.label ?? '';
     const n = typeof p.version_id === 'string' ? input.versionNumber(e.stage_id, p.version_id) : null;
-    out.push({ record, approval: label, by: input.you, through: `${input.stageLabel(e.stage_id)}${n ? ` v${n}` : ''}` });
+    out.push({ record, approval: label, by: who(p.criterion_id), through: `${input.stageLabel(e.stage_id)}${n ? ` v${n}` : ''}` });
   }
   return out;
 }

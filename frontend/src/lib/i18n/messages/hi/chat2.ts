@@ -71,6 +71,7 @@ export const hi: Record<keyof typeof en, string> = {
   "sh.title": "{label} साझा करें या सौंपें",
   "sh.close": "बंद करें",
   "sh.you": "आप",
+  "sh.go": "Go (एक नियमित स्वीकृति जो आपने उस पर छोड़ी)",
   "sh.notYet": "अभी नहीं दी गई",
   "sh.through": "{through} के ज़रिए",
   "sh.approved": "स्वीकृत: {record} (\"{approval}\"), {by} द्वारा",

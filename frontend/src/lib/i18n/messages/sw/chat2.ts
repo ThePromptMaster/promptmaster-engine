@@ -71,6 +71,7 @@ export const sw: Record<keyof typeof en, string> = {
   "sh.title": "Shiriki au kabidhi {label}",
   "sh.close": "Funga",
   "sh.you": "wewe",
+  "sh.go": "Go (idhini ya kawaida uliyomwachia)",
   "sh.notYet": "bado haijatolewa",
   "sh.through": "kupitia {through}",
   "sh.approved": "Imeidhinishwa: {record} (\"{approval}\"), na {by}",

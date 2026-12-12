@@ -71,6 +71,7 @@ export const zh: Record<keyof typeof en, string> = {
   "sh.title": "分享或交付 {label}",
   "sh.close": "关闭",
   "sh.you": "你",
+  "sh.go": "Go（你交给它的例行批准）",
   "sh.notYet": "尚未给出",
   "sh.through": "通过 {through}",
   "sh.approved": "已批准：{record}（“{approval}”），由{by}",

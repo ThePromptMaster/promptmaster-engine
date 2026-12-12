@@ -34,6 +34,18 @@ describe('approvalsOn', () => {
     ]);
   });
 
+  it("a routine approval Go gave is Go's, never the user's (12 Dec hand pass, L-517)", () => {
+    const project = { manual_checks: { 'draft_notice.ok': true }, manual_check_versions: { 'draft_notice.ok': 'dn3' } };
+    const committed = [{ type: 'criterion_committed' as const, stage_id: 'draft_notice', actor: 'system', payload: { criterion_id: 'draft_notice.ok', evidence_version_id: 'dn3' } }];
+    const input = { stage: draft, version: { id: 'dn3', version_number: 3 }, project, stages: [draft, human], versionNumber, stageLabel, you: 'you', go: 'Go (routine)' };
+    expect(approvalsOn({ ...input, events: committed })[0].by).toBe('Go (routine)');
+    // The user's own approval of that version after Go's is the user's.
+    const mine = [...committed, { type: 'approval_given' as const, stage_id: 'draft_notice', actor: 'user', payload: { criterion_id: 'draft_notice.ok', version_id: 'dn3' } }];
+    expect(approvalsOn({ ...input, events: mine })[0].by).toBe('you');
+    // A tick with no record of who gave it stays the user's.
+    expect(approvalsOn({ ...input, events: [] })[0].by).toBe('you');
+  });
+
   it('a tick on v3 is not an approval of v4', () => {
     const project = { manual_checks: { 'draft_notice.ok': true }, manual_check_versions: { 'draft_notice.ok': 'dn3' } };
     expect(approvalsOn({ stage: draft, version: { id: 'dn4', version_number: 4 }, project, events: [], stages: [draft, human], versionNumber, stageLabel, you: 'you' })).toEqual([]);
