@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { derivedNumbers, figureFindings, unsupportedFigures, workedResults, sectionLabels } from './figure-support';
+import { derivedNumbers, figureFindings, figureSources, unsupportedFigures, workedResults, sectionLabels } from './figure-support';
 
 const brief = 'Northstar: revenue $412m in FY25, up from $388.5m. Gross margin fell from 31.2% to 24.6%. Plant 3 runs at 61% utilisation.';
 
@@ -105,5 +105,15 @@ describe('a section label is a name, not a figure (L-432, Briar Crossing)', () =
   it('a figure is still checked, and a magnitude letter beside a currency sign is still money', () => {
     expect(unsupportedFigures(v1, ['The replacement costs $900.']).map((f) => f.replace(/,$/, ''))).toEqual(['$850']);
     expect(unsupportedFigures('Revenue reached $2B and margin 4.1%.', ['Revenue was $3B.'])).toEqual(['$2B', '4.1%']);
+  });
+});
+
+describe('a figure a run printed is sourced (12 Dec production pass, L-508)', () => {
+  it('reads clean runs as sources, not failed ones', () => {
+    const project = { objective: 'Pendulum periods.', constraints: '', audience: '', output_format: '', context: '', data_files: [], facts: [] };
+    const run = { id: 'r5', number: 5, stage_id: 'analysis', created_at: '', status: 'ok', timed_out: false, code: '', stdout: 'Delta_T_75_s: 0.238639763766920' };
+    const text = 'ΔT(75°) = 0.238639763766920 s.';
+    expect(figureFindings(text, figureSources({ ...project, runs: [{ ...run, exit_code: 0 }] }, {}, 'analysis'))).toEqual([]);
+    expect(figureFindings(text, figureSources({ ...project, runs: [{ ...run, exit_code: 1 }] }, {}, 'analysis'))).toHaveLength(1);
   });
 });
