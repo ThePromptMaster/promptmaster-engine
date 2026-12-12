@@ -1,7 +1,7 @@
 /**
- * L-528 (12 Dec hand pass, a rebuild of the client's Cobalt Workshop): the revised note's v5 headed its copy of the
- * original "Original reminder (as approved, unchanged)". Nobody had approved the original: the user approved the
- * check of it and decided which reviewer changes to accept.
+ * L-528: a record calling another record approved when no approval of it is on record. The text is the revised note
+ * of a rebuild of the client's Cobalt Workshop (12 Dec), whose heading was true there: Go had committed the original's
+ * routine approval under "Handle them for me", and that commit is on record like the user's own approval.
  */
 import { describe, expect, it } from 'vitest';
 import { approvalClaimFindings, approvalClaims, stagesApproved } from './approval-claims';
@@ -29,11 +29,15 @@ const V5 = [
 ].join('\n');
 
 describe('another record called approved with no approval on record', () => {
-  it("flags Cobalt v5's heading: the original was never approved", () => {
+  it('flags the heading when no approval of the original is on record', () => {
     const found = approvalClaimFindings(V5, stages, 'revised_reminder', events);
     expect(found).toHaveLength(1);
     expect(found[0].category).toBe('Approval not on record');
     expect(found[0].summary).toBe('"Original reminder (as approved, unchanged)" calls Original reminder approved, but no approval of Original reminder is on record.');
+  });
+
+  it("says nothing on Go's routine approval under Handle, even once a reopen has cleared the tick (the hand pass's case)", () => {
+    expect(approvalClaimFindings(V5, stages, 'revised_reminder', [...events, { type: 'criterion_committed', stage_id: 'original_reminder' }], {})).toEqual([]);
   });
 
   it('says nothing when an approval of that record is on record, as an event or a stored tick', () => {

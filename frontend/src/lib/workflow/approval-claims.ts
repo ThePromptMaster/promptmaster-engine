@@ -1,10 +1,10 @@
 /**
- * Another record called approved when no approval of it is on record (12 Dec hand pass, Cobalt rebuild 2). Pure.
+ * Another record called approved when no approval of it is on record (L-528). Pure.
  *
- * The revised note's v5 headed its copy of the original "Original reminder (as approved, unchanged)". The user had
- * approved the check of the original and decided the reviewer changes; nobody had approved the original. Writers are
- * told each earlier record's approval (`approvalWords`), and this finds the sentences that still say otherwise, as a
- * finding on the stage's check, so Go's repair rewrites them like any other finding (L-528).
+ * Writers are told each earlier record's approval (`approvalWords`); this finds a sentence or heading that calls
+ * another record approved when nobody approved it, as a finding on the stage's check, so Go's repair rewrites it like
+ * any other finding. An approval Go gave under "Handle them for me" is on record: the 12 Dec hand pass's "Original
+ * reminder (as approved, unchanged)" was true, Go having committed the original's routine approval, and is left alone.
  *
  * Only another stage's record is read: this stage's own approval words are `decisionWritten`'s (L-518).
  */
@@ -27,15 +27,16 @@ export interface ApprovalClaim {
 }
 
 /**
- * The stages a user approval is on record for: an `approval_given` event on the stage, or a tick stored on the project
- * for one of its criteria (an approval from before the events, 30 Nov).
+ * The stages an approval is on record for: the user's (`approval_given`), Go's routine one under "Handle them for me"
+ * (`criterion_committed`), or a tick stored on the project for one of its criteria (an approval from before the
+ * events, 30 Nov). An event outlives a tick a reopen clears, and the history it records stays true.
  */
 export function stagesApproved(
   stages: readonly Pick<StageDefinition, 'id' | 'exit_criteria'>[],
   events: readonly Pick<WorkflowEvent, 'type' | 'stage_id'>[],
   ticked: Readonly<Record<string, boolean>> = {}
 ): Set<string> {
-  const out = new Set(events.filter((e) => e.type === 'approval_given' && e.stage_id).map((e) => e.stage_id as string));
+  const out = new Set(events.filter((e) => (e.type === 'approval_given' || e.type === 'criterion_committed') && e.stage_id).map((e) => e.stage_id as string));
   for (const s of stages) if ((s.exit_criteria ?? []).some((c) => ticked[c.id])) out.add(s.id);
   return out;
 }
