@@ -66,3 +66,13 @@ def test_no_external_actions_turns_account_search_off():
     assert brief_forbids_external(_inputs(constraints="No external actions. Use only the attached log."))
     assert brief_forbids_external(_inputs(constraints="Do not contact external parties."))
     assert not brief_forbids_external(_inputs(constraints="Keep it under 500 words."))
+
+
+def test_the_chat_is_told_the_brief_rules_account_search_out():
+    from promptmaster.account_search import CHAT_ACCOUNTS_RULED_OUT, chat_accounts_line
+    from promptmaster.schemas import AccountUse
+
+    ruled_out = _inputs(constraints="Use only the attached queue log. No external actions.")
+    assert chat_accounts_line("on", AccountUse(), ruled_out) == CHAT_ACCOUNTS_RULED_OUT
+    assert "never suggest asking again" in CHAT_ACCOUNTS_RULED_OUT
+    assert chat_accounts_line("on", AccountUse(), _inputs()) != CHAT_ACCOUNTS_RULED_OUT
