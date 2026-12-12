@@ -3845,6 +3845,8 @@ async function recheckManuscript(
   const holder = manuscriptArtifactFor(ctx.template, target, ctx.bundles);
   const fresh = holder ? await getArtifact(holder.id) : null;
   const outline = fresh?.long_form?.outline ?? [];
+  // Each section's text before this step, to tell a pass that changed nothing.
+  const textBefore = new Map(outline.map((s) => [s.id, (s.content ?? '').trim()]));
   if (!fresh || !writtenSections(outline).length) return refreshUnwrittenPlan(ctx, key, target, why);
   if (!ctx.appendStageVersion) throw new Error('This view cannot save versions.');
   const append = ctx.appendStageVersion;
@@ -3875,25 +3877,24 @@ async function recheckManuscript(
     rewritten = [...new Set(running)];
     wrote = await waitForSections(ctx, key, rewritten, 'Repaired', { artifactId: fresh.id, outline }, { timeoutMs: repairWaitMs(rewritten.length), stageId: target.id });
   } else {
+    // A numbered heading the reason quotes that only the joined text holds is said plainly, before any section is
+    // chosen (L-516): PromptMaster numbers the headings itself when it joins the sections, so no rewrite can remove
+    // it. 12 Dec production pass on a Book: the model chose all three sections for "the headings carry no numbers",
+    // each came back word for word the same, and Go said Drafting "was repaired" while it still read
+    // "## 1. The Last Climb Up the Stairs". The check had only followed an "already made" verdict.
+    const numbered = numberedHeadingsQuoted(why, outline);
+    if (numbered.length) {
+      return done(key, {
+        status: 'failed', toolsUsed: [], changes: {},
+        output: `The saved text of ${target.label} still has ${numbered.map((q) => `"${q}"`).join(' and ')}. PromptMaster numbers the section headings itself when it joins the sections; the sections' own titles carry no numbers, so rewriting them cannot change this. Nothing was rewritten: whether the numbering stays is yours to decide (${why}).`,
+      });
+    }
     const pick = await repairTargets(ctx, outline, why, superseded);
     if (pick.kind === 'unknown') {
       return done(key, {
         status: 'failed', toolsUsed: ['model'], changes: {},
         output: `Could not tell which sections of ${target.label} the change concerns, so nothing was rewritten (${why}).`,
       });
-    }
-    if (pick.kind === 'already') {
-      // "Already made" is read against the saved text, not the section titles (L-516, the client's Copper Lantern on
-      // 10 Dec: Go said the headings "already appear without the '1.' and '2.' numbering" while the saved text read
-      // "## 1. The night watch"). PromptMaster numbers the headings itself when it joins the sections, so a quoted
-      // numbered heading no section holds is said plainly: no rewrite of a section can remove it.
-      const numbered = numberedHeadingsQuoted(why, outline);
-      if (numbered.length) {
-        return done(key, {
-          status: 'failed', toolsUsed: ['model'], changes: {},
-          output: `The saved text of ${target.label} still has ${numbered.map((q) => `"${q}"`).join(' and ')}. PromptMaster numbers the section headings itself when it joins the sections; the sections' own titles carry no numbers, so rewriting them cannot change this. Nothing was rewritten: whether the numbering stays is yours to decide (${why}).`,
-        });
-      }
     }
     if (pick.kind === 'already') {
       return closeRepairedManuscript(ctx, key, target, why, {
@@ -3934,7 +3935,27 @@ async function recheckManuscript(
   // stays reopened and the step says what didn't land.
   const notLanded = await chaptersNotLanded(ctx, fresh.id, target.label, why, superseded, rewritten);
   if (notLanded) return done(key, { ...wrote, status: 'failed', output: `${wrote.output} ${notLanded}` });
+  // A pass whose every section came back word for word the same changed nothing, and says so: it is not a repair
+  // (12 Dec production pass on a Book: "Repaired 3 sections" when all three were unchanged).
+  if (await rewroteNothing(fresh.id, textBefore, rewritten)) {
+    const n = rewritten.length;
+    return closeRepairedManuscript(ctx, key, target, why, {
+      ...wrote,
+      changes: { ...wrote.changes, checked_unchanged: true, sections_written: [] },
+      output: `Rewrote ${n === 1 ? 'the section' : `the ${n} sections`} the change concerns; ${n === 1 ? 'it' : 'each'} came back word for word the same, so nothing in ${target.label} changed.`,
+    });
+  }
   return closeRepairedManuscript(ctx, key, target, why, wrote);
+}
+
+/** Every section a pass rewrote reads now exactly as it did before the pass. Pure but for the read. */
+export async function rewroteNothing(artifactId: string, before: ReadonlyMap<string, string>, rewritten: readonly string[]): Promise<boolean> {
+  if (!rewritten.length) return false;
+  const now = (await getArtifact(artifactId).catch(() => null))?.long_form?.outline ?? [];
+  return rewritten.every((id) => {
+    const is = now.find((s) => s.id === id);
+    return before.has(id) && Boolean(is) && (is!.content ?? '').trim() === before.get(id);
+  });
 }
 
 /**

@@ -356,6 +356,15 @@ describe('B0: a move the run cannot perform is not offered', () => {
     expect(allowedActions(RESEARCH_V1, research, stage, false)).not.toContain('check_literature');
     expect(allowedActions(RESEARCH_V1, research, stage, false, { literature: true })).toContain('check_literature');
   });
+
+  it('a works table the user approved is not looked up again into a new version (12 Dec production pass)', () => {
+    const literature = RESEARCH_V1.stages.find((s) => s.id === 'literature')!;
+    const other = RESEARCH_V1.stages.find((s) => s.id === 'method')!;
+    expect(allowedActions(RESEARCH_V1, research, literature, true, { literature: true }, { approvedHead: true })).not.toContain('check_literature');
+    expect(allowedActions(RESEARCH_V1, research, literature, true, { literature: true }, { approvedHead: false })).toContain('check_literature');
+    // From a stage with no works table, a lookup only reports and saves nothing there.
+    expect(allowedActions(RESEARCH_V1, research, other, true, { literature: true }, { approvedHead: true })).toContain('check_literature');
+  });
 });
 
 describe("B2b: the stage's own work is offered only while its preconditions hold", () => {

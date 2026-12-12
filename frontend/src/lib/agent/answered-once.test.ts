@@ -32,7 +32,7 @@ describe('answer everything, then Resume once', () => {
   it('"Ready to carry on" says what is still waiting', () => {
     const run = { status: 'awaiting_decision', stop_reason: 'Ready to carry on — press Resume.', needs: null } as never;
     expect(runAccount(run, [], (id) => id)?.now).toBe('Ready to carry on — press Resume.');
-    expect(runAccount(run, [], (id) => id, 'en', undefined, false, 3)?.now).toBe('Recorded. 3 more things wait on you below: answer them now, or press Resume and Go will ask when it reaches them.');
+    expect(runAccount(run, [], (id) => id, 'en', undefined, false, 3)?.now).toBe('Ready to carry on. 3 more things wait on you below: answer them now, or press Resume and Go will ask when it reaches them.');
   });
 });
 

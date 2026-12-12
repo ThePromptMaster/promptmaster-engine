@@ -16,6 +16,28 @@ export interface RefusedApproval {
   why: string;
   /** Can be given anyway from where it was pressed: over the check's findings, or over an earlier record still open. */
   anyway: 'check' | 'upstream' | null;
+  /** Every stage's version when it was refused (`headsKey`): what held it may be on another stage. */
+  heads?: string;
+}
+
+type Stages = Readonly<Record<string, { versions: readonly { id: string }[] } | undefined>>;
+
+/** Every stage's current version, as one key. */
+export function headsKey(stages: Stages): string {
+  return Object.keys(stages).sort().map((id) => `${id}:${stages[id]?.versions.at(-1)?.id ?? ''}`).join('|');
+}
+
+/**
+ * The refusal, while every stage still holds the version it was refused against. A newer version anywhere retires
+ * it, since what held it may be on another stage (12 Dec production pass, a Cedar copy: the queue still said Schedule
+ * v11 "rests on work still awaiting approval: Step dates v6" after Go had saved Step dates v7). Pressed again, the
+ * reason is read afresh.
+ */
+export function refusalStands(refused: RefusedApproval | null | undefined, stages: Stages): RefusedApproval | null {
+  if (!refused) return null;
+  if (refused.versionId && stages[refused.stageId]?.versions.at(-1)?.id !== refused.versionId) return null;
+  if (refused.heads !== undefined && refused.heads !== headsKey(stages)) return null;
+  return refused;
 }
 
 /** The refusal of this approval, while it still speaks of the version the stage holds. */

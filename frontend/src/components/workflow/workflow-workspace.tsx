@@ -174,7 +174,7 @@ import { OutdatedNote } from './outdated-note';
 import { VersionConflictsNote } from './version-conflicts-note';
 import { PendingCorrectionsNote } from './pending-corrections-note';
 import { checkRecord } from '@/lib/workflow/check-record';
-import type { RefusedApproval } from '@/lib/workflow/refused-approval';
+import { headsKey, refusalStands, type RefusedApproval } from '@/lib/workflow/refused-approval';
 import { checksOnStage } from '@/lib/workflow/checks-on-stage';
 import { applyCorrections } from '@/lib/workflow/pending-corrections';
 import { versionConflicts } from '@/lib/workflow/version-refs';
@@ -1665,7 +1665,7 @@ export function WorkflowWorkspace({
       // whose check is running (L-460).
       // Every refusal below is kept for the control that was pressed (L-506): Go's card asks from any stage.
       const refuse = (why: string, anyway: RefusedApproval['anyway'] = null, version?: { id: string; version_number: number }) => {
-        if (checked) setRefusedApproval({ stageId: at, criterionId: id, versionId: version?.id ?? null, version: version?.version_number ?? null, why: why.replace(/\.$/, ''), anyway });
+        if (checked) setRefusedApproval({ stageId: at, criterionId: id, versionId: version?.id ?? null, version: version?.version_number ?? null, why: why.replace(/\.$/, ''), anyway, heads: headsKey(stageBundles) });
         return false;
       };
       if (checked) {
@@ -2531,8 +2531,8 @@ export function WorkflowWorkspace({
       : Promise.resolve(false),
     [handleToggleManual]
   );
-  // A refusal speaks of the version it was for; a newer one on the stage retires it.
-  const refusedNow = refusedApproval && (!refusedApproval.versionId || stageBundles[refusedApproval.stageId]?.versions.at(-1)?.id === refusedApproval.versionId) ? refusedApproval : null;
+  // A refusal speaks of the versions it was refused against; a newer one on any stage retires it.
+  const refusedNow = refusalStands(refusedApproval, stageBundles);
   const openForApproval = useCallback((b: ApprovalBlock) => {
     if (b.kind === 'stale') {
       void continueWork();
