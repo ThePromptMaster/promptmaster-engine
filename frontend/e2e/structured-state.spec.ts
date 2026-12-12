@@ -318,7 +318,8 @@ test('Validation tells independent reproduction from support by earlier evidence
   await expect(artifact).toContainText('do you accept it as sufficiently supported to move forward?');
   const legend = artifact.getByLabel('What the statuses mean');
   await expect(legend).toContainText('It agrees with earlier studies or records. Nothing was recalculated.');
-  await expect(legend).toContainText('Only you can say this — PromptMaster never sets it.');
+  // Since L-508 a run on record that re-ran it may set it too; PromptMaster's own judgement still never does.
+  await expect(legend).toContainText("Set by you, or by a run on record that re-ran it; PromptMaster's own judgement never sets it.");
 
   await artifact.getByRole('combobox').first().click();
   await expect(page.getByRole('listbox').getByRole('option')).toHaveText([

@@ -127,6 +127,12 @@ def _stage_items(prompt: str) -> dict:
             else:
                 item[key] = f"Mock {key.replace('_', ' ')} {n}{read if i == 0 else ''}"
         items.append(item)
+    # Applying a check's findings changes the rows, as a real revision does: a revision that comes back word for word
+    # the same is never saved (L-522), so an unchanged mock reply would read as a fix that changed nothing.
+    if "REVISION INSTRUCTION" in prompt and "Mock finding" in prompt:
+        text_key = next((k for k in keys if k not in ("status", "reason", "severity")), None)
+        if text_key and text_key in items[0]:
+            items[0][text_key] = f"{items[0][text_key]} (revised)"
     return {"items": items}
 
 
