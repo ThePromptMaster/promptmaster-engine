@@ -4146,6 +4146,16 @@ export function numberedHeadingsQuoted(why: string, outline: readonly OutlineSec
     if (!joined.includes(q) || outline.some((s) => (s.content ?? '').includes(q)) || out.includes(q)) continue;
     out.push(q);
   }
+  // A bare number quoted about the headings ("must now read without the "1.", "2.", "3." numbering", 12 Dec
+  // production pass on a Book) names the joined text's heading with that number.
+  if (/\bheadings?\b/i.test(why)) {
+    const lines = joined.split('\n');
+    for (const m of why.matchAll(/["\u201c'\u2018]\s*(?:#{1,6}\s*)?(\d+)\.\s*["\u201d'\u2019]/g)) {
+      const line = lines.find((l) => new RegExp(`^#{1,6}\\s*${m[1]}\\.\\s+\\S`).test(l))?.trim();
+      if (!line || outline.some((s) => (s.content ?? '').includes(line)) || out.includes(line)) continue;
+      out.push(line);
+    }
+  }
   return out;
 }
 

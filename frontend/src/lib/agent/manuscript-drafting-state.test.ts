@@ -98,6 +98,14 @@ describe('an "already made" verdict is read against the saved text (L-516, the c
     expect(sectionsToRepair).not.toHaveBeenCalled();
   });
 
+  it('reads a bare number quoted about the headings as the heading it numbers (12 Dec production pass)', () => {
+    const why = 'Revision produced the current text with its section headings, which must now read without the "1.", "2.", "3." numbering.';
+    expect(numberedHeadingsQuoted(why, outline)).toEqual(['## 1. The night watch', '## 2. The gallery label']);
+    // Not about the headings, or a number the joined text has no heading for: nothing.
+    expect(numberedHeadingsQuoted('Step "1." is missing from the list.', outline)).toEqual([]);
+    expect(numberedHeadingsQuoted('the heading "7." is wrong', outline)).toEqual([]);
+  });
+
   it('leaves alone a quote of plain wording, old or new, and a numbered line a section holds', () => {
     expect(numberedHeadingsQuoted('the new title "The gallery label" already heads it', outline)).toEqual([]);
     const listed = [section('s1', 'Steps', '1. Light the lamp first.')];
