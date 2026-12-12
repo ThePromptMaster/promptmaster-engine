@@ -23,6 +23,17 @@ describe('a refusal stands while every stage holds the version it was refused ag
     expect(refusalStands(held, stages)).toBe(held);
   });
 
+  it('an approval given upstream retires it, though no version moved', () => {
+    const before = { manual_checks: { 'objective.ok': true }, manual_check_versions: { 'objective.ok': 'o1' } };
+    const kept: RefusedApproval = { ...held, heads: headsKey(stages, before) };
+    expect(refusalStands(kept, stages, before)).toBe(kept);
+    const approved = { manual_checks: { 'objective.ok': true, 'step_dates.ok': true }, manual_check_versions: { 'objective.ok': 'o1', 'step_dates.ok': 'sd6' } };
+    expect(refusalStands(kept, stages, approved)).toBeNull();
+    // An approval moved to another version, or taken back, retires it too.
+    expect(refusalStands(kept, stages, { manual_checks: { 'objective.ok': true }, manual_check_versions: { 'objective.ok': 'o2' } })).toBeNull();
+    expect(refusalStands(kept, stages, { manual_checks: { 'objective.ok': false }, manual_check_versions: { 'objective.ok': 'o1' } })).toBeNull();
+  });
+
   it('a newer version of the stage that held it retires it, though its own stage did not move', () => {
     expect(refusalStands(held, { ...stages, step_dates: { versions: [{ id: 'sd6' }, { id: 'sd7' }] } })).toBeNull();
   });

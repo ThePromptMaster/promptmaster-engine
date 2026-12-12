@@ -3857,6 +3857,20 @@ async function recheckManuscript(
     .map((j) => String(j.payload?.section_id ?? ''))
     .filter(Boolean);
 
+  // A numbered heading the reason quotes that only the joined text holds is said plainly, before anything else
+  // (L-516): PromptMaster numbers the headings itself when it joins the sections, so no rewrite can remove it.
+  // 12 Dec production pass on a Book: the model chose all three sections for "the headings carry no numbers", each
+  // came back word for word the same, and Go said Drafting "was repaired" while it still read
+  // "## 1. The Last Climb Up the Stairs". Asked again, the sections had been rewritten (unchanged) for another reason
+  // after the requirement, and the stage closed as "written after the change" with the numbers still there.
+  const numbered = numberedHeadingsQuoted(why, outline);
+  if (numbered.length) {
+    return done(key, {
+      status: 'failed', toolsUsed: [], changes: {},
+      output: `The saved text of ${target.label} still has ${numbered.map((q) => `"${q}"`).join(' and ')}. PromptMaster numbers the section headings itself when it joins the sections; the sections' own titles carry no numbers, so rewriting them cannot change this. Nothing was rewritten: whether the numbering stays is yours to decide (${why}).`,
+    });
+  }
+
   // Every written section was written after the change that reopened the stage (L-512, the client's Aster Queue on
   // 11 Dec: the chapters were drafted from the corrected evidence, and Drafting still read "reopened"). None of them
   // was written against the old text, so none is rewritten; the stage closes when its own requirements hold.
@@ -3877,18 +3891,6 @@ async function recheckManuscript(
     rewritten = [...new Set(running)];
     wrote = await waitForSections(ctx, key, rewritten, 'Repaired', { artifactId: fresh.id, outline }, { timeoutMs: repairWaitMs(rewritten.length), stageId: target.id });
   } else {
-    // A numbered heading the reason quotes that only the joined text holds is said plainly, before any section is
-    // chosen (L-516): PromptMaster numbers the headings itself when it joins the sections, so no rewrite can remove
-    // it. 12 Dec production pass on a Book: the model chose all three sections for "the headings carry no numbers",
-    // each came back word for word the same, and Go said Drafting "was repaired" while it still read
-    // "## 1. The Last Climb Up the Stairs". The check had only followed an "already made" verdict.
-    const numbered = numberedHeadingsQuoted(why, outline);
-    if (numbered.length) {
-      return done(key, {
-        status: 'failed', toolsUsed: [], changes: {},
-        output: `The saved text of ${target.label} still has ${numbered.map((q) => `"${q}"`).join(' and ')}. PromptMaster numbers the section headings itself when it joins the sections; the sections' own titles carry no numbers, so rewriting them cannot change this. Nothing was rewritten: whether the numbering stays is yours to decide (${why}).`,
-      });
-    }
     const pick = await repairTargets(ctx, outline, why, superseded);
     if (pick.kind === 'unknown') {
       return done(key, {
