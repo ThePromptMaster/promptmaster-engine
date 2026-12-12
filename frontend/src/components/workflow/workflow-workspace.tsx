@@ -240,6 +240,7 @@ import { decisionAsFact, delegatedWhy, queueAnswerAsFact, rowAnswerAsFact } from
 import { approvalGivenInAnswer } from '@/lib/agent/answer-approval';
 import { cachedDecisionOffer, readDecisionOffer, useDecisionOptions } from './agent/use-decision-options';
 import { deliverableDocument, reviewCurrency } from '@/lib/workflow/deliverable';
+import { recordStages } from '@/lib/workflow/record-set';
 import type { MessageAttachment } from '@/lib/data/attachments';
 import { isFailedEvaluation, lastCompletedCheck, reconfirmationOf } from '@/lib/workflow/evaluation-failure';
 import { otherWorkFor } from '@/lib/agent/other-work';
@@ -4301,6 +4302,20 @@ export function WorkflowWorkspace({
                 stages={template.stages}
                 version={shared}
                 document={versionDocument(exportBase, stage.id, shared.id)}
+                finishedWork={(() => {
+                  // Not the finished work, nor a record the brief names: say which is, and offer it (12 Dec, Birch Hall).
+                  const work = deliverableDocument(template, stageBundles)?.stage;
+                  const head = work ? stageBundles[work.id]?.versions.at(-1) : undefined;
+                  if (!work || !head || work.id === stage.id || recordStages(template, project)?.some((r) => r.id === stage.id)) return null;
+                  const purpose = shareOn.purpose;
+                  return {
+                    label: `${stageNameShown(work.id, 'short')} v${head.version_number}`,
+                    onShare: () => {
+                      openStage(work.id);
+                      setShareOn({ stageId: work.id, purpose });
+                    },
+                  };
+                })()}
                 facts={currentFacts(project.facts).map((f) => f.statement)}
                 versions={stageVersionList}
                 records={sharedByStage[stage.id] ?? []}

@@ -69,6 +69,8 @@ export const hi: Record<keyof typeof en, string> = {
   "sh.button": "साझा करें या सौंपें",
   "sh.correctButton": "v{n} के साथ सुधार का ड्राफ़्ट बनाएँ",
   "sh.title": "{label} साझा करें या सौंपें",
+  "sh.notWork": "यह {stage} साझा करता है, तैयार काम नहीं। तैयार काम {work} है।",
+  "sh.shareWork": "इसके बजाय {work} साझा करें",
   "sh.close": "बंद करें",
   "sh.you": "आप",
   "sh.go": "Go (एक नियमित स्वीकृति जो आपने उस पर छोड़ी)",

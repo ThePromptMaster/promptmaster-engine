@@ -48,6 +48,11 @@ interface Props {
   document?: string | null;
   /** The project's current facts, in the order recorded: a later one may forbid or allow sending (L-521). */
   facts?: readonly string[];
+  /**
+   * The finished work, when this stage is not it (12 Dec, the client's Birch Hall: Share on the finished project's
+   * Summary handed off its review rows, not the badge note). Named, with a press that shares it instead.
+   */
+  finishedWork?: { label: string; onShare: () => void } | null;
   versions: readonly Pick<ArtifactVersion, 'id' | 'version_number' | 'change_summary' | 'content'>[];
   records: readonly SharedRecord[];
   events: readonly Pick<WorkflowEvent, 'type' | 'stage_id' | 'payload'>[];
@@ -259,6 +264,15 @@ export function ShareDialog(props: Props) {
             <span aria-hidden className="material-symbols-outlined text-[18px]">close</span>
           </button>
         </div>
+
+        {props.finishedWork && (
+          <div data-share-not-work className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-[var(--surface-container-low)] px-4 py-3 text-label text-[var(--on-surface)]">
+            <p className="min-w-0 flex-1">{t('sh.notWork', { stage: `${label}`, work: props.finishedWork.label })}</p>
+            <button type="button" data-share-work onClick={props.finishedWork.onShare} className={quiet}>
+              {t('sh.shareWork', { work: props.finishedWork.label })}
+            </button>
+          </div>
+        )}
 
         {/* What stands on this version, apart from what sending it means. */}
         <div data-share-status className="mt-3 space-y-1 rounded-xl bg-[var(--surface-container-low)] px-4 py-3 text-label text-[var(--on-surface)]">
