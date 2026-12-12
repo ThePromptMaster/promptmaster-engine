@@ -287,3 +287,12 @@ def test_the_endpoint_reads_stated_stages_from_the_description():
     assert [s["label"] for s in res.json()["workflow"]["stages"]] == ["Objective", "Step dates", "Check dates", "Schedule"]
     prompt = client.generate_json.call_args.kwargs["prompt"]
     assert "use exactly these 4 stages" in prompt
+
+
+def test_a_stated_label_is_cut_at_a_word_for_the_rail():
+    """12 Dec production pass: "Reviewer changes to accept" became "Reviewer changes to acce" in Go's message."""
+    from promptmaster.workflow_designer import short_of
+
+    assert short_of("Reviewer changes to accept") == "Reviewer changes to…"
+    assert short_of("Original reminder") == "Original reminder"
+    assert len(short_of("An extremely long stage label for the rail")) <= 24

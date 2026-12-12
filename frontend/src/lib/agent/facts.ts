@@ -374,9 +374,10 @@ export async function readStageFacts(input: {
     brief: [project.objective, project.constraints], template, events,
     versions: (id) => bundles[id]?.versions ?? [], facts: project.facts ?? [],
   });
-  if (hold?.waiting && (hold.originalStageId === stage.id || hold.reviewerStageIds.includes(stage.id))) {
-    facts.heldForReviewers = { role: hold.originalStageId === stage.id ? 'original' : 'reviewers', quote: hold.quote };
-  }
+  // The original stays as written for as long as the brief says so, comments or not; the reviewer stage waits only
+  // until comments arrive (12 Dec production pass: once the comments were recorded, the original was rewritten).
+  if (hold && hold.originalStageId === stage.id && (bundles[stage.id]?.versions.length ?? 0) > 0) facts.heldForReviewers = { role: 'original', quote: hold.quote };
+  else if (hold?.waiting && hold.reviewerStageIds.includes(stage.id)) facts.heldForReviewers = { role: 'reviewers', quote: hold.quote };
   const approval = approvalOnHead(project, stage, bundles[stage.id]?.versions ?? []);
   if (approval.approvedHead) facts.approvedHead = true;
   if (approval.reapprovalDue) facts.reapprovalDue = true;

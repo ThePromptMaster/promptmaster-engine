@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { templateFromDesign } from './custom';
 import { oneStageFor, requiresApproval } from './request-size';
-import { approvalsFromText, designFromStages, keepsStatedStages, missingStatedStage, statedStages } from './stated-stages';
+import { approvalsFromText, designFromStages, keepsStatedStages, missingStatedStage, shortLabel, statedStages } from './stated-stages';
 import { validateTemplate } from './validate';
 
 // The client's own constraint texts, 1–2 Dec (projects 7c28fb45, 8c706385, b415c91b, 05b04cb6, 15fc1763).
@@ -116,5 +116,13 @@ describe('"Stages: A, B, C." on a line of its own is a list of stages (8 Dec han
     expect(statedStages('Stages: one.')).toEqual([]);
     expect(statedStages('Stages: we will work out the stages together once the draft is in, so do not fix them now.')).toEqual([]);
     expect(statedStages('Stages of grief: denial, anger and acceptance run under the story.')).toEqual([]);
+  });
+});
+
+describe('a rail name is cut at a word (12 Dec: "Reviewer changes to acce")', () => {
+  it('never ends mid-word', () => {
+    expect(shortLabel('Reviewer changes to accept')).toBe('Reviewer changes to…');
+    expect(shortLabel('Original reminder')).toBe('Original reminder');
+    expect(shortLabel('Supercalifragilisticexpialidocious')).toBe('Supercalifragilisti…');
   });
 });
