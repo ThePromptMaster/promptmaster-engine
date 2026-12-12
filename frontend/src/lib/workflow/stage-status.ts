@@ -105,7 +105,7 @@ export function stageStatusSummary(input: {
     if (typeof before === 'number' && before !== no.versionNumber) line.approvedBefore = before;
   }
   // The newest standing approval elsewhere that names a version of this stage (L-480).
-  const through = approvedThrough(input.events, input.stages ?? [], input.stage.id, input.manualChecks);
+  const through = approvedThrough(input.events, input.stages ?? [], input.stage.id, input.manualChecks, input.manualCheckVersions);
   if (through) line.approvedThrough = { version: through.version, through: through.through };
   // Approved while an earlier record it rests on still waits (L-490, a client's Alder Park): said beside the approval.
   if (input.upstream?.length && approved !== null) line.upstream = [...input.upstream];

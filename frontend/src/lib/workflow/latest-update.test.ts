@@ -199,3 +199,24 @@ describe('a change taken up from the impact panel', () => {
     expect(u?.what).toEqual(['The Willow Room opens at 11:45 a.m. on Saturday.']);
   });
 });
+
+/** L-520, the client's Cedar Span (9 Dec): "Basis for the count — unchanged, still usable" was against a manual v2. */
+describe('a revision is compared with the version the user approved, and says so', () => {
+  const v = (n: number, at: string, content: string) => ({ version_number: n, created_at: at, content });
+  const versions = [
+    v(1, '2026-12-09T15:30:00Z', '## Steps\n\nStep 1 runs two days.\n\n## Basis for the count\n\nfour weekdays on'),
+    v(2, '2026-12-09T16:24:32Z', '## Steps\n\nStep 1 runs two days.\n\n## Basis for the count\n\nfour days on'),
+    v(3, '2026-12-09T19:50:00Z', '## Steps\n\nStep 1 runs two days.\n\n## Basis for the count\n\nfour days on'),
+  ];
+  const base = { events: [{ ...change, created_at: '2026-12-09T17:00:00Z' }], state: { stages: {} }, summary: { usable: [], redoing: [{ stageId: 'final', state: 'updated' as const, version: 3, by: 'go' as const }], needsYou: [] }, steps: [], tasks: [], onHold: 0, versions: () => versions };
+  it('names the approved version it compares with', () => {
+    const r = latestUpdate({ ...base, approvedVersion: () => 1 })!.records.find((x) => x.stageId === 'final')!;
+    expect(r.against).toEqual({ version: 1, approved: true });
+    expect(r.parts?.find((p) => p.name === 'Basis for the count')?.state).toBe('revised');
+  });
+  it('with no approval, the last version before the change, named', () => {
+    const r = latestUpdate({ ...base, approvedVersion: () => null })!.records.find((x) => x.stageId === 'final')!;
+    expect(r.against).toEqual({ version: 2, approved: false });
+    expect(r.parts?.find((p) => p.name === 'Basis for the count')?.state).toBe('unchanged');
+  });
+});

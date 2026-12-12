@@ -37,7 +37,7 @@ describe('a chosen earlier version is labelled as one (Cedar Span Step dates v2)
 
   it('Markdown says "version 2 of 3", earlier and chosen, and says so at the top', () => {
     const md = toMarkdown(bundle as never);
-    expect(md).toContain('version 2 of 3 — an earlier version, chosen; v3 is current');
+    expect(md).toMatch(/\[version 2\]\([^)]*[?&]v=2\) of 3 — an earlier version, chosen; v3 is current/);
     expect(md).toContain('Step dates is shown at v2, an earlier version (v3 is current); every other stage at its current version.');
     expect(md).not.toContain('version 2 of 2');
   });

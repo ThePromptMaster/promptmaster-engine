@@ -93,6 +93,11 @@ export function LatestUpdateCard({
                 </span>
               )}
               {/* Which parts changed, each opening at its heading (L-343). */}
+              {r.parts && r.parts.length > 1 && r.against && (
+                <p className="ms-4 mt-0.5 text-[var(--on-surface-variant)]" data-latest-against>
+                  {r.against.approved ? t('lu.againstApproved', { n: r.against.version }) : t('lu.against', { n: r.against.version })}
+                </p>
+              )}
               {r.parts && r.parts.length > 1 && (
                 <ul className="ms-4 mt-0.5 space-y-0.5" data-latest-parts>
                   {r.parts.map((p) => {

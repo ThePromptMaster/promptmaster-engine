@@ -27,15 +27,27 @@ export interface ReaderLag {
 
 export function readerLag(
   template: WorkflowTemplate,
-  stages: Record<string, { versions: readonly { created_at: string }[] } | undefined>
+  stages: Record<string, { versions: readonly { created_at: string }[] } | undefined>,
+  /**
+   * The log: a deliverable Go checked against a later change and kept as it is (`checked_unchanged`) is up to date
+   * from then (L-519, a client's Oak Hall, 10 Dec: the reader said the latest change had not reached the handoff
+   * after Go had checked it and kept it).
+   */
+  events: readonly { type: string; stage_id?: string | null; created_at?: string | null; payload?: unknown }[] = []
 ): ReaderLag | null {
   const base = deliverableStage(template);
   // Past the chapters, the stage that finishes them may be what the reader shows.
   const deliverable = base?.renderer === 'long_form' ? deliverableDocument(template, stages as Record<string, StageArtifactBundle>)?.stage : base;
   // A manuscript is read from its sections, which every chapter edit updates.
   if (!deliverable || deliverable.renderer === 'long_form') return null;
-  const shownAt = stages[deliverable.id]?.versions.at(-1)?.created_at;
-  if (!shownAt) return null;
+  const savedAt = stages[deliverable.id]?.versions.at(-1)?.created_at;
+  if (!savedAt) return null;
+  const keptAt = events
+    .filter((e) => e.stage_id === deliverable.id && e.created_at && (e.payload as { checked_unchanged?: unknown } | null)?.checked_unchanged === true)
+    .map((e) => e.created_at as string)
+    .sort()
+    .at(-1);
+  const shownAt = keptAt && keptAt > savedAt ? keptAt : savedAt;
   const order = template.stages.map((s) => s.id);
   let latest: { id: string; at: string } | null = null;
   for (const s of template.stages) {

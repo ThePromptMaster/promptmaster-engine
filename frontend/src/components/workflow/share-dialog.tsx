@@ -40,6 +40,11 @@ interface Props {
   stages: readonly Pick<StageDefinition, 'id' | 'exit_criteria'>[];
   /** The version on screen: what is shared. */
   version: Pick<ArtifactVersion, 'id' | 'version_number' | 'content'>;
+  /**
+   * That version as a document (`versionDocument`, L-517): its rows as a table, its approval line and the decision
+   * the record holds. What the download writes and what the message is written from; the saved text when absent.
+   */
+  document?: string | null;
   versions: readonly Pick<ArtifactVersion, 'id' | 'version_number' | 'change_summary' | 'content'>[];
   records: readonly SharedRecord[];
   events: readonly Pick<WorkflowEvent, 'type' | 'stage_id' | 'payload'>[];
@@ -131,7 +136,7 @@ export function ShareDialog(props: Props) {
         purpose,
         project_title: project.title || '',
         version_label: label,
-        version_text: excerpt.trim() || version.content,
+        version_text: excerpt.trim() || props.document || version.content,
         recipient_name: name.trim(),
         sender_note: [note.trim(), excerpt.trim() ? t('sh.excerptSaid', { label }) : ''].filter(Boolean).join('\n'),
         question: purpose === 'decide' ? question.trim() : '',
@@ -199,7 +204,7 @@ export function ShareDialog(props: Props) {
   );
   const sending = useRef(false);
   const download = async () => {
-    const blob = await manuscriptToDocx(version.content, label);
+    const blob = await manuscriptToDocx(props.document || version.content, label);
     downloadBlob(blob, `${label.replace(/[^\p{L}\p{N} ._-]/gu, '').trim() || 'version'}.docx`);
   };
   const send = async () => {

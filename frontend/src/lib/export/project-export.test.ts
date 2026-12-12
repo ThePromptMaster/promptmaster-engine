@@ -188,7 +188,8 @@ describe('Markdown export', () => {
   });
 
   it('attributes each stage under its content', () => {
-    expect(md).toContain('version 2 of 2');
+    // The version is a link to itself (L-520).
+    expect(md).toMatch(/\[version 2\]\([^)]*[?&]v=2\) of 2/);
     expect(md).toContain('model anthropic/claude-sonnet');
   });
 

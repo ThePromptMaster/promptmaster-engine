@@ -5,6 +5,7 @@ import { ReviewRequests } from './review-requests';
 import { createReviewRequest, listReviewRequests, revokeReviewRequest, type ReviewRequest } from '@/lib/supabase/reviews';
 import { reviewerLabel, reviewLink, reviewsForStage, reviewState, waitingReview } from '@/lib/workflow/reviews';
 import { ShareDialog } from './share-dialog';
+import { versionDocument } from '@/lib/export/project-export';
 import { heldStages, mismatchOutstanding } from '@/lib/folders/holds';
 import { HeldStageNotice } from '@/components/folders/held-stage-notice';
 import { MismatchChoice } from '@/components/folders/mismatch-choice';
@@ -3102,6 +3103,12 @@ export function WorkflowWorkspace({
       versions: (id) => stageBundles[id]?.versions ?? [],
       outdated: (id) => outdatedRecord({ template, state, bundles: stageBundles, facts: project.facts, stageId: id }),
       declines: [...declinesOf(events ?? []).values()].filter((d) => !approvalOutranks(d, project, stageBundles[d.stageId]?.versions ?? [])),
+      // The version the user last approved, so a revision's parts are compared with that (L-520).
+      approvedVersion: (id) => {
+        const vs = stageBundles[id]?.versions ?? [];
+        const mine = [...(events ?? [])].reverse().find((e) => e.type === 'approval_given' && e.actor === 'user' && e.stage_id === id);
+        return (mine ? vs.find((v) => v.id === (mine.payload as { version_id?: unknown } | null)?.version_id)?.version_number : undefined) ?? null;
+      },
     });
   }, [events, state, summariseSince, go.priorSteps, go.steps, recommendations.tasks, taskView.onHold.length, stageBundles, template, project.facts, context.declined]);
   const waitingQueue = useMemo(() => {
@@ -4286,6 +4293,7 @@ export function WorkflowWorkspace({
                 stage={stage}
                 stages={template.stages}
                 version={shared}
+                document={versionDocument(exportBase, stage.id, shared.id)}
                 versions={stageVersionList}
                 records={sharedByStage[stage.id] ?? []}
                 events={events ?? []}
@@ -4713,7 +4721,7 @@ export function WorkflowWorkspace({
                 templateKey={template.key}
                 manuscriptNow={manuscriptNow ? { label: `${stageNameShown(manuscriptNow.stageId, 'short')}${manuscriptNow.n ? ` v${manuscriptNow.n}` : ''}`, text: manuscriptNow.text } : null}
                 // The decision on record where the record says it is pending (L-364), shown only.
-                shownText={(v) => withVersionLinks(withRecordedDecision(v.content, { stage, versions: stageVersions, shown: v, project, declines: context.declined, template }), { projectId: project.id, template, current: currentVersions, ownStageId: stage.id, origin: typeof window === 'undefined' ? undefined : window.location.origin })}
+                shownText={(v) => withVersionLinks(withRecordedDecision(v.content, { stage, versions: stageVersions, shown: v, project, declines: context.declined, template, stages: stageBundles }), { projectId: project.id, template, current: currentVersions, ownStageId: stage.id, origin: typeof window === 'undefined' ? undefined : window.location.origin })}
                 hideStageActions={isCurrent}
                 onDirtyChange={setDirtyState}
                 stage={stage}

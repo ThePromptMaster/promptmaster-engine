@@ -121,7 +121,12 @@ export function approvedThrough(
   events: readonly { type: string; stage_id?: string | null; payload?: Record<string, unknown> | null }[],
   stages: readonly Pick<StageDefinition, 'id' | 'label' | 'short_label'>[],
   stageId: string,
-  manualChecks?: Readonly<Record<string, boolean>> | null
+  manualChecks?: Readonly<Record<string, boolean>> | null,
+  /**
+   * Which version each approval stands on: an approval counts only while it stands on the version it was given on
+   * (L-520, the client's Cedar Span: an approval moved to a later version still read as approving through the earlier).
+   */
+  manualCheckVersions?: Readonly<Record<string, string>> | null
 ): { version: number; versionId: string; through: string } | null {
   for (const e of [...events].reverse()) {
     if (e.type !== 'approval_given') continue;
@@ -129,6 +134,7 @@ export function approvedThrough(
     if (!cover) continue;
     const criterion = e.payload?.criterion_id;
     if (manualChecks && typeof criterion === 'string' && !manualChecks[criterion]) continue;
+    if (manualCheckVersions && typeof criterion === 'string' && typeof e.payload?.version_id === 'string' && manualCheckVersions[criterion] && manualCheckVersions[criterion] !== e.payload.version_id) continue;
     return { version: cover.version_number, versionId: cover.version_id, through: throughLabel(stages, e.stage_id ?? '', e.payload?.version_number) };
   }
   return null;

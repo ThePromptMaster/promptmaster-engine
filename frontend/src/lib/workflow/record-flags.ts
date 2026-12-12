@@ -10,6 +10,7 @@
  * until it has, every document export says so under the record, from the saved decisions.
  */
 import { decisionClaims } from './decision-claims';
+import type { StandingApproval } from './decision-status';
 import type { PendingDecision } from './pending-decisions';
 
 const plain = (s: string) => s.toLowerCase().replace(/[*_`"“”'’]/g, '').replace(/\s+/g, ' ').trim();
@@ -39,4 +40,30 @@ export function recordFlags(text: string, pending: readonly PendingDecision[], b
         : `${c.stage} is pending approval`;
     return `Flag: this record says "${c.quote.replace(/"/g, '”')}", but ${state}.`;
   });
+}
+
+/** A sentence saying an approval is missing or still to come. */
+const SAYS_MISSING = /\bnot\s+(?:yet\s+)?(?:been\s+)?(?:approved|given|signed\s+off)\b|\bno\s+approval\b|\bapproval\s+(?:is\s+)?(?:pending|missing|outstanding)\b|\bawaiting\s+(?:your\s+)?approval\b|\bpending\s+approval\b/i;
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const names = (line: string, name: string) => new RegExp(`(?<![\\p{L}\\p{N}])${esc(name)}(?![\\p{L}\\p{N}])`, 'iu').test(line);
+
+/**
+ * The reverse of `recordFlags` (L-518, the client's Silver Alder, 10 Dec): a sentence that says a record's approval is
+ * missing while it stands on that record's current version. Not one naming an earlier version only ("v2 was not
+ * approved" is true), nor one naming no standing record.
+ */
+export function missingApprovalFlags(text: string, standing: readonly StandingApproval[]): string[] {
+  if (!text.trim() || !standing.length) return [];
+  const out: string[] = [];
+  for (const sentence of text.split(/(?<=[.!?])\s+|\n+/)) {
+    if (!SAYS_MISSING.test(sentence)) continue;
+    const numbers = [...sentence.matchAll(/\bv(\d+)\b/gi)].map((m) => Number(m[1]));
+    for (const s of standing) {
+      if (!s.names.some((n) => names(sentence, n))) continue;
+      if (numbers.length && !numbers.includes(s.version)) continue;
+      out.push(`Flag: this record says "${sentence.trim().replace(/"/g, '”')}", but ${s.label} v${s.version} is approved.`);
+      break;
+    }
+  }
+  return out;
 }

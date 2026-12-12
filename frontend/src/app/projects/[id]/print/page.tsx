@@ -27,6 +27,9 @@ export default function PrintPage({ params }: { params: Promise<{ id: string }> 
   const project = useProjectStore((s) => s.project);
   const files = useProjectStore((s) => s.files);
   const stages = useProjectStore((s) => s.stages);
+  // The checks the page holds, the version each standing approval was given on among them: without them every
+  // approval printed "given without a check" (L-519, a client's Oak Hall v10, 10 Dec).
+  const evaluations = useProjectStore((s) => s.evaluations);
   const loading = useProjectStore((s) => s.loading);
   const error = useProjectStore((s) => s.error);
   const loadProject = useProjectStore((s) => s.loadProject);
@@ -75,7 +78,7 @@ export default function PrintPage({ params }: { params: Promise<{ id: string }> 
     const note = printed !== stages && own
       ? `_Printed: ${template.stages.find((x) => x.id === chosenStage)?.label ?? chosenStage} v${chosenV}, the version chosen; v${own.versions.at(-1)?.version_number} is current._\n\n`
       : '';
-    const bundle = { project, template, state, events, stages: printed, evaluations: {}, origin: typeof window === 'undefined' ? undefined : window.location.origin, reads };
+    const bundle = { project, template, state, events, stages: printed, evaluations: evaluations ?? {}, origin: typeof window === 'undefined' ? undefined : window.location.origin, reads };
     // One part alone, as its reader gets it (L-434): its body, no title, label, note or status line.
     const parts = exportParts(deliverableDocument(template, printed as Parameters<typeof deliverableDocument>[1])?.text);
     const partAt = q?.get('part');
@@ -84,7 +87,7 @@ export default function PrintPage({ params }: { params: Promise<{ id: string }> 
     // A chosen stage the document does not hold prints itself, so the body is what the note names (L-415).
     const doc = withInternalNote((printed !== stages && chosenStageDocument(bundle, chosenStage)) || toManuscriptMarkdown(bundle), parts);
     return { text: doc && note ? doc.replace(/^(# [^\n]*\n\n)(_Internal record[^\n]*\n\n)?/, `$1$2${note}`) : doc, part: null as string | null };
-  }, [project, pinned, stages, events, reads]);
+  }, [project, pinned, stages, events, reads, evaluations]);
   const markdown = printView.text;
 
   if (loading || (!project && !error)) return <p className="p-8 text-body">{t('print.loading')}</p>;
