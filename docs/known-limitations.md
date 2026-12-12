@@ -8642,7 +8642,5 @@ A sentence or heading that calls another stage's record approved, when no approv
   - On a Cobalt rebuild, "Original reminder (as approved, unchanged)" was not flagged. Go had committed the original's routine approval, so the heading was true; this case prompted the follow-up that counts Go's commits.
   - On a finished research project, a hand edit added "Mechanism (approved) …" for a skipped stage. The check flagged it as "Approval not on record", and the edit was then undone.
 
-### L-529 — Go does not look up an approved works table again (2026-12-12)
-On a research project, Literature v2 was approved over its check. Go then looked the works up again, which saved v3, and asked for the same approval a third time. Go no longer offers the lookup on a stage with a works table whose current version the user approved; from any other stage, a lookup only reports and saves nothing (L-320 for the lookup; `allowedActions`, #1028).
-- **Seen by hand on production:** after Literature v3 was approved, Go searched the web twice and asked one question. It ran no lookup and saved no new version.
-
+### L-529 — A lookup on an approved works table asks the approval again (2026-12-12)
+On a research project, Literature v2 was approved over its check. Go then looked the works up again into v3 and asked for the same approval a third time. That is by design: an approval stands only for the version it was given on (L-362), and the lookup was real progress, from 0 works verified from the abstract to 2, toward the stage's own rule of at least three. A change that withheld the lookup on an approved head (#1028) blocked that progress. It was caught by `structured-state.spec.ts` in main CI and reverted.
